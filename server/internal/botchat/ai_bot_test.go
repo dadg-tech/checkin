@@ -64,7 +64,7 @@ func TestAskAssistantInTelegram(t *testing.T) {
 		wantCalls             int32
 	}{
 		{name: "club owner", question: "Когда менять масло?", reply: "Проверьте &lt;регламент&gt; &amp; пробег", wantCalls: 1},
-		{name: "guest", question: "Когда менять масло?", reply: "доступом в клуб", guest: true},
+		{name: "guest", question: "Когда менять масло?", reply: "с подпиской", guest: true},
 		{name: "PII", question: "Проверь VIN WBA12345678901234", reply: "Удалите VIN"},
 		{name: "quota", question: "Когда менять масло?", reply: "Месячный лимит", exhausted: true},
 		{name: "empty", reply: "до 1200 символов"},

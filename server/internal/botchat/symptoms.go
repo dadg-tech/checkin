@@ -15,7 +15,9 @@ import (
 	"unicode/utf8"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/photopreview"
 	"checkin/server/internal/store"
+	"checkin/server/internal/uploads"
 	"github.com/go-telegram/bot/models"
 )
 
@@ -136,10 +138,15 @@ func (s *chatSession) recordSymptom(ctx context.Context, msg *models.Message, no
 	}
 
 	entry := domain.Symptom{Date: draft.Date, OdometerKm: draft.OdometerKm, Note: note}
-	if draft.FileID != "" && !s.downloadSymptom(ctx, draft, &entry) {
-		return
+	var storedSize int64
+	if draft.FileID != "" {
+		var ok bool
+		storedSize, ok = s.downloadSymptom(ctx, draft, &entry)
+		if !ok {
+			return
+		}
 	}
-	saved, err := s.car.SaveTelegramSymptom(ctx, s.state, msg.ID, entry)
+	saved, err := s.car.SaveTelegramSymptom(ctx, s.state, msg.ID, entry, storedSize)
 	if err != nil {
 		if entry.FilePath != "" {
 			s.removeFile(entry.FilePath)
@@ -207,34 +214,46 @@ func (s *chatSession) symptomRecurrence(ctx context.Context, entry domain.Sympto
 }
 
 func (s *chatSession) symptomError(ctx context.Context, err error) {
+	if s.replyMediaQuota(ctx, err) {
+		return
+	}
 	if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 		slog.Error("save telegram symptom", "error", err)
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Не удалось сохранить симптом. Попробуйте ещё раз."})
 	}
 }
 
-func (s *chatSession) downloadSymptom(ctx context.Context, draft symptomDraft, entry *domain.Symptom) bool {
+func (s *chatSession) downloadSymptom(ctx context.Context, draft symptomDraft, entry *domain.Symptom) (int64, bool) {
 	data, _, err := s.messenger.DownloadFile(ctx, draft.FileID, domain.MaxAttachmentBytes)
 	if errors.Is(err, errTelegramFileTooLarge) || len(data) > domain.MaxAttachmentBytes {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Пришлите файл размером до 10 МБ."})
-		return false
+		return 0, false
 	}
 	if err != nil {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Не удалось загрузить запись из Telegram. Отправьте её ещё раз."})
-		return false
+		return 0, false
 	}
 	contentType, ext := domain.SymptomMediaType(data, draft.VideoNote)
 	if contentType == "" {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Не удалось прочитать файл. Отправьте фото, голосовое или кружок. Для отмены нажмите /cancel."})
-		return false
+		return 0, false
+	}
+	if strings.HasPrefix(contentType, "image/") {
+		data, contentType, err = photopreview.StripMetadata(ctx, data, contentType)
+		if err != nil {
+			s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Не удалось обработать изображение. Попробуйте отправить другое фото."})
+			return 0, false
+		}
+		ext = uploads.ExtensionForContentType(contentType)
 	}
 	entry.FilePath = filepath.ToSlash(filepath.Join(s.uploadNamespace(), "symptoms", rand.Text()+ext))
 	entry.ContentType = contentType
-	if _, err := s.files.Put(entry.FilePath, bytes.NewReader(data), domain.MaxAttachmentBytes); err != nil {
+	size, err := s.files.Put(entry.FilePath, bytes.NewReader(data), domain.MaxAttachmentBytes)
+	if err != nil {
 		s.symptomError(ctx, err)
-		return false
+		return 0, false
 	}
-	return true
+	return size, true
 }
 
 func (s *chatSession) symptomButtons() [][]InlineButton {

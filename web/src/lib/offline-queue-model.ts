@@ -4,9 +4,11 @@ import type {
   CreateExpenseRequest,
   CreateOdometerRequest,
   ExpenseCategory,
+  SavedPlace,
   ServiceZone,
 } from "@shared/types";
 import { isValidIsoDate } from "./date.ts";
+import { parseSavedPlaces } from "./saved-places.ts";
 import { isNonNegInt, isPosInt } from "./runtime-guards.ts";
 
 export type OfflineExpenseKind = "fuel" | "expense";
@@ -22,7 +24,8 @@ export type OfflineQueuePayload =
   | { kind: "fuel"; body: CreateExpenseRequest }
   | { kind: "expense"; body: CreateExpenseRequest }
   | { kind: "odometer"; body: CreateOdometerRequest }
-  | ({ kind: "symptom" } & OfflineSymptomBody);
+  | ({ kind: "symptom" } & OfflineSymptomBody)
+  | { kind: "savedPlaces"; places: SavedPlace[]; basePlaces?: SavedPlace[]; revision: number };
 
 export type OfflineQueueState =
   | { status: "pending"; attempts: number; nextAttemptAt: number; lastError?: string }
@@ -53,11 +56,12 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 const EXPENSE_BODY_KEYS = new Set([
   "ledgerCurrency", "exchange", "category", "amountKopecks", "date", "liters", "odometerKm",
-  "isFullTank", "missedPrevious", "comment", "source", "templateId", "expectedServicePayments", "tripId",
+  "isFullTank", "tankStatus", "missedPrevious", "comment", "source", "templateId", "expectedServicePayments", "tripId", "ofdFiscalKey", "inboundDraftId",
 ]);
 const ODOMETER_BODY_KEYS = new Set(["odometerKm", "recordedDate"]);
 const BODY_PAYLOAD_KEYS = new Set(["kind", "body"]);
 const SYMPTOM_PAYLOAD_KEYS = new Set(["kind", "note", "date", "odometerKm", "zones"]);
+const SAVED_PLACES_PAYLOAD_KEYS = new Set(["kind", "places", "basePlaces", "revision"]);
 const PENDING_STATE_KEYS = new Set(["status", "attempts", "nextAttemptAt", "lastError"]);
 const FAILED_STATE_KEYS = new Set(["status", "code", "message", "httpStatus", "failedAt"]);
 const SYNCED_STATE_KEYS = new Set(["status", "syncedAt", "resultId"]);
@@ -95,9 +99,12 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
   if (raw.liters !== undefined && raw.liters !== null && (typeof raw.liters !== "number" || !Number.isFinite(raw.liters) || raw.liters <= 0)) return null;
   if (raw.odometerKm !== undefined && raw.odometerKm !== null && !isPosInt(raw.odometerKm)) return null;
   if (raw.isFullTank !== undefined && typeof raw.isFullTank !== "boolean") return null;
+  if (raw.tankStatus !== undefined && (raw.tankStatus !== "unknown" || raw.category !== "fuel" || raw.isFullTank === true)) return null;
   if (raw.missedPrevious !== undefined && typeof raw.missedPrevious !== "boolean") return null;
   if (raw.comment !== undefined && (typeof raw.comment !== "string" || raw.comment.length > 500)) return null;
   if (raw.source !== undefined && (typeof raw.source !== "string" || !ENTRY_SOURCES.has(raw.source))) return null;
+  if (raw.ofdFiscalKey !== undefined && (typeof raw.ofdFiscalKey !== "string" || raw.ofdFiscalKey.length > 120)) return null;
+  if (raw.inboundDraftId !== undefined && !isPosInt(raw.inboundDraftId)) return null;
   if (raw.tripId !== undefined && !isNonNegInt(raw.tripId)) return null;
   if (raw.templateId !== undefined && raw.templateId !== null && !isPosInt(raw.templateId)) return null;
   if (raw.expectedServicePayments !== undefined && !isNonNegInt(raw.expectedServicePayments)) return null;
@@ -111,10 +118,13 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
     ...(raw.liters !== undefined ? { liters: raw.liters as number | null } : {}),
     ...(raw.odometerKm !== undefined ? { odometerKm: raw.odometerKm as number | null } : {}),
     ...(raw.isFullTank !== undefined ? { isFullTank: raw.isFullTank } : {}),
+    ...(raw.tankStatus !== undefined ? { tankStatus: raw.tankStatus } : {}),
     ...(raw.missedPrevious !== undefined ? { missedPrevious: raw.missedPrevious } : {}),
     ...(raw.comment !== undefined ? { comment: raw.comment } : {}),
     ...(raw.source !== undefined ? { source: raw.source as CreateExpenseRequest["source"] } : {}),
+    ...(raw.ofdFiscalKey !== undefined ? { ofdFiscalKey: raw.ofdFiscalKey } : {}),
     ...(raw.templateId !== undefined ? { templateId: raw.templateId as number | null } : {}),
+    ...(raw.inboundDraftId !== undefined ? { inboundDraftId: raw.inboundDraftId } : {}),
     ...(raw.tripId !== undefined ? { tripId: raw.tripId } : {}),
     ...(raw.expectedServicePayments !== undefined ? { expectedServicePayments: raw.expectedServicePayments } : {}),
   };
@@ -161,6 +171,15 @@ function parsePayload(raw: unknown): OfflineQueuePayload | null {
       zones.push(z as ServiceZone);
     }
     return { kind, note, date: raw.date, odometerKm: raw.odometerKm, zones };
+  }
+  if (kind === "savedPlaces") {
+    if (!isStrictRecord(raw, SAVED_PLACES_PAYLOAD_KEYS)) return null;
+    if (!isPosInt(raw.revision)) return null;
+    const places = parseSavedPlaces(raw.places);
+    if (!places) return null;
+    const parsedBase = raw.basePlaces === undefined ? undefined : parseSavedPlaces(raw.basePlaces);
+    if (parsedBase === null) return null;
+    return { kind, places, ...(parsedBase !== undefined ? { basePlaces: parsedBase } : {}), revision: raw.revision };
   }
   return null;
 }
@@ -257,6 +276,8 @@ export function payloadDate(payload: OfflineQueuePayload, fallback: string): str
       return payload.body.recordedDate ?? fallback;
     case "symptom":
       return payload.date;
+    case "savedPlaces":
+      return fallback;
   }
 }
 
@@ -270,6 +291,8 @@ export function operationKindLabel(operation: Pick<OfflineOperation, "payload">)
       return t("offline-queue-model.mileage");
     case "symptom":
       return t("offline-queue-model.symptom");
+    case "savedPlaces":
+      return t("offline-queue-model.savedPlaces");
   }
 }
 

@@ -1,19 +1,21 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CarResponse, OdometerListResponse } from "@shared/types";
 import { getErrorMessage, isRetryableWriteError } from "../../../lib/api.ts";
 import { useCarScope } from "../../../lib/car-scope.ts";
 import { formatDateRu, todayIso } from "../../../lib/date.ts";
 import { generateIdempotencyKey } from "../../../lib/draft.ts";
-import { t } from "../../../lib/i18n.ts";
+import { locale, t } from "../../../lib/i18n.ts";
 import { formatOdometerKm, parseOdometerKm } from "../../../lib/money.ts";
 import { useOfflineQueue } from "../../../lib/offline-queue-context.tsx";
-import { useCreateOdometerMutation } from "../../../lib/queries.ts";
+import { useCreateOdometerMutation, useLatestMileageCapture } from "../../../lib/queries.ts";
 import { regional } from "../../../lib/regional.ts";
 import type { CarSheetFocus } from "../useCarDetails.ts";
 import { Icon } from "../../../components/Icons.tsx";
 import { ReadingInput } from "../../../components/ReadingInput.tsx";
+
+const DashboardMileageScan = lazy(() => import("../../../components/DashboardMileageScan.tsx").then(m => ({ default: m.DashboardMileageScan })));
 
 interface CarOdometerSectionProps {
   open: boolean;
@@ -42,14 +44,15 @@ export function CarOdometerSection({
 }: CarOdometerSectionProps) {
   const { carId } = useCarScope();
   const queue = useOfflineQueue();
-  const [odometerInput, setOdometerInput] = useState("");
+  const { data: lastCapture } = useLatestMileageCapture(open && queue.isOnline);
+  const [draftMileage, setDraftMileage] = useState<string | null>(null);
+  const odometerInput = draftMileage ?? (car.odometerKm > 0 ? String(car.odometerKm) : "");
   const [odometerError, setOdometerError] = useState<string | null>(null);
   const odometerSaving = createOdometer.isPending || odometerBusy;
 
   useEffect(() => {
-    if (!open) return;
-    setOdometerInput(car.odometerKm > 0 ? String(car.odometerKm) : "");
-  }, [open, car.odometerKm]);
+    if (!open) setDraftMileage(null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +84,7 @@ export function CarOdometerSection({
       }
       try {
         await createOdometer.mutateAsync({ body, idempotencyKey: id });
+        setDraftMileage(null);
         onNotify(t("CarSheet.mileageUpdatedFormatOdometerKm", { formatOdometerKm: formatOdometerKm(parsedOdo) }));
       } catch (err) {
         if (isRetryableWriteError(err)) {
@@ -126,7 +130,7 @@ export function CarOdometerSection({
             aria-describedby={invalidOdometer || odometerError ? "car-odo-error" : undefined}
             value={odometerInput}
             onReading={(reading) => {
-              setOdometerInput(reading);
+              setDraftMileage(reading);
               setOdometerError(null);
             }}
           />
@@ -137,9 +141,22 @@ export function CarOdometerSection({
           )}
         </form>
 
+        {open && !readOnly && <Suspense fallback={null}>
+          <DashboardMileageScan key={carId} minimum={car.odometerKm} disabled={odometerSaving}
+            onConfirm={km => {
+              setDraftMileage(String(km));
+              setOdometerError(null);
+            }} />
+        </Suspense>}
+        {lastCapture?.odometerKm != null && <p className="maintenance-note">
+          {t("CarOdometerSection.lastHomeAssistantReading")} · {formatOdometerKm(lastCapture.odometerKm)} ·{" "}
+          <time dateTime={lastCapture.observedAt}>{new Date(lastCapture.observedAt).toLocaleString(locale)}</time>
+        </p>}
         {(invalidOdometer || odometerError) && (
           <p className="car-field-error" role="alert" id="car-odo-error">
-            {odometerError ?? t("CarSheet.enterAWholeNumberFrom1To9")}
+            {odometerError ?? (regional.distance === "mi"
+              ? t("draft.checkTheOdometerReadingInMiles")
+              : t("CarSheet.enterAWholeNumberFrom1To9"))}
           </p>
         )}
         {odometerQuery.isError && (
@@ -173,7 +190,9 @@ export function CarOdometerSection({
             </span>
             <span className="odo-history-meta">
               {formatDateRu(reading.recordedDate, currentYear)} ·{" "}
-              {{ expense: t("CarSheet.fromExpense"), service: t("CarSheet.fromService"), manual: t("CarSheet.manual") }[reading.source]}
+              {reading.captureSource === "home_assistant" ? "Home Assistant"
+                : { expense: t("CarSheet.fromExpense"), service: t("CarSheet.fromService"), manual: t("CarSheet.manual") }[reading.source]}
+              {reading.observedAt && <> · <time dateTime={reading.observedAt}>{new Date(reading.observedAt).toLocaleTimeString(locale)}</time></>}
             </span>
           </div>
         ))}

@@ -2,8 +2,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 import { VitePWA } from "vite-plugin-pwa";
-import { compileRadarPacks } from "../scripts/radar-compiler.mjs";
+import { compileRadarPacks } from "../scripts/radar-compiler.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -154,6 +155,8 @@ const collectShell: Plugin = {
   },
   generateBundle(_, bundle) {
     shell.clear();
+    const telemetry = Object.values(bundle).find(chunk =>
+      chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/src/infrastructure/web-vitals.ts"));
     function include(file: string) {
       const chunk = bundle[file];
       if (chunk?.type !== "chunk" || shell.has(file)) return;
@@ -164,15 +167,22 @@ const collectShell: Plugin = {
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk" || !chunk.isEntry || chunk.name === "parts") continue;
       include(chunk.fileName);
-      chunk.dynamicImports.forEach(include);
+      for (const file of chunk.dynamicImports) {
+        if (file !== telemetry?.fileName) include(file);
+      }
     }
     // The minimal offline garage opens these sheets without a network request.
     // Optional heavy screens (Admin, BankImport, PDF/OCR, ServiceMap) stay out.
     const offlineModules = [
       "/src/SessionGate.tsx",
+      "/src/components/AuthScreen.tsx",
       "/src/App.tsx",
       "/src/lib/motion/features.tsx",
       "/src/mobile/Workspace.tsx",
+      "/src/mobile/Composer.tsx",
+      "/src/mobile/HomeReserve.tsx",
+      "/src/app/WorkspaceToolsPanel.tsx",
+      "/src/components/UserProfile.tsx",
       "/src/mobile/Expenses.tsx",
       "/src/mobile/Journal.tsx",
       "/src/mobile/Service.tsx",
@@ -181,14 +191,21 @@ const collectShell: Plugin = {
       "/src/mobile/Road.tsx",
       "/src/mobile/Parking.tsx",
       "/src/components/ExpenseSheet.tsx",
+      "/src/components/ReceiptExpensesSheet.tsx",
       "/src/components/CarSheet.tsx",
       "/src/components/CarCheatSheet.tsx",
+      "/src/components/DashboardMileageScan.tsx",
       // The tire section can enter the viewport immediately on a wide offline garage.
       "/src/components/TireSets.tsx",
       "/src/components/SymptomsSheet.tsx",
       "/src/components/MaintenanceTab.tsx",
+      "/src/components/MaintenanceRows.tsx",
+      "/src/components/GaragePanel.tsx",
       "/src/components/MileageRadar.tsx",
       "/src/components/JournalTab.tsx",
+      "/src/components/MonthlyReportPanel.tsx",
+      "/src/components/RegionalSettings.tsx",
+      "/src/components/BillingSection.tsx",
     ];
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk") continue;
@@ -201,6 +218,11 @@ const collectShell: Plugin = {
 export default defineConfig({
   plugins: [
     react(),
+    babel({
+      include: /\/src\/(?:features\/expenses\/.*|mobile\/Composer|components\/ExpenseSheet)\.tsx?$/,
+      exclude: /\.test\.tsx?$/,
+      plugins: [fileURLToPath(import.meta.resolve("babel-plugin-react-compiler"))],
+    }),
     collectShell,
     radarPacksPlugin(),
     VitePWA({
@@ -238,6 +260,29 @@ export default defineConfig({
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
+          },
+        ],
+        shortcuts: [
+          {
+            name: "+ Заправка",
+            short_name: "+ Fuel",
+            description: "Новая заправка",
+            url: "/?action=fuel",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+          },
+          {
+            name: "+ Расход",
+            short_name: "+ Expense",
+            description: "Новый расход",
+            url: "/?action=expense",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+          },
+          {
+            name: "+ Пробег",
+            short_name: "+ Mileage",
+            description: "Новый пробег",
+            url: "/?action=mileage",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
           },
         ],
       },

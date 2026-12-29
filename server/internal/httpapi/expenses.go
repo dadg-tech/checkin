@@ -48,6 +48,9 @@ type expensePatch struct {
 	MissedPrevious        *bool                                   `json:"missedPrevious"`
 	Source                *domain.EntrySource                     `json:"source"`
 	ExternalTransactionID nullableField[string]                   `json:"externalTransactionId"`
+	EnergyWh              nullableField[int64]                    `json:"energyWh"`
+	ChargingType          nullableField[domain.ChargingType]      `json:"chargingType"`
+	BatterySoHPct         nullableField[float64]                  `json:"batterySohPct"`
 	LineItems             nullableField[[]domain.ExpenseLineItem] `json:"lineItems"`
 	RefundOfExpenseID     nullableField[int64]                    `json:"refundOfExpenseId"`
 	RefundReason          nullableField[string]                   `json:"refundReason"`
@@ -56,12 +59,24 @@ type expensePatch struct {
 
 type createExpenseInput struct {
 	expensePatch
-	TemplateID              *int64 `json:"templateId"`
-	ExpectedServicePayments *int   `json:"expectedServicePayments"`
+	InboundDraftID          *int64  `json:"inboundDraftId,omitempty"`
+	OFDFiscalKey            *string `json:"ofdFiscalKey,omitempty"`
+	TemplateID              *int64  `json:"templateId"`
+	ExpectedServicePayments *int    `json:"expectedServicePayments"`
 }
 
 func (input createExpenseInput) expense(today string) (domain.Expense, error) {
-	return expenses.Draft{DefaultDate: today, Apply: input.apply}.Prepare()
+	return expenses.Draft{DefaultDate: today, Apply: input.applyCreate}.Prepare()
+}
+
+func (input createExpenseInput) applyCreate(e *domain.Expense) error {
+	if err := input.expensePatch.apply(e); err != nil {
+		return err
+	}
+	if input.OFDFiscalKey != nil {
+		e.OFDFiscalKey = *input.OFDFiscalKey
+	}
+	return nil
 }
 
 func (p expensePatch) apply(e *domain.Expense) error {
@@ -75,6 +90,9 @@ func (p expensePatch) apply(e *domain.Expense) error {
 		IsFullTank: p.IsFullTank, TankStatus: p.TankStatus, MissedPrevious: p.MissedPrevious,
 		OdometerKm:            domain.ExpenseField[int64](p.OdometerKm),
 		ExternalTransactionID: domain.ExpenseField[string](p.ExternalTransactionID),
+		EnergyWh:              domain.ExpenseField[int64](p.EnergyWh),
+		ChargingType:          domain.ExpenseField[domain.ChargingType](p.ChargingType),
+		BatterySoHPct:         domain.ExpenseField[float64](p.BatterySoHPct),
 		LineItems:             domain.ExpenseField[[]domain.ExpenseLineItem](p.LineItems),
 		RefundOfExpenseID:     domain.ExpenseField[int64](p.RefundOfExpenseID),
 		RefundReason:          domain.ExpenseField[string](p.RefundReason),
@@ -148,7 +166,7 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input createExpenseInput
-	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
+	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "inboundDraftId", "externalTransactionId", "ofdFiscalKey", "energyWh", "chargingType", "batterySohPct", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
 	if !ok {
 		return
 	}
@@ -161,14 +179,18 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 	cmd := expenses.Command{
-		Draft: expenses.Draft{DefaultDate: domain.Today(), Apply: input.apply},
+		Draft: expenses.Draft{DefaultDate: domain.Today(), Apply: input.applyCreate},
 		Key:   key, TemplateID: input.TemplateID, Attachment: staged,
 		ExpectedServicePayments: input.ExpectedServicePayments,
 	}
 	e, created, err := expenses.CreateExpense(r.Context(), cmd, func(ctx context.Context, e domain.Expense) (domain.Expense, bool, error) {
 		digest := expenseRequestDigest(input, e, staged)
-		return carRequest(r).finance.CreateExpenseWithReceipt(ctx, e, cmd.Key, cmd.TemplateID, cmd.Attachment, cmd.ExpectedServicePayments, digest)
+		return carRequest(r).finance.CreateExpenseWithReceipt(ctx, e, cmd.Key, cmd.TemplateID, cmd.Attachment, cmd.ExpectedServicePayments, digest, input.InboundDraftID)
 	})
+	if errors.Is(err, store.ErrInboundDraftClosed) {
+		sendError(w, http.StatusConflict, "inbound_draft_closed", "Этот черновик уже обработан.", "inboundDraftId")
+		return
+	}
 	if errors.Is(err, expenses.ErrServicePaymentsChanged) {
 		sendError(w, http.StatusConflict, "service_payments_changed", "Платежи за этот день изменились. Проверьте совпадения ещё раз.", "expectedServicePayments")
 		return
@@ -188,6 +210,10 @@ type expenseRequestFingerprint struct {
 	Subcategory           string                   `json:"subcategory"`
 	TankStatus            domain.TankStatus        `json:"tankStatus"`
 	ExternalTransactionID *string                  `json:"externalTransactionId"`
+	OFDFiscalKey          string                   `json:"ofdFiscalKey,omitempty"`
+	EnergyWh              *int64                   `json:"energyWh,omitempty"`
+	ChargingType          *domain.ChargingType     `json:"chargingType,omitempty"`
+	BatterySoHPct         *float64                 `json:"batterySohPct,omitempty"`
 	LineItems             []domain.ExpenseLineItem `json:"lineItems"`
 	RefundOfExpenseID     *int64                   `json:"refundOfExpenseId"`
 	RefundReason          string                   `json:"refundReason"`
@@ -206,6 +232,7 @@ type expenseRequestFingerprint struct {
 	ExpectedServicePayments *int               `json:"expectedServicePayments"`
 	FileDigest              []byte             `json:"fileDigest"`
 	TripID                  *int64             `json:"tripId,omitempty"`
+	InboundDraftID          *int64             `json:"inboundDraftId,omitempty"`
 }
 
 func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, staged *domain.Attachment) [32]byte {
@@ -223,6 +250,10 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 		Subcategory:           normalized.Subcategory,
 		TankStatus:            normalized.TankStatus,
 		ExternalTransactionID: normalized.ExternalTransactionID,
+		OFDFiscalKey:          normalized.OFDFiscalKey,
+		EnergyWh:              normalized.EnergyWh,
+		ChargingType:          normalized.ChargingType,
+		BatterySoHPct:         normalized.BatterySoHPct,
 		LineItems:             normalized.LineItems,
 		RefundOfExpenseID:     normalized.RefundOfExpenseID,
 		RefundReason:          normalized.RefundReason,
@@ -238,6 +269,7 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 		TemplateID:              input.TemplateID,
 		ExpectedServicePayments: input.ExpectedServicePayments,
 		TripID:                  normalized.TripID,
+		InboundDraftID:          input.InboundDraftID,
 	}
 	// Omitted dates must replay even after midnight.
 	if input.Date != nil {
@@ -261,7 +293,7 @@ func (a *financeAPI) updateExpense(w http.ResponseWriter, r *http.Request) {
 		expensePatch
 		FuelCompletion *domain.FuelCompletionCheck `json:"fuelCompletion"`
 	}
-	if !decodeJSON(w, r, &input, "liters", "odometerKm", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange") {
+	if !decodeJSON(w, r, &input, "liters", "odometerKm", "externalTransactionId", "energyWh", "chargingType", "batterySohPct", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange") {
 		return
 	}
 	e, err := carRequest(r).finance.UpdateExpenseChecked(r.Context(), id, input.FuelCompletion, input.apply)

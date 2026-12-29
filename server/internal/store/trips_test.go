@@ -9,7 +9,7 @@ import (
 
 func TestTripExpenseMembershipMigration(t *testing.T) {
 	t.Parallel()
-	db, provider := migrationDB(t, 116)
+	db, provider := migrationDB(t, 133)
 	ctx := t.Context()
 	if _, err := provider.DownTo(ctx, 114); err != nil {
 		t.Fatal(err)
@@ -18,7 +18,7 @@ func TestTripExpenseMembershipMigration(t *testing.T) {
 	legacyID := migrationValue[int64](t, db, `INSERT INTO expenses
 		(car_id, entry_date, category, amount_kopecks, created_at, updated_at)
 		VALUES (?, '2020-01-01', 'wash', 1000, '', '') RETURNING id`, car.scope.CarID)
-	if _, err := provider.UpTo(ctx, 116); err != nil {
+	if _, err := provider.UpTo(ctx, 133); err != nil {
 		t.Fatal(err)
 	}
 	legacy, err := car.ExpenseByID(ctx, legacyID)

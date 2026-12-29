@@ -7,7 +7,7 @@ import { distanceFactor } from "../lib/regional.ts";
 import type { TcoSimulationResult } from "../lib/tco-simulator.ts";
 import "./OwnershipComparison.css";
 
-type Props = { projection: TcoSimulationResult };
+type Props = { projection: TcoSimulationResult; plannedTotal?: number };
 type Inputs = Partial<Record<"value" | "resale" | "running" | "insurance" | "fees" | "balance" | "rate" | "term", string>> & { financed?: boolean };
 type Defaults = ReturnType<typeof runningDefaults>;
 
@@ -74,11 +74,13 @@ function ScenarioFields({ inputs, onChange, defaults, invalid }: {
   );
 }
 
-function ComparisonForm({ projection }: Props) {
+function ComparisonForm({ projection, plannedTotal }: Props) {
   const [keep, setKeep] = useState<Inputs>({});
   const [replace, setReplace] = useState<Inputs>({});
   const [taxIncluded, setTaxIncluded] = useState(true);
-  const defaults = runningDefaults(projection, taxIncluded);
+  const [usePlan, setUsePlan] = useState(false);
+  const defaults = runningDefaults(usePlan && plannedTotal != null
+    ? { ...projection, annualTotalKopecks: plannedTotal } : projection, taxIncluded);
   const left = readInputs(keep, defaults);
   const right = readInputs(replace);
   const calculate = (model: typeof left) => model.estimate &&
@@ -102,6 +104,11 @@ function ComparisonForm({ projection }: Props) {
   };
   return (
     <>
+      {plannedTotal != null && !keep.running?.trim() && (
+        <label><input type="checkbox" checked={usePlan} onChange={event => setUsePlan(event.target.checked)} />
+          {t("OwnershipComparison.servicePlan")}
+        </label>
+      )}
       {projection.insuranceAnnualKopecks > 0 && projection.annualTaxKopecks > 0 && !keep.running?.trim() &&
         <label><input type="checkbox" checked={taxIncluded} onChange={event => setTaxIncluded(event.target.checked)} />
           {t("OwnershipComparison.taxIncluded")}
@@ -125,12 +132,12 @@ function ComparisonForm({ projection }: Props) {
         {delta !== null && (delta === 0 ? t("OwnershipComparison.bothOptionsCostTheSame") :
           <>{delta > 0 ? t("OwnershipComparison.savingsFromReplacing") : t("OwnershipComparison.savingsFromKeeping")} · {money(Math.abs(delta))}</>)}
       </output>
-      <button type="button" onClick={() => { setKeep({}); setReplace({}); }}>{t("OwnershipComparison.resetComparison")}</button>
+      <button type="button" onClick={() => { setKeep({}); setReplace({}); setUsePlan(false); setTaxIncluded(true); }}>{t("OwnershipComparison.resetComparison")}</button>
     </>
   );
 }
 
-export function OwnershipComparison({ projection }: Props) {
+export function OwnershipComparison({ projection, plannedTotal }: Props) {
   const { currency, userId, carId } = useCarScope();
   return (
     <details className="ownership-comparison tco-simulator-more">
@@ -144,7 +151,7 @@ export function OwnershipComparison({ projection }: Props) {
       <p className="expenses-meta">
         {t("OwnershipComparison.depreciationIsTodaySValueLessResaleOnly")}
       </p>
-      <ComparisonForm key={[userId, carId, currency, projection.horizonYears].join(":")} projection={projection} />
+      <ComparisonForm key={[userId, carId, currency, projection.horizonYears].join(":")} projection={projection} plannedTotal={plannedTotal} />
     </details>
   );
 }

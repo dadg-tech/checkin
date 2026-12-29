@@ -130,6 +130,7 @@ function MapContent({ data, controls }: {
     zoneIds.find((zone) => data.stats[zone].status === "soon") ??
     zoneIds.find((zone) => data.byZone[zone].length) ?? "engine";
   const summary = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [search, setSearch] = useState("");
@@ -196,6 +197,18 @@ function MapContent({ data, controls }: {
     setLimit(12);
     setSearch("");
     requestAnimationFrame(() => {
+      const panel = detail.current;
+      const scroll = panel?.closest<HTMLElement>('[data-layout="compact"] .mobile-scroll');
+      if (!special && garage && panel && scroll) {
+        const style = getComputedStyle(scroll);
+        const available = scroll.clientHeight - (parseFloat(style.scrollPaddingTop) || 0)
+          - (parseFloat(style.scrollPaddingBottom) || 0);
+        reveal(panel, panel.offsetHeight > available ? "start" : "nearest");
+        if (!prefersReducedMotion()) {
+          panel.animate([{ opacity: .45 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+        }
+        return;
+      }
       reveal(summary.current, special ? "start" : "nearest");
       if (special) summary.current?.focus({ preventScroll: true });
     });
@@ -319,7 +332,9 @@ function MapContent({ data, controls }: {
           {!garage && unsorted}
         </div>
       </div>
-      <div className="map-detail garage-panel">
+      <div className="map-detail garage-panel" ref={detail}>
+        {garage && zone && <button className="map-grip" type="button" aria-label={t("ServiceMap.systemOverviewZone", { zone: zoneNames[zone] })}
+          onClick={() => reveal(detail.current, "start")} />}
         <div className="map-heading" ref={summary} tabIndex={-1}>
           <div aria-live="polite" aria-atomic="true">
             <h3>{title}</h3>
@@ -330,15 +345,17 @@ function MapContent({ data, controls }: {
           </div>
           {filter && <button type="button" className="map-shortcut" onClick={backToZones}>{t("ServiceMap.backToSystems")}</button>}
           {zone && !readOnly && (
-            <button type="button" className="map-add" onClick={() => onZoneSheet({
+            <button type="button" className="map-add" title={t("ServiceMap.logARepair")} aria-label={t("ServiceMap.logARepair")} onClick={() => onZoneSheet({
               kind: "repair", zone, odometerKm: car.odometerKm, idempotencyKey: generateIdempotencyKey(),
-            })}><PlusIcon size={15} />{t("ServiceMap.logARepair")}</button>
+            })}><PlusIcon size={15} /><span className="map-add-label">{t("ServiceMap.logARepair")}</span></button>
           )}
         </div>
         {zone && zoneSummaryInfo && (
           <section className="map-zone-summary" data-status={zoneSummaryInfo.status}
             aria-label={t("ServiceMap.systemOverviewZone", { zone: zoneNames[zone] })}>
-            <dl className="map-zone-grid">
+            {zoneSummaryInfo.recordCount === 0 && garage
+              ? <p className="map-empty-caption">{t("ServiceMap.noRecordsForThisSystemYet")}</p>
+              : <dl className="map-zone-grid">
               <div>
                 <dt>{t("ServiceMap.lastWork")}</dt>
                 <dd>
@@ -374,8 +391,8 @@ function MapContent({ data, controls }: {
                 <dt>{t("ServiceMap.records")}</dt>
                 <dd className="tnum">{zoneSummaryInfo.recordCount}</dd>
               </div>
-            </dl>
-            {zoneSummaryInfo.recordCount === 0 && (
+            </dl>}
+            {zoneSummaryInfo.recordCount === 0 && !garage && (
               <p className="map-no-data" data-status="no_data">
                 {t("ServiceMap.thereAreNoRecordsForThisSystemLog")}
               </p>
@@ -394,7 +411,7 @@ function MapContent({ data, controls }: {
           </button>
         )}
         {garage && <div className="map-tools">{visit}{unsorted}</div>}
-        {zone && data.unassigned.length > 0 && (
+        {!garage && zone && rows.length > 0 && data.unassigned.length > 0 && (
           <button type="button" className="map-triage" onClick={() => select("unassigned")}>
             <Icon name="layers" size={16} />
             {t("ServiceMap.assignRecords")}{data.unassigned.length}
@@ -410,7 +427,7 @@ function MapContent({ data, controls }: {
             value={search} onChange={(e) => { setSearch(e.target.value); setLimit(12); }} />
         )}
         {!results.length ? (
-          <div className="map-empty">
+          garage && zone && !search ? null : <div className="map-empty">
             {search ? t("ServiceMap.noResults") : filter === "visit" ? t("ServiceMap.noRecordsForAShopVisit") :
               filter === "unassigned" ? t("ServiceMap.noUnassignedRecords") : t("ServiceMap.noRecordsForThisSystemYet")}
             {zone && !search && data.unassigned.length > 0 && (

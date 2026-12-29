@@ -100,6 +100,7 @@ func (a *adapter) transport(scopes store.MCPScopes) http.Handler {
 		{store.MCPRead, a.registerReadTools},
 		{store.MCPRead, registerBMW},
 		{store.MCPRead, a.registerInsights},
+		{store.MCPRead, a.registerAssistantScenarios},
 		{store.MCPPassport, a.registerPassportTool},
 		{store.MCPManage, a.registerActionTools},
 		{store.MCPManageRecords, a.registerManagement},
@@ -210,7 +211,7 @@ func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Contex
 		if errors.Is(err, domain.ErrAccessReadOnly) {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"error":{"code":"READ_ONLY","message":"Гараж сейчас только для просмотра. Продлите участие в клубе, чтобы записывать и менять данные."}}` + "\n"))
+			_, _ = w.Write([]byte(`{"error":{"code":"READ_ONLY","message":"Гараж сейчас только для просмотра. Продлите подписку, чтобы записывать и менять данные."}}` + "\n"))
 			return
 		}
 		if err != nil {

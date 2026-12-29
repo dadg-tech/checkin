@@ -9,15 +9,18 @@ import { useMobile } from "./context.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadStatus, RoadTripDetails, RoadTripExpenses, RoadTripSplit, tripCostLabel, tripCostPerDistance } from "./RoadTripDetails.tsx";
 import { RoadTripForm, TripStart } from "./RoadTripForm.tsx";
+import SavedPlacesSection from "./SavedPlaces.tsx";
 import { Glyph, MobileHead } from "./ui.tsx";
 import { MobileParkingClock } from "./ParkingTools.tsx";
 
 export { RoadTripDetails, TripStart };
 
-type Overlay = { kind: "start" } | { kind: "trip" | "finish" | "split"; id: number } | { kind: "expense"; id: number; expense: Expense };
+type Overlay = { kind: "start" }
+  | { kind: "trip" | "finish" | "split"; id: number }
+  | { kind: "expense"; id: number; expense: Expense; standalone?: boolean };
 
 export default function Road() {
-  const { back, car, isArchived, isOnline, notify, openExpense, openParking, platform, sheets } = useMobile();
+  const { back, car, user, isArchived, isOnline, notify, openExpense, openParking, platform, sheets } = useMobile();
   const { readOnly, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const { data: parking } = useParkingQuery(car.id);
@@ -53,12 +56,12 @@ export default function Road() {
         <RoadStatus offline={offline} loading={trips.isLoading} error={trips.error} fetching={trips.isFetching}
           onRetry={() => void trips.refetch()} loadingText={t("TripsSheet.loadingTrips")} />
         {active ? <>
-          <section className="mobile-trip-current">
+          <section className="mobile-trip-current" aria-labelledby="active-trip-title">
             <p className="mobile-trip-status">{t("Road.currentTrip")}</p>
-            <h2>{active.name}</h2>
+            <h2 id="active-trip-title">{active.name}</h2>
             <p className="mobile-trip-meta">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
-            <div className="mobile-trip-budget">
-              <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> {t("Road.of")} {money(budget)}</>}</span>
+            <div className="mobile-trip-budget" data-over={balance !== null && balance < 0 ? "" : undefined}>
+              <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> <span>{t("Road.of")} {money(budget)}</span></>}</span>
               {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
                 aria-label={t("Road.budgetUsed")} />}
             </div>
@@ -94,6 +97,8 @@ export default function Road() {
           </button>
         </section>}
         {!writable && <p className="mobile-empty">{t("TripsSheet.tripsAreReadOnly")}</p>}
+        <SavedPlacesSection key={`${user.id}:${car.id}`} parking={parked}
+          onOpenExpense={expense => setOverlay({ kind: "expense", id: 0, expense, standalone: true })} />
       </div>
       {past && <section className="auto-section road-history" aria-labelledby="past-trips-title">
         <div className="auto-section-title"><h2 id="past-trips-title">{t("Road.pastTrips")}</h2></div>
@@ -117,6 +122,7 @@ export default function Road() {
     {overlay?.kind === "trip" && <RoadTripDetails tripId={overlay.id} onClose={close} />}
     {overlay?.kind === "split" && selected && <RoadTripSplit trip={selected} onClose={close} />}
     {overlay?.kind === "expense" && <MoneyExpenseDetails expense={overlay.expense} trip={selected} onClose={close}
-      onBack={() => returnToExpenseList(overlay.expense)} onEdit={() => returnToExpenseList(overlay.expense)} />}
+      onBack={overlay.standalone ? undefined : () => returnToExpenseList(overlay.expense)}
+      onEdit={overlay.standalone ? undefined : () => returnToExpenseList(overlay.expense)} />}
   </>;
 }

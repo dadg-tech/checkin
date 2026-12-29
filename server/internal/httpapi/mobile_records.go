@@ -9,6 +9,7 @@ import (
 )
 
 type mobileRecordsRepo interface {
+	DocumentInbox(context.Context) (store.DocumentInbox, error)
 	MobileRecords(context.Context) (store.MobileRecords, error)
 	CreateCarNote(context.Context, store.CarNoteInput, string, *domain.Attachment) (store.CarNote, bool, error)
 	CarNoteFile(context.Context, int64) (domain.Attachment, error)
@@ -18,6 +19,7 @@ type mobileRecordsRepo interface {
 
 func (a *garageAPI) registerMobileRecords(registerCar func(string, ...route)) {
 	registerCar("/mobile-records", route{"GET", a.mobileRecords})
+	registerCar("/mobile-records/inbox", route{"GET", a.documentInbox})
 	registerCar("/mobile-records/notes", route{"POST", a.createCarNote})
 	registerCar("/mobile-records/notes/{id}/file", route{"GET", a.carNoteFile})
 	registerCar("/mobile-records/expiry/license", route{"PUT", a.saveDocumentExpiry("license")})
@@ -28,6 +30,16 @@ func (a *garageAPI) registerMobileRecords(registerCar func(string, ...route)) {
 func (a *garageAPI) mobileRecords(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	response, err := carRequest(r).mobileRecords.MobileRecords(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, response)
+}
+
+func (a *garageAPI) documentInbox(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	response, err := carRequest(r).mobileRecords.DocumentInbox(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return

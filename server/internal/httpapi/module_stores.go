@@ -16,9 +16,11 @@ type authStore interface {
 	RenewDADGPay(context.Context, domain.UserID)
 	AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error)
 	CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (store.FamilyInvite, store.FamilyStatus, error)
+	CreateFamilyInviteRole(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key, role string) (store.FamilyInvite, store.FamilyStatus, error)
 	FamilyStatus(ctx context.Context, ownerID domain.UserID) (store.FamilyStatus, error)
 	RecordAnalyticsActivity(ctx context.Context, userID domain.UserID, now time.Time) error
 	RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time)
+	UpdateFamilyMemberRole(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID, role string) error
 	RemoveFamilyMember(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID) error
 	RevokeFamilyInvite(ctx context.Context, ownerID domain.UserID, id int64) error
 	User(ctx context.Context, userID domain.UserID) (domain.User, error)
@@ -31,7 +33,7 @@ type garageStore interface {
 	CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error)
 	DeleteCar(ctx context.Context, userID domain.UserID, carID domain.CarID) ([]string, error)
 	GarageOverview(ctx context.Context, userID domain.UserID, q store.GarageOverviewQuery) (domain.GarageOverview, error)
-	LatestTelemetry(ctx context.Context, scope domain.CarScope) (*domain.StoredTelemetryEvent, error)
+	LatestTelemetry(ctx context.Context, scope domain.CarScope, mileageOnly ...bool) (*domain.StoredTelemetryEvent, error)
 	RecordOnboardingEvent(ctx context.Context, userID domain.UserID, input domain.OnboardingEventInput, now time.Time) error
 	SetInterfaceTourVersion(ctx context.Context, userID domain.UserID, version string) error
 	UnarchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error
@@ -51,12 +53,19 @@ type maintenanceStore interface {
 type sharingStore interface {
 	AcceptGuestHistoryTransfer(ctx context.Context, telegramID int64, name, token string) (domain.UserID, domain.CarOption, error)
 	AcceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error)
+	AcceptTransferOffer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error)
 	CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (string, error)
+	CreateTransferOffer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, input store.TransferOfferInput) (store.TransferOfferCreated, error)
+	TransferOffers(ctx context.Context, ownerID domain.UserID, carID domain.CarID) ([]store.TransferOffer, error)
+	TransferOfferPreview(ctx context.Context, token string) (store.TransferOfferPreview, error)
+	RevokeTransferOffer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, offerID int64) error
 	Dossier(ctx context.Context, token, today string) (store.Dossier, error)
-	HistoryTransferActive(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (bool, error)
-	HistoryTransferName(ctx context.Context, token string) (string, error)
-	HistoryTransferOwnerID(ctx context.Context, token string) (domain.UserID, error)
+	HistoryTransferState(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (active, legacy bool, err error)
+	PreviewHistoryTransfer(ctx context.Context, token string, buyerID domain.UserID) (store.HistoryTransferPreview, error)
+	CreateSelectiveHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, input store.HistorySelectionInput) (string, error)
+	HistoryTransferOwnerID(ctx context.Context, token string, buyerID domain.UserID) (domain.UserID, error)
 	RevokeHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error
+	AnnualWrappedByToken(ctx context.Context, token string) (domain.AnnualWrappedReport, error)
 	StoDossier(ctx context.Context, token string) (store.StoDossier, error)
 	StoMedia(ctx context.Context, token string, symptomID int64) (string, string, error)
 }
@@ -72,6 +81,7 @@ type integrationsStore interface {
 	CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error)
 	ClubPoll(ctx context.Context, userID domain.UserID, vote *string) (store.ClubPoll, error)
 	ClubServices(ctx context.Context, userID domain.UserID, directory []store.ClubService, serviceID string, review *store.ServiceReview) ([]store.RatedService, error)
+	CreateBankNoticeDraft(ctx context.Context, input store.InboundEmailDraftInput, now time.Time) (store.InboundEmailDraft, bool, error)
 	CreateInboundEmailDraft(ctx context.Context, input store.InboundEmailDraftInput, now time.Time) (store.InboundEmailDraft, bool, error)
 	InboundEmailAlias(ctx context.Context, scope domain.CarScope) (store.InboundEmailAlias, error)
 	InboundEmailAliasByLocalPart(ctx context.Context, localPart string) (store.InboundEmailAliasTarget, error)
@@ -88,6 +98,16 @@ type integrationsStore interface {
 	RevokeMCPToken(ctx context.Context, userID domain.UserID, id int64) error
 	UpdateCalendarFeedFilters(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedState, error)
 	UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedCreated, error)
+	User(ctx context.Context, userID domain.UserID) (domain.User, error)
+}
+
+// webhookStore is the user webhook persistence port consumed by its handlers.
+type webhookStore interface {
+	CreateWebhook(ctx context.Context, userID domain.UserID, input store.WebhookInput, encryptedSecret string) (domain.Webhook, error)
+	Webhooks(ctx context.Context, userID domain.UserID) ([]domain.Webhook, error)
+	UpdateWebhook(ctx context.Context, userID domain.UserID, id int64, patch store.WebhookPatch) (domain.Webhook, error)
+	DeleteWebhook(ctx context.Context, userID domain.UserID, id int64) error
+	WebhookDeliveries(ctx context.Context, userID domain.UserID, webhookID int64) ([]domain.WebhookDelivery, error)
 }
 
 // opsStore is the operations persistence port consumed by its handlers.

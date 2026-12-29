@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileRadarPacks } from "../../../scripts/radar-compiler.mjs";
+import { compileRadarPacks } from "../../../scripts/radar-compiler.ts";
 import type { RadarCarInput, RadarFamilyId, RadarHit, RadarPack } from "@shared/radar/schema.ts";
 import { detectRadarFamily } from "./radar-router.ts";
 import { evaluateRadar, radarLogged, radarPlan, radarQuestion } from "./radar-engine.ts";

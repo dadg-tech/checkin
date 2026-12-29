@@ -36,7 +36,11 @@ func inboundDraftNotice(carName string, draft store.InboundEmailDraft) string {
 	if draft.LitersMilli != nil {
 		block[1] += " · " + litersLabel(draft.LitersMilli)
 	}
-	lines := []string{"🧾 <b>Новый чек по почте</b>", "<i>" + escapeHTML(carName) + "</i>", quoteBlock(block...)}
+	heading := "🧾 <b>Новый чек по почте</b>"
+	if strings.TrimSpace(draft.SourceLabel) == "Уведомление банка" {
+		heading = "📊 <b>Покупка из банка</b>"
+	}
+	lines := []string{heading, "<i>" + escapeHTML(carName) + "</i>", quoteBlock(block...)}
 	return strings.Join(lines, "\n")
 }
 

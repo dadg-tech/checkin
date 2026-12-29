@@ -456,7 +456,7 @@
   padding: 8px 12px;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -466,7 +466,7 @@
 }
 
 .cat-pill:not(:disabled):active {
-  transform: scale(0.96);
+  scale: 0.96;
 }
 
 .cat-pill[aria-pressed="true"] {

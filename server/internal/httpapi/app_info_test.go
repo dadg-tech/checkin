@@ -33,6 +33,10 @@ func TestPublicAppInfo(t *testing.T) {
 			},
 		},
 		{
+			name:   "bare Telegram URL omitted",
+			config: httpapi.Config{CommunityURL: "https://t.me/"},
+		},
+		{
 			name: "invalid URLs omitted",
 			config: httpapi.Config{
 				SupportBotURL:       "https://t.me/",

@@ -62,13 +62,20 @@ func (s *ReminderRepo) MaintenanceReminderStates(ctx context.Context, items []do
 
 	// Match the item version used to evaluate status and mileage.
 	type version struct {
-		updatedAt string
-		snooze    string
+		updatedAt  string
+		snooze     string
+		assignee   domain.User
+		assignedID sql.NullInt64
 	}
 	versions := make(map[int64]version, len(items))
 	rows, err := tx.QueryContext(ctx, `
-		SELECT m.id, m.updated_at, COALESCE(r.remind_on, '')
+		SELECT m.id, m.updated_at, COALESCE(r.remind_on, ''), m.assigned_user_id,
+            COALESCE(u.id, 0), COALESCE(u.telegram_id, 0), COALESCE(u.notify_due_soon, 0), COALESCE(u.notify_overdue, 0)
 		FROM maintenance_items m
+        JOIN cars c ON c.id = m.car_id
+        LEFT JOIN car_members member ON member.car_id = c.id AND member.owner_user_id = c.user_id
+            AND member.member_user_id = m.assigned_user_id AND member.revoked_at IS NULL
+        LEFT JOIN users u ON u.id = member.member_user_id
 		LEFT JOIN reminder_snoozes r ON r.car_id = m.car_id AND r.maintenance_item_id = m.id AND r.item_updated_at = m.updated_at
 		WHERE m.car_id = ?`, s.scope.CarID)
 	if err != nil {
@@ -78,7 +85,8 @@ func (s *ReminderRepo) MaintenanceReminderStates(ctx context.Context, items []do
 	for rows.Next() {
 		var id int64
 		var found version
-		if err := rows.Scan(&id, &found.updatedAt, &found.snooze); err != nil {
+		if err := rows.Scan(&id, &found.updatedAt, &found.snooze, &found.assignedID, &found.assignee.ID, &found.assignee.TelegramID,
+			&found.assignee.Notifications.DueSoon, &found.assignee.Notifications.Overdue); err != nil {
 			return nil, err
 		}
 		versions[id] = found
@@ -90,12 +98,12 @@ func (s *ReminderRepo) MaintenanceReminderStates(ctx context.Context, items []do
 	var keys []string
 	for i, item := range items {
 		found, ok := versions[item.ID]
-		if !ok || found.updatedAt != item.UpdatedAt {
+		if !ok || found.updatedAt != item.UpdatedAt || !matchesAssignment(item.AssignedUserID, found.assignedID) {
 			states[i].Snoozed = true
 			continue
 		}
 		key, snoozed := maintenanceKeyForSnooze(item, found.snooze, today)
-		states[i] = MaintenanceReminderState{Key: key, Snoozed: snoozed}
+		states[i] = MaintenanceReminderState{Key: key, Snoozed: snoozed, Assignee: found.assignee}
 		if key != "" {
 			pending[key] = i
 			keys = append(keys, key)
@@ -123,13 +131,21 @@ func (s *ReminderRepo) MaintenanceReminderStates(ctx context.Context, items []do
 	return states, tx.Commit()
 }
 
+func matchesAssignment(id *domain.UserID, stored sql.NullInt64) bool {
+	if id == nil {
+		return !stored.Valid
+	}
+	return stored.Valid && int64(*id) == stored.Int64
+}
+
 func (s *carCore) maintenanceReminderKey(ctx context.Context, db rowQuerier, item domain.MaintenanceItem, today string) (string, bool, error) {
 	var snooze string
 	err := db.QueryRowContext(ctx, `
 		SELECT COALESCE(r.remind_on, '') FROM maintenance_items m
 		LEFT JOIN reminder_snoozes r ON r.car_id = m.car_id AND r.maintenance_item_id = m.id AND r.item_updated_at = m.updated_at
-		WHERE m.car_id = ? AND m.id = ? AND m.updated_at = ?`,
-		s.scope.CarID, item.ID, item.UpdatedAt).Scan(&snooze)
+		WHERE m.car_id = ? AND m.id = ? AND m.updated_at = ?
+        AND m.assigned_user_id IS NOT DISTINCT FROM ?`,
+		s.scope.CarID, item.ID, item.UpdatedAt, item.AssignedUserID).Scan(&snooze)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", true, nil
 	}

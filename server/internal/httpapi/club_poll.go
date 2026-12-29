@@ -20,7 +20,7 @@ func (a *integrationsAPI) clubPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	poll, err := a.store.ClubPoll(r.Context(), a.auth.UserID(r.Context()), vote)
 	if errors.Is(err, store.ErrClubRequired) {
-		sendError(w, http.StatusForbidden, "club_required", "Голосование доступно только участникам клуба.", "")
+		sendError(w, http.StatusForbidden, "club_required", "Голосование доступно по подписке.", "")
 		return
 	}
 	if err != nil {

@@ -3,6 +3,7 @@ import type { BankEntry, BankHistory, BankItem, BankReconciliation, BankSource, 
 import { cleanMerchant, isNoticeMerchant } from "./bank-notice.ts";
 import type { BankCandidate, BankStatement } from "./bank-types.ts";
 import { matchBankStatement, receiptDateWindow, shiftBankDate } from "./bank-match.ts";
+import { parseOdometerKm } from "./money.ts";
 import { currentMonthIso, daysBetweenIsoDates, formatMonthRu } from "./date.ts";
 
 export const bankNames: Record<BankSource, string> = {
@@ -44,6 +45,7 @@ export type BankChoice = {
   category?: ExpenseCategory;
   merchant: string;
   remember: boolean;
+  mileage?: string;
 };
 
 export type ReviewRow = BankChoice & { candidate: BankCandidate; index: number };
@@ -125,13 +127,18 @@ export function summarizeSelection(bank: BankSource, rows: ReviewRow[]) {
   let amount = 0;
   let linked = 0;
   let error = "";
-  for (const { selected, candidate, link, merchant, category, remember } of rows) {
+  for (const { selected, candidate, link, merchant, category, remember, mileage } of rows) {
     if (!selected || candidate.state === "duplicate" || candidate.state === "changed" || candidate.row.direction !== "debit") continue;
     const existing = link ? candidate.existing : undefined;
     const chosen = existing?.category ?? category;
     const seller = cleanMerchant(merchant);
     if (!chosen || !seller || (bank === "notice" && !isNoticeMerchant(seller))) {
       error = t("bank-review.enterAMerchantAndCategoryForEverySelected");
+      continue;
+    }
+    const odometerKm = !existing && mileage ? parseOdometerKm(mileage) : undefined;
+    if (odometerKm === null) {
+      error = t("BankReviewList.invalidMileage");
       continue;
     }
     const { date, time, amountKopecks } = candidate.row;
@@ -142,6 +149,7 @@ export function summarizeSelection(bank: BankSource, rows: ReviewRow[]) {
       merchant: seller, category: chosen,
       ...(existing ? { linkExpenseId: existing.expenseId } : {}),
       ...(remember ? { remember: true } : {}),
+      ...(odometerKm !== undefined ? { odometerKm } : {}),
     });
   }
   if (items.length > 500) error = t("bank-review.saveUpTo500TransactionsAtOnceSelect");

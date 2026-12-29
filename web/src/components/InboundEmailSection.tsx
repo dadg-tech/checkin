@@ -1,17 +1,14 @@
 import { language, locale, t } from '../lib/i18n.ts';
 import { useEffect, useId, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type {
   CarOption,
   InboundEmailDraft,
 } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
-import { useCarScope } from "../lib/car-scope.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { formatKopecks, formatLiters } from "../lib/money.ts";
 import {
-  queryKeys,
   useConfirmInboundEmailDraftMutation,
   useCreateInboundEmailAddressMutation,
   useDeleteInboundEmailAddressMutation,
@@ -23,6 +20,7 @@ import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
 const receiptDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
 const receiptSources: Record<string, string> = {
+  "Уведомление банка": t("DocumentInbox.bankNotice"),
   "Яндекс Заправки": t("InboundEmailSection.yandexFuel"),
   "Платформа ОФД": t("InboundEmailSection.platformaOFD"),
   "Такском": t("InboundEmailSection.taxcom"),
@@ -46,7 +44,6 @@ export function InboundEmailSection(props: Props) {
   const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
   const sectionRef = useRef<HTMLElement>(null);
   const { car, isOnline } = props;
-  const { key: carQueryKey } = useCarScope();
   const statusQuery = useInboundEmailQuery(car.id, isOnline && car.accessRole === "owner");
   const createAddressMutation = useCreateInboundEmailAddressMutation(car.id);
   const deleteAddressMutation = useDeleteInboundEmailAddressMutation(car.id);
@@ -56,7 +53,6 @@ export function InboundEmailSection(props: Props) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const queryClient = useQueryClient();
   const status = statusQuery.data ?? null;
 
   useEffect(() => {
@@ -69,7 +65,7 @@ export function InboundEmailSection(props: Props) {
 
   if (car.accessRole !== "owner") return null;
 
-  if (!status?.available) return null;
+  if (!status || (!status.available && status.pendingDrafts.length === 0)) return null;
 
   function clearFeedback() {
     setError("");
@@ -113,17 +109,8 @@ export function InboundEmailSection(props: Props) {
     clearFeedback();
     setBusy(`save-${draft.id}`);
     try {
-      await confirmDraftMutation.mutateAsync(draft.id);
+      await confirmDraftMutation.mutateAsync({ draftId: draft.id });
       setNotice(t("InboundEmailSection.expenseOfFormatKopecksSavedToTheLogbook", { formatKopecks: formatKopecks(draft.amountKopecks) }));
-      for (const suffix of [
-        queryKeys.expenses(),
-        ["summary"],
-        queryKeys.history,
-        ["search"],
-        queryKeys.car,
-      ] as const) {
-        void queryClient.invalidateQueries({ queryKey: carQueryKey(suffix) });
-      }
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -164,7 +151,7 @@ export function InboundEmailSection(props: Props) {
           <div className="mcp-panel automation-panel">
             <p><strong dir="auto">{car.name}</strong> {t("InboundEmailSection.receiptsFromEmail")}</p>
             {!isOnline && <p role="status">{t("InboundEmailSection.youReOfflineConnectToTheInternetTo")}</p>}
-            {status.address ? (
+            {status.available && (status.address ? (
               <>
                 <CopyField label={t("InboundEmailSection.receiptForwardingAddress")} value={status.address} onFeedback={setNotice} />
                 <p>{t("InboundEmailSection.forwardReceiptsFromFiscalDataOperatorsYandexFuel")}</p>
@@ -229,7 +216,7 @@ export function InboundEmailSection(props: Props) {
                   </button>
                 )}
               </>
-            )}
+            ))}
             {notice && <p role="status">{notice}</p>}
             {error && <div role="alert" className="sheet-error-box">{error}</div>}
             <h3>{t("InboundEmailSection.pendingApproval")}</h3>

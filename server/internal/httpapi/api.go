@@ -18,6 +18,8 @@ import (
 	"checkin/server/internal/auth"
 	"checkin/server/internal/bmwcover"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/fines"
+	"checkin/server/internal/fxrates"
 	"checkin/server/internal/garagemcp"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/market"
@@ -26,7 +28,9 @@ import (
 	"checkin/server/internal/receipts"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
+	"checkin/server/internal/telemetry"
 	"checkin/server/internal/uploads"
+	"checkin/server/internal/webhooks"
 )
 
 const prefix = "/api/v1"
@@ -45,6 +49,7 @@ type Config struct {
 	Partners             []pilot.Partner
 	WashDay              func() string
 	Market               MarketSource
+	FineProvider         fines.Provider
 	DataDir              string
 	Files                uploads.Store
 	WebDistDir           string
@@ -65,6 +70,17 @@ type Config struct {
 	InboundEmailDomain   string
 	InboundEmailSecret   string
 	InboundEmailNotifier InboundEmailNotifier
+	FXSource             fxrates.Source
+	// TelemetryCredentialsKey is a base64-encoded 32-byte AES key for connector
+	// credentials. When empty, TELEMETRY_CREDENTIALS_KEY is used.
+	TelemetryCredentialsKey string
+	// TelemetryRegistry overrides provider adapters (tests only).
+	TelemetryRegistry *telemetry.Registry
+	// FuelCheckout enables the sandbox fuel checkout adapter when non-nil.
+	FuelCheckout pilot.FuelCheckoutAdapter
+	// WebhookSecretKey is a base64-encoded 32-byte AES key for webhook secrets.
+	// When empty, WEBHOOK_SECRET_KEY is used.
+	WebhookSecretKey string
 }
 
 // API is the composition root: it embeds feature modules and route-level
@@ -72,6 +88,7 @@ type Config struct {
 type API struct {
 	billingStore billingStore
 	dadgPay      *DADGPay
+	fineProvider fines.Provider
 	*accessGate
 	*opsAPI
 	*sharingAPI
@@ -80,7 +97,12 @@ type API struct {
 	*maintenanceAPI
 	*integrationsAPI
 	*garageAPI
+	*handoffAPI
+	*fleetAPI
 	*authAPI
+	fx        *fxAPI
+	telemetry *telemetryService
+	webhooks  *webhooksAPI
 }
 
 type route struct {
@@ -116,6 +138,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	if config.Market == nil {
 		config.Market = market.NewClient()
 	}
+	if config.FXSource == nil {
+		config.FXSource = fxrates.NewClient()
+	}
 	coversDir := strings.TrimSpace(config.BMWCoversDir)
 	if coversDir == "" {
 		coversDir = filepath.Join(config.DataDir, "bmw-covers")
@@ -150,9 +175,27 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		},
 	}
 	presenter := carPresenter{partners: config.Partners, assetsBase: config.AssetsBaseURL}
+	fineProvider := config.FineProvider
+	if fineProvider == nil {
+		fineProvider = fines.Default()
+	}
+	telemetryKey := strings.TrimSpace(config.TelemetryCredentialsKey)
+	if telemetryKey == "" {
+		telemetryKey = strings.TrimSpace(os.Getenv("TELEMETRY_CREDENTIALS_KEY"))
+	}
+	telemetryRegistry := config.TelemetryRegistry
+	if telemetryRegistry == nil {
+		telemetryRegistry = telemetry.DefaultRegistry()
+	}
+	webhookKey := strings.TrimSpace(config.WebhookSecretKey)
+	if webhookKey == "" {
+		webhookKey = strings.TrimSpace(os.Getenv("WEBHOOK_SECRET_KEY"))
+	}
+	webhookCipher, _ := webhooks.ParseKey(webhookKey)
 	a := &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,
+		fineProvider: fineProvider,
 		accessGate:   accessGateService,
 		aiAPI: &aiAPI{
 			aiAccess:   aiAccessService,
@@ -174,6 +217,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			store:        db,
 			reminders:    config.Reminders,
 		},
+		handoffAPI: &handoffAPI{
+			forCar: func(scope domain.CarScope) handoffRepo { return db.ForCar(scope) },
+		},
 		garageAPI: &garageAPI{
 			carPresenter: presenter,
 			fileInput:    fileInputService,
@@ -184,6 +230,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			coversDir:    coversDir,
 			manifest:     manifest,
 		},
+		fleetAPI: &fleetAPI{
+			store: db,
+			auth:  authService,
+		},
 		integrationsAPI: &integrationsAPI{
 			accessGate:                accessGateService,
 			fileInput:                 fileInputService,
@@ -192,6 +242,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			features:                  features,
 			directory:                 config.ClubDirectory,
 			partners:                  config.Partners,
+			fuelCheckout:              config.FuelCheckout,
 			washDay:                   config.WashDay,
 			market:                    config.Market,
 			inboundEmailDomain:        strings.ToLower(strings.TrimPrefix(strings.TrimSpace(config.InboundEmailDomain), "@")),
@@ -213,6 +264,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			invitations:    config.Invitations,
 			billingEnabled: config.DADGPay != nil,
 		},
+		fx:        &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
+		telemetry: newTelemetryService(telemetryKey, telemetryRegistry),
+		webhooks:  &webhooksAPI{store: db, auth: authService, cipher: webhookCipher},
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})
@@ -235,6 +289,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/calendar/feed", route{"GET", a.calendarFeed}, route{"POST", a.createCalendarFeed}, route{"PATCH", a.updateCalendarFeed}, route{"DELETE", a.revokeCalendarFeed})
 	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken})
 	register(mux, prefix+"/settings/mcp-tokens/{id}", route{"DELETE", a.revokeMCPToken})
+	register(mux, prefix+"/webhooks", route{"GET", a.webhooks.list}, route{"POST", a.webhooks.create})
+	register(mux, prefix+"/webhooks/{id}", route{"PATCH", a.webhooks.update}, route{"DELETE", a.webhooks.remove})
+	register(mux, prefix+"/webhooks/{id}/deliveries", route{"GET", a.webhooks.deliveries})
 	oauth := mcpOAuth{authAPI: a.authAPI, store: db, issuer: issuer, sitesRedirect: sitesRedirect}
 	oauthPublic := oauth.publicEndpoints()
 	register(mux, prefix+"/auth/mcp/authorize", route{"GET", oauth.authorize}, route{"POST", oauth.authorize})
@@ -263,9 +320,15 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/family", route{"GET", a.familyStatus})
 	register(mux, prefix+"/family/invites/{id}", route{"DELETE", a.revokeFamilyInvite})
 	register(mux, prefix+"/family/redeem", route{"POST", a.redeemFamilyInvite})
+	register(mux, prefix+"/fx/rate", route{"GET", a.fx.rate})
 	mux.Handle(prefix+"/admin/", a.adminHandler())
 	register(mux, prefix+"/cars", route{"GET", a.cars}, route{"POST", a.createCar})
+	register(mux, prefix+"/maintenance-templates", route{"GET", a.maintenanceTemplates})
+	register(mux, prefix+"/vin/decode", route{"GET", a.vinDecode})
 	register(mux, prefix+"/garage/overview", route{"GET", a.garageOverview})
+	register(mux, prefix+"/fleet/overview", route{"GET", a.fleetOverview})
+	register(mux, prefix+"/fleet/profile", route{"GET", a.getFleetProfile}, route{"PUT", a.saveFleetProfile})
+	register(mux, prefix+"/fleet/export.csv", route{"GET", a.exportFleetCSV})
 	register(mux, prefix+"/onboarding/events", route{"POST", a.recordOnboardingEvent})
 	register(mux, prefix+"/onboarding/tour", route{"PUT", a.saveInterfaceTour})
 	register(mux, prefix+"/bmw-covers", route{"GET", moduleRoute(features.BMW, a.bmwCovers)})
@@ -275,17 +338,24 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		}
 		pattern := prefix + "/cars/{carId}" + path
 		switch path {
-		case "/bank-imports/{id}", "/parts-plan/{id}", "/symptoms/{id}":
+		case "/bank-imports/{id}", "/parts-plan/{id}", "/symptoms/{id}", "/trips/{id}":
 			// Resolve the path before the method so literal draft endpoints take
 			// precedence over a journal record ID for every method.
 			methods := http.NewServeMux()
 			register(methods, pattern, routes...)
 			mux.Handle(pattern, methods)
+		case "/parts/quotes", "/parts/cross-refs", "/parts/compare", "/maintenance/apply-template":
+			// Literal paths overlap the {id} wildcard above. Register only their
+			// methods so Go 1.22 ServeMux does not see a method/path ambiguity.
+			for _, r := range routes {
+				mux.HandleFunc(r.method+" "+pattern, r.handler)
+			}
 		default:
 			register(mux, pattern, routes...)
 		}
 	}
 	a.registerParts(registerCar)
+	a.registerMultibrandParts(registerCar)
 	registerCar("/parts-plan/compare-ai", route{"POST", a.comparePartsAI})
 	registerCar("/analytics/repair-vs-sell-ai", route{"POST", a.repairVsSellAI})
 	registerCar("/retrofit-projects", route{"GET", a.retrofitProjects}, route{"POST", a.createRetrofitProject})
@@ -301,7 +371,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/work-orders/{id}", route{"GET", a.workOrder})
 	registerCar("", route{"GET", a.car}, route{"PATCH", a.updateCar}, route{"DELETE", a.deleteCar})
 	registerCar("/family/invites", route{"POST", a.createFamilyInvite})
-	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember})
+	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember}, route{"PATCH", a.updateFamilyMemberRole})
+	registerCar("/family/budget", route{"GET", a.familyBudget}, route{"PUT", a.saveFamilyBudget})
+	registerCar("/family/settlement", route{"GET", a.familySettlement})
 	registerCar("/onboarding", route{"PUT", a.onboarding})
 	registerCar("/passport", route{"GET", a.carPassport}, route{"PUT", a.updateCarPassport})
 	registerCar("/passport/ownership", route{"PUT", a.updateOwnership})
@@ -310,6 +382,12 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/recall-checks/{campaignId}", route{"PUT", a.saveRecallCheck}, route{"DELETE", a.deleteRecallCheck})
 	registerCar("/insurance-policies", route{"GET", a.insurancePolicies}, route{"POST", a.createInsurancePolicy})
 	registerCar("/insurance-policies/{id}", route{"PUT", a.updateInsurancePolicy})
+	registerCar("/benchmarks", route{"GET", a.benchmarkReport}, route{"PUT", a.joinBenchmarks}, route{"DELETE", a.leaveBenchmarks})
+	registerCar("/incidents", route{"GET", a.incidentCases}, route{"POST", a.createIncidentCase})
+	registerCar("/incidents/{id}", route{"GET", a.incidentCase}, route{"PUT", a.updateIncidentCase}, route{"DELETE", a.deleteIncidentCase})
+	registerCar("/incidents/{id}/export", route{"GET", a.exportIncidentCase})
+	registerCar("/incidents/{id}/files", route{"GET", a.incidentCaseFiles}, route{"POST", a.uploadIncidentCaseFile})
+	registerCar("/incidents/{id}/files/{fileId}", route{"GET", a.incidentCaseFile}, route{"DELETE", a.deleteIncidentCaseFile})
 	registerCar("/market/models", route{"GET", a.marketModels})
 	registerCar("/market", route{"GET", a.marketWatch}, route{"PUT", a.saveMarketWatch}, route{"DELETE", a.deleteMarketWatch})
 	registerCar("/archive", route{"POST", a.archiveCar})
@@ -320,23 +398,51 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/telemetry/ingest", route{"POST", a.ingestTelemetry})
 	registerCar("/telemetry", route{"POST", a.ingestCarTelemetry})
 	registerCar("/telemetry/latest", route{"GET", a.latestTelemetry})
+	registerCar("/dtc-drafts", route{"GET", a.listDTCDrafts})
+	registerCar("/dtc-drafts/{id}/promote", route{"POST", a.promoteDTCDraft})
+	registerCar("/dtc-drafts/{id}/dismiss", route{"POST", a.dismissDTCDraft})
+	registerCar("/telemetry-connectors", route{"GET", a.listTelemetryConnectors}, route{"POST", a.createTelemetryConnector})
+	registerCar("/telemetry-connectors/{id}", route{"DELETE", a.deleteTelemetryConnector})
+	registerCar("/telemetry-connectors/{id}/sync", route{"POST", a.syncTelemetryConnector})
 	registerCar("/odometer", route{"GET", a.readings}, route{"POST", a.createReading})
 	registerCar("/trips", route{"GET", a.trips}, route{"POST", a.startTrip})
+	registerCar("/trips/auto-start", route{"POST", a.autoStartTrip})
+	registerCar("/trips/auto-finish", route{"POST", a.autoFinishTrip})
+	registerCar("/trips/report", route{"GET", a.tripReport})
 	registerCar("/trips/{id}/expenses", route{"GET", a.tripExpenses})
 	registerCar("/trips/{id}/split", route{"GET", a.tripSplit}, route{"PUT", a.tripSplit})
 	registerCar("/trips/{id}/finish", route{"POST", a.finishTrip})
+	registerCar("/trips/{id}", route{"PATCH", a.updateTrip})
+	registerCar("/ev-summary", route{"GET", a.evSummary})
 	registerCar("/tires", route{"GET", a.tires})
 	registerCar("/tires/sets/{season}", route{"PUT", a.updateTireSet})
 	registerCar("/tires/changeovers", route{"POST", a.saveTireChangeover})
 	registerCar("/tires/changeovers/{id}", route{"PUT", a.saveTireChangeover})
+	registerCar("/tires/tread-logs", route{"GET", a.tiresTreadLogs}, route{"POST", a.createTireTreadLog})
+	registerCar("/tires/tread-logs/{id}", route{"DELETE", a.deleteTireTreadLog})
+	registerCar("/tires/rotate", route{"POST", a.rotateTires})
+	registerCar("/fines", route{"GET", a.fines}, route{"POST", a.createFine})
+	registerCar("/fines-import", route{"POST", a.syncFines})
+	registerCar("/fines/{fineId}", route{"PATCH", a.updateFine}, route{"DELETE", a.deleteFine})
+	registerCar("/fines/{fineId}/pay", route{"POST", a.payFine})
+	registerCar("/tax-profile", route{"GET", a.getTaxProfile}, route{"PUT", a.saveTaxProfile})
 	registerCar("/pilot", route{"GET", moduleRoute(config.Features == nil || features.Pilot, a.pilotBoard)}, route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.createPilot)})
 	registerCar("/pilot/{id}/{action}", route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.pilotAction)})
+	registerCar("/fuel-checkout/init", route{"POST", a.fuelCheckoutGuard(a.fuelCheckoutInit)})
+	registerCar("/fuel-checkout/orders", route{"GET", a.fuelCheckoutGuard(a.fuelCheckoutOrders)})
+	registerCar("/fuel-checkout/orders/{id}/reconcile", route{"POST", a.fuelCheckoutGuard(a.fuelCheckoutReconcile)})
 	registerCar("/supplies", route{"GET", a.supplies}, route{"POST", a.createSupply})
 	registerCar("/expenses", route{"GET", a.expenses}, route{"POST", a.createExpense})
 	registerCar("/expenses/export/all", route{"GET", a.exportExpenses})
 	registerCar("/receipts/recognize", route{"POST", a.recognizeReceipt})
 	registerCar("/receipts/recognize-ai", route{"POST", a.recognizeReceiptAI})
 	registerCar("/estimates/audit", route{"POST", a.auditEstimate})
+	registerCar("/handoffs", route{"GET", a.handoffs}, route{"POST", a.createHandoff})
+	registerCar("/handoffs/{id}/estimate", route{"POST", a.submitHandoffEstimate})
+	registerCar("/handoffs/{id}/approve", route{"POST", a.approveHandoff})
+	registerCar("/handoffs/{id}/invoice", route{"POST", a.submitHandoffInvoice})
+	registerCar("/handoffs/{id}/confirm", route{"POST", a.confirmHandoff})
+	registerCar("/handoffs/{id}/revoke", route{"POST", a.revokeHandoff})
 	registerCar("/receipts/parse-qr", route{"POST", a.parseReceiptQR})
 	registerCar("/receipts/expenses", route{"POST", a.createReceiptExpenses})
 	registerCar("/bank-imports/categorize-ai", route{"POST", a.categorizeBankAI})
@@ -348,6 +454,11 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/expenses/csv/confirm", route{"POST", a.confirmExpensesCSV})
 	registerCar("/expenses/{id}", route{"GET", a.expense}, route{"PATCH", a.updateExpense}, route{"DELETE", a.deleteExpense})
 	registerCar("/summary", route{"GET", a.summary})
+	registerCar("/monthly-report", route{"GET", a.monthlyReport})
+	registerCar("/wrapped/{year}", route{"GET", a.annualWrapped})
+	registerCar("/wrapped/{year}/share", route{"POST", a.shareAnnualWrapped})
+	registerCar("/recommendations", route{"GET", a.recommendations})
+	registerCar("/recommendations/action", route{"POST", a.actRecommendation})
 	registerCar("/search", route{"GET", a.search})
 	registerCar("/analytics/compare", route{"GET", a.compareAnalytics})
 	registerCar("/analytics/monthly", route{"GET", a.monthlyAnalytics})
@@ -357,6 +468,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/workshops/{id}", route{"PATCH", a.updateWorkshop}, route{"DELETE", a.deleteWorkshop})
 	registerCar("/warranties", route{"GET", a.warranties})
 	registerCar("/warranties/{id}", route{"PUT", a.saveWarranty}, route{"DELETE", a.deleteWarranty})
+	registerCar("/valuations", route{"GET", a.valuations}, route{"POST", a.createValuation})
+	registerCar("/valuations/{id}", route{"DELETE", a.deleteValuation})
+	registerCar("/financing", route{"GET", a.financing}, route{"PUT", a.saveFinancing}, route{"DELETE", a.deleteFinancing})
+	registerCar("/financing/simulate", route{"POST", a.simulateFinancing})
 	registerCar("/attachments", route{"GET", a.listAttachments}, route{"POST", a.uploadAttachment})
 	registerCar("/attachments/{id}", route{"DELETE", a.deleteAttachment})
 	registerCar("/attachments/{id}/file", route{"GET", a.attachmentFile})
@@ -370,6 +485,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/inspection-templates", route{"GET", a.inspectionTemplates}, route{"POST", a.createInspectionTemplate})
 	registerCar("/inspection-templates/{id}", route{"PUT", a.updateInspectionTemplate}, route{"DELETE", a.deleteInspectionTemplate})
 	registerCar("/inspections", route{"GET", a.inspections}, route{"POST", a.createInspection})
+	registerCar("/saved-places", route{"GET", a.savedPlaces}, route{"PUT", a.saveSavedPlaces})
+	registerCar("/saved-places/history", route{"GET", a.savedPlaceHistory})
 	registerCar("/parking", route{"GET", a.parking}, route{"POST", a.startParking})
 	registerCar("/parking/{id}", route{"PATCH", a.updateParking})
 	registerCar("/parking/{id}/photo", route{"GET", a.parkingPhoto}, route{"POST", a.setParkingPhoto})
@@ -377,19 +494,27 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/parking/{id}/finish", route{"POST", a.finishParking})
 	registerCar("/symptoms/draft-ai", route{"POST", a.draftSymptomAI})
 	registerCar("/symptoms/workshop-brief-ai", route{"POST", a.workshopBriefAI})
+	registerCar("/symptoms/mechanic-brief", route{"GET", a.mechanicBrief})
 	registerCar("/symptoms", route{"GET", a.symptoms}, route{"POST", a.createSymptom})
-	registerCar("/symptoms/{id}", route{"DELETE", a.deleteSymptom})
+	registerCar("/symptoms/{id}", route{"DELETE", a.deleteSymptom}, route{"PATCH", a.updateSymptom})
 	registerCar("/symptoms/{id}/file", route{"GET", a.symptomFile})
+	registerCar("/symptoms/{id}/attachments", route{"GET", a.symptomAttachments}, route{"POST", a.uploadSymptomAttachment})
+	registerCar("/symptoms/{id}/attachments/{attachmentId}", route{"DELETE", a.deleteSymptomAttachment})
+	registerCar("/symptoms/{id}/attachments/{attachmentId}/file", route{"GET", a.symptomAttachmentFile})
 	registerCar("/symptom-report", route{"GET", a.symptomReport})
 	registerCar("/service-logs", route{"GET", a.serviceLogs}, route{"POST", a.createServiceLog})
 	registerCar("/service-logs/{id}", route{"DELETE", a.deleteServiceLog})
 	registerCar("/service-book/sale-listing-ai", route{"POST", a.saleListingAI})
 	registerCar("/service-book", route{"GET", a.serviceBook})
 	registerCar("/service-book/links", route{"GET", a.bookLinks})
+	registerCar("/service-book/share-preview", route{"GET", a.previewDossier(config.PublicURL)})
 	registerCar("/service-book/share", route{"POST", a.shareDossier}, route{"DELETE", a.revokeDossier})
 	registerCar("/service-book/transfer", route{"POST", a.createHistoryTransfer}, route{"DELETE", a.revokeHistoryTransfer})
+	registerCar("/transfer-offers", route{"POST", a.createTransferOffer}, route{"GET", a.listTransferOffers})
+	registerCar("/transfer-offers/{offerId}", route{"DELETE", a.revokeTransferOffer})
 	registerCar("/sto-link", route{"GET", a.stoLinkState}, route{"POST", a.createStoLink}, route{"DELETE", a.revokeStoLink})
 	register(mux, prefix+"/history-transfers/accept", route{"POST", a.acceptHistoryTransfer})
+	register(mux, prefix+"/transfer-offers/accept", route{"POST", a.acceptTransferOffer})
 	registerCar("/service-map", route{"GET", a.serviceMap})
 	registerCar("/service-map/{target}/{id}", route{"PUT", a.setServiceZones})
 	registerCar("/reminders", route{"GET", a.reminderStatus})
@@ -402,6 +527,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/automation-tokens/{id}", route{"DELETE", a.revokeAutomationToken})
 	registerCar("/inbound-email", route{"GET", a.inboundEmailStatus}, route{"POST", a.issueInboundEmailAddress}, route{"DELETE", a.revokeInboundEmailAddress})
 	registerCar("/inbound-email/drafts/{id}/confirm", route{"POST", a.confirmInboundEmailDraft})
+	registerCar("/inbound-email/confirm-drafts", route{"POST", a.confirmInboundEmailDraftBatch})
+	registerCar("/inbound-email/drafts/{id}/undo", route{"POST", a.undoInboundEmailDraft})
 	registerCar("/inbound-email/drafts/{id}", route{"DELETE", a.dismissInboundEmailDraft})
 	hooksMux := http.NewServeMux()
 	register(hooksMux, prefix+"/hooks/fuel", route{"POST", a.withAutomationScope(domain.AutomationFuel, a.hookFuel)})
@@ -412,6 +539,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(hooksMux, prefix+"/hooks/watch/confirm", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchConfirm)})
 	register(hooksMux, prefix+"/hooks/watch/close", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchClose)})
 	register(hooksMux, prefix+"/hooks/inbound-email", route{"POST", a.hookInboundEmail})
+	register(hooksMux, prefix+"/hooks/bank-notice", route{"POST", a.withAutomationScope(domain.AutomationNotice, a.hookBankNotice)})
+	register(hooksMux, prefix+"/hooks/widget-summary", route{"GET", a.withAutomationScope(domain.AutomationWidget, a.hookWidgetSummary)})
 	hooksHandler := protectAutomationHook(hooksMux)
 	opsMux := http.NewServeMux()
 	register(opsMux, prefix+"/health/deep", route{"GET", a.deepHealth})
@@ -434,8 +563,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	public.HandleFunc("GET /sto/{$}", stoEntry)
 	public.HandleFunc("GET /cal/{file}", a.publicCalendarFeed)
 	register(public, prefix+"/sto-share", route{"GET", a.publicStoLink(config.PublicURL)})
+	register(public, prefix+"/wrapped/{token}", route{"GET", a.publicAnnualWrapped})
 	register(public, prefix+"/sto-share/media/{symptomId}", route{"GET", a.publicStoMedia})
-	register(public, prefix+"/history-transfers/preview", route{"POST", a.previewHistoryTransfer})
+	register(public, prefix+"/history-transfers/preview", route{"POST", authService.Sessions.LoadAndSave(http.HandlerFunc(a.previewHistoryTransfer)).ServeHTTP})
+	register(public, prefix+"/transfer-offers/preview", route{"POST", a.publicTransferOfferPreview})
 	register(public, prefix+"/mcp/cover", route{"POST", a.uploadMCPCover})
 	register(public, prefix+"/mcp/attachments", route{"POST", a.uploadMCPAttachment})
 	register(public, prefix+"/mcp/attachments/preview/{token}", route{"GET", a.previewMCPAttachment})
@@ -473,7 +604,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		publicSto := strings.HasPrefix(r.URL.Path, "/sto/") || r.URL.Path == prefix+"/sto-share" || strings.HasPrefix(r.URL.Path, prefix+"/sto-share/media/")
 		publicCalendar := strings.HasPrefix(r.URL.Path, "/cal/")
-		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || r.URL.Path == prefix+"/history-transfers/preview" {
+		publicTransferOffer := r.URL.Path == prefix+"/transfer-offers/preview"
+		publicWrapped := strings.HasPrefix(r.URL.Path, prefix+"/wrapped/")
+		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || publicWrapped || r.URL.Path == prefix+"/history-transfers/preview" || publicTransferOffer {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
@@ -665,7 +798,7 @@ func skipsActorWriteGate(r *http.Request) bool {
 	if strings.HasPrefix(path, prefix+"/cars/") {
 		return true
 	}
-	if r.Method == http.MethodPost && (path == prefix+"/billing" || path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events") {
+	if r.Method == http.MethodPost && (path == prefix+"/billing" || path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events" || path == prefix+"/transfer-offers/accept") {
 		return true
 	}
 	if r.Method == http.MethodPut && path == prefix+"/onboarding/tour" {
@@ -741,7 +874,7 @@ func (a *authAPI) refreshAccess(w http.ResponseWriter, r *http.Request) {
 func needsFreshLogin(r *http.Request) bool {
 	path := r.URL.Path
 	if r.Method == http.MethodGet {
-		return strings.HasSuffix(path, "/expenses/csv/export") || strings.HasSuffix(path, "/expenses/export/all")
+		return strings.HasSuffix(path, "/expenses/csv/export") || strings.HasSuffix(path, "/expenses/export/all") || path == prefix+"/fleet/export.csv"
 	}
 	if strings.HasPrefix(path, prefix+"/admin/") && r.Method != http.MethodHead {
 		return true
@@ -754,7 +887,7 @@ func needsFreshLogin(r *http.Request) bool {
 		return true
 	}
 	return strings.HasSuffix(path, "/family/invites") || strings.HasSuffix(path, "/service-book/share") ||
-		strings.HasSuffix(path, "/service-book/transfer") || strings.HasSuffix(path, "/sto-link") ||
+		strings.HasSuffix(path, "/service-book/transfer") || strings.HasSuffix(path, "/transfer-offers") || strings.HasSuffix(path, "/sto-link") ||
 		strings.HasSuffix(path, "/automation-tokens") || strings.HasSuffix(path, "/inbound-email")
 }
 
@@ -783,7 +916,7 @@ func sanitizeLaunchQuery(values url.Values) url.Values {
 	if values.Get("transfer") == "1" {
 		launch.Set("transfer", "1")
 	}
-	for _, key := range []string{"car", "tab", "item", "expense", "symptoms", "action", "bank", "month"} {
+	for _, key := range []string{"car", "tab", "item", "expense", "symptoms", "action", "bank", "month", "estimateId"} {
 		if value := values.Get(key); value != "" {
 			launch.Set(key, value)
 		}
@@ -1041,7 +1174,7 @@ func (a *authAPI) authError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, access.ErrAccessRequired):
 		sendAccessRequired(w, a.auth.Gate())
 	case errors.Is(err, access.ErrMembershipUnavailable):
-		sendError(w, http.StatusServiceUnavailable, "access_unavailable", "Не удалось проверить участие в клубе. Попробуйте ещё раз через минуту.", "")
+		sendError(w, http.StatusServiceUnavailable, "access_unavailable", "Не удалось проверить доступ. Попробуйте ещё раз через минуту.", "")
 	default:
 		internalError(w, r, err)
 	}
@@ -1054,7 +1187,7 @@ func sendAccessRequired(w http.ResponseWriter, gate *access.Gate) {
 	}
 	sendJSON(w, http.StatusForbidden, map[string]any{
 		"error": map[string]string{
-			"code": "access_required", "message": "Вступите в закрытый канал обновлений или воспользуйтесь приглашением.",
+			"code": "access_required", "message": "Воспользуйтесь приглашением или проверьте подписку.",
 			"tributeUrl": tributeURL,
 		},
 		"access": map[string]any{"role": "no_access", "read_only": true, "max_cars": 0, "invites_left": 0, "subscribe_url": tributeURL},
@@ -1069,7 +1202,9 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotFound):
 		sendError(w, http.StatusNotFound, "not_found", "Запись не найдена.", "")
 	case errors.Is(err, domain.ErrAccessReadOnly):
-		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку и вступите в закрытый канал, чтобы снова менять данные.", "")
+		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку, чтобы снова менять данные.", "")
+	case errors.Is(err, store.ErrMediaQuotaExceeded):
+		sendError(w, http.StatusRequestEntityTooLarge, "media_quota_exceeded", "Достигнут лимит хранилища для этого автомобиля. Удалите лишние файлы и попробуйте снова.", "file")
 	case errors.Is(err, store.ErrCarForbidden):
 		sendError(w, http.StatusForbidden, "forbidden", "Эту машину может менять только владелец гаража.", "")
 	case errors.Is(err, store.ErrRecordForbidden):
@@ -1092,6 +1227,8 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "history_empty", "У машины пока нет технической истории для передачи.", "")
 	case errors.Is(err, store.ErrHistoryTransferred):
 		sendError(w, http.StatusConflict, "history_transferred", "Покупатель уже принял историю этой машины.", "")
+	case errors.Is(err, store.ErrTransferOfferUnavailable):
+		sendError(w, http.StatusConflict, "transfer_offer_unavailable", "Предложение о передаче уже недоступно. Запросите новую ссылку у владельца.", "")
 	case errors.Is(err, store.ErrOnboardingClosed):
 		sendError(w, http.StatusConflict, "onboarding_closed", "Настройка уже завершена или машина в архиве. Обновите страницу.", "")
 	case errors.Is(err, store.ErrCarNotArchived):
@@ -1100,6 +1237,10 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "cheat_sheet_conflict", "Шпаргалка была изменена в другой вкладке. Обновите данные перед сохранением.", "")
 	case errors.Is(err, pilot.ErrConflict):
 		sendError(w, http.StatusConflict, "pilot_conflict", "Условия заявки изменились. Обновите предложения и проверьте остатки.", "")
+	case errors.Is(err, pilot.ErrFuelCheckoutConflict):
+		sendError(w, http.StatusConflict, "fuel_checkout_conflict", "Заказ заправки уже завершён с другим результатом.", "")
+	case errors.Is(err, pilot.ErrFuelCheckoutUnavailable):
+		sendError(w, http.StatusBadGateway, "fuel_checkout_unavailable", "Провайдер заправки временно недоступен.", "")
 	case errors.Is(err, store.ErrAlreadyResolved):
 		sendError(w, http.StatusConflict, "already_resolved", "Проблема уже закрыта.", "")
 	case errors.Is(err, store.ErrWorkOrderConflict):
@@ -1118,10 +1259,32 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "template_occurrence_unavailable", "Этот платёж уже обработан или срок ещё не наступил.", "dueDate")
 	case errors.Is(err, store.ErrIdempotencyConflict):
 		sendError(w, http.StatusBadRequest, "validation_error", "Ключ уже использован для другой операции.", "Idempotency-Key")
+	case errors.Is(err, store.ErrInboundDraftUndoUnavailable):
+		sendError(w, http.StatusConflict, "draft_undo_unavailable", "Срок отмены истёк или расход уже изменён или связан.", "")
 	case errors.Is(err, store.ErrInboundDraftClosed):
 		sendError(w, http.StatusConflict, "draft_closed", "Этот черновик чека уже обработан или скрыт.", "")
 	case errors.Is(err, reminders.ErrUnavailable):
 		sendError(w, http.StatusServiceUnavailable, "bot_unavailable", "Бот для напоминаний не настроен.", "")
+	case errors.Is(err, store.ErrDTCDraftPromoted):
+		sendError(w, http.StatusConflict, "dtc_draft_promoted", "Черновик уже преобразован в запись.", "")
+	case errors.Is(err, store.ErrDTCDraftDismissed):
+		sendError(w, http.StatusConflict, "dtc_draft_dismissed", "Черновик отклонён и не может быть преобразован.", "")
+	case errors.Is(err, telemetry.ErrKeyMissing):
+		sendError(w, http.StatusServiceUnavailable, "telemetry_unavailable", "Хранилище ключей телеметрии не настроено.", "")
+	case errors.Is(err, telemetry.ErrCiphertextInvalid):
+		sendError(w, http.StatusServiceUnavailable, "telemetry_unavailable", "Не удалось расшифровать данные подключения.", "")
+	case errors.Is(err, telemetry.ErrUnconfigured):
+		sendError(w, http.StatusBadRequest, "validation_error", "Подключение не настроено: укажите учётные данные.", "credentials")
+	case errors.Is(err, telemetry.ErrProviderNotConfigured):
+		sendError(w, http.StatusBadRequest, "validation_error", "Укажите проверенный HTTPS-адрес моста подключения.", "credentials")
+	case errors.Is(err, telemetry.ErrUnsafeEndpoint):
+		sendError(w, http.StatusBadRequest, "validation_error", "Адрес подключения должен быть публичным HTTPS-адресом.", "credentials")
+	case errors.Is(err, telemetry.ErrUnsupportedProvider):
+		sendError(w, http.StatusBadRequest, "validation_error", "Этот провайдер телеметрии пока не поддерживает синхронизацию.", "provider")
+	case errors.Is(err, telemetry.ErrFetchFailed):
+		sendError(w, http.StatusBadGateway, "telemetry_unavailable", "Не удалось получить данные от провайдера телеметрии. Проверьте подключение и повторите попытку.", "")
+	case errors.Is(err, telemetry.ErrInvalidResponse):
+		sendError(w, http.StatusBadGateway, "telemetry_unavailable", "Провайдер телеметрии вернул некорректные данные.", "")
 	default:
 		internalError(w, r, err)
 	}

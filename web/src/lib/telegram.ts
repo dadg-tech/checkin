@@ -216,6 +216,14 @@ export function isTelegramMiniApp(): boolean {
 type HapticKind = "selection" | "light" | "success" | "error";
 let lastHaptic: { kind: HapticKind; at: number } | undefined;
 
+export function selectionHaptic(): void {
+  if (isTelegramMiniApp()) {
+    telegramHaptic("selection");
+    return;
+  }
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate?.(12);
+}
+
 export function telegramHaptic(kind: HapticKind): void {
   try {
     const tg = getTelegramWebApp();

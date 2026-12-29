@@ -42,3 +42,28 @@ func TestFamilyWriteRechecksOwnerAfterRefresh(t *testing.T) {
 		t.Fatalf("read-only precedence %v", err)
 	}
 }
+
+func TestFuelOnlyScopePermissions(t *testing.T) {
+	t.Parallel()
+	scope := domain.CarScope{UserID: 7, ActorID: 11, CarID: 19, Role: string(domain.RoleFuelOnly), WritesAllowed: true}
+	if got, err := CheckScope(scope, Read); err != nil || got != scope {
+		t.Fatalf("read = %+v, %v", got, err)
+	}
+	if got, err := CheckScope(scope, RecordFuel); err != nil || got != scope {
+		t.Fatalf("fuel record = %+v, %v", got, err)
+	}
+	for _, perm := range []Permission{Record, Manage} {
+		if _, err := CheckScope(scope, perm); !errors.Is(err, ErrCarForbidden) {
+			t.Fatalf("%s error = %v", perm, err)
+		}
+	}
+	scope.WritesAllowed = false
+	if _, err := CheckScope(scope, RecordFuel); !errors.Is(err, domain.ErrAccessReadOnly) {
+		t.Fatalf("read-only fuel record = %v", err)
+	}
+	for _, role := range []domain.AccessRole{domain.RoleOwner, domain.RoleEditor} {
+		if _, err := CheckScope(domain.CarScope{Role: string(role), WritesAllowed: true}, RecordFuel); err != nil {
+			t.Fatalf("%s fuel record = %v", role, err)
+		}
+	}
+}

@@ -1,5 +1,5 @@
 import { t } from "./i18n.ts";
-import type { BmwClubReport, InstalledPart, ServiceLog, Warranty } from "@shared/types";
+import type { InstalledPart, ServiceLog, Warranty } from "@shared/types";
 import { daysBetweenIsoDates, formatDateRu } from "./date.ts";
 import { currentCurrency, formatOdometerKm, formatWrappableKopecks as money, parseRublesToKopecks } from "./money.ts";
 import { matchOperation, suggestOperation } from "./operations.ts";
@@ -38,12 +38,25 @@ export interface EstimateReview {
   rows: EstimateRow[];
   totalKopecks: number;
   quotedKopecks: number | null;
+  quotedLine?: number;
+  quotedArithmeticLine?: number;
   skipped: number[];
   warning?: string;
 }
 
 export const estimateTextLimit = 20_000;
 const maxRows = 100;
+
+function hasArithmeticIssue(row: EstimateRow) {
+  return row.inferredColumns || (row.calculatedKopecks != null && row.calculatedKopecks !== row.amountKopecks);
+}
+
+export function estimateArithmeticLines(review: EstimateReview): number[] {
+  const lines = review.rows.filter(hasArithmeticIssue).map(row => row.line);
+  if (review.quotedArithmeticLine !== undefined) lines.push(review.quotedArithmeticLine);
+  return lines;
+}
+
 const total = /^(?:(?:итого?|всего|сумма|общая стоимость|сумма заказа)(?: к оплате| с ндс| со скидкой| с учетом скидки)?|к оплате|(?:grand |estimate |order )?total(?: due| with (?:vat|discount)| incl\.? vat)?|amount due|balance due)$/iu;
 const metadata = /^(?:итог\p{L}*|сумма|к оплате|всего|подытог|ндс|в т\.?\s*ч\.?|(?:предварительная )?смета|заказ(?:чик)?|пробег|дата|тел(?:ефон)?|адрес|инн|клиент|номер|vin|вин|счет|страница|оплачено|гос\.? ?номер|огрн|бик|год выпуска|subtotal|vat|tax|(?:preliminary )?(?:estimate|quote)|work order|invoice|odometer|mileage|date|phone|address|customer|page|paid|licen[cs]e plate)(?:$|[^\p{L}])/iu;
 const price = /(?:^|[\s:=—–|])([+−-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|(?:\d{1,3}(?:\p{Zs}\d{3})+|\d+)(?:[,.]\d{1,2})?))\s*(?:₽|руб(?:лей|ля)?\.?|р\.?|rub)?$/iu;
@@ -172,6 +185,10 @@ function normalizeLabel(name: string) {
   return name.toLowerCase().replaceAll("ё", "е").replace(/\s+/gu, " ");
 }
 
+export function estimateInputLines(text: string) {
+  return text.replace(/([\d₽]),\s+(?=\p{L})/gu, "$1\n").split(/\r?\n|;/u);
+}
+
 export function checkEstimate(
   text: string, logs: readonly Work[], warranties: readonly Warranty[], today: string,
   parts: readonly Part[] = [], ledger = currentCurrency(),
@@ -214,7 +231,7 @@ export function checkEstimate(
 
   const seen = new Map<string, number>();
   let totalCount = 0;
-  for (const [index, raw] of text.replace(/([\d₽]),\s+(?=\p{L})/gu, "$1\n").split(/\r?\n|;/u).entries()) {
+  for (const [index, raw] of estimateInputLines(text).entries()) {
     const line = index + 1;
     if (!raw.trim()) continue;
     if (raw.length > 500) {
@@ -229,6 +246,9 @@ export function checkEstimate(
     const label = normalizeLabel(row.name);
     if (total.test(label)) {
       result.quotedKopecks = ++totalCount === 1 ? row.amountKopecks : null;
+      if (totalCount === 1) result.quotedLine = line;
+      else delete result.quotedLine;
+      if (hasArithmeticIssue(row)) result.quotedArithmeticLine ??= row.line;
       continue;
     }
     if (metadata.test(label) || /^(?:работы|запчасти|материалы|labor|labour|parts|materials)$/u.test(label)) {
@@ -315,59 +335,72 @@ export function estimateFindings(row: EstimateRow): string[] {
   return notes;
 }
 
-// Prefer a local sample for each cost basis. Never compare a labor-only
-// quote with the combined price of labor and materials.
-export function estimatePrices(report: BmwClubReport, title: string, selected?: boolean) {
-  const operation = matchOperation(title);
-  if (!operation || !report.variant) return [];
-  const basis = selected ?? operation.withMaterials;
-  const matching = report.prices?.filter(p => p.operation === operation.code && p.owners >= 10) ?? [];
-  return [false, true].flatMap(withMaterials => {
-    if (basis != null && basis !== withMaterials) return [];
-    const group = matching.filter(p => p.withMaterials === withMaterials);
-    const price = group.find(p => p.city === report.city) ?? group.find(p => !p.city);
-    return price ? [price] : [];
-  });
+export interface WorkshopFinding {
+  kind: "scope" | "total" | "duplicate" | "calculation" | "recent" | "warranty";
+  line?: number;
+  question: string;
+  evidence: string;
 }
 
-export function medianDeviation(amount: number, median: number) {
-  if (median <= 0) return;
-  const percent = Math.round(Math.abs(amount - median) * 100 / median);
-  return (percent === 0 ? "" : amount > median ? "+" : "−") + percent + "%";
-}
-
-// For an unspecified quote keep the conservative workshop question only
-// when the line exceeds every available range, including materials.
-export function aboveClubRange(report: BmwClubReport, row: EstimateRow) {
-  const prices = estimatePrices(report, row.name, row.withMaterials);
-  return prices.length > 0 && (row.withMaterials != null || prices.some(p => p.withMaterials))
-    && prices.every(p => p.total.highKopecks > 0 && row.amountKopecks > p.total.highKopecks);
-}
-
-// Keep raw OCR and private notes out of the text intended for the workshop.
-export function mechanicQuestions(review: EstimateReview, report?: BmwClubReport) {
+// Keep local evidence separate from questions copied or sent to an assistant.
+export function workshopFindings(review: EstimateReview): WorkshopFinding[] {
   if (!review.rows.length) return [];
-  const questions: string[] = [];
-  if (review.quotedKopecks != null && review.totalKopecks !== review.quotedKopecks) {
-    questions.push(t("estimate.whatExplainsTheDifferenceBetweenTheLineItems"));
-  }
+  const findings: WorkshopFinding[] = [];
   for (const row of review.rows) {
-    if (row.duplicateOf) questions.push(t("estimate.howDoLinesDuplicateOfAndLineDiffer", { duplicateOf: row.duplicateOf, line: row.line }));
+    for (const flag of row.markupFlags ?? []) {
+      findings.push({ kind: "scope", line: row.line, question: flag.question, evidence: flag.message });
+    }
+  }
+  if (review.quotedKopecks != null && review.totalKopecks !== review.quotedKopecks) {
+    findings.push({
+      kind: "total", line: review.quotedLine,
+      question: t("estimate.whatExplainsTheDifferenceBetweenTheLineItems"),
+      evidence: t("EstimateReview.totals", { quoted: money(review.quotedKopecks), parsed: money(review.totalKopecks) }),
+    });
+  }
+  const byLine = new Map(review.rows.map(row => [row.line, row]));
+  for (const row of review.rows) {
+    const { line } = row;
+    const duplicate = row.duplicateOf && byLine.get(row.duplicateOf);
+    if (duplicate) findings.push({
+      kind: "duplicate", line,
+      question: t("estimate.howDoLinesDuplicateOfAndLineDiffer", { duplicateOf: duplicate.line, line }),
+      evidence: t("EstimateReview.similar", { first: money(duplicate.amountKopecks), second: money(row.amountKopecks) }),
+    });
     if (row.calculatedKopecks != null && row.calculatedKopecks !== row.amountKopecks) {
-      questions.push(t("estimate.howWasTheTotalOnLineLineCalculated", { line: row.line }));
+      findings.push({
+        kind: "calculation", line,
+        question: t("estimate.howWasTheTotalOnLineLineCalculated", { line }),
+        evidence: t("EstimateReview.calculation", { printed: money(row.amountKopecks), calculated: money(row.calculatedKopecks) }),
+      });
     }
     if (row.recent && row.previous) {
-      questions.push(t("estimate.lineLineTheWorkWasDoneOnFormatDateRu", { line: row.line, formatDateRu: formatDateRu(row.previous.doneDate, 0) }));
+      findings.push({
+        kind: "recent", line,
+        question: t("estimate.lineLineTheWorkWasDoneOnFormatDateRu", { line, formatDateRu: formatDateRu(row.previous.doneDate, 0) }),
+        evidence: t("EstimateReview.history", { title: row.previous.title }),
+      });
     }
-    if (row.warranty) questions.push(t("estimate.canTheWorkOnLineLineBeCovered", { line: row.line }));
-    if (report && aboveClubRange(report, row)) {
-      questions.push(t("estimate.lineLineWhatAdditionalLaborOrMaterialsDoes", { line: row.line }));
-    }
+    if (row.warranty) findings.push({
+      kind: "warranty", line,
+      question: t("estimate.canTheWorkOnLineLineBeCovered", { line }),
+      evidence: t("EstimateReview.warranty", { title: row.warranty.title, date: formatDateRu(row.warranty.endDate, 0) }),
+    });
   }
-  const markupQuestions = review.rows.flatMap(row => row.markupFlags?.map(flag => flag.question) ?? []);
-  questions.push(t("estimate.whatAreTheSeparateLaborAndMaterialCosts"),
-    t("estimate.whatWorkIsNeededNowAndWhatFindings"));
-  return [...markupQuestions, ...questions].slice(0, 4);
+  return findings;
+}
+
+export function workshopChecklist(findings: WorkshopFinding[]) {
+  const general = [t("estimate.whatAreTheSeparateLaborAndMaterialCosts"), t("estimate.whatWorkIsNeededNowAndWhatFindings")];
+  return [
+    ...findings.map(({ question, evidence }) => ({ question, evidence })),
+    ...general.slice(0, Math.max(0, 4 - findings.length)).map(question => ({ question, evidence: "" })),
+  ];
+}
+
+export function mechanicQuestions(review: EstimateReview) {
+  if (!review.rows.length) return [];
+  return workshopChecklist(workshopFindings(review)).slice(0, 4).map(item => item.question);
 }
 
 // Keep pasted names, addresses, contact data and unparsed OCR text out of the assistant context.

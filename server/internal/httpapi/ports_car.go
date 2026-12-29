@@ -26,7 +26,7 @@ type garageCarRepo interface {
 	CarCheatSheet(ctx context.Context) (domain.CarCheatSheet, error)
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
 	CreateReadingIdempotent(ctx context.Context, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error)
-	CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error)
+	CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, size int64, zones ...domain.ServiceZone) (domain.Symptom, bool, error)
 	DeleteAttachment(ctx context.Context, id int64) (string, error)
 	DeleteRecallCheck(ctx context.Context, campaignID string) error
 	DeleteSymptom(ctx context.Context, id int64) (string, error)
@@ -39,8 +39,8 @@ type garageCarRepo interface {
 	Photo(ctx context.Context) (path, contentType *string, err error)
 	Readings(ctx context.Context) ([]domain.Reading, error)
 	RecallChecks(ctx context.Context) ([]domain.CarRecallCheck, error)
-	ReplacePhoto(ctx context.Context, path, contentType *string) (domain.Car, *string, error)
-	ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight) (domain.Car, *string, error)
+	ReplacePhoto(ctx context.Context, path, contentType *string, sizes ...int64) (domain.Car, *string, error)
+	ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight, size int64) (domain.Car, *string, error)
 	SaveAttachment(ctx context.Context, a domain.Attachment, key string, digest []byte) (domain.Attachment, bool, error)
 	SaveCarCheatSheet(ctx context.Context, sheet domain.CarCheatSheet) (domain.CarCheatSheet, error)
 	SaveCarPassportDocument(ctx context.Context, passport domain.CarPassport, patch domain.CarPassportDetailsChanges, ownership *domain.CarOwnership, profile *domain.CarProfileInput) error
@@ -49,12 +49,17 @@ type garageCarRepo interface {
 	SaveRecallCheck(ctx context.Context, campaignID string, status domain.RecallCheckStatus) (domain.CarRecallCheck, error)
 	SetParkingPhoto(ctx context.Context, id int64, photo store.ParkingPhotoFile, now time.Time) (domain.ParkingSession, string, error)
 	StartParking(ctx context.Context, in domain.StartParkingInput, photo *store.ParkingPhotoFile, now time.Time) (domain.ParkingSession, string, error)
+	AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *int, key string) (store.Trip, error)
+	AutoStartTrip(ctx context.Context, input store.StartTripInput, key string) (store.Trip, bool, error)
+	EVSummary(ctx context.Context, from, to string) (store.EVSummary, error)
 	StartTrip(ctx context.Context, input store.StartTripInput, key string) (store.Trip, bool, error)
 	Symptom(ctx context.Context, id int64) (domain.Symptom, error)
 	Symptoms(ctx context.Context) ([]domain.Symptom, error)
 	TripExpenses(ctx context.Context, id int64) ([]domain.Expense, error)
+	TripReport(ctx context.Context, purpose domain.TripPurpose, from, to string) (store.TripReport, error)
 	TripSplit(ctx context.Context, id int64, input *store.TripSplitInput) (store.TripSplitReport, error)
 	Trips(ctx context.Context, activeOnly bool) ([]store.Trip, error)
+	UpdateTrip(ctx context.Context, id int64, input store.TripUpdateInput) (store.Trip, error)
 	UpdateCarWithLights(ctx context.Context, explicit *string, lights *[]domain.StudioLight, apply func(*domain.Car) error) (domain.Car, error)
 	UpdateParking(ctx context.Context, id int64, in domain.UpdateParkingInput, now time.Time) (domain.ParkingSession, error)
 }
@@ -67,17 +72,20 @@ type financeCarRepo interface {
 	Car(ctx context.Context) (domain.Car, error)
 	CompareExpenses(ctx context.Context, from, to, compareFrom, compareTo string, categoryFilter *domain.Category) (domain.CompareResult, error)
 	ConfirmCSV(ctx context.Context, file domain.CSVFile, choice domain.CSVConfirmation) (domain.CSVReport, error)
-	CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte) (domain.Expense, bool, error)
+	CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte, inboundDraftID *int64) (domain.Expense, bool, error)
 	CreateReceiptExpenses(ctx context.Context, key string, digest [sha256.Size]byte, expenses []domain.Expense) ([]domain.Expense, bool, error)
 	Currency(ctx context.Context) (string, error)
 	DeleteExpenseWithAttachments(ctx context.Context, id int64) ([]string, error)
 	ExpenseByID(ctx context.Context, id int64) (domain.Expense, error)
+	ExpenseIDByOFDFiscalKey(ctx context.Context, key string) (int64, bool, error)
 	Expenses(ctx context.Context, month string) ([]domain.Expense, error)
 	ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error)
 	FuelHistory(ctx context.Context, from, to string) (domain.FuelHistory, error)
 	ImportBankStatement(ctx context.Context, key string, items []domain.BankItem, review *domain.BankReconciliation) (domain.BankResult, error)
 	ImportExpenses(ctx context.Context, items []domain.Expense, skipDuplicates bool) (domain.CSVImportResult, error)
 	MonthlyExpenses(ctx context.Context, month time.Time) ([]domain.MonthlyExpensePoint, error)
+	MonthlyReport(ctx context.Context, month, now time.Time) (*store.MonthlyReport, error)
+	MonthlyReportHistory(ctx context.Context, through time.Time) ([]domain.MonthlyReportHistoryEntry, error)
 	MonthlyOverview(ctx context.Context, month string) (domain.Summary, []domain.Expense, error)
 	PreviewCSV(ctx context.Context, file domain.CSVFile) (domain.CSVPreview, error)
 	Search(ctx context.Context, filter domain.SearchFilter) (domain.SearchResult, error)
@@ -91,7 +99,7 @@ type financeCarRepo interface {
 type maintenanceCarRepo interface {
 	CommitWorkOrder(ctx context.Context, input store.WorkOrderInput, key, today string) (store.WorkOrderResult, bool, error)
 	CompleteMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (store.CompleteMaintenanceResult, bool, error)
-	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time) (expenseID int64, created bool, err error)
+	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time, selections ...int64) (expenseID int64, created bool, err error)
 	CreateInspection(ctx context.Context, t domain.InspectionTemplate, failed []int, key string) (domain.Inspection, bool, error)
 	CreateInspectionTemplate(ctx context.Context, checklist domain.Checklist, key string) (domain.InspectionTemplate, bool, error)
 	CreateInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error)
@@ -117,13 +125,27 @@ type maintenanceCarRepo interface {
 	InspectionTemplates(ctx context.Context) ([]domain.InspectionTemplate, error)
 	Inspections(ctx context.Context) ([]domain.Inspection, error)
 	InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error)
+	IncidentCase(ctx context.Context, id int64) (domain.IncidentCase, error)
+	IncidentCases(ctx context.Context) ([]domain.IncidentCase, error)
+	IncidentCaseFiles(ctx context.Context, caseID int64) ([]domain.IncidentCaseFile, error)
+	IncidentCaseFile(ctx context.Context, caseID, fileID int64) (domain.IncidentCaseFile, error)
+	IncidentDossier(ctx context.Context, id int64) (domain.IncidentDossier, error)
+	AddIncidentCaseFile(ctx context.Context, caseID int64, file domain.IncidentCaseFile) (domain.IncidentCaseFile, error)
+	CreateIncidentCase(ctx context.Context, input domain.IncidentCaseInput) (domain.IncidentCase, error)
+	DeleteIncidentCase(ctx context.Context, id int64) ([]string, error)
+	DeleteIncidentCaseFile(ctx context.Context, caseID, fileID int64) (string, error)
+	UpdateIncidentCase(ctx context.Context, id int64, input domain.IncidentCaseInput) (domain.IncidentCase, error)
 	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
 	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
+	AssignMaintenance(ctx context.Context, id int64, assignedUserID *domain.UserID, today string) (domain.MaintenanceItem, error)
+	MaintenanceAssignees(ctx context.Context) ([]domain.RecordAuthor, error)
 	MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error)
 	Parts(ctx context.Context) ([]store.InstalledPart, error)
 	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)
 	PatchWorkshop(ctx context.Context, id int64, apply func(*domain.WorkshopInput)) (domain.WorkshopSummary, error)
 	PostponeMaintenance(ctx context.Context, id int64, input domain.PostponeMaintenanceInput, today string) (domain.MaintenanceItem, error)
+	ActRecommendation(ctx context.Context, key string, action domain.RecommendationAction, now time.Time) error
+	Recommendations(ctx context.Context, now time.Time) (domain.RecommendationList, error)
 	ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error)
 	ResolveIssue(ctx context.Context, id int64, input domain.ResolveIssueInput, key, today string) (store.ResolveIssueResult, bool, error)
 	RetrofitProjects(ctx context.Context) ([]store.RetrofitProject, error)
@@ -159,8 +181,11 @@ type aiCarRepo interface {
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
 	Car(ctx context.Context) (domain.Car, error)
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
+	ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error)
 	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
+	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
 	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)
+	Readings(ctx context.Context) ([]domain.Reading, error)
 	RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error)
 	ServiceBook(ctx context.Context) (store.ServiceBook, error)
 	ServiceMap(ctx context.Context) (store.ServiceMap, error)
@@ -168,11 +193,18 @@ type aiCarRepo interface {
 	Warranties(ctx context.Context, today string) ([]domain.Warranty, error)
 }
 
+// wrappedCarRepo is the persistence port consumed by annual wrapped handlers.
+type wrappedCarRepo interface {
+	AnnualWrappedInput(ctx context.Context, year int) (domain.AnnualWrappedInput, error)
+	ShareAnnualWrapped(ctx context.Context, year int, payload []byte, includeAmounts bool) (string, error)
+}
+
 // sharingCarRepo is the sharing persistence port consumed by dossier and
 // transfer handlers.
 type sharingCarRepo interface {
 	CreateStoLink(ctx context.Context, input store.StoLinkInput) (store.StoLink, error)
 	DossierActive(ctx context.Context) (bool, error)
+	PreviewDossier(ctx context.Context, today string, showAmounts bool) (store.Dossier, error)
 	RevokeDossier(ctx context.Context) error
 	RevokeStoLink(ctx context.Context) error
 	ShareDossierWithAmounts(ctx context.Context, showAmounts bool) (string, error)
@@ -182,20 +214,25 @@ type sharingCarRepo interface {
 // integrationsCarRepo is the persistence port consumed by automation, MCP,
 // club, watch, market and inbound email handlers.
 type integrationsCarRepo interface {
-	ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, now time.Time) (*string, bool, error)
+	ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, size int64, now time.Time) (*string, bool, error)
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
+	Benchmarks(ctx context.Context, now time.Time) (store.BenchmarkReport, error)
 	CloseWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) error
-	ConfirmInboundDraft(ctx context.Context, id int64) (domain.Expense, bool, error)
+	ReviewInboundDraft(ctx context.Context, id int64, options store.InboundDraftConfirmOptions) (store.InboundDraftConfirmation, error)
+	UndoInboundDraft(ctx context.Context, id int64, confirmationID string) error
 	ConfirmWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) (store.WatchReceipt, error)
 	CreateAutomationFuel(ctx context.Context, e domain.Expense, key string) (domain.Expense, bool, error)
 	CreateAutomationReading(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error)
+	CaptureHomeAssistantMileage(ctx context.Context, km int64, observedAt time.Time, key string) (domain.Reading, bool, error)
 	Currency(ctx context.Context) (string, error)
 	DeleteMarketWatch(ctx context.Context) error
 	DismissInboundDraft(ctx context.Context, id int64) error
 	FinishMCPAttachmentUpload(ctx context.Context, ticketDigest, fileHash []byte, path, contentType string, sizeBytes int64, now time.Time) (bool, error)
 	InboundEmailDrafts(ctx context.Context) ([]store.InboundEmailDraft, error)
 	JoinBMWClub(ctx context.Context, consent store.BMWClubConsent) error
+	JoinBenchmarks(ctx context.Context, consent store.BenchmarkConsent) error
 	LeaveBMWClub(ctx context.Context) error
+	LeaveBenchmarks(ctx context.Context) error
 	MarketWatch(ctx context.Context) (*store.MarketWatch, error)
 	PendingWatchEntry(ctx context.Context, tokenID int64, now time.Time) (*store.WatchPending, error)
 	Pilot(partners []pilot.Partner) store.PilotStore
@@ -207,15 +244,31 @@ type integrationsCarRepo interface {
 	WithdrawClubIssueMileage(ctx context.Context) error
 }
 
+type savedPlacesRepo interface {
+	SavedPlaces(context.Context) (domain.SavedPlaces, error)
+	SavedPlaceHistory(context.Context) (domain.SavedPlaceHistory, error)
+	SaveSavedPlaces(context.Context, []domain.SavedPlace, []domain.SavedPlace, bool) (domain.SavedPlaces, error)
+}
+
+// familyCarRepo is the shared budget and driver settlement persistence port.
+type familyCarRepo interface {
+	FamilyBudget(ctx context.Context) (domain.FamilyBudget, error)
+	FamilySettlement(ctx context.Context, from, to string) (domain.FamilySettlement, error)
+	SaveFamilyBudget(ctx context.Context, input domain.FamilyBudgetInput) (domain.FamilyBudget, error)
+}
+
 // carRepositories is the set of narrow car-scoped ports provided by the store
 // for one authorized vehicle.
 type carRepositories interface {
 	carVehicleRepo
+	familyCarRepo
 	garageCarRepo
 	financeCarRepo
 	maintenanceCarRepo
 	aiCarRepo
+	wrappedCarRepo
 	sharingCarRepo
 	integrationsCarRepo
 	mobileRecordsRepo
+	savedPlacesRepo
 }

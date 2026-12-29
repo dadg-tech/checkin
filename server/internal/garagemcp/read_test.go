@@ -2,6 +2,7 @@ package garagemcp
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -52,7 +53,7 @@ func TestMCPReadTools(t *testing.T) {
 
 	session := newScopedTestSession(t, db, owner.UserID, store.MCPRead|store.MCPPassport)
 	tools, err := session.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 31 {
+	if err != nil || len(tools.Tools) != 33 {
 		t.Fatalf("tool discovery: %+v, %v", tools, err)
 	}
 	for _, tool := range tools.Tools {
@@ -83,6 +84,8 @@ func TestMCPReadTools(t *testing.T) {
 	}{
 		{"list_cars", args{}, []string{`"name":"Test car"`}},
 		{"search_bmw", args{"query": "g28 320li"}, []string{`"engine":"B48"`, `"market":"Китай"`}},
+		{"search_bmw", args{"query": "e60 530d"}, []string{`"engine":"M57"`, `"market":"ECE"`}},
+		{"search_bmw", args{"query": "f15 xdrive30d"}, []string{`"engine":"N57"`, `"gearbox":"8-ст. АКПП"`}},
 		{"get_car", args{}, []string{`"spec":"1.5T"`, `"odometerKm":50500`}},
 		{"get_summary", args{"month": "2024-05"}, []string{`"totalKopecks":"9007199255224993"`, `"entryCount":3`, `"totalLiters":80`}},
 		{"get_expenses", args{"category": "fuel", "limit": 1}, []string{`"hasMore":true`, `"amountKopecks":"244000"`, `"litersMl":40000`}},
@@ -189,5 +192,35 @@ func TestMCPReadEmptyHistoryAndLargeTotals(t *testing.T) {
 	}
 	if got := read("get_summary"); strings.Count(got, `"totalKopecks":"18000000000000000000"`) != 2 {
 		t.Fatalf("expected exact total and category total above int64: %s", got)
+	}
+}
+
+func TestMCPBMWCatalogIsSixColumnSortedTSV(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile("bmw.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(data)
+	if !strings.HasSuffix(content, "\n") {
+		t.Fatal("bmw.tsv must end with a newline")
+	}
+	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
+	if len(lines) == 0 {
+		t.Fatal("bmw.tsv is empty")
+	}
+	for i, line := range lines {
+		cells := strings.Split(line, "\t")
+		if len(cells) != 6 {
+			t.Fatalf("line %d: got %d columns, want 6", i+1, len(cells))
+		}
+		for _, cell := range cells {
+			if strings.ContainsAny(cell, "\r") {
+				t.Fatalf("line %d has a malformed cell: %q", i+1, line)
+			}
+		}
+		if i > 0 && line <= lines[i-1] {
+			t.Fatalf("line %d is not strictly sorted: %q after %q", i+1, line, lines[i-1])
+		}
 	}
 }

@@ -198,3 +198,34 @@ func TestMobileRecordsValidation(t *testing.T) {
 	requireErrorCode(t, request(api, "PUT", guestCar+"/expiry/license", `{"expiry":null}`, guest), 403, "READ_ONLY", "")
 	requireStatus(t, request(api, "GET", guestCar, "", guest), http.StatusOK)
 }
+
+func TestMobileRecordsDocumentInbox(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner, other := loginAs(t, api, 101), loginAs(t, api, 202)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	path := car + "/mobile-records/inbox"
+	requireStatus(t, request(api, "GET", path, "", other), http.StatusNotFound)
+	expense := response[testExpense](t, request(api, "POST", car+"/expenses", fuelExpense, owner, "Idempotency-Key", "inbox-fuel"), http.StatusCreated)
+	log := response[struct{ Log struct{ ID int64 } }](t, request(api, "POST", car+"/service-logs", `{"title":"Oil","kind":"repair","doneDate":"2024-08-31","odometerKm":42000}`, owner), http.StatusCreated)
+	read := func() store.DocumentInbox {
+		return response[store.DocumentInbox](t, request(api, "GET", path, "", owner), http.StatusOK)
+	}
+	if got := read(); len(got.Expenses)+len(got.ServiceLogs) != 0 {
+		t.Fatal("records without files appeared")
+	}
+	upload := func(target string, id int64, key string) {
+		requireStatus(t, multipartCompleteRequest(t, api, car+"/attachments", owner, []struct{ k, v string }{{target, fmt.Sprint(id)}}, []multipartFile{{field: "file", name: "invoice.pdf", content: []byte("%PDF-1.4\n" + key + "\n")}}, "Idempotency-Key", key), http.StatusCreated)
+	}
+	upload("expenseId", expense.ID, "first")
+	first := read()
+	if len(first.Expenses) != 1 || first.Expenses[0].Expense.ID != expense.ID {
+		t.Fatal("missing expense document")
+	}
+	upload("expenseId", expense.ID, "second")
+	upload("serviceLogId", log.Log.ID, "third")
+	got := read()
+	if len(got.Expenses) != 1 || len(got.ServiceLogs) != 1 || got.ServiceLogs[0].ServiceLog.ID != log.Log.ID || got.Expenses[0].Expense.AttachmentCount != 2 || got.Expenses[0].AttachmentID == first.Expenses[0].AttachmentID {
+		t.Fatalf("unexpected grouping: %+v", got)
+	}
+}

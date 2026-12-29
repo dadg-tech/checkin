@@ -5,6 +5,7 @@ import {
 } from "../components/ownership/Assistant.tsx";
 import "../components/ownership/OwnershipSheet.css";
 import { garageAnswer, type GarageAnswer } from "../lib/assistant.ts";
+import { useAssistantStarters } from "../lib/assistant-starters.ts";
 import { displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
@@ -18,13 +19,6 @@ import { useMobile } from "./context.ts";
 import { Dictation } from "./Dictation.tsx";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
 import "./AssistantAdaptive.css";
-
-const starters = [
-  ["wrench", "Когда следующее ТО?", "When is my next service?"],
-  ["chart", "Расходы за месяц", "Monthly expenses"],
-  ["gauge", "Какой пробег?", "What's my mileage?"],
-  ["receipt", "Расходы за год", "Yearly expenses"],
-] as const;
 
 function followUps(answer: GarageAnswer) {
   if (answer.estimateText != null) return [];
@@ -63,6 +57,7 @@ function Chat() {
   const { api } = useCarScope();
   const { bmw } = useModuleFeatures();
   const provider = useAssistantProvider();
+  const starters = useAssistantStarters();
   const { session, read, update, updateTurn, run } = useAssistantSession();
   const { current, history } = session;
   const [question, setQuestion] = useState(session.draft);
@@ -121,22 +116,23 @@ function Chat() {
     else focusInput();
   }
 
-  async function answerTurn({ id, question }: ChatTurn) {
+  async function answerTurn({ id, question, prompt }: ChatTurn) {
     try {
-      const answer = await run(id, signal => garageAnswer(question, api, todayIso(), signal, undefined, bmw));
+      const answer = await run(id, signal => garageAnswer(prompt ?? question, api, todayIso(), signal, undefined, bmw));
       updateTurn(id, previous => ({ ...previous, answer }));
     } catch (reason) {
       updateTurn(id, previous => ({ ...previous, error: reason instanceof DOMException && reason.name === "AbortError" ? t("Assistant.responseStopped") : assistantRequestError(reason) }));
     }
   }
 
-  function ask(value: string) {
+  function ask(value: string, keyboardPrompt = false, label = value.trim()) {
     const prompt = value.trim();
+    const question = label.trim() || prompt;
     const state = read();
     if (!prompt || !state || pending(state.current.at(-1))) return;
-    const turn = { id: generateIdempotencyKey(), question: prompt };
+    const turn: ChatTurn = { id: generateIdempotencyKey(), question, ...(question === prompt ? {} : { prompt }) };
     following.current = true;
-    if (wide) focusInput();
+    if (wide || keyboardPrompt) focusInput();
     setQuestion("");
     update(previous => ({ ...previous, current: [...previous.current, turn], draft: "" }));
     void answerTurn(turn);
@@ -205,7 +201,7 @@ function Chat() {
   return <>
     <header className="ask-head">
       {!wide && <MobileAvatar />}
-      {wide ? carPicker : <h1>{carPicker}</h1>}
+      {wide ? <><h1 className="sr-only">{t("Assistant.assistantChat")}</h1>{carPicker}</> : <h1>{carPicker}</h1>}
       <div>
         <button type="button" data-chat-new aria-label={newChatTitle} title={wide ? newChatTitle : undefined} onClick={() => switchThread()}>
           <Glyph name="compose" />
@@ -219,8 +215,11 @@ function Chat() {
       </div>
     </header>
     <div className="ask-conversation">
-      <Glyph name="sparkles" className="ask-mark" />
-      <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={wide && current.length ? 0 : undefined}
+      {wide ? <Glyph name="sparkles" className="ask-mark" /> : !current.length && <div className="ask-welcome">
+        <Glyph name="sparkles" /><h2>{t("Assistant.welcome")}</h2>
+        <p>{t("Assistant.forExampleWhenWereTheSparkPlugsChanged")}</p>
+      </div>}
+      <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={current.length ? 0 : undefined}
         aria-label={t("Assistant.assistantChat")} onScroll={wide ? ({ currentTarget }) => {
           following.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 32;
         } : undefined}>
@@ -249,13 +248,13 @@ function Chat() {
                   {t("Assistant.openEstimate")}
                 </button>}
                 {suggest.map(prompt => <button type="button" className="bubble-chip" key={prompt} data-prompt={prompt} disabled={busy}
-                  onClick={() => ask(prompt)}>{prompt}</button>)}
+                  onClick={event => ask(prompt, event.detail === 0)}>{prompt}</button>)}
               </div> : null}
             </div>}
             {turn.explanation && <div className="bubble bot">
               <strong>{t("Assistant.aiResponse")}</strong>{"\n"}{turn.explanation.answer}{"\n"}
               <span className="own-note">{t("Assistant.verifyTheRecommendationsAgainstYourRecordsAndWith")}</span>
-              {!!turn.explanation.actions?.length && <div className="bubble-chips" aria-label={t("Assistant.draftsFromTheAIResponse")}>
+              {!!turn.explanation.actions?.length && <div className="bubble-chips" role="group" aria-label={t("Assistant.draftsFromTheAIResponse")}>
                 {turn.explanation.actions.map((draft, index) => <button type="button" className="bubble-chip" key={index}
                   onClick={() => { setAction(draft); setCopyStatus(""); }}>{draft.label}</button>)}
               </div>}
@@ -268,11 +267,9 @@ function Chat() {
         })}
       </div>
     </div>
-    <div className="ask-ideas" aria-label={t("Assistant.quickQuestions")}>
-      {starters.map(([icon, russian, english]) => {
-        const prompt = t(russian, english);
-        return <button type="button" key={icon} data-prompt={prompt} disabled={busy} onClick={() => ask(prompt)}><Glyph name={icon} />{prompt}</button>;
-      })}
+    <div className="ask-ideas" role="group" aria-label={t("Assistant.quickQuestions")}>
+      {starters.map(starter => <button type="button" key={starter.id} data-prompt={starter.prompt} disabled={busy}
+        onClick={event => ask(starter.prompt, event.detail === 0, starter.label)}><Glyph name={starter.icon} />{starter.label}</button>)}
     </div>
     <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question); }}>
       <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"
@@ -329,7 +326,7 @@ function Chat() {
     </MobileSheet>}
     {action && draftText && <MobileSheet title={`${t("Assistant.draft")} ${draftLabels[action.kind]}`} onClose={() => setAction(undefined)}>
       <div className="ownership own-stack">
-        <p style={{ whiteSpace: "pre-wrap" }}>{draftText}</p>
+        <p className="assistant-draft" style={{ whiteSpace: "pre-wrap" }}>{draftText}</p>
         <div className="own-actions"><button type="button" onClick={async () => {
           const copied = await copyText(draftText).catch(() => false);
           setCopyStatus(copied ? t("Assistant.draftCopied") : t("Assistant.selectAndCopyTheTextManually"));

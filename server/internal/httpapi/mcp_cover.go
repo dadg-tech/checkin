@@ -14,6 +14,7 @@ import (
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/garagemcp"
+	"checkin/server/internal/photopreview"
 	"checkin/server/internal/store"
 )
 
@@ -57,13 +58,22 @@ func (a *integrationsAPI) uploadMCPCover(w http.ResponseWriter, r *http.Request)
 		sendError(w, 415, "invalid_photo", "Нужна горизонтальная обложка PNG или WebP с прозрачным фоном до 16 Мп.", "file")
 		return
 	}
+	data, mime, err = photopreview.StripMetadata(ctx, data, mime)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			sendError(w, http.StatusServiceUnavailable, "preview_busy", "Не удалось подготовить обложку вовремя. Попробуйте ещё раз.", "file")
+		} else {
+			sendError(w, http.StatusUnprocessableEntity, "invalid_photo", "Не удалось обработать обложку.", "file")
+		}
+		return
+	}
 	name := carUploadPath(scope, studioPhotoPrefix+rand.Text())
 	if _, err := a.media.put(name, bytes.NewReader(data), maxPhotoSize); err != nil {
 		internalError(w, r, err)
 		return
 	}
 	err = a.media.applyPhoto(scope, &name, nil, func() (*string, bool, error) {
-		return a.forCar(scope).ApplyMCPCover(ctx, ticket[:], hash[:], name, mime, time.Now())
+		return a.forCar(scope).ApplyMCPCover(ctx, ticket[:], hash[:], name, mime, int64(len(data)), time.Now())
 	})
 	if err != nil {
 		handleError(w, r, err)

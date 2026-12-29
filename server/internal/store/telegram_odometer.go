@@ -51,6 +51,9 @@ func (s *TelegramRepo) SaveTelegramPhotoReading(ctx context.Context, chatID int6
 				  AND NOT EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = ?3 AND created_at >= expenses.created_at)
 				RETURNING id`, km, now, carID, chatID, date, since).Scan(&expenseID)
 			if err == nil {
+				if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseUpdated, expenseID); err != nil {
+					return err
+				}
 				expense := domain.Expense{ID: expenseID, Date: date, OdometerKm: &km, UpdatedAt: now}
 				if err := syncExpenseReading(ctx, tx, carID, expense); err != nil {
 					return err

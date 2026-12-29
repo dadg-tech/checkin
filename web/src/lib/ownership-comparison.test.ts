@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { simulateTco } from "./tco-simulator.ts";
-import { interestDuring, ownershipEstimate, parseEstimate, runningDefaults } from "./ownership-comparison.ts";
+import { annualTotalWithPlan, interestDuring, ownershipEstimate, parseEstimate, runningDefaults } from "./ownership-comparison.ts";
 
 const current = { valueToday: 2_000_000, resaleValue: 1_500_000, annualRunning: 80_000, annualInsurance: 30_000, fees: 7_000 };
 
@@ -68,5 +68,24 @@ test("scenario inputs accept US and German grouped decimals", () => {
   }
   for (const input of ["12,34.67", "12.34,67", "12,345,67", "1,234.567,89", "12,345,678,901.00"]) {
     assert.equal(parseEstimate(input), null, input);
+  }
+});
+
+test("scheduled service replaces historical work and tires once with and without mileage", () => {
+  for (const distanceKm of [null, 10_000]) {
+    const input = {
+      cost: {
+        from: "2025-01-01", through: "2025-12-31", days: 365, distanceKm,
+        fuelWashKopecks: 0, parkingKopecks: 80_000, otherKopecks: 0,
+        serviceKopecks: 70_000, tiresKopecks: 10_000, insuranceKopecks: 12_000,
+        tireSets: 1, tireMileageMissing: false,
+      },
+      annualKm: 10_000, annualTaxKopecks: 20_000, fuelPriceDeltaPercent: 0, horizonYears: 1 as const,
+    };
+    assert.equal(annualTotalWithPlan(input, 30_000), 142_000);
+    assert.equal(annualTotalWithPlan(input, 0), 112_000);
+    assert.equal(annualTotalWithPlan(input), undefined);
+    assert.equal(annualTotalWithPlan({ ...input, horizonYears: 2 }, 30_000), undefined);
+    assert.equal(simulateTco(input).annualTotalKopecks, 192_000);
   }
 });

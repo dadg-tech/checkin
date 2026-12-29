@@ -56,7 +56,7 @@ func (b *expenseBatch) createWithTemplate(ctx context.Context, e domain.Expense,
 	if err = b.reconcile(ctx); err != nil {
 		return domain.Expense{}, false, err
 	}
-	if templateID != nil && *templateID > 0 {
+	if templateID != nil && *templateID > 0 && !b.car.scope.IsFuelOnly() {
 		if _, err = tx.ExecContext(ctx, `
 			UPDATE expense_templates
 			SET use_count = use_count + 1, last_used_at = ?, updated_at = ?
@@ -72,6 +72,9 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 	tx, carID := b.tx, b.car.scope.CarID
 	if err := domain.NormalizeExpense(&e); err != nil {
 		return domain.Expense{}, false, err
+	}
+	if b.car.scope.IsFuelOnly() && e.Category != domain.Fuel {
+		return domain.Expense{}, false, ErrCarForbidden
 	}
 	if key != "" {
 		var claimed bool
@@ -101,6 +104,18 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 			return domain.Expense{}, false, err
 		}
 	}
+	if e.OFDFiscalKey != "" {
+		existing, err := b.expenseByFiscalKey(ctx, e.OFDFiscalKey)
+		if err == nil {
+			if (e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID)) || !domain.SameExpenseFields(existing, e) {
+				return domain.Expense{}, false, ofdFiscalKeyConflict()
+			}
+			return existing, false, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return domain.Expense{}, false, err
+		}
+	}
 
 	e, err := b.insertNormalized(ctx, e, key)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -111,6 +126,17 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 		return domain.Expense{}, false, err
 	}
 	return e, true, nil
+}
+
+func (b *expenseBatch) expenseByFiscalKey(ctx context.Context, key string) (domain.Expense, error) {
+	return scanExpenseWithCount(b.tx.QueryRowContext(ctx, `
+		SELECT `+expenseSelectCols(b.car.isPG())+` FROM expenses e
+		WHERE e.car_id = ? AND e.ofd_fiscal_key = ?`,
+		b.car.scope.CarID, key))
+}
+
+func ofdFiscalKeyConflict() error {
+	return &domain.ValidationError{Field: "ofdFiscalKey", Message: "Чек с этим фискальным ключом уже записан."}
 }
 
 func (s *carCore) insertExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, key string) (domain.Expense, error) {
@@ -135,6 +161,9 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	if err := domain.ValidateExpense(e); err != nil {
 		return domain.Expense{}, err
 	}
+	if b.car.scope.IsFuelOnly() && e.Category != domain.Fuel {
+		return domain.Expense{}, ErrCarForbidden
+	}
 	if err := b.car.validateTripAssignment(ctx, tx, e.TripID, b.activeTripOnly); err != nil {
 		return domain.Expense{}, err
 	}
@@ -153,20 +182,33 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	if e.RefundOfExpenseID != nil {
 		refundOf = *e.RefundOfExpenseID
 	}
+	var energyWh any
+	if e.EnergyWh != nil {
+		energyWh = *e.EnergyWh
+	}
+	var chargingType any
+	if e.ChargingType != nil {
+		chargingType = string(*e.ChargingType)
+	}
 	e.LedgerCurrency = domain.LedgerCurrency(e.LedgerCurrency)
 	e.CreatedAt = domain.Timestamp()
 	e.UpdatedAt = e.CreatedAt
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO expenses (car_id, entry_date, category, subcategory, amount_kopecks, liters_ml, odometer_km,
 		    is_full_tank, tank_status, missed_previous, date_precision, line_items, refund_of_expense_id, refund_reason,
-		    ledger_currency, exchange_json, external_transaction_id, comment, source, idempotency_key, created_by_user_id, created_at, updated_at, trip_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
+		    ledger_currency, exchange_json, external_transaction_id, ofd_fiscal_key, energy_wh, charging_type, battery_soh_pct,
+		    comment, source, idempotency_key, created_by_user_id, created_at, updated_at, trip_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
 		ON CONFLICT (car_id, idempotency_key) DO NOTHING
 		RETURNING id`,
 		carID, e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
 		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems, refundOf, e.RefundReason,
-		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt, e.TripID).Scan(&e.ID)
+		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.OFDFiscalKey, energyWh, chargingType, e.BatterySoHPct,
+		e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt, e.TripID).Scan(&e.ID)
 	if err != nil {
+		return domain.Expense{}, err
+	}
+	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseCreated, e.ID); err != nil {
 		return domain.Expense{}, err
 	}
 	e.CreatedBy = loadActor(ctx, tx)
@@ -208,4 +250,27 @@ func writeExpenseReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, e 
 			carID, *e.OdometerKm, e.Date, e.ID, e.UpdatedAt)
 	}
 	return err
+}
+
+// Imported purchases can be backdated. Compare with readings on both sides of
+// the purchase date. Readings on the same day have no reliable order.
+func checkImportedMileage(ctx context.Context, tx *sql.Tx, carID domain.CarID, date string, km *int64) error {
+	if km == nil {
+		return nil
+	}
+	if err := domain.ValidateReading(*km, date); err != nil {
+		return err
+	}
+	var conflict bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+  SELECT 1 FROM odometer_readings WHERE car_id = ?1
+  AND ((recorded_date < ?2 AND odometer_km > ?3) OR (recorded_date > ?2 AND odometer_km < ?3))
+ )`, carID, date, *km).Scan(&conflict)
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return &domain.ValidationError{Field: "odometerKm", Message: "Пробег не согласуется с показаниями на другие даты."}
+	}
+	return nil
 }

@@ -67,7 +67,7 @@ test("maintenance links ignore invalid IDs and preserve the requested tab", () =
 });
 
 test("parseGarageDeepLink parses action query params and normalizes bank and maintenance_plan", () => {
-  for (const action of ["setup", "receipt", "order", "passport", "tires", "tour"] as const) {
+  for (const action of ["setup", "receipt", "estimate", "forecast", "order", "passport", "tires", "tour"] as const) {
     assert.deepEqual(parseGarageDeepLink(`?car=7&action=${action}`), {
       carId: 7,
       tab: null,
@@ -203,6 +203,8 @@ test("buildWebDeepLink builds clean URLs that round-trip through parseGarageDeep
   const actions: GarageDeepLinkAction[] = [
     "setup",
     "receipt",
+    "estimate",
+    "forecast",
     "order",
     "bank",
     "maintenance_plan",
@@ -229,4 +231,12 @@ test("opens the selected car's parking sheet from web and Telegram links", () =>
   const expected = { carId: 7, tab: null, action: "parking" };
   assert.deepEqual(parseGarageDeepLink("?car=7&action=parking"), expected);
   assert.deepEqual(parseGarageDeepLink("", "car_7_parking"), expected);
+});
+
+test("saved estimate restoration requires a specific car and positive safe estimate ID", () => {
+  assert.deepEqual(parseGarageDeepLink("?car=42&action=estimate&estimateId=7"),
+    { tab: null, carId: 42, action: "estimate", estimateId: 7 });
+  for (const search of ["?action=estimate&estimateId=7", "?car=42&action=estimate&estimateId=-1", "?car=42&action=forecast&estimateId=7"]) {
+    assert.equal(Object.hasOwn(parseGarageDeepLink(search)!, "estimateId"), false);
+  }
 });

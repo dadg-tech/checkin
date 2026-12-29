@@ -1,9 +1,12 @@
 import { t } from '../../lib/i18n.ts';
 import { useMemo, useState } from "react";
 import type { ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
+import { useCarScope } from "../../lib/car-scope.ts";
 import { formatDateRu, formatMonthRu } from "../../lib/date.ts";
-import { buildForecast, type ForecastEntry, type ForecastMonths } from "../../lib/forecast.ts";
-import { formatWrappableKopecks as money } from "../../lib/money.ts";
+import { buildForecast, buildSpendingBudget, mileageRate, type BudgetOverlapResolution, type ForecastEntry, type ForecastMonths } from "../../lib/forecast.ts";
+import { useCarQuery, useSummaryQuery, useTemplatesQuery } from "../../lib/queries.ts";
+import { currentCurrency, formatWrappableKopecks as money, kopecksToInputString, parseRublesToKopecks } from "../../lib/money.ts";
+import { ForecastAccuracy } from "./ForecastAccuracy.tsx";
 import "./Forecast.css";
 
 interface ForecastProps {
@@ -29,6 +32,7 @@ function byMonth(entries: ForecastEntry[]) {
 }
 
 export function Forecast({ initial, items, readings, today }: ForecastProps) {
+  const { userId, carId, currency } = useCarScope();
   const [months, setMonths] = useState<ForecastMonths>(3);
   const plan = useMemo(() => months === 3 && initial ? initial : buildForecast(items, readings, today, months),
     [initial, items, readings, today, months]);
@@ -75,6 +79,7 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
           </div>
         )}
       </div>
+      <BudgetForecast key={`${userId}:${carId}:${currency}`} today={today} plan={plan} months={months} readings={readings} />
       {groups.map(([month, group]) => (
         <section key={month} className="own-card own-stack">
           <div>
@@ -105,5 +110,133 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
         {t("Forecast.weUseWhicheverIsDueFirstTheDate")}
       </p>
     </div>
+  );
+}
+
+function budgetAmount(input: string): number | null {
+  return /^0+([.,]0{1,2})?$/.test(input.trim()) ? 0 : parseRublesToKopecks(input);
+}
+
+export function BudgetForecast({ today, plan, months, readings }: {
+  today: string; plan: ForecastResult; months: ForecastMonths; readings: OdometerReading[];
+}) {
+  const month = today.slice(0, 7);
+  const summary = useSummaryQuery(month);
+  const templates = useTemplatesQuery(true);
+  const car = useCarQuery();
+  const norm = summary.data?.month === month && !summary.isPlaceholderData ? summary.data.monthlyNorm : undefined;
+  const [running, setRunning] = useState("");
+  const [spring, setSpring] = useState("");
+  const [autumn, setAutumn] = useState("");
+  const [variation, setVariation] = useState("10");
+  const [overlapResolutions, setOverlapResolutions] = useState<Partial<Record<string, BudgetOverlapResolution>>>({});
+  const rate = mileageRate(readings, today);
+  const stats = car.data?.fuelStats;
+  const usesFuelTemplate = templates.data?.items.some(template => template.recurrenceKind && template.category === "fuel");
+  const kmPerMonth = rate ? rate.km / rate.days * 30 : null;
+  const mileageFuel = !usesFuelTemplate && kmPerMonth != null &&
+    stats?.avgLitersPer100Km != null && stats.lastPricePerLiterKopecks != null
+    ? Math.round(kmPerMonth * stats.avgLitersPer100Km / 100 * stats.lastPricePerLiterKopecks)
+    : null;
+  const historicalFuel = norm?.budgetFuelKopecks;
+  const otherRunning = norm?.budgetOtherRunningKopecks;
+  const fuel = mileageFuel ?? historicalFuel;
+  const legacy = !templates.data?.items.some(template => template.recurrenceKind) ? norm?.recurringKopecks : undefined;
+  const estimate = fuel != null || otherRunning != null
+    ? Math.max(0, fuel ?? 0) + Math.max(0, otherRunning ?? 0)
+    : legacy == null ? null : Math.max(0, legacy);
+  const hasHistoricalEstimate = (norm?.historyMonths ?? 0) > 0 &&
+    (otherRunning != null || (mileageFuel == null && (historicalFuel != null || legacy != null)));
+  const runningIncomplete = !running.trim() && legacy == null && (fuel == null || otherRunning == null);
+  const amount = running.trim() ? budgetAmount(running) : estimate;
+  const springKopecks = spring.trim() ? budgetAmount(spring) : 0;
+  const autumnKopecks = autumn.trim() ? budgetAmount(autumn) : 0;
+  const variationPercent = variation.trim() ? Number(variation) : 10;
+  const invalid = Boolean(running.trim() && amount == null) || springKopecks == null || autumnKopecks == null ||
+    !Number.isFinite(variationPercent) || variationPercent < 0 || variationPercent > 100;
+  const budget = invalid ? null : buildSpendingBudget({
+    today, months, plan, templates: templates.data?.items, runningKopecks: amount,
+    seasonal: { springKopecks: springKopecks ?? 0, autumnKopecks: autumnKopecks ?? 0 },
+    variationPercent, runningIncomplete, overlapResolutions,
+  });
+  return (
+    <details className="own-card">
+      <summary>{t("ForecastBudget.title")}</summary>
+      <div className="own-stack">
+        <label>
+          {t("ForecastBudget.running")} · {currentCurrency()}
+          <input inputMode="decimal" value={running} onChange={e => setRunning(e.target.value)}
+            placeholder={estimate == null ? undefined : kopecksToInputString(estimate)}
+            aria-invalid={Boolean(running.trim() && amount == null)} />
+        </label>
+        <label>
+          {t("ForecastBudget.spring")}
+          <input inputMode="decimal" value={spring} onChange={e => setSpring(e.target.value)} aria-invalid={springKopecks == null} />
+        </label>
+        <label>
+          {t("ForecastBudget.autumn")}
+          <input inputMode="decimal" value={autumn} onChange={e => setAutumn(e.target.value)} aria-invalid={autumnKopecks == null} />
+        </label>
+        <label>
+          {t("ForecastBudget.variation")}
+          <input type="number" min="0" max="100" value={variation} onChange={e => setVariation(e.target.value)} />
+        </label>
+        {invalid && <p role="alert" className="own-error">{t("ForecastBudget.invalid")}</p>}
+        {hasHistoricalEstimate && norm && estimate != null && <p className="own-note">
+          {t("ForecastBudget.history", { months: norm.historyMonths, amount: money(estimate) })}
+        </p>}
+        {estimate == null && <p className="own-note">
+          {summary.isLoading ? t("ForecastBudget.loading") : t("ForecastBudget.manual")}
+        </p>}
+        {mileageFuel != null && !running.trim() && <p className="own-note">
+          {t("ForecastBudget.mileageFuel", { amount: money(mileageFuel) })}
+        </p>}
+        {norm?.backtest && <p className="own-note">
+          {t("ForecastBudget.backtest", {
+            month: formatMonthRu(norm.backtest.lastMonth),
+            expected: money(norm.backtest.expectedKopecks),
+            actual: money(norm.backtest.actualKopecks),
+            count: norm.backtest.months,
+            error: money(norm.backtest.meanAbsoluteErrorKopecks),
+          })}
+        </p>}
+        <p className="own-note">{t("ForecastBudget.scope")}</p>
+        {budget && <>
+          <div role="status">
+            <div className="own-value">{money(budget.totalKopecks)}</div>
+            <div>{t("ForecastBudget.monthly")} {money(budget.monthlyReserveKopecks)}</div>
+            {budget.incomplete && <p className="own-note">{t("ForecastBudget.incomplete")}</p>}
+          </div>
+          <p className="own-note">
+            {t("ForecastBudget.range", {
+              low: money(budget.lowerKopecks), expected: money(budget.totalKopecks),
+              high: money(budget.higherKopecks), percent: variationPercent,
+            })}
+          </p>
+          {budget.overlaps.map(({ recurringKey, payment }) => (
+            <label key={recurringKey}>
+              {t("ForecastBudget.overlap", { title: payment.title, date: formatDateRu(payment.date) })}
+              <select value={overlapResolutions[recurringKey] ?? ""} onChange={event => {
+                const value = event.target.value;
+                setOverlapResolutions(previous => ({
+                  ...previous, [recurringKey]: value === "once" || value === "both" ? value : undefined,
+                }));
+              }}>
+                <option value="">{t("ForecastBudget.reviewOverlap")}</option>
+                <option value="once">{t("ForecastBudget.countOnce")}</option>
+                <option value="both">{t("ForecastBudget.countBoth")}</option>
+              </select>
+            </label>
+          ))}
+          {budget.periods.map(period => (
+            <div key={period.from} className="own-row">
+              <span>{formatDateRu(period.from)} – {formatDateRu(period.until)}</span>
+              <strong>{money(period.totalKopecks)}{period.unknownCount > 0 && " + ?"}</strong>
+            </div>
+          ))}
+        </>}
+        <ForecastAccuracy budget={budget} />
+      </div>
+    </details>
   );
 }

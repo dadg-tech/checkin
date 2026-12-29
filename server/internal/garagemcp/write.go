@@ -379,6 +379,9 @@ func mapWriteError(tool string, err error) error {
 	if errors.Is(err, store.ErrIdempotencyConflict) {
 		return errors.New("idempotencyKey: already used for a record with different data")
 	}
+	if errors.Is(err, store.ErrMediaQuotaExceeded) {
+		return errors.New("car media quota exceeded; remove files from this car and try again")
+	}
 	if errors.Is(err, store.ErrCarLimit) {
 		return errors.New("active car limit reached; archive an active car first")
 	}

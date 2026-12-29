@@ -13,9 +13,10 @@ var ErrCarForbidden = errors.New("car action forbidden")
 type Permission string
 
 const (
-	Read   Permission = "read"
-	Record Permission = "record"
-	Manage Permission = "manage"
+	Read       Permission = "read"
+	Record     Permission = "record"
+	RecordFuel Permission = "record_fuel"
+	Manage     Permission = "manage"
 )
 
 // CheckScope applies to a verified owner or active member only.
@@ -23,10 +24,19 @@ func CheckScope(scope domain.CarScope, perm Permission) (domain.CarScope, error)
 	if perm == Read {
 		return scope, nil
 	}
+	if scope.Role == string(domain.RoleViewer) {
+		return domain.CarScope{}, ErrCarForbidden
+	}
 	if !scope.WritesAllowed {
 		return domain.CarScope{}, domain.ErrAccessReadOnly
 	}
-	if perm == Record || (perm == Manage && scope.Role == string(domain.RoleOwner)) {
+	if scope.Role == string(domain.RoleFuelOnly) {
+		if perm == RecordFuel {
+			return scope, nil
+		}
+		return domain.CarScope{}, ErrCarForbidden
+	}
+	if perm == Record || perm == RecordFuel || (perm == Manage && scope.Role == string(domain.RoleOwner)) {
 		return scope, nil
 	}
 	return domain.CarScope{}, ErrCarForbidden
@@ -45,6 +55,9 @@ func Authorize(ctx context.Context, repo Authorizer, refresh Refresh, actor doma
 		scope, err := repo.AuthorizeCar(ctx, actor, car, Read)
 		if err != nil {
 			return domain.CarScope{}, err
+		}
+		if scope.Role == string(domain.RoleViewer) {
+			return CheckScope(scope, perm)
 		}
 		if scope.UserID != scope.ActorID {
 			if err := refresh(ctx, scope.UserID); err != nil {

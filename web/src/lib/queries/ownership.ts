@@ -36,7 +36,7 @@ export function useCommitWorkOrderMutation() {
   return useGarageMutation(
     ({ body, idempotencyKey }: { body: CommitWorkOrderRequest; idempotencyKey: string }) =>
       api.commitWorkOrder(body, idempotencyKey),
-    [...workQueries, queryKeys.serviceMap, ["estimates"], ["workOrders"], ["bmw-club"]],
+    [...workQueries, queryKeys.serviceMap, ["estimates"], ["workOrders"]],
   );
 }
 

@@ -26,5 +26,6 @@ type opsAPI struct {
 	receipts       receipts.Recognizer
 	opsToken       string
 	clientErrLimit requestWindowLimiter
+	webVitalLimit  requestWindowLimiter
 	retentionLimit requestWindowLimiter
 }

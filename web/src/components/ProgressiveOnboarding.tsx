@@ -14,18 +14,179 @@ import { useModuleFeatures } from "../lib/module-features.ts";
 import { buildBotDeepLink } from "../lib/garage-link.ts";
 import { nextMaintenanceDate } from "../lib/maintenance-format.ts";
 import { formatOdometerKm, parseOdometerKm } from "../lib/money.ts";
-import type { ActivationChecklistModel, ChecklistAction } from "../lib/onboarding.ts";
+import type {
+  ActivationChecklistModel,
+  ActivationGoal,
+  ActivationGoalOption,
+  ActivationGoalState,
+  ChecklistAction,
+} from "../lib/onboarding.ts";
 import { useCreateMaintenanceItemMutation, useCreateRepairMutation } from "../lib/queries.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
 import { Icon, TelegramIcon } from "./Icons.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./ProgressiveOnboarding.css";
 
+export interface GoalActivationProps {
+  options: readonly ActivationGoalOption[];
+  state: ActivationGoalState;
+  selected: ActivationGoalOption | null;
+  isOnline: boolean;
+  compact?: boolean;
+  onSelectGoal: (goal: ActivationGoal) => void;
+  onSkipGoal: () => void;
+  onResumeGoal: () => void;
+  onToggleUnknownHistory: (unknownHistory: boolean) => void;
+  onAction: (action: ChecklistAction) => void;
+}
+
+export function ActivationGoalPanel({
+  options,
+  state,
+  selected,
+  isOnline,
+  compact = false,
+  onSelectGoal,
+  onSkipGoal,
+  onResumeGoal,
+  onToggleUnknownHistory,
+  onAction,
+}: GoalActivationProps) {
+  const headingId = useId();
+  const unknownId = useId();
+  if (options.length === 0) return null;
+
+  if (state.skipped && !selected) {
+    return (
+      <div className={compact ? "goal-activation-resume compact" : "goal-activation-resume"}>
+        <button type="button" className="onboarding-secondary-btn" onClick={onResumeGoal}>
+          <Icon name="checklist" size={16} />
+          <span>{t("onboarding.goalResume")}</span>
+        </button>
+      </div>
+    );
+  }
+
+  const anyOfflineDisabled = selected
+    ? selected.primaryAction.offlineDisabled || selected.secondaryActions.some((item) => item.offlineDisabled)
+    : !isOnline;
+
+  return (
+    <section
+      className={compact ? "goal-activation compact" : "goal-activation"}
+      aria-labelledby={headingId}
+      data-goal={selected?.id ?? "picker"}
+    >
+      {selected ? (
+        <>
+          <div className="goal-activation-head">
+            <div className="goal-activation-selected-title">
+              <span className="goal-activation-icon" aria-hidden="true">
+                <Icon name={selected.icon} size={18} />
+              </span>
+              <h3 id={headingId}>{selected.title}</h3>
+            </div>
+            <div className="goal-activation-head-actions">
+              <button type="button" className="onboarding-dismiss-btn" onClick={onResumeGoal}>
+                {t("onboarding.goalChange")}
+              </button>
+              <button type="button" className="onboarding-dismiss-btn" onClick={onSkipGoal}>
+                {t("onboarding.goalSkip")}
+              </button>
+            </div>
+          </div>
+          <p className="onboarding-card-sub">{selected.unknownHistoryHint ?? selected.description}</p>
+          <label className="goal-unknown-toggle" htmlFor={unknownId}>
+            <input
+              id={unknownId}
+              type="checkbox"
+              checked={state.unknownHistory}
+              onChange={(event) => onToggleUnknownHistory(event.target.checked)}
+            />
+            <span>{t("onboarding.goalUnknownHistory")}</span>
+          </label>
+          <div className="onboarding-card-actions">
+            <button
+              type="button"
+              className="onboarding-primary-btn"
+              disabled={selected.primaryAction.offlineDisabled}
+              onClick={() => onAction(selected.primaryAction.action)}
+            >
+              {selected.primaryAction.label}
+            </button>
+            {selected.secondaryActions.map((item) => (
+              <button
+                key={item.action}
+                type="button"
+                className="onboarding-secondary-btn"
+                disabled={item.offlineDisabled}
+                onClick={() => onAction(item.action)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {anyOfflineDisabled && (
+            <p className="onboarding-card-sub" role="status">
+              {t("onboarding.goalOfflineHint")}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="goal-activation-head">
+            <h3 id={headingId}>{t("onboarding.goalPromptTitle")}</h3>
+            <button type="button" className="onboarding-dismiss-btn" onClick={onSkipGoal}>
+              {t("onboarding.goalSkip")}
+            </button>
+          </div>
+          <p className="onboarding-card-sub">{t("onboarding.goalPromptSub")}</p>
+          <div className="goal-activation-grid" role="group" aria-label={t("onboarding.goalPromptTitle")}>
+            {options.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className="goal-activation-choice"
+                data-activation-goal={option.id}
+                onClick={() => onSelectGoal(option.id)}
+              >
+                <span className="goal-activation-icon" aria-hidden="true">
+                  <Icon name={option.icon} size={18} />
+                </span>
+                <span className="goal-activation-choice-copy">
+                  <strong>{option.title}</strong>
+                  <small>{option.description}</small>
+                </span>
+                <Icon name="next" size={14} />
+              </button>
+            ))}
+          </div>
+          <label className="goal-unknown-toggle" htmlFor={unknownId}>
+            <input
+              id={unknownId}
+              type="checkbox"
+              checked={state.unknownHistory}
+              onChange={(event) => onToggleUnknownHistory(event.target.checked)}
+            />
+            <span>{t("onboarding.goalUnknownHistory")}</span>
+          </label>
+          {anyOfflineDisabled && (
+            <p className="onboarding-card-sub" role="status">
+              {t("onboarding.goalOfflineHint")}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 interface ActivationChecklistProps {
   carId: number;
   checklist: ActivationChecklistModel;
   showTourPrompt: boolean;
   botUsername?: string;
+  goalActivation?: Omit<GoalActivationProps, "onAction" | "compact">;
   onAction: (action: ChecklistAction) => void;
   onDismissChecklist: () => void;
   onOpenTour: () => void;
@@ -37,6 +198,7 @@ export function ActivationChecklist({
   checklist,
   showTourPrompt,
   botUsername,
+  goalActivation,
   onAction,
   onDismissChecklist,
   onOpenTour,
@@ -146,6 +308,9 @@ export function ActivationChecklist({
                 </li>
               ))}
             </ul>
+            {goalActivation && (
+              <ActivationGoalPanel {...goalActivation} onAction={onAction} />
+            )}
             {botReceiptUrl && (
               <TelegramLink href={botReceiptUrl} className="onboarding-bot-link">
                 <TelegramIcon />
@@ -204,6 +369,9 @@ export function ActivationChecklist({
               </li>
             ))}
           </ul>
+          {goalActivation && (
+            <ActivationGoalPanel {...goalActivation} onAction={onAction} />
+          )}
           {botReceiptUrl && (
             <TelegramLink href={botReceiptUrl} className="onboarding-bot-link">
               <TelegramIcon />
@@ -220,6 +388,7 @@ export function ActivationChecklist({
 interface MaintenanceQuickSetupCardProps {
   car: CarResponse;
   autoOpen?: boolean;
+  defaultUnknownHistory?: boolean;
   onOpenLastOrder?: () => void;
   onSaved: (message: string) => void;
 }
@@ -229,13 +398,14 @@ type PlanErrorField = "lastDate" | "mileage" | "nextDue" | "months" | "distance"
 export function MaintenanceQuickSetupCard({
   car,
   autoOpen = false,
+  defaultUnknownHistory = false,
   onOpenLastOrder,
   onSaved,
 }: MaintenanceQuickSetupCardProps) {
   const { manageCar } = useGarageAccess();
   const { isOnline } = useOfflineQueue();
   const [expanded, setExpanded] = useState(autoOpen);
-  const [unknownLast, setUnknownLast] = useState(false);
+  const [unknownLast, setUnknownLast] = useState(defaultUnknownHistory);
   const [lastDate, setLastDate] = useState("");
   const [mileage, setMileage] = useState("");
   const [nextDue, setNextDue] = useState("");
@@ -249,6 +419,10 @@ export function MaintenanceQuickSetupCard({
   const createMaintenance = useCreateMaintenanceItemMutation();
   const createRepair = useCreateRepairMutation();
   const busy = createMaintenance.isPending || createRepair.isPending;
+
+  useEffect(() => {
+    if (defaultUnknownHistory) setUnknownLast(true);
+  }, [defaultUnknownHistory]);
 
   useEffect(() => {
     if (!autoOpen) return;

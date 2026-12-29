@@ -241,7 +241,11 @@ func warrantyText(car domain.Car, w domain.Warranty) string {
 	if w.EstimatedDate != nil {
 		body += "\nПо прогнозу лимит пробега будет достигнут " + html.EscapeString(domain.FormatDateRU(*w.EstimatedDate)) + "."
 	}
-	return titleCard("🛡", "Заканчивается гарантия", car.Name) + "\n\n<blockquote>" + body + "</blockquote>\nВсё ок или записать симптом на диагностику?"
+	followUp := "Найдите чек или заказ-наряд и проверьте срок обращения."
+	if w.AttachmentCount > 0 {
+		followUp = "Проверьте срок и условия обращения в приложенных документах."
+	}
+	return titleCard("🛡", "Заканчивается гарантия", car.Name) + "\n\n<blockquote>" + body + "</blockquote>\n" + followUp + "\nВсё ок или записать симптом на диагностику?"
 }
 
 func insuranceReminderText(car domain.Car, policy domain.InsurancePolicy, daysLeft int) string {

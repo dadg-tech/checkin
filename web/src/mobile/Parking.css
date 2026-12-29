@@ -3,6 +3,11 @@
   gap: 12px;
 }
 
+[data-platform] .mobile-parking-sheet #parking-end [role="alert"] {
+  color: var(--danger);
+  font-weight: var(--fw-medium);
+}
+
 [data-platform] .mobile-parking-content > form > fieldset {
   margin: 0;
   padding: 0;
@@ -12,6 +17,14 @@
 
 [data-platform] .mobile-parking-content .parking-sheet {
   padding-block: 0;
+}
+
+[data-layout="compact"] .mobile-parking-content .parking-actions button[aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--selection-fill);
+  border-color: var(--brand);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--control-shadow);
 }
 
 [data-platform] .mobile-parking-content .parking-sheet[open] > :last-child {
@@ -41,6 +54,15 @@
   justify-self: start;
 }
 
-[data-layout="wide"] .mobile-parking-content #parking-end > .road-time {
+[data-platform] .mobile-parking-sheet #parking-end > .road-time {
   font-size: var(--fs-32);
+  line-height: 1.1;
+  letter-spacing: -.03em;
+}
+[data-platform] .mobile-parking-sheet #parking-end > .road-time[data-urgent] {
+  color: var(--warning);
+}
+[data-platform] .mobile-parking-content .parking-actions button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }

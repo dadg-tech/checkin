@@ -1,8 +1,11 @@
 import { t } from "../../lib/i18n.ts";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ServiceZone } from "@shared/types";
 import { zoneIds, zoneNames, type ZoneViewProps } from "../../lib/service-map.ts";
-import { ChevronRightIcon } from "../Icons.tsx";
+import { Icon } from "../Icons.tsx";
+import { usePinchZoom } from "./usePinchZoom.ts";
+import { useHorizontalSwipe } from "../../mobile/useHorizontalSwipe.ts";
+import { ZoneSymbol } from "./ZoneSymbol.tsx";
 import type { StageEntrySource } from "../../lib/garage-motion.ts";
 import { acquireStage, releaseStage, type StageController } from "./stage.ts";
 import "./BmwXray.css";
@@ -31,22 +34,23 @@ export function BmwXray({
   enterSeq = 0,
 }: BmwXrayProps) {
   const host = useRef<HTMLDivElement>(null);
+  const { resetZoom } = usePinchZoom(host);
   const stageEntry = useRef<{ canvas: HTMLCanvasElement; stage: StageController } | null>(null);
   const drag = useRef<Drag | null>(null);
-  const rail = useRef<HTMLDivElement>(null);
   const immediateTransparency = useRef(false);
   const lastEnteredSeq = useRef(-1);
   const [amount, setAmount] = useState(selected === "body" ? 0 : defaultXray);
   const unavailable = useEffectEvent(onUnavailable);
-  const selectZone = useEffectEvent((zone: ServiceZone) => {
+  function selectZone(zone: ServiceZone) {
     immediateTransparency.current = false;
     if (zone === "body") setAmount(0);
     else if (amount < 45) setAmount(defaultXray);
     onSelect(zone);
-  });
+  }
 
   const handlePointerDown = useEffectEvent((event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary) { drag.current = null; return; }
+    if (event.button !== 0) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
     canvas.setPointerCapture(event.pointerId);
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
@@ -83,7 +87,7 @@ export function BmwXray({
       case "ArrowRight": stageEntry.current?.stage.rotate(0.25, 0); break;
       case "ArrowUp": stageEntry.current?.stage.rotate(0, 0.15); break;
       case "ArrowDown": stageEntry.current?.stage.rotate(0, -0.15); break;
-      case "Home": stageEntry.current?.stage.reset(); break;
+      case "Home": resetZoom(); stageEntry.current?.stage.reset(); break;
       default: return;
     }
     event.preventDefault();
@@ -173,33 +177,18 @@ export function BmwXray({
     entry.stage.update(selected, amount, immediate);
   }, [selected, amount, active]);
 
-  // Scroll only the chip rail. scrollIntoView would also move the garage itself.
-  useEffect(() => {
-    if (!active) return;
-    const row = rail.current;
-    const activeButton = row?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-    if (!row || !activeButton) return;
-    if (activeButton.offsetLeft < row.scrollLeft || activeButton.offsetLeft + activeButton.offsetWidth > row.scrollLeft + row.clientWidth) {
-      row.scrollLeft = activeButton.offsetLeft - (row.clientWidth - activeButton.offsetWidth) / 2;
-    }
-  }, [selected, active]);
-
-  function scrollZones() {
-    const row = rail.current;
-    if (!row) return;
-    const end = row.scrollWidth - row.clientWidth;
-    row.scrollTo({
-      left: row.scrollLeft >= end - 1 ? 0 : row.scrollLeft + row.clientWidth * .75,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    });
+  function stepZone(step: number) {
+    const next = zoneIds[(zoneIds.indexOf(selected) + step + zoneIds.length) % zoneIds.length];
+    if (next) selectZone(next);
   }
+  const swipe = useHorizontalSwipe(active, stepZone, true);
 
   return (
     <div className="bmw-xray">
       <div className="bmw-xray-view">
         <div className="bmw-xray-caption">{t("BmwXray.bmwG30Diagram360")}</div>
         <button type="button" className="bmw-xray-reset" aria-label={t("BmwXray.resetRotation")}
-          onClick={() => stageEntry.current?.stage.reset()}>
+          onClick={() => { resetZoom(); stageEntry.current?.stage.reset(); }}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor"
             strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none">
             <path d="M4 5v6h6M4.5 10a8 8 0 1 1 1 6" />
@@ -223,27 +212,26 @@ export function BmwXray({
         />
         {t("BmwXray.xRay")}
       </label>
-      <div className="bmw-xray-controls">
-        <div ref={rail} className="bmw-xray-zones" role="group" aria-label={t("BmwXray.vehicleSystems")}>
-          {zoneIds.map((zone, index) => {
-            const { count, status } = stats[zone];
-            return (
-              <button
-                type="button"
-                key={zone}
-                aria-pressed={selected === zone}
-                data-status={status}
-                style={{ "--chip-index": index } as CSSProperties}
-                aria-label={t("BmwXray.zoneRecordsCountStatus", { zone: zoneNames[zone], count: count, status: statusText[status] })}
-                onClick={() => selectZone(zone)}
-              >
-                {zoneNames[zone]}
-              </button>
-            );
-          })}
-        </div>
-        <button type="button" className="bmw-xray-more" aria-label={t("BmwXray.scrollThroughSystems")} onClick={scrollZones}>
-          <ChevronRightIcon size={15} />
+      <div className="bmw-xray-controls" {...swipe}>
+        <button type="button" aria-label={t("BmwXray.previousSystem")} onClick={() => stepZone(-1)}>
+          <Icon name="previous" size={20} />
+        </button>
+        <label className="bmw-xray-picker">
+          <ZoneSymbol zone={selected} />
+          <span aria-hidden="true" data-status={stats[selected].status}>{zoneNames[selected]}</span>
+          <Icon name="chevron-down" size={14} />
+          <select data-swipeable="" value={selected} aria-label={t("BmwXray.vehicleSystems")}
+            onChange={event => selectZone(event.target.value as ServiceZone)}>
+            {zoneIds.map(zone => {
+              const { count, status } = stats[zone];
+              return <option key={zone} value={zone}>
+                {t("BmwXray.zoneRecordsCountStatus", { zone: zoneNames[zone], count, status: statusText[status] })}
+              </option>;
+            })}
+          </select>
+        </label>
+        <button type="button" aria-label={t("BmwXray.nextSystem")} onClick={() => stepZone(1)}>
+          <Icon name="next" size={20} />
         </button>
       </div>
     </div>

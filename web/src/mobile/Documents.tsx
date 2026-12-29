@@ -1,6 +1,6 @@
-import { Fragment, useId, useState } from "react";
+import { Fragment, lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { InsurancePolicy, MaintenanceItem, MobileRecords } from "@shared/types";
+import type { CarNote, InsurancePolicy, MaintenanceItem, MobileRecords } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { daysBetweenIsoDates, isValidIsoDate, todayIso } from "../lib/date.ts";
@@ -8,9 +8,12 @@ import { locale, t } from "../lib/i18n.ts";
 import { useMobile } from "./context.ts";
 import { currentOsago } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
+import { useInboundDraftReview } from "./useInboundDraftReview.ts";
+
+const DocumentInbox = lazy(() => import("./DocumentInbox.tsx"));
 
 type DateKind = "osago" | "license";
-export type DocumentsRequest = { kind: DateKind };
+export type DocumentsRequest = { kind: DateKind | "list" | "inbox" };
 const kinds = {
   osago: { title: t("Documents.osago"), short: t("Documents.osago"), icon: "shield", tint: "teal" },
   license: { title: t("Documents.driverSLicense"), short: t("Documents.license"), icon: "license", tint: "violet" },
@@ -33,6 +36,8 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
   const { api, key, userId } = useCarScope();
   const { notify } = useMobile();
   const id = useId();
+  const hintId = id + "-hint";
+  const errorId = id + "-error";
   const [value, setValue] = useState(date ?? "");
   const client = useQueryClient();
   const mutation = useMutation({
@@ -54,25 +59,30 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
     onClose();
     notify(next ? t("Documents.expirySaved") : t("Documents.expiryCleared"));
   }
-  const footer = canEdit && <>{date && <button type="button" className="btn-ghost mobile-doc-clear" disabled={mutation.isPending} onClick={() => void save(null)}>{t("Documents.clearExpiry")}</button>}
-    <button type="submit" className="btn-primary" form={id} disabled={mutation.isPending}>{t("Documents.save")}</button></>;
-  return <MobileSheet title={kinds[kind].title} className="mobile-documents-sheet" onClose={onClose} footer={footer || undefined} busy={mutation.isPending}>
+  const footer = canEdit && date && <button type="button" className="btn-ghost mobile-doc-clear" disabled={mutation.isPending} onClick={() => void save(null)}>{t("Documents.clearExpiry")}</button>;
+  return <MobileSheet title={kinds[kind].title} className="mobile-documents-sheet" onClose={onClose} footer={footer || undefined} busy={mutation.isPending}
+    submitAction={canEdit && <button type="submit" className="btn-primary" form={id} disabled={mutation.isPending}>{t("Documents.save")}</button>}>
     {canEdit ? <form id={id} className="mobile-document-date" onSubmit={event => { event.preventDefault(); if (isValidIsoDate(value)) void save(value); }}>
       <label htmlFor={id + "-expiry"}>{t("Documents.expiryDate")}</label>
-      <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value} onChange={event => setValue(event.target.value)} disabled={mutation.isPending} required aria-describedby={id + "-hint"} />
-      <p id={id + "-hint"}>{t("Documents.onlyTheExpiryDateIsSavedNoNumber")}</p>
-      {mutation.isError && <p role="alert">{t("Documents.couldnTSaveExpiry")}</p>}
+      <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value}
+        onChange={event => setValue(event.target.value)} disabled={mutation.isPending} required
+        aria-invalid={mutation.isError || undefined}
+        aria-describedby={mutation.isError ? hintId + " " + errorId : hintId} />
+      <p id={hintId}>{t("Documents.onlyTheExpiryDateIsSavedNoNumber")}</p>
+      {mutation.isError && <p id={errorId} className="mobile-document-error" role="alert">{t("Documents.couldnTSaveExpiry")}</p>}
     </form> : <p>{expiry(date, true).text}</p>}
   </MobileSheet>;
 }
 
-type DocumentPanel = { kind: "list" } | { kind: "date"; dateKind: DateKind; fromList: boolean } | { kind: "policy"; policy: InsurancePolicy; fromList: boolean };
+type DocumentPanel = { kind: "list" } | { kind: "inbox" } | { kind: "date"; dateKind: DateKind; fromList: boolean } | { kind: "policy"; policy: InsurancePolicy; fromList: boolean };
 
-export function Documents({ records, policies, documents, passportPending, passportFailed, request, clearRequest }: {
-  records?: MobileRecords; policies?: InsurancePolicy[]; documents: MaintenanceItem[]; passportPending: boolean; passportFailed: boolean; request: DocumentsRequest | null; clearRequest: () => void;
+export function Documents({ onNote, records, policies, documents, passportPending, passportFailed, request, clearRequest }: {
+  onNote: (note: CarNote) => void; records?: MobileRecords; policies?: InsurancePolicy[]; documents: MaintenanceItem[]; passportPending: boolean; passportFailed: boolean; request: DocumentsRequest | null; clearRequest: () => void;
 }) {
-  const { sheets, forms, isOnline, isArchived } = useMobile();
+  const { sheets, forms, isOnline, isArchived, selectedCar } = useMobile();
   const { readOnly, manageCar } = useGarageAccess();
+  const { carId, api, key } = useCarScope();
+  const client = useQueryClient();
   const [localPanel, setLocalPanel] = useState<DocumentPanel | null>(null);
   const policiesByExpiry = [...(policies ?? [])].sort((a, b) => b.endDate.localeCompare(a.endDate) || b.id - a.id);
   const osago = currentOsago(policies, todayIso());
@@ -80,39 +90,79 @@ export function Documents({ records, policies, documents, passportPending, passp
   const canEdit = (kind: DateKind) => Boolean(records && isOnline && !readOnly && !isArchived && (kind === "license" || manageCar && !passportFailed && !passportPending));
   const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status " + value}>{statuses[value]}</span>;
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
-  const panel = request ? kindPanel(request.kind, false) : localPanel;
+  const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? { kind: "inbox" } : kindPanel(request.kind, false);
+  const owner = selectedCar.accessRole === "owner";
+  const inboundReview = useInboundDraftReview(carId, panel?.kind === "inbox" && isOnline && owner,
+    owner && isOnline && manageCar && !isArchived);
+  const mark = useMutation({
+    mutationFn: (keys: string[]) => api.markEventsRead(keys),
+    onSuccess: async (_, keys) => {
+      const queryKey = key(["mobile-records"]);
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<MobileRecords>(queryKey, current => current && ({
+        ...current, readEvents: [...new Set([...current.readEvents, ...keys])],
+      }));
+      void client.invalidateQueries({ queryKey });
+    },
+  });
   const setPanel = (next: DocumentPanel | null) => { clearRequest(); setLocalPanel(next); };
+  const listOpener = useRef<HTMLButtonElement | null>(null);
+  const returnRow = useRef<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (panel?.kind !== "list" || !returnRow.current) return;
+    const frame = requestAnimationFrame(() => {
+      list.current?.querySelector<HTMLButtonElement>(`[data-document-row="${returnRow.current}"]`)?.focus();
+      returnRow.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel?.kind]);
+  function closeList() {
+    const opener = listOpener.current;
+    listOpener.current = null;
+    setPanel(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) opener?.focus({ preventScroll: true });
+    });
+  }
   const openKind = (kind: DateKind, fromList: boolean) => setPanel(kindPanel(kind, fromList));
-  const closeDetail = () => setPanel(panel && "fromList" in panel && panel.fromList ? { kind: "list" } : null);
+  const closeDetail = () => {
+    if (!panel || panel.kind === "list" || panel.kind === "inbox" || !panel.fromList) return setPanel(null);
+    returnRow.current = panel.kind === "date" ? panel.dateKind : `policy-${panel.policy.id}`;
+    setPanel({ kind: "list" });
+  };
   const passportAction = () => { setPanel(null); sheets.handleOpenCarSheet("passport"); };
 
-  function row(title: string, text: string, icon: string, tint: string, value: ReturnType<typeof expiry>["status"], onOpen: () => void) {
-    return <button className="r-row" type="button" onClick={onOpen}><span className={"op-ico tint-" + tint}><Glyph name={icon} /></span><div className="r-main"><div className="r-title">{title}</div>{text && <div className="r-meta">{text}</div>}</div>{status(value)}<Glyph name="chevron-right" className="sm chev" /></button>;
+  function row(title: string, text: string, icon: string, tint: string, value: ReturnType<typeof expiry>["status"], onOpen: () => void, rowKey?: string) {
+    return <button className="r-row" type="button" data-document-row={rowKey} onClick={onOpen}><span className={"op-ico tint-" + tint}><Glyph name={icon} /></span><div className="r-main"><div className="r-title">{title}</div>{text && <div className="r-meta">{text}</div>}</div>{status(value)}<Glyph name="chevron-right" className="sm chev" /></button>;
   }
   const dateRow = (kind: DateKind) => {
     const info = expiry(dates[kind], !canEdit(kind));
-    return row(kinds[kind].title, info.text, kinds[kind].icon, kinds[kind].tint, info.status, () => openKind(kind, true));
+    return row(kinds[kind].title, info.text, kinds[kind].icon, kinds[kind].tint, info.status, () => openKind(kind, true), kind === "osago" && osago ? `policy-${osago.id}` : kind);
   };
 
   return <>
     <section className="auto-section mobile-documents" aria-labelledby="mobile-documents-title">
-      <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={() => setPanel({ kind: "list" })}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
+      <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "list" }); }}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
       <div className="mobile-doc-cards">{(["osago", "license"] as const).map(kind => {
         const info = expiry(dates[kind], !canEdit(kind));
-        return <button className="mobile-doc-card" data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
+        return <button className="mobile-doc-card" data-valid={!!dates[kind] && !info.status || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
           <span className="mobile-doc-card-top"><span className={"op-ico tint-" + kinds[kind].tint}><Glyph name={kinds[kind].icon} /></span>{status(info.status)}<Glyph name={!dates[kind] && canEdit(kind) ? "plus" : "chevron-right"} className="sm mobile-doc-arrow" /></span>
           <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date">{info.text}</span>
         </button>;
       })}</div>
+      <button className="auto-row" type="button" data-documents-inbox="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "inbox" }); }}>
+        <Glyph name="doc" /><span>{t("Documents.inbox")}</span><Glyph name="chevron-right" className="sm" />
+      </button>
     </section>
-    {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={() => setPanel(null)} className="mobile-documents-sheet">
-      <div className="mobile-documents-list">
+    {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={closeList} className="mobile-documents-sheet">
+      <div ref={list} className="mobile-documents-list">
         <section><h3>{t("Documents.driver")}</h3><div className="r-list mobile-flat-list">{dateRow("license")}</div></section>
         <section><h3>{t("Documents.vehicle")}</h3><div className="r-list mobile-flat-list">
           {dateRow("osago")}
           {policiesByExpiry.filter(policy => policy.id !== osago?.id).map(policy => {
             const info = expiry(policy.endDate, true);
-            return <Fragment key={"policy-" + policy.id}>{row(policyTitle(policy), [policy.company, info.text].filter(Boolean).join(" · "), "shield", "teal", info.status, () => setPanel({ kind: "policy", policy, fromList: true }))}</Fragment>;
+            return <Fragment key={"policy-" + policy.id}>{row(policyTitle(policy), [policy.company, info.text].filter(Boolean).join(" · "), "shield", "teal", info.status, () => setPanel({ kind: "policy", policy, fromList: true }), `policy-${policy.id}`)}</Fragment>;
           })}
           {documents.map(item => {
             const info = expiry(item.dueDate, true);
@@ -124,6 +174,13 @@ export function Documents({ records, policies, documents, passportPending, passp
           {row(t("Documents.vehicleCard"), "", "car", "teal", null, passportAction)}
           {passportFailed && <p role="status">{t("Documents.couldnTLoadPolicies")}</p>}
         </div></section>
+      </div>
+    </MobileSheet>}
+    {panel?.kind === "inbox" && <MobileSheet title={t("Documents.inbox")} onClose={closeList} className="mobile-documents-sheet">
+      <div ref={list} className="mobile-documents-list">
+        {records ? <Suspense fallback={<p className="mobile-empty" role="status">{t("Events.loading")}</p>}>
+          <DocumentInbox inbound={inboundReview} mark={mark} records={records} onNote={onNote} close={() => setPanel(null)} />
+        </Suspense> : <p className="mobile-empty" role="status">{t("Events.loading")}</p>}
       </div>
     </MobileSheet>}
     {panel?.kind === "date" && <DateEditor key={panel.dateKind} kind={panel.dateKind} date={dates[panel.dateKind] ?? null} canEdit={canEdit(panel.dateKind)} onClose={closeDetail} />}

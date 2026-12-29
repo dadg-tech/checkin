@@ -19,14 +19,14 @@ func expenseLinksSQL(pg bool, alias string) string {
 func expenseCols(pg bool) string {
 	return `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
 	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
-	trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
+	ofd_fiscal_key, energy_wh, charging_type, battery_soh_pct, trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
 	created_at, updated_at` + authorColumn
 }
 
 func expenseSigCols(pg bool) string {
 	return `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
 	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
-	e.trip_id, ` + expenseLinksSQL(pg, "e")
+	e.ofd_fiscal_key, e.energy_wh, e.charging_type, e.battery_soh_pct, e.trip_id, ` + expenseLinksSQL(pg, "e")
 }
 
 func expenseSelectCols(pg bool) string {
@@ -52,12 +52,14 @@ func scanExpenseWithCount(row scanner, extra ...any) (domain.Expense, error) {
 
 func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (domain.Expense, error) {
 	var e domain.Expense
-	var author, refundReason, external, exchange sql.NullString
+	var author, refundReason, external, exchange, chargingType sql.NullString
 	var tankStatus, datePrecision, subcategory, lineItems, links string
-	var refundOf sql.NullInt64
-	columns := make([]any, 0, 25+len(extra))
+	var refundOf, energyWh sql.NullInt64
+	var batterySoHPct sql.NullFloat64
+	columns := make([]any, 0, 29+len(extra))
 	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.LedgerCurrency, &exchange, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
-		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.TripID, &links)
+		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.OFDFiscalKey,
+		&energyWh, &chargingType, &batterySoHPct, &e.TripID, &links)
 	if withCount {
 		columns = append(columns, &e.AttachmentCount)
 	}
@@ -80,6 +82,18 @@ func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (do
 	if err := decodeExpenseExtras(&e, tankStatus, datePrecision, subcategory, lineItems, refundOf, refundReason.String, external, links); err != nil {
 		return e, err
 	}
+	if energyWh.Valid {
+		value := energyWh.Int64
+		e.EnergyWh = &value
+	}
+	if chargingType.Valid && chargingType.String != "" {
+		value := domain.ChargingType(chargingType.String)
+		e.ChargingType = &value
+	}
+	if batterySoHPct.Valid {
+		value := batterySoHPct.Float64
+		e.BatterySoHPct = &value
+	}
 	return e, nil
 }
 
@@ -92,10 +106,22 @@ func (s *ExpenseRepo) Expenses(ctx context.Context, month string) ([]domain.Expe
 }
 
 func queryExpenses(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID, month string, limit int) ([]domain.Expense, error) {
-	query := "SELECT " + expenseSelectCols(pg) + " FROM expenses e WHERE e.car_id = ?"
+	coverage := month != "" && limit == 0
+	query := "SELECT " + expenseSelectCols(pg) + " FROM expenses e"
+	if coverage {
+		query = paidWork(pg) + " SELECT " + expenseSelectCols(pg) + `, sl.maintenance_item_id, recurring.template_id
+			FROM expenses e
+			LEFT JOIN paid_work sl ON sl.expense_id = COALESCE(e.refund_of_expense_id, e.id)
+			LEFT JOIN (
+				SELECT c.expense_id, MIN(c.template_id) AS template_id FROM recurring_template_confirmations c
+				JOIN expense_templates t ON t.id = c.template_id WHERE t.car_id = ?1
+				GROUP BY c.expense_id
+			) recurring ON recurring.expense_id = COALESCE(e.refund_of_expense_id, e.id)`
+	}
+	query += " WHERE e.car_id = ?1"
 	args := []any{carID}
 	if month != "" {
-		query += " AND e.entry_date BETWEEN ? AND ?"
+		query += " AND e.entry_date BETWEEN ?2 AND ?3"
 		args = append(args, month+"-01", month+"-31")
 	}
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
@@ -108,7 +134,20 @@ func queryExpenses(ctx context.Context, db rowsQuerier, pg bool, carID domain.Ca
 		return nil, err
 	}
 	defer rows.Close()
-	return scanExpenseList(rows)
+	if !coverage {
+		return scanExpenseList(rows)
+	}
+	items := make([]domain.Expense, 0)
+	for rows.Next() {
+		var maintenanceID, templateID *int64
+		e, err := scanExpenseWithCount(rows, &maintenanceID, &templateID)
+		if err != nil {
+			return nil, err
+		}
+		e.BudgetMaintenanceID, e.BudgetTemplateID = maintenanceID, templateID
+		items = append(items, e)
+	}
+	return items, rows.Err()
 }
 
 func scanExpenseList(rows *sql.Rows) ([]domain.Expense, error) {
@@ -131,6 +170,22 @@ func (s *ExpenseRepo) ExpenseByKey(ctx context.Context, key string) (domain.Expe
 	return expenseByKey(ctx, s.DB, s.isPG(), s.scope.CarID, key)
 }
 
+// ExpenseIDByOFDFiscalKey returns the active expense recorded for a canonical
+// FNS receipt identity on this car.
+func (s *ExpenseRepo) ExpenseIDByOFDFiscalKey(ctx context.Context, key string) (int64, bool, error) {
+	if key == "" {
+		return 0, false, nil
+	}
+	var id int64
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT id FROM expenses WHERE car_id = ? AND ofd_fiscal_key = ?`,
+		s.scope.CarID, key).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return id, err == nil, err
+}
+
 func (s *ExpenseRepo) CreateExpenseWithTemplate(ctx context.Context, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
 	return s.CreateExpenseWithAttachment(ctx, e, key, templateID, nil, nil)
 }
@@ -138,14 +193,17 @@ func (s *ExpenseRepo) CreateExpenseWithTemplate(ctx context.Context, e domain.Ex
 var ErrServicePaymentsChanged = expenses.ErrServicePaymentsChanged
 
 func (s *ExpenseRepo) CreateExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int) (domain.Expense, bool, error) {
-	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, nil)
+	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, nil, nil)
 }
 
-func (s *ExpenseRepo) CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte) (domain.Expense, bool, error) {
-	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, &requestHash)
+func (s *ExpenseRepo) CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte, inboundDraftID *int64) (domain.Expense, bool, error) {
+	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, &requestHash, inboundDraftID)
 }
 
-func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte) (domain.Expense, bool, error) {
+func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte, inboundDraftID *int64) (domain.Expense, bool, error) {
+	if inboundDraftID != nil && *inboundDraftID <= 0 {
+		return domain.Expense{}, false, &domain.ValidationError{Field: "inboundDraftId", Message: "Укажите допустимый ID черновика."}
+	}
 	if err := expenses.ValidateExpectedPayments(e, expectedServicePayments); err != nil {
 		return domain.Expense{}, false, err
 	}
@@ -172,7 +230,7 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 		// Old rows recorded only the unique key on the record itself.
 		existing, err := expenseByKey(ctx, tx, s.isPG(), s.scope.CarID, key)
 		if err == nil {
-			if e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID) {
+			if inboundDraftID != nil || e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID) {
 				return domain.Expense{}, false, ErrIdempotencyConflict
 			}
 			if requestHash == nil {
@@ -190,6 +248,11 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 			return domain.Expense{}, false, err
 		}
 	}
+	if inboundDraftID != nil {
+		if err := s.requirePendingInboundDraft(ctx, tx, *inboundDraftID); err != nil {
+			return domain.Expense{}, false, err
+		}
+	}
 	e, inserted, err := s.createExpenseWithTemplate(ctx, tx, e, key, templateID)
 	if err != nil {
 		return domain.Expense{}, false, err
@@ -197,24 +260,22 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 	// Check under the write lock. A concurrent import may have committed
 	// since preview. A replay of this same key must still return its receipt.
 	if inserted && expectedServicePayments != nil {
-		var count int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses
-			WHERE car_id = ? AND category = 'service' AND entry_date = ? AND amount_kopecks = ? AND id <> ?
-			  AND refund_of_expense_id IS NULL`,
-			s.scope.CarID, e.Date, e.Amount, e.ID).Scan(&count); err != nil {
+		if err := s.checkMatchingServicePayments(ctx, tx, e, *expectedServicePayments); err != nil {
 			return domain.Expense{}, false, err
-		}
-		if count != *expectedServicePayments {
-			return domain.Expense{}, false, ErrServicePaymentsChanged
 		}
 	}
 	if inserted && file != nil {
 		attachment := *file
 		attachment.ExpenseID = &e.ID
-		if _, err = createAttachment(ctx, tx, s.scope.CarID, attachment); err != nil {
+		if _, err = s.createAttachment(ctx, tx, attachment); err != nil {
 			return domain.Expense{}, false, err
 		}
 		e.AttachmentCount++
+	}
+	if inboundDraftID != nil {
+		if err := s.linkInboundDraftToExpense(ctx, tx, *inboundDraftID, e.ID); err != nil {
+			return domain.Expense{}, false, err
+		}
 	}
 	if requestHash != nil && key != "" {
 		if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash, e.ID, inserted); err != nil {
@@ -227,11 +288,37 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 	return e, inserted, nil
 }
 
+func (s *carCore) checkMatchingServicePayments(ctx context.Context, tx *sql.Tx, e domain.Expense, expected int) error {
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses
+		WHERE car_id = ? AND category = 'service' AND entry_date = ? AND amount_kopecks = ? AND id <> ?
+		  AND refund_of_expense_id IS NULL`, s.scope.CarID, e.Date, e.Amount, e.ID).Scan(&count); err != nil {
+		return err
+	}
+	if count != expected {
+		return ErrServicePaymentsChanged
+	}
+	return nil
+}
+
 // An owner may link a family editor's payment to a visit or a project.
 // Editing or deleting that payment would also change the owner's records.
 func (s *carCore) requirePaymentAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
-	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil || s.scope.Role != string(domain.RoleEditor) {
+	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil || !s.scope.IsMember() {
 		return err
+	}
+	if s.scope.IsFuelOnly() {
+		var category string
+		err := tx.QueryRowContext(ctx, `SELECT category FROM expenses WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&category)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if domain.Category(category) != domain.Fuel {
+			return ErrCarForbidden
+		}
 	}
 	var forbidden bool
 	err := tx.QueryRowContext(ctx, `
@@ -315,6 +402,9 @@ func (s expenseTx) LinkedPayment(ctx context.Context, id int64) (bool, error) {
 }
 
 func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (domain.Expense, error) {
+	if s.scope.IsFuelOnly() && e.Category != domain.Fuel {
+		return domain.Expense{}, ErrCarForbidden
+	}
 	tx, id := s.tx, original.ID
 	if !sameTripAssignment(e.TripID, original.TripID) {
 		if err := s.validateTripAssignment(ctx, tx, e.TripID, false); err != nil {
@@ -333,18 +423,26 @@ func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (do
 	if e.RefundOfExpenseID != nil {
 		refundOf = *e.RefundOfExpenseID
 	}
+	var energyWh any
+	if e.EnergyWh != nil {
+		energyWh = *e.EnergyWh
+	}
+	var chargingType any
+	if e.ChargingType != nil {
+		chargingType = string(*e.ChargingType)
+	}
 	e.UpdatedAt = domain.Timestamp()
 	_, err = tx.ExecContext(ctx, `
 		UPDATE expenses
 		SET entry_date = ?, category = ?, subcategory = ?, exchange_json = ?, amount_kopecks = ?, liters_ml = ?, odometer_km = ?,
 		    is_full_tank = ?, tank_status = ?, missed_previous = ?, date_precision = ?, line_items = ?,
 		    refund_of_expense_id = ?, refund_reason = ?, external_transaction_id = NULLIF(?, ''), comment = ?, source = ?,
-		    trip_id = ?, updated_at = ?
+		    energy_wh = ?, charging_type = ?, battery_soh_pct = ?, trip_id = ?, updated_at = ?
 		WHERE car_id = ? AND id = ?`,
 		e.Date, e.Category, e.Subcategory, encodeExchange(e.Exchange), e.Amount, e.LitersML, e.OdometerKm,
 		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems,
 		refundOf, e.RefundReason, external, e.Comment, e.Source,
-		e.TripID, e.UpdatedAt, s.scope.CarID, id)
+		energyWh, chargingType, e.BatterySoHPct, e.TripID, e.UpdatedAt, s.scope.CarID, id)
 	if err != nil {
 		return domain.Expense{}, err
 	}
@@ -353,6 +451,11 @@ func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (do
 	}
 	if original.OdometerKm != nil || e.OdometerKm != nil {
 		if err = syncExpenseReading(ctx, tx, s.scope.CarID, e); err != nil {
+			return domain.Expense{}, err
+		}
+	}
+	if !sameTripAssignment(original.TripID, e.TripID) || !domain.SameExpenseFields(original, e) {
+		if err := enqueueRecordWebhook(ctx, tx, s.scope.CarID, domain.WebhookEventExpenseUpdated, id); err != nil {
 			return domain.Expense{}, err
 		}
 	}
@@ -381,6 +484,18 @@ func (s *carCore) requireExpenseDeletion(ctx context.Context, tx *sql.Tx, id int
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return err
 	}
+	var confirmed bool
+	err := tx.QueryRowContext(ctx, `SELECT `+expenseHasRecurringConfirmation+`
+		FROM expenses WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&confirmed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if confirmed {
+		return &domain.ValidationError{Field: "expenseId", Message: "Расход связан с регулярным платежом."}
+	}
 	return s.requireIncomingLinkAuthors(ctx, tx, "expense", id)
 }
 
@@ -403,6 +518,9 @@ func (s *carCore) deleteExpenseTx(ctx context.Context, tx *sql.Tx, id int64) ([]
 		return nil, err
 	}
 
+	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseDeleted, id); err != nil {
+		return nil, err
+	}
 	var km *int64
 	err = tx.QueryRowContext(ctx, "DELETE FROM expenses WHERE car_id = ? AND id = ? RETURNING odometer_km", carID, id).Scan(&km)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -57,7 +57,7 @@
 }
 
 .expenses-dashboard .month-arrow {
-  transition: transform var(--duration-press) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-out);
 }
 
 .expenses-dashboard .month-name {
@@ -1288,7 +1288,7 @@
   }
 
   .expenses-dashboard .month-arrow:active {
-    transform: none;
+    scale: none;
   }
 }
 

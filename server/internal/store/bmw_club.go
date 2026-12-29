@@ -62,6 +62,7 @@ type BMWClubReport struct {
 	IssueForecast     []clubMileageBand `json:"issueForecast,omitempty"`
 
 	Monthly *clubMean   `json:"monthlyKopecks,omitempty"`
+	Annual  *clubMean   `json:"annualKopecks,omitempty"`
 	Service *clubMean   `json:"serviceKopecks,omitempty"`
 	Local   *clubMean   `json:"cityServiceKopecks,omitempty"`
 	Fuel    *clubMean   `json:"fuelTenths,omitempty"`
@@ -203,7 +204,7 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 	rows, err := tx.QueryContext(ctx, clubCohort+`
         SELECT e.car_id,b.city,e.entry_date,e.category,e.amount_kopecks,
             e.odometer_km,e.liters_ml,e.is_full_tank,e.missed_previous,
-            `+ambiguousFuelFill+`, e.refund_of_expense_id IS NOT NULL
+            `+ambiguousFuelFill+`, e.refund_of_expense_id IS NOT NULL, e.ledger_currency
         FROM cohort c JOIN expenses e ON e.car_id=c.car_id JOIN bmw_club_consent b ON b.car_id=c.car_id
         WHERE e.entry_date BETWEEN ?2 AND ?3
         ORDER BY e.car_id,e.entry_date,e.id`, clubCohortPattern(r.Variant), r.From, r.To)
@@ -218,7 +219,7 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 		interval                       fuelInterval
 		fuel                           clubSample
 	}
-	var monthly, service, fuel clubSample
+	var monthly, annual, service, fuel clubSample
 	byCity := make(map[string]clubSample)
 	var car ledger
 	// Exclude extreme totals to avoid arithmetic overflow or a single
@@ -227,6 +228,9 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 	finish := func() {
 		if car.months > 0 && car.total <= capKopecks {
 			monthly.add(car.total / car.months)
+			if car.months == 12 {
+				annual.add(car.total)
+			}
 		}
 		if car.visits > 0 && car.service <= capKopecks {
 			amount := car.service / car.visits
@@ -241,10 +245,10 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 	}
 	for rows.Next() {
 		var fill fuelFill
-		var city, category string
+		var city, category, currency string
 		var id int64
 		var refund bool
-		if err = rows.Scan(&id, &city, &fill.date, &category, &fill.amount, &fill.km, &fill.ml, &fill.full, &fill.missed, &fill.unknown, &refund); err != nil {
+		if err = rows.Scan(&id, &city, &fill.date, &category, &fill.amount, &fill.km, &fill.ml, &fill.full, &fill.missed, &fill.unknown, &refund, &currency); err != nil {
 			return err
 		}
 		if car.id != id {
@@ -252,6 +256,14 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 			car = ledger{id: id, city: city}
 		}
 		if len(fill.date) < 7 {
+			continue
+		}
+		if category == "fuel" && !refund {
+			if rate, _ := car.interval.add(fill); rate != nil && *rate > 0 && *rate <= 100 {
+				car.fuel.add(int64(math.Round(*rate * 10)))
+			}
+		}
+		if currency != "RUB" {
 			continue
 		}
 		if month := fill.date[:7]; month != car.lastMonth {
@@ -267,17 +279,12 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 			continue
 		}
 		car.total = min(car.total+amount, capKopecks+1)
-		switch category {
-		case "service":
+		if category == "service" {
 			if car.lastService != fill.date {
 				car.lastService = fill.date
 				car.visits++
 			}
 			car.service = min(car.service+amount, capKopecks+1)
-		case "fuel":
-			if rate, _ := car.interval.add(fill); rate != nil && *rate > 0 && *rate <= 100 {
-				car.fuel.add(int64(math.Round(*rate * 10)))
-			}
 		}
 	}
 	if err = rows.Err(); err != nil {
@@ -285,6 +292,10 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 	}
 	finish()
 	r.Monthly = monthly.mean(10_000)
+	// Do not expose a comparison that isolates a small group of partial ledgers.
+	if partial := monthly.count - annual.count; partial == 0 || partial >= clubMinOwners {
+		r.Annual = annual.mean(10_000)
+	}
 	r.Service = service.mean(10_000)
 	// Subtracting all publishable cities from the national figure must
 	// not isolate a small remainder. Use the same rule for every viewer.

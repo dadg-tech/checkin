@@ -5,7 +5,7 @@ type Work = {
   date: string | null;
   odometerKm: number | null;
   kind: "service" | "repair";
-  documented: boolean;
+  evidence: ServiceBookResponse["works"][number]["evidence"];
 };
 
 function mileage(value: number | null) {
@@ -22,7 +22,8 @@ function workRow(work: ServiceBookResponse["works"][number]): Work | null {
     date: date(work.doneDate)?.slice(0, 7) ?? null,
     kind: work.kind,
     odometerKm: mileage(work.odometerKm),
-    documented: work.evidence === "qr" || work.evidence === "receipt" || work.evidence === "attachment",
+    evidence: work.evidence === "qr" || work.evidence === "receipt" || work.evidence === "attachment"
+      ? work.evidence : "none",
   };
 }
 
@@ -82,3 +83,15 @@ export function ownerPrint(report: ServiceBookResponse, passport: CarPassport) {
 }
 
 export type PassportPrint = ReturnType<typeof resalePrint> | ReturnType<typeof ownerPrint>;
+
+export function workByYear(works: readonly Work[]) {
+  const years = new Map<string, { year: string; service: number; repair: number; withEvidence: number }>();
+  for (const work of works) {
+    const year = work.date?.slice(0, 4) ?? "—";
+    const row = years.get(year) ?? { year, service: 0, repair: 0, withEvidence: 0 };
+    row[work.kind]++;
+    if (work.evidence !== "none") row.withEvidence++;
+    years.set(year, row);
+  }
+  return [...years.values()].sort((a, b) => b.year.localeCompare(a.year));
+}

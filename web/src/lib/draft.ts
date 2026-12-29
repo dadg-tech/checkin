@@ -29,10 +29,13 @@ export interface ExpenseDraft {
   fuelPriceInput: string | null;
   gallons?: GallonReading;
   isFullTank: boolean;
+  tankStatus?: "unknown";
   missedPrevious: boolean;
   odometerInput: string;
   comment: string;
   source: EntrySource;
+  /** Canonical fiscal key of a scanned receipt QR, sent only when creating that expense. */
+  ofdFiscalKey?: string;
 }
 
 type DraftValidationResult =
@@ -68,6 +71,7 @@ export function draftFromExpense(expense: Expense): ExpenseDraft {
     litersInput: expense.liters !== null ? String(expense.liters) : "",
     odometerInput: expense.odometerKm !== null ? String(expense.odometerKm) : "",
     comment: expense.comment,
+    ...(expense.ofdFiscalKey ? { ofdFiscalKey: expense.ofdFiscalKey } : {}),
   };
 }
 
@@ -151,7 +155,11 @@ export function validateExpenseDraft(draft: ExpenseDraft, ledgerCurrency?: strin
     liters,
     odometerKm,
     comment,
-    ...(draft.category === "fuel" ? { isFullTank: draft.isFullTank, missedPrevious: draft.missedPrevious } : {}),
+    ...(draft.category === "fuel" && {
+      isFullTank: draft.isFullTank,
+      ...(!draft.isFullTank && draft.tankStatus && { tankStatus: draft.tankStatus }),
+      missedPrevious: draft.missedPrevious,
+    }),
   } satisfies UpdateExpenseRequest;
 
   const payload: CreateExpenseRequest = {
@@ -159,6 +167,7 @@ export function validateExpenseDraft(draft: ExpenseDraft, ledgerCurrency?: strin
     category: draft.category,
     amountKopecks,
     source: draft.source,
+    ...(draft.ofdFiscalKey ? { ofdFiscalKey: draft.ofdFiscalKey } : {}),
   };
 
   return { ok: true, payload, updatePayload };

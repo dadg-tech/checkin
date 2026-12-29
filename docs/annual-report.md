@@ -1,12 +1,14 @@
 # Annual reports and fuel use
 
-Open **Expenses → Analytics**, select a month in the year you want, and choose **Year**. Open **Annual report without personal details** to preview exactly what will be shared. Use Share or Copy where supported, or download the text file. These actions use your device. Check-in does not publish a link or send the report to a service.
+Open **Expenses → Analytics**, select a month in the year you want, and choose **Year**. Open **Annual report without personal details** to preview exactly what will be shared. Use Share or Copy where supported, or download the text file. These actions use your device. Check-in does not send the report to an external service.
 
 The report summarizes recorded activity for one car in the selected calendar year. It includes the distance when available, entries, fill-ups, recorded fuel volume and service visits. Missing records can understate these totals. The current year may still be in progress.
 
 Amounts are off by default. Select **Include costs and spending by category** to add total expenses, spending per kilometer or mile where distance is known, and category totals in the car’s currency. These figures describe posted expenses. They exclude estimated depreciation and future costs. Closing the report clears this choice. The report contains no vehicle name, registration, photos, notes, location, dates of individual visits or server address. Aggregate statistics can still reveal habits or spending. Review the preview before sharing.
 
 The separate **Year in review** picture and video card can show the car’s name and photograph. Use the text report when those should remain private.
+
+An owner can also create an optional server-hosted card link for a calendar year. The response returns the share token once; only its hash is stored, and creating a new link replaces the previous one. The public card keeps amounts off by default and never includes the car name, registration, VIN, photographs, private notes, visit dates or locations. With costs enabled it adds only aggregate amounts and cost per kilometre; fuel brand and station remain hidden. Delete or replace the link if it was shared by mistake.
 
 ## Understanding a fuel alert
 

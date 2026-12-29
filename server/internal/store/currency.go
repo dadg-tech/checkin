@@ -49,9 +49,16 @@ func chooseLedgerCurrency(ctx context.Context, tx *sql.Tx, id domain.CarID, code
  AND NOT EXISTS (SELECT 1 FROM agreed_estimates WHERE car_id=?1)
  AND NOT EXISTS (SELECT 1 FROM parking_sessions WHERE car_id=?1)
  AND NOT EXISTS (SELECT 1 FROM part_candidates WHERE car_id=?1)
+ AND NOT EXISTS (SELECT 1 FROM part_price_quotes WHERE car_id=?1)
+ AND NOT EXISTS (SELECT 1 FROM part_cross_refs WHERE car_id=?1)
+ AND NOT EXISTS (SELECT 1 FROM workshop_handoffs WHERE car_id=?1)
  AND NOT EXISTS (SELECT 1 FROM installed_parts WHERE car_id=?1)
  AND NOT EXISTS (SELECT 1 FROM supplies WHERE car_id=?1)
- AND NOT EXISTS (SELECT 1 FROM retrofit_projects WHERE car_id=?1)`, id, code)
+ AND NOT EXISTS (SELECT 1 FROM retrofit_projects WHERE car_id=?1)
+ AND NOT EXISTS (SELECT 1 FROM car_valuations WHERE car_id=?1)
+ AND NOT EXISTS (SELECT 1 FROM car_financing WHERE car_id=?1)
+ AND NOT EXISTS (SELECT 1 FROM car_family_budgets WHERE car_id=?1)
+ AND NOT EXISTS (SELECT 1 FROM fuel_checkout_orders WHERE car_id=?1)`, id, code)
 	if err != nil {
 		return err
 	}

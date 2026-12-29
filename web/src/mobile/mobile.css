@@ -10,6 +10,8 @@
 @import "./styles/compose.css";
 @import "./styles/dictation.css";
 @import "./styles/assistant.css";
+@import "./styles/compact.css";
+@import "./styles/grouped.css";
 
 .app-viewport[data-platform] {
   --mobile-vv-height: var(--app-height, 100dvh);
@@ -84,25 +86,51 @@
   bottom: calc(100% + var(--dock-gap));
   z-index: 3;
 }
+[data-platform] .record-menu button {
+  border: 1px solid var(--line);
+  box-shadow: var(--elev-2);
+  transition: background-color var(--duration-state) var(--ease-out), border-color var(--duration-state) var(--ease-out), color var(--duration-state) var(--ease-out);
+}
+@media (hover: hover) {
+  [data-platform] .record-menu button:hover {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+  }
+}
+[data-platform] .record-menu button:active,
+[data-platform] .record-menu button.target {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand);
+}
 [data-platform] .record-hint {
   position: absolute;
   right: calc(var(--dock-compose-size) + 10px);
   bottom: calc(100% + var(--dock-gap));
+  z-index: 3;
   width: min(17rem, 100% - var(--dock-compose-size) - 10px);
+  min-height: var(--tap-size);
   padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   box-shadow: var(--elev-2);
   background: var(--surface-sheet);
+  color: var(--ink-1);
   font-size: var(--fs-13);
+}
+@media (hover: hover) {
+  [data-platform] .record-hint:hover {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+  }
 }
 [data-platform] .app-canvas:has(.record-scrim) .toast-pill { visibility: hidden; }
 [data-platform] .app-canvas .toast-pill {
-  inset: auto 14px var(--dock-toast-inset);
+  inset: auto max(14px, var(--safe-right)) var(--dock-toast-inset) max(14px, var(--safe-left));
   margin: auto;
   width: fit-content;
   min-width: 0;
-  max-width: calc(100% - 28px);
+  max-width: calc(100% - max(14px, var(--safe-left)) - max(14px, var(--safe-right)));
   background: var(--money-bg);
   color: var(--money-ink);
   border: 1px solid var(--money-border);
@@ -115,6 +143,12 @@
 }
 [data-platform] .toast-pill:has(.toast-action-btn) { padding-block: 1px; font-size: var(--fs-13); }
 [data-platform] .toast-pill :is(.toast-action-btn,.toast-dismiss) { color: inherit; }
+[data-platform] .toast-pill :is(.toast-action-btn,.toast-dismiss):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
 [data-platform] .toast-pill .toast-action-btn { text-decoration: underline; text-underline-offset: 3px; }
 [data-platform] .overlay {
   position: absolute;
@@ -166,10 +200,28 @@
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  [data-platform] :is(.tabs,.panel-sheet,.events-trigger) { background: var(--surface-sheet); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .app-viewport[data-platform] :is(.tabs,.panel-sheet,.ios-sheet,.events-trigger,.service-menu,.chat-form,.map-node i,.map-node span,.bubble-chip) {
+    background: var(--surface-sheet);
+    background-image: none;
+    border-color: var(--line-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .app-viewport[data-platform] :is(.overlay-backdrop,.record-scrim) {
+    background: var(--backdrop);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  [data-platform] .app-canvas .toast-pill {
+    background: var(--surface-sheet);
+    color: var(--ink-1);
+    border-color: var(--line-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 @media (prefers-contrast: more) {
-  [data-platform] { --ink-2: var(--ink-1); --ink-3: var(--ink-1); --line: var(--ink-1); }
+  :root .app-viewport[data-platform] { --ink-2: var(--ink-1); --ink-3: var(--ink-1); --line: var(--ink-1); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

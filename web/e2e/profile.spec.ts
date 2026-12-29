@@ -34,6 +34,7 @@ test("профиль сохраняет настройки аккаунта, п�
   const garage = await openProfile(page, "garage");
   await expect(garage.getByRole("region", { name: "Машины в гараже" })).toBeVisible();
   await closeProfile(page);
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
   await opener.press("Enter");
   await reminders.press("Enter");
   await expect(profile).toBeFocused();

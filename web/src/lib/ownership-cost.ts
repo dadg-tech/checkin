@@ -1,4 +1,4 @@
-import type { MarketWatch, OwnershipCost } from "@shared/types";
+import type { ExpenseCategory, MarketWatch, MonthlySummaryResponse, OdometerReading, OwnershipCost } from "@shared/types";
 import { currentMonthIso, daysBetweenIsoDates, shiftMonth } from "./date.ts";
 
 function roundedRatio(numerator: bigint, denominator: bigint) {
@@ -40,5 +40,59 @@ export function ownershipRates(cost: OwnershipCost, priceChange = 0) {
     maintenance: Number(maintenance),
     perDay: roundedRatio(total, BigInt(cost.days)),
     perKm: cost.distanceKm ? roundedRatio(total, BigInt(cost.distanceKm)) : null,
+  };
+}
+
+function boundaryDistance(month: string, readings: readonly OdometerReading[]): number | null {
+  const reading = (date: string) => readings.reduce((max, row) => row.recordedDate === date ? Math.max(max, row.odometerKm) : max, -1);
+  const first = reading(month + "-01");
+  const last = reading(shiftMonth(month, 1) + "-01");
+  return first >= 0 && last > first ? last - first : null;
+}
+
+function compareRates(next: number, nextUnits: number | null, before: number, beforeUnits: number | null) {
+  if (!nextUnits || !beforeUnits || before <= 0) return { percent: null, reaches: (_threshold: number) => false };
+  const base = BigInt(before) * BigInt(nextUnits);
+  const change = BigInt(next) * BigInt(beforeUnits) - base;
+  return {
+    percent: Number(change) * 100 / Number(base),
+    reaches: (threshold: number) => Number.isFinite(threshold) && threshold > 0 &&
+      change * 10_000n >= base * BigInt(Math.round(threshold * 100)),
+  };
+}
+
+export function compareCostMonths(current: MonthlySummaryResponse, previous: MonthlySummaryResponse, readings: readonly OdometerReading[] = []) {
+  const comparable = (month: MonthlySummaryResponse) => month.entryCount > 0 &&
+    (!month.trackingStartedOn || month.trackingStartedOn <= month.month + "-01");
+  if (shiftMonth(previous.month, 1) !== current.month || !comparable(current) || !comparable(previous)) return null;
+  const days = (month: string) => daysBetweenIsoDates(month + "-01", shiftMonth(month, 1) + "-01")!;
+  const total = (month: MonthlySummaryResponse, category: ExpenseCategory) =>
+    month.byCategory.find(group => group.category === category)?.totalKopecks ?? 0;
+  const oneOff = (month: MonthlySummaryResponse) =>
+    total(month, "service") + total(month, "insurance") + total(month, "tires") + total(month, "other");
+  const categories = [...new Set([...current.byCategory, ...previous.byCategory].map(group => group.category))];
+  const currentDays = days(current.month);
+  const previousDays = days(previous.month);
+  const currentFuel = total(current, "fuel");
+  const previousFuel = total(previous, "fuel");
+  const currentKm = boundaryDistance(current.month, readings);
+  const previousKm = boundaryDistance(previous.month, readings);
+  const perKm = compareRates(current.totalKopecks, currentKm, previous.totalKopecks, previousKm);
+  const fuelPerKm = compareRates(currentFuel, currentKm, previousFuel, previousKm);
+  return {
+    perKm: perKm.percent,
+    fuelPerKm: fuelPerKm.percent,
+    perKmReaches: perKm.reaches,
+    fuelPerKmReaches: fuelPerKm.reaches,
+    categories: categories.map(category => {
+      const previousTotal = total(previous, category);
+      const currentTotal = total(current, category);
+      return {
+        category, before: previousTotal / previousDays, next: currentTotal / currentDays,
+        ...compareRates(currentTotal, currentDays, previousTotal, previousDays),
+      };
+    }).sort((a, b) => Math.abs(b.next - b.before) - Math.abs(a.next - a.before)),
+    oneOff: oneOff(current),
+    previousOneOff: oneOff(previous),
   };
 }

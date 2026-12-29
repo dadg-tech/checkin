@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -44,11 +45,22 @@ func (s *AutomationRepo) CreateAutomationFuel(ctx context.Context, e domain.Expe
 }
 
 func (s *AutomationRepo) CreateAutomationReading(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error) {
+	return s.createAutomationReading(ctx, km, date, key, nil)
+}
+
+func (s *AutomationRepo) CaptureHomeAssistantMileage(ctx context.Context, km int64, observedAt time.Time, key string) (domain.Reading, bool, error) {
+	return s.createAutomationReading(ctx, km, observedAt.Format(time.DateOnly), key, &observedAt)
+}
+
+func (s *AutomationRepo) createAutomationReading(ctx context.Context, km int64, date, key string, observedAt *time.Time) (domain.Reading, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Reading{}, false, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return domain.Reading{}, false, err
+	}
 
 	odometer, archived, err := automationCar(ctx, tx, s.scope)
 	if err != nil {
@@ -57,8 +69,22 @@ func (s *AutomationRepo) CreateAutomationReading(ctx context.Context, km int64, 
 	prior, err := manualReadingByKey(ctx, tx, s.scope.CarID, key)
 	switch {
 	case err == nil:
-		if prior.OdometerKm != km || (date != "" && prior.RecordedDate != date) {
-			return domain.Reading{}, false, ErrIdempotencyConflict
+		var storedAt string
+		var storedKm int64
+		err := tx.QueryRowContext(ctx, `SELECT observed_at, odometer_km FROM car_telemetry_events
+			WHERE car_id = ? AND source = ? AND external_id = ?`, s.scope.CarID, domain.TelemetryHomeAssistant, key).Scan(&storedAt, &storedKm)
+		switch {
+		case err == nil:
+			// The original observation survives corrections to the journal entry.
+			if observedAt == nil || storedKm != km || storedAt != observedAt.UTC().Format(telemetryTimeLayout) {
+				return domain.Reading{}, false, ErrIdempotencyConflict
+			}
+		case errors.Is(err, sql.ErrNoRows):
+			if observedAt != nil || prior.OdometerKm != km || (date != "" && prior.RecordedDate != date) {
+				return domain.Reading{}, false, ErrIdempotencyConflict
+			}
+		default:
+			return domain.Reading{}, false, err
 		}
 		return prior, false, nil
 	case !errors.Is(err, sql.ErrNoRows):
@@ -72,6 +98,11 @@ func (s *AutomationRepo) CreateAutomationReading(ctx context.Context, km int64, 
 	}
 	if date == "" {
 		date = domain.Today()
+	}
+	if observedAt != nil {
+		if err := s.captureMileageObservation(ctx, tx, km, odometer, date, *observedAt, key); err != nil {
+			return domain.Reading{}, false, err
+		}
 	}
 	reading, created, err := insertManualReading(ctx, tx, s.scope.CarID, km, date, key)
 	if err != nil {

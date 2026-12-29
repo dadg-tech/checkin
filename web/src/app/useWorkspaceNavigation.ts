@@ -1,0 +1,156 @@
+import type { ExpenseCategory, ServiceZone } from "@shared/types";
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
+import type { GarageSheetsState } from "../features/garage/useGarageSheets.ts";
+import { useTabScroll, type TabFilters, type TabId } from "../lib/tab-memory.ts";
+import { syncTelegramBackButton } from "../lib/telegram.ts";
+import type { MobilePage, MobileWorkspace, ToolsPage } from "../mobile/context.ts";
+import { mobilePage, routeForPage, scrollKey, workspaceTab, type MobileRoute } from "../mobile/navigation.ts";
+import type { PrimaryTabId } from "./WorkspaceChrome.tsx";
+
+interface NavigationOptions {
+  tab: TabId;
+  primaryTab: PrimaryTabId;
+  setTab: (tab: TabId) => void;
+  scrollRef: RefObject<HTMLElement | null>;
+  journal: Pick<ReturnType<typeof useExpenseJournal>, "month" | "overviewMonth" | "showHistory" | "setHistoryOpen" | "setMonth" | "setJournalCategory" | "setLinkedExpenseId">;
+  sheets: Pick<GarageSheetsState, "anySheetOpen" | "serviceBookOpen" | "setLinkedItemId">;
+  anySheetOpen: boolean;
+  tgReadyTick: number;
+}
+
+export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, journal, sheets, anySheetOpen, tgReadyTick }: NavigationOptions) {
+  const { month, overviewMonth, showHistory, setHistoryOpen, setMonth, setJournalCategory, setLinkedExpenseId } = journal;
+  const { serviceBookOpen, setLinkedItemId } = sheets;
+  const [autoOpenMaintenancePlan, setAutoOpenMaintenancePlan] = useState(false);
+  const [pendingScrollTires, setPendingScrollTires] = useState(false);
+  const filters = useMemo<Partial<TabFilters>>(() => ({}), []);
+  const [routeOverride, setRouteOverride] = useState<MobileRoute | null>(null);
+  const journalMemory = useMemo<MobileWorkspace["journalMemory"]>(() => ({}), []);
+  const [journalRevision, setJournalRevision] = useState(0);
+  const route = useMemo<MobileRoute>(() => routeOverride ?? { page: mobilePage(tab) }, [routeOverride, tab]);
+  const { page } = route;
+  const routeName = page === "more" || page === "road" || page === "market" ? "trips" : page;
+  const prepareScroll = useTabScroll(scrollKey(route), scrollRef);
+  const handleTabChange = useCallback((nextTab: TabId, reset = false, destination?: MobileRoute) => {
+    const normalizedTab: TabId = nextTab === "car" ? "overview" : nextTab;
+    setHistoryOpen(false);
+    if (normalizedTab !== "maintenance") {
+      setAutoOpenMaintenancePlan(false);
+    }
+    if (reset) {
+      if (normalizedTab === "journal") {
+        delete filters.search;
+        delete filters.jobsOnly;
+        delete filters.history;
+        delete journalMemory.period;
+        delete journalMemory.query;
+        setJournalRevision(n => n + 1);
+      }
+      if (normalizedTab === "expenses") delete filters.period;
+      if (normalizedTab === "maintenance") delete filters.maintenanceView;
+    }
+    const next = destination ?? { page: mobilePage(normalizedTab) };
+    setRouteOverride(next);
+    prepareScroll(scrollKey(next), reset);
+    setLinkedItemId(null);
+    setLinkedExpenseId(null);
+    setTab(normalizedTab);
+  }, [filters, journalMemory, prepareScroll, setLinkedExpenseId, setLinkedItemId, setTab, setHistoryOpen]);
+
+  function navigate(next: MobilePage) {
+    const destination = routeForPage(next, route);
+    handleTabChange(workspaceTab(destination), page === "journal" && next === "expenses", destination);
+  }
+
+  const showTools = Boolean(route.tools || showHistory || pendingScrollTires || autoOpenMaintenancePlan);
+  const back = () => {
+    const previous = route.previous ?? { page: page === "journal" ? "expenses" : page === "road" || page === "market" ? "more" : page };
+    setAutoOpenMaintenancePlan(false);
+    setPendingScrollTires(false);
+    handleTabChange(workspaceTab(previous), false, previous);
+    scrollRef.current?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (anySheetOpen || sheets.anySheetOpen || showHistory || serviceBookOpen || (!route.previous && !showTools && page !== "journal")) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector('dialog[open], [role="menu"]')) return;
+      event.preventDefault();
+      back();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    const unsubscribe = syncTelegramBackButton(true, back);
+    return () => { unsubscribe(); window.removeEventListener("keydown", closeOnEscape); };
+  }, [anySheetOpen, sheets.anySheetOpen, showHistory, serviceBookOpen, routeOverride, showTools, page, tgReadyTick]);
+
+  function openHistory() {
+    if (primaryTab === "overview") {
+      setMonth(overviewMonth);
+      setJournalCategory(undefined);
+    }
+    handleTabChange("journal", primaryTab === "overview");
+    setHistoryOpen(true);
+    scrollRef.current?.focus({ preventScroll: true });
+  }
+
+  const openMaintenanceView = useCallback((view: "plan" | "issues") => {
+    filters.maintenanceView = view;
+    setAutoOpenMaintenancePlan(false);
+    handleTabChange("maintenance", false, { page: "service", tools: "maintenance", previous: { page: "service" } });
+  }, [filters, handleTabChange]);
+
+
+  function openImportedJournal(latestMonth: string) {
+    setMonth(latestMonth);
+    setJournalCategory(undefined);
+    handleTabChange("journal", true, { page: "journal", previous: { page: "expenses" } });
+    journalMemory.period = latestMonth;
+  }
+
+  const openJournal = useCallback((category?: ExpenseCategory) => {
+    handleTabChange("journal", category !== undefined, routeForPage("journal", route));
+    if (category !== undefined) {
+      setJournalCategory(category);
+      journalMemory.period = month;
+    }
+  }, [handleTabChange, route, setJournalCategory, journalMemory, month]);
+
+  const openTools = useCallback((tools: ToolsPage) => {
+    handleTabChange(tools, false, { page: mobilePage(tools), tools, previous: route });
+  }, [handleTabChange, route]);
+
+  useEffect(() => {
+    function openLinkedTools() {
+      const url = new URL(window.location.href);
+      const tools = url.searchParams.get("tools");
+      if (tools !== "overview" && tools !== "maintenance" && tools !== "expenses" && tools !== "journal") return;
+      url.searchParams.delete("tools");
+      window.history.replaceState(window.history.state, "", url);
+      openTools(tools);
+    }
+    openLinkedTools();
+    window.addEventListener("popstate", openLinkedTools);
+    return () => window.removeEventListener("popstate", openLinkedTools);
+  }, [openTools]);
+
+  function openVehicleView(view: "xray" | "diagram", zone: ServiceZone | null) {
+    filters.garageView = view;
+    filters.garageZone = zone;
+    handleTabChange("overview", true, { page: "garage", tools: "overview", vehicleFirst: true, previous: route });
+  }
+
+  useEffect(() => {
+    if (pendingScrollTires && primaryTab !== "overview") setPendingScrollTires(false);
+  }, [pendingScrollTires, primaryTab]);
+  const clearPendingScrollTires = useCallback(() => setPendingScrollTires(false), []);
+
+  return {
+    page, routeName, filters, journalMemory, journalRevision, showTools,
+    journalOrigin: page === "journal" ? route.previous?.page : undefined,
+    vehicleFirst: route.vehicleFirst,
+    navigate, back, handleTabChange, openHistory, openJournal, openImportedJournal,
+    openMaintenanceView, openTools, openVehicleView, autoOpenMaintenancePlan,
+    setAutoOpenMaintenancePlan, pendingScrollTires, setPendingScrollTires, clearPendingScrollTires,
+  };
+}

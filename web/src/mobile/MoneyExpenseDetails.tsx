@@ -17,6 +17,7 @@ import "./Money.css";
 
 interface Props {
   expense: Expense;
+  confirmDelete?: boolean;
   onClose: () => void;
   onBack?: () => void;
   onEdit?: (expense: Expense) => void;
@@ -45,14 +46,15 @@ function MoneyAttachments({ expense }: { expense: Expense }) {
       <button type="button" className="mobile-text-button" onClick={() => void files.refetch()}>{t("MoneyExpenseDetails.retry")}</button>
     </div> : files.isPending && <p className="mobile-empty" role="status">{t("MoneyExpenseDetails.loadingAttachments")}</p>}
     {files.data?.items.map(file => file.contentType.startsWith("image/")
-      ? <figure className="operation-receipt" key={file.id}><a href={api.attachmentDownloadUrl(file.id)} download>
+      ? <figure className="operation-receipt" key={file.id}><a href={api.attachmentDownloadUrl(file.id)} download
+        aria-label={`${t("MoneyExpenseDetails.download")} · ${file.originalName}`}>
         <img src={file.fileUrl} alt={file.originalName} loading="lazy" />
       </a></figure>
       : <a key={file.id} className="compose-document" href={api.attachmentDownloadUrl(file.id)} download>{t("MoneyExpenseDetails.download")} · {file.originalName}</a>)}
   </>;
 }
 
-function ExpenseDetail({ expense, onClose, onBack, onEdit, backLabel, opener, trip, onOpenTrip, onOpenExpense }: Props & {
+function ExpenseDetail({ expense, confirmDelete, onClose, onBack, onEdit, backLabel, opener, trip, onOpenTrip, onOpenExpense }: Props & {
   backLabel: string; opener: HTMLElement | null; onOpenExpense: (id: number) => void;
 }) {
   const { isOnline, expenses, sheets, openServiceBook } = useMobile();
@@ -60,7 +62,7 @@ function ExpenseDetail({ expense, onClose, onBack, onEdit, backLabel, opener, tr
   const scope = useCarScope();
   const currency = expense.ledgerCurrency ?? scope.currency;
   const deleteExpense = useDeleteExpenseMutation();
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(Boolean(confirmDelete && canChangeRecord(expense.createdBy)));
   const [error, setError] = useState("");
   const keepRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
@@ -86,6 +88,7 @@ function ExpenseDetail({ expense, onClose, onBack, onEdit, backLabel, opener, tr
   }, [confirming]);
 
   function cancelDelete() {
+    if (confirmDelete) { onClose(); return; }
     setConfirming(false);
     setError("");
     requestAnimationFrame(() => deleteRef.current?.focus({ preventScroll: true }));
@@ -119,17 +122,20 @@ function ExpenseDetail({ expense, onClose, onBack, onEdit, backLabel, opener, tr
         {!isOnline && <p role="status">{t("MoneyExpenseDetails.anInternetConnectionIsNeededToDeleteAn")}</p>}
         <div>
           <button type="button" ref={keepRef} className="btn-ghost" disabled={busy} onClick={cancelDelete}>{t("MoneyExpenseDetails.keep")}</button>
-          <button type="button" className="btn-ghost" data-delete-expense="" disabled={busy || !isOnline} onClick={() => void remove()}>{busy ? t("MoneyExpenseDetails.deleting") : t("MoneyExpenseDetails.delete")}</button>
+          <button type="button" className="btn-ghost" data-delete-expense="" disabled={busy || !isOnline || !writable} onClick={() => void remove()}>{busy ? t("MoneyExpenseDetails.deleting") : t("MoneyExpenseDetails.delete")}</button>
         </div>
-      </div> : <>
-        {writable && <button type="button" className="btn-primary wide" data-edit-expense="" onClick={() => {
+      </div> : <div className="expense-actions">
+        {writable && <button type="button" className="btn-ghost" aria-label={t("MoneyExpenseDetails.editExpense")}
+          title={t("MoneyExpenseDetails.editExpense")} data-edit-expense="" onClick={() => {
           if (onEdit) onEdit(expense);
           else onClose();
           expenses.handleOpenEditExpense(expense, opener ?? undefined);
-        }}>{t("MoneyExpenseDetails.editExpense")}</button>}
+        }}><Glyph name="edit" /></button>}
         {onBack && <button type="button" className="btn-ghost wide" data-trip-back="" onClick={onBack}>{backLabel}</button>}
-        {writable && <button type="button" className="btn-ghost wide" ref={deleteRef} data-delete-expense="" onClick={() => setConfirming(true)}>{t("MoneyExpenseDetails.deleteExpense")}</button>}
-      </>}
+        {writable && <button type="button" className="btn-ghost" ref={deleteRef} data-delete-expense=""
+          aria-label={t("MoneyExpenseDetails.deleteExpense")} title={t("MoneyExpenseDetails.deleteExpense")}
+          onClick={() => setConfirming(true)}><Glyph name="trash" /></button>}
+      </div>}
     </div>
   }>
     <div className="info-amount">{amount}</div>
@@ -155,7 +161,7 @@ function ExpenseDetail({ expense, onClose, onBack, onEdit, backLabel, opener, tr
   </MobileSheet>;
 }
 
-export function MoneyExpenseDetails({ expense, onClose, onBack, onEdit, trip, onOpenTrip }: Props) {
+export function MoneyExpenseDetails({ expense, confirmDelete, onClose, onBack, onEdit, trip, onOpenTrip }: Props) {
   const [path, setPath] = useState<number[]>([]);
   const [opener] = useState(() => document.activeElement instanceof HTMLElement ? document.activeElement : null);
   const id = path.at(-1) ?? null;
@@ -172,6 +178,7 @@ export function MoneyExpenseDetails({ expense, onClose, onBack, onEdit, trip, on
   </MobileSheet>;
 
   return <ExpenseDetail key={operation.id} expense={operation} opener={opener} onClose={id == null ? onClose : goUp} onEdit={onEdit ?? onClose}
+    confirmDelete={id == null && confirmDelete}
     onBack={id == null ? onBack : goUp} backLabel={backLabel} trip={id == null ? trip : undefined} onOpenTrip={onOpenTrip}
     onOpenExpense={target => {
       if (target === expense.id) setPath([]);

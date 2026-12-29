@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ZoneTarget } from "@shared/types";
 import { formatDateRu, todayIso } from "../lib/date.ts";
+import { t } from "../lib/i18n.ts";
 import { formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { useIssuesQuery, useServiceMapQuery, useWarrantiesQuery } from "../lib/queries.ts";
@@ -36,7 +37,7 @@ export function RecurrenceNotice({ matches, live = false }: { matches: Recurrenc
     <div role={live ? "status" : undefined} aria-atomic={live || undefined}>
       {matches.length > 0 && (
         <div className="recurrence-notice">
-          <b>Возможная повторная поломка</b>
+          <b>{t("RecurrenceNotice.repeatFault")}</b>
           <ul>
             {matches.map(({ logId, title, doneDate, amountKopecks, activeWarranty }) => (
               <li key={logId}>
@@ -44,9 +45,9 @@ export function RecurrenceNotice({ matches, live = false }: { matches: Recurrenc
                   {amountKopecks != null && <> · {formatWrappableKopecks(amountKopecks)}</>}
                 </span>
                 {activeWarranty && (
-                  <span>Проверьте гарантию «{activeWarranty.title}» до{" "}
+                  <span>{t("RecurrenceNotice.warrantyUntil", { title: activeWarranty.title })}{" "}
                     <time dateTime={activeWarranty.endDate}>{formatDateRu(activeWarranty.endDate, year)}</time>
-                    {activeWarranty.endKm != null && <> или {formatOdometerKm(activeWarranty.endKm)}</>}
+                    {activeWarranty.endKm != null && <> {t("RecurrenceNotice.orMileage", { mileage: formatOdometerKm(activeWarranty.endKm) })}</>}
                   </span>
                 )}
               </li>

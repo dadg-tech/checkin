@@ -9,8 +9,7 @@ import {
   useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AuthScreen } from "./components/AuthScreen.tsx";
-import { HistoryTransfer } from "./components/HistoryTransfer.tsx";
+import { LazyPanel } from "./components/ChunkBoundary.tsx";
 import { UpdateNotice } from "./components/UpdateNotice.tsx";
 import { OfflineBanner } from "./components/OfflineBanner.tsx";
 import {
@@ -46,6 +45,11 @@ import {
   SessionOfflineView,
 } from "./app/SessionGateViews.tsx";
 
+const loadHistoryTransfer = () =>
+  import("./components/HistoryTransfer.tsx").then(m => ({ default: m.HistoryTransfer }));
+const loadTransferOffer = () =>
+  import("./components/TransferOfferPreview.tsx").then(m => ({ default: m.TransferOfferPreview }));
+const AuthScreen = lazy(() => import("./components/AuthScreen.tsx").then(m => ({ default: m.AuthScreen })));
 const AdminPanel = lazy(() => import("./components/AdminPanel.tsx"));
 
 type MiniAppAuthState =
@@ -56,7 +60,7 @@ type MiniAppAuthState =
 
 export function SessionGate() {
   const queryClient = useQueryClient();
-  const { transferToken, clearTransfer } = useTransferLink();
+  const { transfer, clearTransfer } = useTransferLink();
   const {
     themePref,
     handleChangeTheme,
@@ -80,14 +84,14 @@ export function SessionGate() {
   } = useBrowserAccountSync({
     sessionQuery,
     loggedOutManually,
-    transferToken,
+    transfer,
     isOnline,
     clearTransfer,
   });
   useThemeEffect(themePref, tgReadyTick);
 
   const authenticated = sessionData?.authenticated;
-  useRobotsMeta(authenticated, transferToken);
+  useRobotsMeta(authenticated, transfer);
 
   function refreshAccess() {
     const userId = sessionQuery.data?.user?.id;
@@ -107,7 +111,7 @@ export function SessionGate() {
       .finally(() => setRefreshingAccess(false));
   }
 
-  const miniAppLoginMutation = useMiniAppLoginMutation(Boolean(transferToken));
+  const miniAppLoginMutation = useMiniAppLoginMutation(transfer?.kind === "history");
   const devLoginMutation = useDevLoginMutation();
   const { mutateAsync: miniAppLoginAsync } = miniAppLoginMutation;
   const sessionUser = sessionData?.authenticated ? sessionData.user : null;
@@ -139,7 +143,7 @@ export function SessionGate() {
   );
   const garage = useQuery({
     ...garageScreen,
-    enabled: Boolean(user && transferToken === null),
+    enabled: Boolean(user && transfer === null),
   });
   const notice = user && accessNotice?.userId === user.id ? accessNotice : undefined;
   // External checkout is web-only. Mini App users can always verify existing membership.
@@ -219,17 +223,26 @@ export function SessionGate() {
       },
     });
   }
-  if (transferToken !== null) {
+  if (transfer !== null) {
+    const ownership = transfer.kind === "ownership";
     return (
-      <HistoryTransfer
-        token={transferToken}
-        session={sessionData}
-        verified={Boolean(user || (sessionData.transferPending && (!needsSignedLaunch || verifiedLaunch)))}
-        inMiniApp={inMiniApp}
-        busy={miniAppAuth.status === "authenticating" || devLoginMutation.isPending}
-        error={authError}
-        onMiniAppLogin={() => void runMiniAppLogin(getMiniAppInitData())}
-        onDevLogin={devLogin}
+      <LazyPanel
+        load={ownership ? loadTransferOffer : loadHistoryTransfer}
+        loading={<SessionLoadingView />}
+        errorMessage={ownership ? t("OwnershipTransfer.loadError") : t("HistoryTransfer.couldNotLoadHistoryTransfer")}
+        closeLabel={user ? t("HistoryTransfer.goToGarage") : t("HistoryTransfer.close")}
+        onClose={() => clearTransfer(true)}
+        componentProps={{
+          token: transfer.token,
+          session: sessionData,
+          verified: Boolean(user || (!ownership && sessionData.transferPending && (!needsSignedLaunch || verifiedLaunch))),
+          isOnline,
+          inMiniApp,
+          busy: miniAppAuth.status === "authenticating" || devLoginMutation.isPending,
+          error: authError,
+          onMiniAppLogin: () => void runMiniAppLogin(getMiniAppInitData()),
+          onDevLogin: devLogin,
+        }}
       />
     );
   }
@@ -246,24 +259,26 @@ export function SessionGate() {
               onRetry={handleRetryConnection}
             />
             <UpdateNotice deferred={hasConnectionIssue || inMiniApp} />
-            <AuthScreen
-              authModes={sessionData.authModes}
-              isMiniApp={inMiniApp}
-              hasMiniAppInitData={miniAppInitData !== ""}
-              isMiniAppLoggingIn={miniAppAuth.status === "authenticating"}
-              isDevLoggingIn={devLoginMutation.isPending}
-              closedBeta={browserLoginResult === "closed_beta" || (miniAppError instanceof ApiError && miniAppError.code === "closed_beta")}
-              accessRequired={inMiniApp ? miniAppError instanceof ApiError && miniAppError.code === "access_required" : browserLoginResult === "access_required"}
-              canSubscribe={canSubscribe}
-              error={authError}
-              onMiniAppLogin={() => {
-                const latestInitData = getMiniAppInitData();
-                if (latestInitData) {
-                  void runMiniAppLogin(latestInitData);
-                }
-              }}
-              onDevLogin={devLogin}
-            />
+            <Suspense fallback={<SessionLoadingView />}>
+              <AuthScreen
+                authModes={sessionData.authModes}
+                isMiniApp={inMiniApp}
+                hasMiniAppInitData={miniAppInitData !== ""}
+                isMiniAppLoggingIn={miniAppAuth.status === "authenticating"}
+                isDevLoggingIn={devLoginMutation.isPending}
+                closedBeta={browserLoginResult === "closed_beta" || (miniAppError instanceof ApiError && miniAppError.code === "closed_beta")}
+                accessRequired={inMiniApp ? miniAppError instanceof ApiError && miniAppError.code === "access_required" : browserLoginResult === "access_required"}
+                canSubscribe={canSubscribe}
+                error={authError}
+                onMiniAppLogin={() => {
+                  const latestInitData = getMiniAppInitData();
+                  if (latestInitData) {
+                    void runMiniAppLogin(latestInitData);
+                  }
+                }}
+                onDevLogin={devLogin}
+              />
+            </Suspense>
           </div>
         </div>
       </div>

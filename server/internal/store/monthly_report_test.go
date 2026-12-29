@@ -51,6 +51,9 @@ func TestMonthlyReportClaimRecovery(t *testing.T) {
 	db := openStoreForCarTest(t)
 	car := provisionTestCar(t, db, 1001)
 	other := provisionTestCar(t, db, 1002)
+	if _, err := db.UpdateNotifications(ctx, car.scope.UserID, domain.NotificationSettingsPatch{MonthlyReport: new(true)}); err != nil {
+		t.Fatal(err)
+	}
 	migrationExec(t, db, `UPDATE users SET notify_due_soon = 0, notify_overdue = 0, notify_monthly_report = 0
 		WHERE id = ?`, other.scope.UserID)
 	due, expired := "2028-03-15", "2028-03-01"

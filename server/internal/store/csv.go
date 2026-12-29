@@ -62,6 +62,7 @@ func (s *ExpenseRepo) ImportExpenses(ctx context.Context, items []domain.Expense
 }
 
 func (s *carCore) insertCSVExpenses(ctx context.Context, tx *sql.Tx, items []domain.Expense) error {
+	ctx = withImportWebhooks(ctx)
 	batch := expenseBatch{tx: tx, car: s.owner}
 	for _, e := range items {
 		if _, err := batch.insert(ctx, e, ""); err != nil {

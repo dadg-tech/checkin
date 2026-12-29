@@ -1,0 +1,103 @@
+.recommendations {
+  display: grid;
+  gap: var(--space-3);
+}
+.recommendations-meta {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+}
+.recommendations-status {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+}
+.recommendations-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-meta);
+}
+.recommendations-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recommendation-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--radius-group);
+  background: var(--surface-1);
+}
+.recommendation-card[data-severity="urgent"] {
+  border-left-color: var(--danger);
+}
+.recommendation-card[data-severity="warning"] {
+  border-left-color: var(--warning);
+}
+.recommendation-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.recommendation-severity {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+}
+.recommendation-severity[data-severity="urgent"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.recommendation-severity[data-severity="warning"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.recommendation-reason {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+.recommendation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.recommendation-action {
+  min-height: var(--tap-size);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+.recommendation-action.primary {
+  background: var(--brand);
+  color: var(--on-accent);
+  border-color: var(--brand);
+}
+.recommendation-action.link {
+  background: none;
+  border-color: transparent;
+  color: var(--brand);
+  text-decoration: underline;
+  display: inline-flex;
+  align-items: center;
+}
+.recommendation-action:disabled {
+  opacity: .55;
+  cursor: default;
+}

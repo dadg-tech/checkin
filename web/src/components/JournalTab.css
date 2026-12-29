@@ -119,6 +119,6 @@
 
   .journal-layout .empty-cta:active,
   .journal-layout .month-arrow:active {
-    transform: none;
+    scale: none;
   }
 }

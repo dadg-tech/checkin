@@ -138,7 +138,12 @@ test("операции сохраняют поиск, фильтры и пози
     await page.getByRole("button", { name: "Журнал операций" }).click();
   }
   await openOperations();
-  await page.getByRole("button", { name: "Мойка", exact: true }).click();
+  const compact = await page.locator('.app-viewport[data-layout="compact"]').isVisible();
+  const category = page.getByRole("combobox", { name: "Категория операций" });
+  const wash = page.getByRole("button", { name: "Мойка", exact: true });
+  if (compact) await category.selectOption("wash");
+  else await wash.click();
+  const expectWash = () => compact ? expect(category).toHaveValue("wash") : expect(wash).toHaveAttribute("aria-pressed", "true");
   const search = page.getByRole("searchbox");
   await search.fill("Бокс");
   await expect(page.getByText("20 операций", { exact: true })).toBeVisible();
@@ -146,14 +151,14 @@ test("операции сохраняют поиск, фильтры и пози
   await overview.click();
   await openOperations();
   await expect(search).toHaveValue("Бокс");
-  await expect(page.getByRole("button", { name: "Мойка", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expectWash();
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(340);
   await expenses.click();
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
   await expect(page.getByRole("heading", { name: "Расходы", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Журнал операций" }).click();
   await expect(search).toHaveValue("Бокс");
-  await expect(page.getByRole("button", { name: "Мойка", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expectWash();
 });
 
 test("system decimal input handles amounts, volume and unit price", async ({ page }) => {

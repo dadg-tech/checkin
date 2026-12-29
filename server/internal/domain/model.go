@@ -63,11 +63,17 @@ type Expense struct {
 	Comment               string            `json:"comment"`
 	Source                EntrySource       `json:"source"`
 	ExternalTransactionID *string           `json:"externalTransactionId"`
+	OFDFiscalKey          string            `json:"ofdFiscalKey,omitempty"`
+	EnergyWh              *int64            `json:"energyWh,omitempty"`
+	ChargingType          *ChargingType     `json:"chargingType,omitempty"`
+	BatterySoHPct         *float64          `json:"batterySohPct,omitempty"`
 	LineItems             []ExpenseLineItem `json:"lineItems"`
 	RefundOfExpenseID     *int64            `json:"refundOfExpenseId"`
 	RefundReason          string            `json:"refundReason,omitempty"`
 	IsRefund              bool              `json:"isRefund"`
 	Links                 []ExpenseLink     `json:"links"`
+	BudgetMaintenanceID   *int64            `json:"budgetMaintenanceId,omitempty"`
+	BudgetTemplateID      *int64            `json:"budgetTemplateId,omitempty"`
 	AttachmentCount       int               `json:"attachmentCount"`
 	CreatedBy             *RecordAuthor     `json:"createdBy,omitempty"`
 	CreatedAt             string            `json:"createdAt"`
@@ -75,14 +81,16 @@ type Expense struct {
 }
 
 type Reading struct {
-	ID           int64         `json:"id"`
-	OdometerKm   int64         `json:"odometerKm"`
-	RecordedDate string        `json:"recordedDate"`
-	Source       string        `json:"source"`
-	ExpenseID    *int64        `json:"expenseId"`
-	ServiceLogID *int64        `json:"serviceLogId"`
-	CreatedBy    *RecordAuthor `json:"createdBy,omitempty"`
-	CreatedAt    string        `json:"createdAt"`
+	ID            int64           `json:"id"`
+	OdometerKm    int64           `json:"odometerKm"`
+	RecordedDate  string          `json:"recordedDate"`
+	Source        string          `json:"source"`
+	ExpenseID     *int64          `json:"expenseId"`
+	ServiceLogID  *int64          `json:"serviceLogId"`
+	CreatedBy     *RecordAuthor   `json:"createdBy,omitempty"`
+	CreatedAt     string          `json:"createdAt"`
+	CaptureSource TelemetrySource `json:"captureSource,omitempty"`
+	ObservedAt    string          `json:"observedAt,omitempty"`
 }
 
 type StudioLight struct {
@@ -93,25 +101,27 @@ type StudioLight struct {
 }
 
 type Car struct {
-	Currency          string        `json:"currency,omitempty"`
-	ID                int64         `json:"id"`
-	Name              string        `json:"name"`
-	Spec              string        `json:"spec"`
-	Plate             string        `json:"plate"`
-	OdometerKm        int64         `json:"odometerKm"`
-	OdometerUpdatedAt *string       `json:"odometerUpdatedAt"`
-	VIN               string        `json:"-"`
-	PhotoPath         *string       `json:"-"`
-	PhotoUpdatedAt    *string       `json:"-"`
-	PhotoFocalY       int64         `json:"photoFocalY"`
-	PhotoStyle        PhotoStyle    `json:"photoStyle"`
-	StudioLights      []StudioLight `json:"studioLights,omitempty"`
-	BodyCode          string        `json:"bodyCode"`
-	CoverCatalogID    string        `json:"coverCatalogId"`
-	CoverSource       string        `json:"coverSource"`
-	CoverPinned       bool          `json:"-"`
-	ArchivedAt        *string       `json:"archivedAt"`
-	FuelStats         FuelStats     `json:"fuelStats"`
+	Currency           string        `json:"currency,omitempty"`
+	ID                 int64         `json:"id"`
+	Name               string        `json:"name"`
+	Spec               string        `json:"spec"`
+	Plate              string        `json:"plate"`
+	OdometerKm         int64         `json:"odometerKm"`
+	OdometerUpdatedAt  *string       `json:"odometerUpdatedAt"`
+	VIN                string        `json:"-"`
+	PhotoPath          *string       `json:"-"`
+	PhotoUpdatedAt     *string       `json:"-"`
+	PhotoFocalY        int64         `json:"photoFocalY"`
+	PhotoStyle         PhotoStyle    `json:"photoStyle"`
+	StudioLights       []StudioLight `json:"studioLights,omitempty"`
+	BodyCode           string        `json:"bodyCode"`
+	CoverCatalogID     string        `json:"coverCatalogId"`
+	CoverSource        string        `json:"coverSource"`
+	CoverPinned        bool          `json:"-"`
+	ArchivedAt         *string       `json:"archivedAt"`
+	Powertrain         Powertrain    `json:"powertrain"`
+	BatteryCapacityKwh *float64      `json:"batteryCapacityKwh,omitempty"`
+	FuelStats          FuelStats     `json:"fuelStats"`
 }
 
 type FuelStats struct {
@@ -194,13 +204,25 @@ type NormReason struct {
 	TotalKopecks *big.Int `json:"totalKopecks"`
 }
 
+type RecurringBacktest struct {
+	Months                   int      `json:"months"`
+	MeanAbsoluteErrorKopecks *big.Int `json:"meanAbsoluteErrorKopecks"`
+	LastMonth                string   `json:"lastMonth"`
+	ExpectedKopecks          *big.Int `json:"expectedKopecks"`
+	ActualKopecks            *big.Int `json:"actualKopecks"`
+}
+
 type MonthlyNorm struct {
-	RegularKopecks *big.Int    `json:"regularKopecks"`
-	ReserveKopecks *big.Int    `json:"reserveKopecks"`
-	OneOffKopecks  *big.Int    `json:"oneOffKopecks"`
-	TotalKopecks   *big.Int    `json:"totalKopecks"`
-	HistoryMonths  int         `json:"historyMonths"`
-	Reason         *NormReason `json:"reason,omitempty"`
+	Backtest                  *RecurringBacktest `json:"backtest,omitempty"`
+	RecurringKopecks          *big.Int           `json:"recurringKopecks,omitempty"`
+	BudgetFuelKopecks         *big.Int           `json:"budgetFuelKopecks,omitempty"`
+	BudgetOtherRunningKopecks *big.Int           `json:"budgetOtherRunningKopecks,omitempty"`
+	RegularKopecks            *big.Int           `json:"regularKopecks"`
+	ReserveKopecks            *big.Int           `json:"reserveKopecks"`
+	OneOffKopecks             *big.Int           `json:"oneOffKopecks"`
+	TotalKopecks              *big.Int           `json:"totalKopecks"`
+	HistoryMonths             int                `json:"historyMonths"`
+	Reason                    *NormReason        `json:"reason,omitempty"`
 }
 
 // OwnershipCost contains accrued costs over the tracked part of the period.

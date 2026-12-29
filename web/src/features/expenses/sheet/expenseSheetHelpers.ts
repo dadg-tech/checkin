@@ -17,6 +17,7 @@ export type ExpenseSheetState =
       template?: ExpenseTemplate;
       initialReceiptFile?: File;
       tripId?: number;
+      inboundDraftId?: number;
       repeat?: Expense;
       resume?: {
         draft: ExpenseDraft;
@@ -66,14 +67,16 @@ export function applyRecognizedDraft(
       ? recognized.amountKopecks
       : null;
   const date = current.date === baselineDate ? recognized.date : null;
+  const fiscalKey = recognized.source === "qr" ? recognized.ofdFiscalKey : undefined;
   if (amount === null && date === null) {
-    return current;
+    return fiscalKey && fiscalKey !== current.ofdFiscalKey ? { ...current, ofdFiscalKey: fiscalKey } : current;
   }
   return {
     ...current,
     amountInput: amount === null ? current.amountInput : kopecksToInputString(amount),
     date: date ?? current.date,
     source: recognized.source === "qr" ? "qr" : current.source,
+    ...(recognized.source === "qr" ? { ofdFiscalKey: recognized.ofdFiscalKey } : {}),
   };
 }
 

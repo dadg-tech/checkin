@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 
+	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 )
 
@@ -62,6 +64,72 @@ func (a *garageAPI) finishTrip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sendJSON(w, http.StatusOK, trip)
+}
+
+func (a *garageAPI) updateTrip(w http.ResponseWriter, r *http.Request) {
+	id, ok := recordID(w, r)
+	var input store.TripUpdateInput
+	if !ok || !decodeJSON(w, r, &input) {
+		return
+	}
+	trip, err := carRequest(r).garage.UpdateTrip(r.Context(), id, input)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, trip)
+}
+
+func (a *garageAPI) autoStartTrip(w http.ResponseWriter, r *http.Request) {
+	key, ok := requestIdempotencyKey(w, r)
+	var input store.StartTripInput
+	if !ok || !decodeOptionalJSON(w, r, &input) {
+		return
+	}
+	trip, created, err := carRequest(r).garage.AutoStartTrip(r.Context(), input, key)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, creationStatus(created), trip)
+}
+
+func (a *garageAPI) autoFinishTrip(w http.ResponseWriter, r *http.Request) {
+	key, ok := requestIdempotencyKey(w, r)
+	var input struct {
+		OdometerKm       int64 `json:"odometerKm"`
+		UTCOffsetMinutes *int  `json:"utcOffsetMinutes"`
+	}
+	if !ok || !decodeOptionalJSON(w, r, &input) {
+		return
+	}
+	trip, err := carRequest(r).garage.AutoFinishTrip(r.Context(), input.OdometerKm, input.UTCOffsetMinutes, key)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, trip)
+}
+
+func (a *garageAPI) tripReport(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	purpose := domain.TripPurpose(strings.TrimSpace(query.Get("purpose")))
+	report, err := carRequest(r).garage.TripReport(r.Context(), purpose, query.Get("from"), query.Get("to"))
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, report)
+}
+
+func (a *garageAPI) evSummary(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	summary, err := carRequest(r).garage.EVSummary(r.Context(), query.Get("from"), query.Get("to"))
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, summary)
 }
 
 func (a *garageAPI) tripSplit(w http.ResponseWriter, r *http.Request) {

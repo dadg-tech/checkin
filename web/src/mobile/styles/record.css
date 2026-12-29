@@ -261,14 +261,18 @@
   margin: auto;
   padding: 0;
   width: min(300px, 90vw, calc(100vw - 40px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 0;
   border-radius: var(--radius-lg);
+  box-shadow: var(--elev-2);
   color: var(--ink-1);
   background: var(--surface-sheet);
   text-align: center;
 }
 [data-platform] .record-discard::backdrop { background: color-mix(in srgb, var(--n-1000) 38%, transparent); }
-[data-platform] .record-discard h2 { font-size: var(--fs-17); padding: 22px 14px; }
+[data-platform] .record-discard h2 { font-size: var(--fs-17); padding: 22px 14px; overflow-wrap: anywhere; }
 [data-platform] .record-discard button {
   width: 100%;
   min-height: 50px;
@@ -284,8 +288,18 @@
 .app-viewport[data-platform] .operation-receipt figcaption { margin-bottom: 8px; font-size: var(--fs-13); font-weight: var(--weight-bold); }
 .app-viewport[data-platform] .operation-receipt img { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
 
-[data-platform] .mobile-record-sheet .cat-pick .selection-pill,
-[data-platform] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)) { background: var(--brand); color: var(--on-accent); }
+[data-layout="wide"] .mobile-record-sheet .cat-pick .selection-pill,
+[data-layout="wide"] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)) { background: var(--brand); color: var(--on-accent); }
+[data-layout="compact"] .mobile-record-sheet .cat-pick-row { border-radius: var(--radius-sm); background: var(--selection-track); }
+[data-layout="compact"] .mobile-record-sheet .cat-pick { border-radius: var(--selection-radius); font-weight: var(--fw-medium); }
+[data-layout="compact"] .mobile-record-sheet .cat-pick.on { color: var(--brand); font-weight: var(--fw-semibold); }
+[data-layout="compact"] .mobile-record-sheet .cat-pick .selection-pill,
+[data-layout="compact"] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)),
+[data-layout="compact"] .mobile-record-sheet .record-shortcuts button[aria-expanded="true"] {
+  background: var(--selection-fill);
+  color: var(--brand);
+  box-shadow: var(--control-shadow);
+}
 [data-platform] .mobile-record-sheet #rec-submit { gap: var(--space-1); }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .mobile-record-sheet .cat-pick.on .ic { animation: category-select .28s var(--ease-spring); }

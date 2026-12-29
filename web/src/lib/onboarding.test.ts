@@ -2,15 +2,29 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildWebDeepLink, parseGarageDeepLink } from "./garage-link.ts";
 import {
+  ACTIVATION_GOALS,
   buildActivationChecklist,
+  buildActivationGoalOptions,
   INTERFACE_TOUR_HIGHLIGHTS,
   INTERFACE_TOUR_VERSION,
+  loadActivationGoalState,
   loadChecklistDismissed,
   loadTourBannerDismissed,
+  onboardingEventForAction,
+  onboardingEventForGoal,
   resolveOnboardingRole,
+  resolveSelectedActivationGoal,
+  resumeActivationGoal,
+  retentionEventForAction,
+  retentionEventForGoal,
+  saveActivationGoalState,
   saveChecklistDismissed,
   saveTourBannerDismissed,
+  selectActivationGoal,
+  setActivationUnknownHistory,
   shouldShowInterfaceTourPrompt,
+  shouldShowStandaloneGoalActivation,
+  skipActivationGoal,
   trackOnboardingEvent,
 } from "./onboarding.ts";
 
@@ -277,4 +291,150 @@ test("trackOnboardingEvent posts telemetry fire-and-forget and swallows network 
   assert.equal(calls[0]?.method, "POST");
   assert.equal(calls[0]?.body, JSON.stringify({ step: "welcome", outcome: "viewed", detail: "owner" }));
   assert.equal(calls[1]?.url, "/api/v1/onboarding/events");
+});
+
+test("activation goal state persists per user and vehicle, supports skip/resume and unknown history, and handles storage failures", () => {
+  const restore = installMockStorage();
+  try {
+    const initial = loadActivationGoalState(10, 100);
+    assert.deepEqual(initial, { goal: null, skipped: false, resumed: false, unknownHistory: false });
+    assert.equal(shouldShowStandaloneGoalActivation(initial, true), false);
+
+    const selected = selectActivationGoal(setActivationUnknownHistory(initial, true), "service");
+    saveActivationGoalState(10, 100, selected);
+    assert.deepEqual(loadActivationGoalState(10, 100), {
+      goal: "service",
+      skipped: false,
+      resumed: false,
+      unknownHistory: true,
+    });
+    assert.equal(shouldShowStandaloneGoalActivation(selected, true), true);
+    assert.equal(shouldShowStandaloneGoalActivation(selected, false), false);
+    // Strict vehicle and user isolation
+    assert.deepEqual(loadActivationGoalState(10, 101), {
+      goal: null,
+      skipped: false,
+      resumed: false,
+      unknownHistory: false,
+    });
+    assert.deepEqual(loadActivationGoalState(11, 100), {
+      goal: null,
+      skipped: false,
+      resumed: false,
+      unknownHistory: false,
+    });
+
+    // Skip persists and clears active goal, keeping unknownHistory and standalone resume availability
+    const skipped = skipActivationGoal(selected);
+    saveActivationGoalState(10, 100, skipped);
+    assert.deepEqual(loadActivationGoalState(10, 100), {
+      goal: null,
+      skipped: true,
+      resumed: false,
+      unknownHistory: true,
+    });
+    assert.equal(shouldShowStandaloneGoalActivation(skipped, true), true);
+
+    // Resume persists resumed state independently of first-run empty state without losing unknownHistory
+    const resumed = resumeActivationGoal(skipped);
+    saveActivationGoalState(10, 100, resumed);
+    assert.deepEqual(loadActivationGoalState(10, 100), {
+      goal: null,
+      skipped: false,
+      resumed: true,
+      unknownHistory: true,
+    });
+    assert.equal(shouldShowStandaloneGoalActivation(resumed, true), true);
+
+    // Returning to default removes the storage entry cleanly
+    saveActivationGoalState(10, 100, { goal: null, skipped: false, resumed: false, unknownHistory: false });
+    assert.deepEqual(loadActivationGoalState(10, 100), {
+      goal: null,
+      skipped: false,
+      resumed: false,
+      unknownHistory: false,
+    });
+  } finally {
+    restore();
+  }
+
+  // Corrupted or unknown JSON falls back safely
+  const restoreCorrupt = installMockStorage({
+    "checkin:onboarding:goal:10:100": "{bad-json",
+    "checkin:onboarding:goal:10:101": JSON.stringify({ goal: "unknown_goal", skipped: true, unknownHistory: true }),
+  });
+  try {
+    assert.deepEqual(loadActivationGoalState(10, 100), { goal: null, skipped: false, resumed: false, unknownHistory: false });
+    assert.deepEqual(loadActivationGoalState(10, 101), { goal: null, skipped: true, resumed: false, unknownHistory: true });
+  } finally {
+    restoreCorrupt();
+  }
+
+  // Throwing storage never throws
+  const restoreThrowing = installMockStorage({}, true);
+  try {
+    assert.deepEqual(loadActivationGoalState(10, 100), { goal: null, skipped: false, resumed: false, unknownHistory: false });
+    assert.doesNotThrow(() => saveActivationGoalState(10, 100, { goal: "resale", skipped: false, resumed: false, unknownHistory: false }));
+  } finally {
+    restoreThrowing();
+  }
+});
+
+test("buildActivationGoalOptions enforces role, currency, offline, and unknown-history rules", () => {
+  // Owner online RUB gets all 5 goals with real routes
+  const ownerRub = buildActivationGoalOptions({ role: "owner", isOnline: true, currency: "RUB", unknownHistory: false });
+  assert.deepEqual(ownerRub.map((item) => item.id), [...ACTIVATION_GOALS]);
+  assert.equal(ownerRub.find((item) => item.id === "expenses")?.primaryAction.action, "expense");
+  assert.equal(ownerRub.find((item) => item.id === "service")?.primaryAction.action, "maintenance_plan");
+  assert.equal(ownerRub.find((item) => item.id === "estimates")?.primaryAction.action, "estimate");
+  assert.equal(ownerRub.find((item) => item.id === "import")?.primaryAction.action, "bank");
+  assert.equal(ownerRub.find((item) => item.id === "resale")?.primaryAction.action, "service_book");
+
+  // Owner online USD omits RUB-only bank/receipt imports and uses CSV import as primary
+  const ownerUsd = buildActivationGoalOptions({ role: "owner", isOnline: true, currency: "USD", unknownHistory: false });
+  assert.equal(ownerUsd.find((item) => item.id === "import")?.primaryAction.action, "csv_import");
+  const expensesUsdActions = ownerUsd.find((item) => item.id === "expenses")?.secondaryActions.map((item) => item.action);
+  assert.deepEqual(expensesUsdActions, ["csv_import"]);
+
+  // Offline keeps manual expense enabled while disabling online-only actions
+  const ownerOffline = buildActivationGoalOptions({ role: "owner", isOnline: false, currency: "RUB", unknownHistory: true });
+  assert.equal(ownerOffline.find((item) => item.id === "expenses")?.primaryAction.offlineDisabled, false);
+  assert.equal(ownerOffline.find((item) => item.id === "service")?.primaryAction.offlineDisabled, true);
+  assert.equal(ownerOffline.find((item) => item.id === "estimates")?.primaryAction.offlineDisabled, true);
+  assert.equal(ownerOffline.find((item) => item.id === "import")?.primaryAction.offlineDisabled, true);
+  assert.equal(ownerOffline.find((item) => item.id === "resale")?.primaryAction.offlineDisabled, true);
+  assert.ok(ownerOffline.every((item) => Boolean(item.unknownHistoryHint)));
+
+  // Family editor gets only editor-allowed goals (no owner-only import or resale management)
+  const editorOptions = buildActivationGoalOptions({ role: "editor", isOnline: true, currency: "RUB", unknownHistory: false });
+  assert.deepEqual(editorOptions.map((item) => item.id), ["expenses", "service", "estimates"]);
+  assert.equal(resolveSelectedActivationGoal({ goal: "resale", skipped: false, resumed: false, unknownHistory: false }, editorOptions), null);
+  assert.equal(resolveSelectedActivationGoal({ goal: "estimates", skipped: false, resumed: false, unknownHistory: false }, editorOptions)?.id, "estimates");
+
+  // Guest / read-only / archived gets no write goals
+  assert.deepEqual(buildActivationGoalOptions({ role: "guest", isOnline: true, currency: "RUB" }), []);
+});
+
+test("goal selection tracks intent without crediting an action until dispatch", () => {
+  // Goal selection records viewed intent only, never premature action_selected
+  assert.deepEqual(onboardingEventForGoal(), { step: "aha_prompt", outcome: "viewed" });
+
+  assert.deepEqual(retentionEventForGoal("estimates"), { event: "login_goal_estimate" });
+  assert.deepEqual(retentionEventForGoal("resale"), { event: "login_goal_passport" });
+  assert.equal(retentionEventForGoal("expenses"), null);
+  assert.equal(retentionEventForGoal("service"), null);
+  assert.equal(retentionEventForGoal("import"), null);
+
+  // Action dispatch records the exact concrete action once
+  assert.deepEqual(onboardingEventForAction("receipt"), { step: "aha_prompt", outcome: "action_selected", detail: "receipt" });
+  assert.deepEqual(onboardingEventForAction("last_order"), { step: "aha_prompt", outcome: "action_selected", detail: "last_order" });
+  assert.deepEqual(onboardingEventForAction("bank"), { step: "aha_prompt", outcome: "action_selected", detail: "bank" });
+  assert.deepEqual(onboardingEventForAction("manual"), { step: "aha_prompt", outcome: "action_selected", detail: "manual" });
+  assert.deepEqual(onboardingEventForAction("expense"), { step: "aha_prompt", outcome: "action_selected", detail: "manual" });
+  // CSV import must not be misattributed as bank or work order
+  assert.deepEqual(onboardingEventForAction("csv_import"), { step: "aha_prompt", outcome: "action_selected", detail: "" });
+  assert.deepEqual(retentionEventForAction("estimate"), { event: "login_goal_estimate" });
+  assert.deepEqual(retentionEventForAction("service_book"), { event: "login_goal_passport" });
+  assert.deepEqual(retentionEventForAction("passport"), { event: "login_goal_passport" });
+  assert.equal(retentionEventForAction("expense"), null);
 });

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"checkin/server/internal/auth"
 	"checkin/server/internal/domain"
@@ -85,15 +86,17 @@ type inboundStatus struct {
 }
 
 type inboundDraftView struct {
-	ID            int64           `json:"id"`
-	Date          string          `json:"date"`
-	AmountKopecks int64           `json:"amountKopecks"`
-	Category      domain.Category `json:"category"`
-	Merchant      string          `json:"merchant"`
-	Liters        *float64        `json:"liters"`
-	Comment       string          `json:"comment"`
-	SourceLabel   string          `json:"sourceLabel"`
-	Status        string          `json:"status"`
+	ID               int64                     `json:"id"`
+	Date             string                    `json:"date"`
+	AmountKopecks    int64                     `json:"amountKopecks"`
+	Category         domain.Category           `json:"category"`
+	Merchant         string                    `json:"merchant"`
+	Liters           *float64                  `json:"liters"`
+	Comment          string                    `json:"comment"`
+	SourceLabel      string                    `json:"sourceLabel"`
+	Status           string                    `json:"status"`
+	Source           string                    `json:"source"`
+	CandidateMatches []store.InboundDraftMatch `json:"candidateMatches"`
 }
 
 type inboundAddress struct {
@@ -393,4 +396,179 @@ type expenseTest struct {
 
 type expenseTestList struct {
 	Items []expenseTest `json:"items"`
+}
+
+func TestEditedInboundDraftSaveLinksExpenseAndReplays(t *testing.T) {
+	t.Parallel()
+	garage, _ := openInboundGarage(t, nil)
+	api := garage.handler
+	cookie := devLogin(t, api)
+	car := carPath(listCars(t, api, cookie)[0].ID)
+	inbound := car + "/inbound-email"
+	address := response[inboundAddress](t, request(api, "POST", inbound, "{}", cookie), http.StatusCreated)
+	receipt := "Платформа ОФД\nДата: 15.12.2026\nАЗС Лукойл\nАИ-95 42,5 л\nСумма: 2 550,50 ₽"
+	newDraft := func(messageID string) *inboundDraftView {
+		return response[inboundIngest](t,
+			postInboundWebhook(api, address.Address, "noreply@platformaofd.ru", "Чек", messageID, receipt, ""),
+			http.StatusCreated).Draft
+	}
+	draft := newDraft("edited-inbound")
+	expenseBody := func(id int64) string {
+		return fmt.Sprintf(`{"inboundDraftId":%d,"category":"fuel","amountKopecks":258000,"date":"2026-12-15","liters":43,"isFullTank":false}`, id)
+	}
+	save := func(draftID int64, key string) *httptest.ResponseRecorder {
+		return request(api, "POST", car+"/expenses", expenseBody(draftID), cookie, "Idempotency-Key", key)
+	}
+
+	saved := response[testExpense](t, save(draft.ID, "edit"), http.StatusCreated)
+	replayed := response[testExpense](t, save(draft.ID, "edit"), http.StatusOK)
+	if saved.Amount != 258000 || saved.IsFullTank || replayed.ID != saved.ID {
+		t.Fatalf("saved = %+v, replayed = %+v", saved, replayed)
+	}
+	confirm := func(id int64) *httptest.ResponseRecorder {
+		return request(api, "POST", fmt.Sprintf("%s/drafts/%d/confirm", inbound, id), "{}", cookie)
+	}
+	linked := response[testExpense](t, confirm(draft.ID), http.StatusOK)
+	if linked.ID != saved.ID {
+		t.Fatalf("linked expense = %d, want %d", linked.ID, saved.ID)
+	}
+	requireErrorCode(t, save(draft.ID, "new-key"), http.StatusConflict, "inbound_draft_closed", "inboundDraftId")
+
+	draft = newDraft("already-confirmed")
+	requireStatus(t, confirm(draft.ID), http.StatusCreated)
+	requireErrorCode(t, save(draft.ID, "too-late"), http.StatusConflict, "inbound_draft_closed", "inboundDraftId")
+	requireErrorCode(t, save(draft.ID, "edit"), http.StatusBadRequest, "validation_error", "Idempotency-Key")
+	expenses := response[expensesList](t, request(api, "GET", car+"/expenses", "", cookie), http.StatusOK)
+	if len(expenses.Items) != 2 {
+		t.Fatalf("expense count = %d, want 2", len(expenses.Items))
+	}
+}
+
+func TestInboundEmailReviewCandidatesBatchAndUndo(t *testing.T) {
+	t.Parallel()
+	garage, db := openInboundGarage(t, nil)
+	api := garage.handler
+	owner := devLogin(t, api)
+	if err := db.GrantWhitelist(t.Context(), ownerID); err != nil {
+		t.Fatal(err)
+	}
+	carID := listCars(t, api, owner)[0].ID
+	path := carPath(carID)
+	base := path + "/inbound-email"
+	other := response[struct{ Car domain.CarOption }](t, request(api, "POST", carsPath, `{"name":"Вторая"}`, owner), http.StatusCreated).Car
+	save := func(id domain.CarID, date, merchant string, amount int64) int64 {
+		body := fmt.Sprintf(`{"date":%q,"comment":%q,"amountKopecks":%d,"category":"wash"}`, date, merchant, amount)
+		return response[testExpense](t, request(api, "POST", carPath(id)+"/expenses", body, owner), http.StatusCreated).ID
+	}
+	match := save(carID, "2026-10-29", "Мойка Сфера", 40000)
+	samePrice := save(carID, "2026-11-04", "Другая мойка", 40000)
+	save(carID, "2026-11-05", "Мойка Сфера", 40000)
+	save(carID, "2026-11-01", "Мойка Сфера", 39999)
+	foreign := save(other.ID, "2026-11-01", "Мойка Сфера", 40000)
+	user, err := db.UserByTelegram(t.Context(), ownerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := domain.CarScope{CarID: carID, UserID: user.ID, ActorID: user.ID}
+	const alias = "chk-review"
+	now := time.Now()
+	if _, err := db.IssueInboundEmailAlias(t.Context(), scope, alias, now); err != nil {
+		t.Fatal(err)
+	}
+	input := store.InboundEmailDraftInput{
+		CarID: carID, UserID: user.ID, LocalPart: alias, Fingerprint: "review-email", Date: "2026-11-01",
+		AmountKopecks: 40000, Merchant: "Сфера", Category: domain.Wash, SourceLabel: "ОФД",
+	}
+	mail, _, err := db.CreateInboundEmailDraft(t.Context(), input, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.AmountKopecks, input.Fingerprint, input.SourceLabel = 50000, "review-bank", store.BankNoticeSourceLabel
+	notice, _, err := db.CreateBankNoticeDraft(t.Context(), input, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drafts := response[inboundStatus](t, request(api, "GET", base, "", owner), http.StatusOK).PendingDrafts
+	if len(drafts) != 2 || drafts[0].Source != "bank_notice" || drafts[1].Source != "email" || len(drafts[0].CandidateMatches) != 0 {
+		t.Fatalf("unexpected drafts: %+v", drafts)
+	}
+	candidates := drafts[1].CandidateMatches
+	if len(candidates) != 2 || candidates[0].ExpenseID != samePrice || candidates[1].ExpenseID != match ||
+		candidates[0].MerchantMatch || !candidates[1].MerchantMatch || !candidates[0].Ambiguous || !candidates[1].Ambiguous {
+		t.Fatalf("unexpected candidates: %+v", candidates)
+	}
+	draftPath := func(id int64) string { return fmt.Sprintf("%s/drafts/%d", base, id) }
+	requireErrorCode(t, request(api, "POST", draftPath(mail.ID)+"/confirm",
+		fmt.Sprintf(`{"linkExpenseId":%d}`, foreign), owner), http.StatusBadRequest, "validation_error", "linkExpenseId")
+	requireErrorCode(t, request(api, "POST", draftPath(notice.ID)+"/confirm",
+		`{"category":"unknown"}`, owner), http.StatusBadRequest, "validation_error", "category")
+	requireErrorCode(t, request(api, "POST", draftPath(notice.ID)+"/confirm",
+		`{"odometerKm":0}`, owner), http.StatusBadRequest, "validation_error", "odometerKm")
+	for _, edit := range []string{`{"amountKopecks":40001}`, `{"amountKopecks":40000,"date":"2026-11-05"}`} {
+		requireStatus(t, request(api, "PATCH", fmt.Sprintf("%s/expenses/%d", path, samePrice), edit, owner), http.StatusOK)
+		requireErrorCode(t, request(api, "POST", draftPath(mail.ID)+"/confirm",
+			fmt.Sprintf(`{"linkExpenseId":%d}`, samePrice), owner), http.StatusBadRequest, "validation_error", "linkExpenseId")
+	}
+	stillPending := response[inboundStatus](t, request(api, "GET", base, "", owner), http.StatusOK).PendingDrafts
+	if len(stillPending) != 2 || stillPending[1].ID != mail.ID {
+		t.Fatalf("stale link closed draft: %+v", stillPending)
+	}
+	type confirmedExpense struct {
+		testExpense
+		ConfirmationID string
+	}
+	type batchResponse struct {
+		Results []struct {
+			DraftID        int64
+			Status         string
+			Expense        testExpense
+			ConfirmationID string
+			Error          *struct{ Code string }
+		}
+	}
+	batchPath := base + "/confirm-drafts"
+	body := fmt.Sprintf(`{"items":[{"draftId":%d,"linkExpenseId":%d},{"draftId":-1},{"draftId":%d,"category":"service","odometerKm":85000}]}`, mail.ID, match, notice.ID)
+	batch := response[batchResponse](t, request(api, "POST", batchPath, body, owner), http.StatusOK)
+	if len(batch.Results) != 3 ||
+		batch.Results[0].Status != "linked" || batch.Results[0].Expense.ID != match ||
+		batch.Results[1].Status != "error" || batch.Results[1].Error == nil || batch.Results[1].Error.Code != "validation_error" ||
+		batch.Results[2].Status != "created" || batch.Results[2].Expense.Category != domain.Service ||
+		batch.Results[2].Expense.OdometerKm == nil || *batch.Results[2].Expense.OdometerKm != 85000 {
+		t.Fatalf("unexpected batch: %+v", batch.Results)
+	}
+	for i, id := range []int64{mail.ID, notice.ID} {
+		saved := response[confirmedExpense](t, request(api, "POST", draftPath(id)+"/confirm", "", owner), http.StatusOK)
+		if saved.ID != batch.Results[2*i].Expense.ID || len(saved.ConfirmationID) != 32 || saved.ConfirmationID != batch.Results[2*i].ConfirmationID {
+			t.Fatalf("confirmation replay changed expense: %+v", saved)
+		}
+		requireStatus(t, request(api, "POST", draftPath(id)+"/undo", fmt.Sprintf(`{"confirmationId":%q}`, saved.ConfirmationID), owner), http.StatusNoContent)
+	}
+	requireStatus(t, request(api, "GET", fmt.Sprintf("%s/expenses/%d", path, match), "", owner), http.StatusOK)
+	requireStatus(t, request(api, "GET", fmt.Sprintf("%s/expenses/%d", path, batch.Results[2].Expense.ID), "", owner), http.StatusNotFound)
+	after := response[inboundStatus](t, request(api, "GET", base, "", owner), http.StatusOK).PendingDrafts
+	if len(after) != 2 || after[0].Category != domain.Wash || after[1].SourceLabel != "ОФД" {
+		t.Fatalf("undo did not reopen original drafts: %+v", after)
+	}
+	var km int64
+	if err := db.DB.QueryRowContext(t.Context(), "SELECT odometer_km FROM cars WHERE id = ?", carID).Scan(&km); err != nil || km != 0 {
+		t.Fatalf("undo left car mileage at %d: %v", km, err)
+	}
+	// A second tab confirms after Undo, then the first tab retries using its old token.
+	confirmPath, undoPath := draftPath(notice.ID)+"/confirm", draftPath(notice.ID)+"/undo"
+	fresh := response[confirmedExpense](t, request(api, "POST", confirmPath, `{"odometerKm":86000}`, owner), http.StatusCreated)
+	if len(fresh.ConfirmationID) != 32 || fresh.ConfirmationID == batch.Results[2].ConfirmationID {
+		t.Fatalf("new confirmation reused old ID: %+v", fresh)
+	}
+	for _, body := range []string{"", `{}`, `{"confirmationId":""}`,
+		fmt.Sprintf(`{"confirmationId":%q}`, batch.Results[2].ConfirmationID)} {
+		requireErrorCode(t, request(api, "POST", undoPath, body, owner), http.StatusConflict, "draft_undo_unavailable", "")
+	}
+	kept := response[testExpense](t, request(api, "GET", fmt.Sprintf("%s/expenses/%d", path, fresh.ID), "", owner), http.StatusOK)
+	replay := response[confirmedExpense](t, request(api, "POST", confirmPath, "", owner), http.StatusOK)
+	if kept.OdometerKm == nil || *kept.OdometerKm != 86000 || replay.ConfirmationID != fresh.ConfirmationID {
+		t.Fatalf("stale Undo changed the current confirmation or expense: %+v %+v", replay, kept)
+	}
+	if err := db.DB.QueryRowContext(t.Context(), "SELECT odometer_km FROM cars WHERE id = ?", carID).Scan(&km); err != nil || km != 86000 {
+		t.Fatalf("stale Undo changed car mileage to %d: %v", km, err)
+	}
 }

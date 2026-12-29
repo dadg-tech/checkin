@@ -183,6 +183,9 @@ func (s *MCPRepo) FinishMCPAttachmentUpload(ctx context.Context, ticketDigest, f
 	if n, err := res.RowsAffected(); err != nil {
 		return false, err
 	} else if n == 1 {
+		if err := s.checkMediaQuota(ctx, tx, sizeBytes, 1, false); err != nil {
+			return false, err
+		}
 		if err := tx.Commit(); err != nil {
 			return false, err
 		}
@@ -307,7 +310,7 @@ func (s *MCPRepo) MCPAttachUploaded(ctx context.Context, ticketDigest, fileHash 
 		if err := s.requireAttachmentTarget(ctx, tx, attachment); err != nil {
 			return 0, err
 		}
-		saved, err := createAttachment(ctx, tx, carID, attachment)
+		saved, err := s.createAttachment(ctx, tx, attachment)
 		if err != nil {
 			return 0, err
 		}
@@ -412,6 +415,9 @@ func (s *carCore) mcpAttachmentDeleteState(ctx context.Context, id int64, key st
 			return 0, err
 		} else if n != 1 {
 			return 0, &domain.ValidationError{Field: "attachmentId", Message: "вложение не удалено"}
+		}
+		if err := s.checkMediaQuota(ctx, tx, 0, 0, false); err != nil {
+			return 0, err
 		}
 		return id, nil
 	})

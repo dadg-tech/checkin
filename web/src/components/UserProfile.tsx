@@ -1,9 +1,6 @@
-import { BillingSection } from "./BillingSection.tsx";
-import { RegionalSettings } from "./RegionalSettings.tsx";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
-import { useModuleFeatures } from "../lib/module-features.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { weatherCities } from "@shared/weather-cities";
 import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -13,12 +10,15 @@ import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
 import { draftConsent, observeExpenseDrafts, setDraftConsent } from "../lib/expense-drafts.ts";
 import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
-import { weatherAlertsPatch, weatherCitySelection } from "../lib/weather-city.ts";
+import { LazyPanel } from "./ChunkBoundary.tsx";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 import { ChevronRightIcon, Icon, SlidersIcon } from "./Icons.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 import "./UserProfile.css";
 
+const loadBillingSection = () => import("./BillingSection.tsx").then(m => ({ default: m.BillingSection }));
+const loadRegionalSettings = () => import("./RegionalSettings.tsx").then(m => ({ default: m.RegionalSettings }));
+const WebhookSection = lazy(() => import("./WebhookSection.tsx"));
 const AutomationAccessSection = lazy(() =>
   import("./AutomationAccessSection.tsx").then((m) => ({ default: m.AutomationAccessSection })),
 );
@@ -44,6 +44,7 @@ const switches = [
   ["missedFuel", t("UserProfile.missedFillUps")],
   ["monthlyReport", t("UserProfile.monthlyReport")],
   ["weeklyDigest", t("UserProfile.sundayGarageDigest")],
+  ["recommendations", t("UserProfile.personalRecommendations")],
   ["aiInsights", t("UserProfile.aiInsightsInReports")],
   ["weatherAlerts", t("UserProfile.weatherReminders5C15C")],
 ] as const;
@@ -70,7 +71,7 @@ export function ProfileAvatar({ user }: { user: User }) {
   );
 }
 
-export type ProfileSection = "garage" | "family" | "invite" | "reminders" | "language" | "region" | "calendar" | "mail" | "mcp" | "security";
+export type ProfileSection = "garage" | "family" | "invite" | "reminders" | "language" | "region" | "calendar" | "mail" | "shortcuts" | "mcp" | "security";
 
 interface UserProfileProps {
   section?: ProfileSection;
@@ -209,10 +210,9 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
   const canInviteFriends = invitationsEnabled && !readOnly && (access?.source === "owner" || access?.source === "channel");
   const locked = readOnly || !isOnline || update.isPending;
   const { notifications } = user;
-  const { cityCode, provisionalCityCode } = weatherCitySelection(user.cityCode, user.suggestedCityCode);
+  const cityCode = user.cityCode ?? "";
   const advancedPanelId = useId();
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const { bmwClub } = useModuleFeatures();
   const communityUrl = useAppInfo()?.communityUrl;
   const show = (name: ProfileSection) => !section || section === name;
 
@@ -227,6 +227,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             <strong><span className="sr-only">{t("UserProfile.access")} </span>{accessLabel(access)}</strong>
             {onOpenAdmin && <span>{t("UserProfile.administrator")}</span>}
             <span className="tnum">Telegram ID {user.telegramId}</span>
+            <span className="tnum">{t("HistorySelection.accountNumber")} {user.id}</span>
           </div>
         </div>
       </div>}
@@ -264,16 +265,6 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                   </select>
                 </label>
               )}
-              {bmwClub && provisionalCityCode && (
-                <button
-                  className="form-cell disclosure-btn"
-                  type="button"
-                  disabled={locked}
-                  onClick={() => update.mutate({ cityCode: provisionalCityCode })}
-                >
-                  {t("UserProfile.useCityFromBMWClub")}
-                </button>
-              )}
               {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
                 <button
                   className="form-cell profile-switch"
@@ -287,7 +278,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                     if (locked) return;
                     if (key === "weatherAlerts") {
                       if (cityCode || notifications.weatherAlerts) {
-                        update.mutate(weatherAlertsPatch(!notifications.weatherAlerts, provisionalCityCode));
+                        update.mutate({ weatherAlerts: !notifications.weatherAlerts });
                       }
                     } else {
                       update.mutate({ [key]: !notifications[key] });
@@ -300,6 +291,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               ))}
             </div>
           ) : null}
+          {typeof notifications?.monthlyReport === "boolean" && (
+            <p className="sheet-section-note">{t("UserProfile.monthlyReportNote")}</p>
+          )}
+          {typeof notifications?.recommendations === "boolean" && (
+            <p className="sheet-section-note">{t("UserProfile.personalRecommendationsNote")}</p>
+          )}
           {aiInsightsAvailable && <p className="sheet-section-note">{t("UserProfile.whenEnabledAIReceivesSpendingTotalsUpcomingService")}</p>}
           <p className="sheet-section-note" role="status" id="notification-status">
             {!notifications ? t("UserProfile.settingsUnavailable")
@@ -318,11 +315,16 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
       {(show("language") || section === "region" || section === "security") && <ProfileGroup title={t("UserProfile.deviceSettings")}>
         {section !== "security" && <div className="form-group profile-actions">
           {show("language") && <LanguageSwitch className="disclosure-btn" />}
-          {show("region") && <RegionalSettings />}
+          {show("region") && <LazyPanel
+            load={loadRegionalSettings}
+            componentProps={{}}
+            loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
+            errorMessage={t("UserProfile.couldNotLoadRegionalSettings")}
+          />}
         </div>}
         {show("security") && <ExpenseDraftPreference userId={user.id} />}
       </ProfileGroup>}
-      {(show("mcp") || section === "mail") && <ProfileGroup title={t("UserProfile.integrations")}>
+      {(show("mcp") || show("shortcuts") || section === "mail") && <ProfileGroup title={t("UserProfile.integrations")}>
         <div className="profile-integrations">
           {!section && <><div className="form-group">
             <button
@@ -341,7 +343,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           <div id={advancedPanelId} hidden={!section && !advancedOpen} className="profile-integrations">
             {(section || advancedOpen) && (
               <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingConnectionSettings")}</div>}>
-                {show("mcp") && activeCar?.accessRole === "owner" && (
+                {show("shortcuts") && activeCar?.accessRole === "owner" && (
                   <AutomationAccessSection
                     key={`${user.id}:${activeCar.id}`}
                     car={activeCar}
@@ -357,6 +359,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                     readOnly={readOnly || !activeCar.writesAllowed}
                   />
                 )}
+                {show("mcp") && <WebhookSection key={user.id} userId={user.id} cars={cars} isOnline={isOnline} readOnly={readOnly} />}
                 {show("mcp") && <McpAccessSection readOnly={readOnly} />}
               </Suspense>
             )}
@@ -393,7 +396,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             </a>
           )}
           {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
-          {billingEnabled && <BillingSection isOnline={isOnline} />}
+          {billingEnabled && <LazyPanel
+            load={loadBillingSection}
+            componentProps={{ isOnline }}
+            loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
+            errorMessage={t("UserProfile.couldNotLoadBilling")}
+          />}
           <SupportLink source="profile" />
           {onOpenAdmin && (
             <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>

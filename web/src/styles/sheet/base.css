@@ -173,7 +173,7 @@
   padding: 6px 0;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition: opacity var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-spring);
+  transition: opacity var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-spring);
 }
 
 /* Apple iOS 26 Circular & Capsule Liquid Glass Sheet Header Controls */
@@ -246,7 +246,7 @@
 
 .sheet-nav-btn:active {
   opacity: 0.65;
-  transform: scale(0.94);
+  scale: 0.94;
 }
 
 .sheet-nav .sheet-glass-btn:not(:disabled):hover {

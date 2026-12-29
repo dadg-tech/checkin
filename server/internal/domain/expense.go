@@ -245,6 +245,34 @@ func NormalizeExpense(e *Expense) error {
 		}
 	}
 
+	e.OFDFiscalKey = strings.TrimSpace(e.OFDFiscalKey)
+	if err := ValidateLength("ofdFiscalKey", e.OFDFiscalKey, 120); err != nil {
+		return err
+	}
+	if strings.ContainsAny(e.OFDFiscalKey, "\r\n\x00") {
+		return &ValidationError{"ofdFiscalKey", "Укажите фискальный ключ чека без переводов строк."}
+	}
+
+	if e.EnergyWh != nil && (*e.EnergyWh < 0 || *e.EnergyWh > 1_000_000_000) {
+		return &ValidationError{"energyWh", "Укажите энергию зарядки от 0 до 1 000 000 000 Вт·ч."}
+	}
+	if e.ChargingType != nil {
+		value := ChargingType(strings.ToLower(strings.TrimSpace(string(*e.ChargingType))))
+		if value == "" {
+			e.ChargingType = nil
+		} else if !value.Valid() {
+			return &ValidationError{"chargingType", "Укажите тип зарядки: home_day, home_night, dc_fast или ac_public."}
+		} else {
+			e.ChargingType = &value
+		}
+	}
+	if e.BatterySoHPct != nil {
+		value := *e.BatterySoHPct
+		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > 100 {
+			return &ValidationError{"batterySohPct", "Укажите здоровье батареи от 0 до 100 %."}
+		}
+	}
+
 	if len(e.LineItems) > 100 {
 		return &ValidationError{"lineItems", "Укажите не более 100 позиций расхода."}
 	}

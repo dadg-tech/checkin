@@ -30,6 +30,7 @@ type botchatStore interface {
 
 // botchatCar is the car-scoped persistence port consumed by botchat.
 type botchatCar interface {
+	ActRecommendation(ctx context.Context, key string, action domain.RecommendationAction, now time.Time) error
 	ActiveParking(ctx context.Context) (*domain.ParkingSession, error)
 	AttachTelegramFile(ctx context.Context, state domain.TelegramChatState, attachment domain.Attachment) (domain.Attachment, error)
 	Attachment(ctx context.Context, id int64) (domain.Attachment, error)
@@ -41,7 +42,7 @@ type botchatCar interface {
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
 	CompleteMaintenanceVersion(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, version string) (store.CompleteMaintenanceResult, bool, error)
 	ConfirmInboundDraftByToken(ctx context.Context, token string) (domain.Expense, bool, error)
-	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time) (expenseID int64, created bool, err error)
+	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time, selections ...int64) (expenseID int64, created bool, err error)
 	CreateStoLink(ctx context.Context, input store.StoLinkInput) (store.StoLink, error)
 	CreateSymptom(ctx context.Context, entry domain.Symptom, key string, zones ...domain.ServiceZone) (domain.Symptom, bool, error)
 	CreateTelegramReminder(ctx context.Context, chatID int64, messageID int, title, date, today string) error
@@ -64,6 +65,7 @@ type botchatCar interface {
 	Photo(ctx context.Context) (path, contentType *string, err error)
 	RecentAgreedEstimate(ctx context.Context) (store.AgreedEstimate, bool, error)
 	RecentExpenses(ctx context.Context, limit int) ([]domain.Expense, error)
+	Recommendations(ctx context.Context, now time.Time) (domain.RecommendationList, error)
 	RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error)
 	RecordParkingExpense(ctx context.Context, id, amountKopecks int64, date, comment, key string, now time.Time) (domain.ParkingSession, domain.Expense, bool, error)
 	RenewInsurancePolicy(ctx context.Context, id int64, expectedEnd string) (domain.InsurancePolicy, error)
@@ -72,11 +74,11 @@ type botchatCar interface {
 	SaveImportedPartCandidate(ctx context.Context, id string, p store.PartCandidateInput) error
 	SaveMissedFuel(ctx context.Context, id int64, amount *domain.Kopecks, chatID int64, messageID int) (domain.Expense, bool, error)
 	SaveTelegramDraft(ctx context.Context, state domain.TelegramChatState, messageID int) error
-	SaveTelegramExpenseWithStatus(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, bool, error)
+	SaveTelegramExpenseWithStatus(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment, next *domain.TelegramChatState) (domain.Expense, bool, error)
 	SaveTelegramIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) (domain.IntakeCommitResult, error)
 	SaveTelegramPhotoReading(ctx context.Context, chatID int64, messageID int, km int64, date string, followUp bool) (domain.Reading, domain.Car, error)
 	SaveTelegramReading(ctx context.Context, chatID int64, messageID int, km int64, date string) (domain.Reading, domain.Car, error)
-	SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom) (domain.Symptom, error)
+	SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom, size int64) (domain.Symptom, error)
 	ServiceLogByID(ctx context.Context, id int64) (domain.ServiceLog, error)
 	ServiceLogs(ctx context.Context) ([]domain.ServiceLog, error)
 	ServiceMap(ctx context.Context) (store.ServiceMap, error)

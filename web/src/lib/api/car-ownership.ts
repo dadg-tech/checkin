@@ -2,10 +2,11 @@ import { jsonRequest, request, UPLOAD_TIMEOUT_MS } from "./http.ts";
 import type {
   AssistantRequest,
   AssistantResponse,
+  AssistantScenariosResponse,
+  AssistantScenarioId,
+  AssistantScenarioResult,
+  AssistantScenarioRunRequest,
   AssistantStatus,
-  BmwClubConsent,
-  BmwClubMileageConsent,
-  BmwClubReport,
   EstimateDraft,
   RecognizeOrderFileRequest,
   AgreedEstimate,
@@ -36,6 +37,12 @@ import type {
   PartsCompareResult,
   SymptomDraftRequest,
   SymptomDraftResult,
+  CreateHandoffInput,
+  HandoffConfirmInput,
+  HandoffConfirmResult,
+  HandoffDecisionInput,
+  HandoffLine,
+  WorkshopHandoff,
   WorkshopBriefResult,
   Wave2AIConsent
 } from "@shared/types";
@@ -109,6 +116,21 @@ export function createCarOwnershipApi(path: string) {
       });
     },
 
+    getAssistantScenarios(signal?: AbortSignal): Promise<AssistantScenariosResponse> {
+      return request<AssistantScenariosResponse>(`${path}/assistant/scenarios`, { signal });
+    },
+
+    runAssistantScenario(
+      scenarioId: AssistantScenarioId,
+      body: AssistantScenarioRunRequest,
+      signal?: AbortSignal,
+    ): Promise<AssistantScenarioResult> {
+      return request<AssistantScenarioResult>(`${path}/assistant/scenarios/${encodeURIComponent(scenarioId)}/run`, {
+        method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+        signal, timeoutMs: 30_000,
+      });
+    },
+
     getEstimates(signal: AbortSignal): Promise<{ items: AgreedEstimate[] }> {
       return request(`${path}/estimates`, { signal });
     },
@@ -153,23 +175,6 @@ export function createCarOwnershipApi(path: string) {
       return request(`${path}/estimates/recognize-vision`, { method: "POST", body, timeoutMs: UPLOAD_TIMEOUT_MS, signal });
     },
 
-    getClub(signal: AbortSignal): Promise<BmwClubReport> {
-      return request(`${path}/bmw-club`, { signal });
-    },
-
-    joinClub(body: BmwClubConsent): Promise<void> {
-      return jsonRequest(`${path}/bmw-club`, "PUT", body);
-    },
-
-    setClubIssueMileage(body: BmwClubMileageConsent | null): Promise<void> {
-      const endpoint = `${path}/bmw-club/issue-mileage`;
-      return body ? jsonRequest(endpoint, "PUT", body) : request(endpoint, { method: "DELETE" });
-    },
-
-    leaveClub(): Promise<void> {
-      return request(`${path}/bmw-club`, { method: "DELETE" });
-    },
-
     getMarket(signal: AbortSignal): Promise<MarketResponse> {
       return request(`${path}/market`, { signal });
     },
@@ -186,6 +191,38 @@ export function createCarOwnershipApi(path: string) {
 
     auditEstimate(body: EstimateAuditRequest, signal: AbortSignal): Promise<EstimateAuditResult> {
       return jsonRequest(`${path}/estimates/audit`, "POST", body, undefined, signal, 30_000);
+    },
+
+    getHandoffs(signal: AbortSignal): Promise<{ items: WorkshopHandoff[] }> {
+      return request(`${path}/handoffs`, { signal });
+    },
+
+    createHandoff(body: CreateHandoffInput): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs`, "POST", body);
+    },
+
+    submitHandoffEstimate(id: number, lines: HandoffLine[]): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/estimate`, "POST", { lines });
+    },
+
+    approveHandoff(id: number, body: HandoffDecisionInput): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/approve`, "POST", body);
+    },
+
+    submitHandoffInvoice(id: number, invoiceRef: string, lines: HandoffLine[]): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/invoice`, "POST", { invoiceRef, lines });
+    },
+
+    confirmHandoff(
+      id: number,
+      body: HandoffConfirmInput,
+      idempotencyKey: string,
+    ): Promise<HandoffConfirmResult> {
+      return jsonRequest(`${path}/handoffs/${id}/confirm`, "POST", body, { "Idempotency-Key": idempotencyKey });
+    },
+
+    revokeHandoff(id: number): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/revoke`, "POST", {});
     },
 
     draftSymptomAI(body: SymptomDraftRequest): Promise<SymptomDraftResult> {

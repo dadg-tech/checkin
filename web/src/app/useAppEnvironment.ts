@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { browserPlatform } from "../infrastructure/browserPlatform.ts";
 import { watchDraftExpiry } from "../lib/expense-drafts.ts";
 import { usePwaInstallState } from "../lib/pwa.ts";
 import {
   getMiniAppStartParam,
   initTelegramWebApp,
-  isTelegramMiniApp,
   subscribeTelegramTheme,
 } from "../lib/telegram.ts";
 import {
@@ -57,7 +57,7 @@ export function useAppEnvironment() {
     saveThemePreference(nextPref);
   }, []);
 
-  const inMiniApp = isTelegramMiniApp();
+  const inMiniApp = browserPlatform.getRuntimeMode() === "telegram";
   const startParam = getMiniAppStartParam();
   const installState = usePwaInstallState(inMiniApp);
 

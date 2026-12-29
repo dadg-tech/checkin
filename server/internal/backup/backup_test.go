@@ -255,6 +255,18 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	symptomAttachment := carDir + "/symptoms/cough.webm"
+	symptomAttachmentData := []byte("symptom attachment bytes")
+	if err := os.WriteFile(filepath.Join(srcDir, "uploads", filepath.FromSlash(symptomAttachment)), symptomAttachmentData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := car.CreateSymptomAttachment(ctx, domain.SymptomAttachment{
+		SymptomID: entry.ID, MediaKind: "audio", ContentType: "audio/webm",
+		FilePath: symptomAttachment, FileDigest: make([]byte, 32), DurationSec: new(1.5),
+		SizeBytes: int64(len(symptomAttachmentData)),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := uploads.MarkEncryptionEnabled(filepath.Join(srcDir, "uploads")); err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +302,7 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RestoreArchive: %v", err)
 	}
-	if !report.DBRestored || report.FilesRestored != 5 || report.AttachmentsVerified != 1 {
+	if !report.DBRestored || report.FilesRestored != 6 || report.AttachmentsVerified != 2 {
 		t.Fatalf("unexpected restore report: %+v", report)
 	}
 
@@ -355,6 +367,14 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	if err != nil || !bytes.Equal(gotAudio, data) {
 		t.Fatalf("restored recording mismatch: %v", err)
 	}
+	restoredAttachments, err := restoredCar.SymptomAttachments(ctx, entry.ID)
+	if err != nil || len(restoredAttachments) != 1 || restoredAttachments[0].FilePath != symptomAttachment {
+		t.Fatalf("restored symptom attachments = %+v, err = %v", restoredAttachments, err)
+	}
+	gotSymptomAttachment, err := os.ReadFile(filepath.Join(dstDir, "uploads", filepath.FromSlash(symptomAttachment)))
+	if err != nil || !bytes.Equal(gotSymptomAttachment, symptomAttachmentData) {
+		t.Fatalf("restored symptom attachment mismatch: %v", err)
+	}
 	due, err := restoredCar.DueReminders(ctx, today)
 	if err != nil || len(due) != 1 || due[0].ID != pending {
 		t.Fatalf("restored reminders = %+v, err = %v", due, err)
@@ -387,6 +407,11 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	copyArchiveWithout(t, archivePath, missingAudio, "uploads/"+recording)
 	if _, err := restoreFile(t, ctx, missingAudio, dstDir, true, registry); err == nil {
 		t.Fatal("restore accepted an archive missing a symptom recording")
+	}
+	missingSymptomAttachment := filepath.Join(t.TempDir(), "missing-symptom-attachment.tar.gz")
+	copyArchiveWithout(t, archivePath, missingSymptomAttachment, "uploads/"+symptomAttachment)
+	if _, err := restoreFile(t, ctx, missingSymptomAttachment, dstDir, true, registry); err == nil {
+		t.Fatal("restore accepted an archive missing a symptom attachment")
 	}
 	incompleteArchive := filepath.Join(t.TempDir(), "incomplete.tar.gz")
 	copyArchiveWithout(t, archivePath, incompleteArchive, "uploads/"+otherPhoto)
@@ -676,6 +701,50 @@ func TestRestoreLegacyBackupWithoutAutomationTokens(t *testing.T) {
 	t.Cleanup(func() { restoredDB.DB.Close() })
 	if id, _, err := restoredDB.MCPTokenAccess(ctx, digest, time.Now()); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("restored legacy MCP token must be unusable, user ID = %v, err = %v", id, err)
+	}
+}
+
+func TestDiscardCredentialsRevokesTransferOffers(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.Open(t, filepath.Join(t.TempDir(), "backup.sqlite"))
+	owner, err := db.EnsureDevGuest(ctx, 801, "Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := db.ActiveCarScope(ctx, owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer, err := db.CreateTransferOffer(ctx, owner.ID, scope.CarID, store.TransferOfferInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before []byte
+	if err := db.DB.QueryRowContext(ctx, `SELECT token_hash FROM car_transfer_offers WHERE id = ?`, offer.ID).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if err := discardCredentials(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	var after []byte
+	var revokedAt *string
+	if err := db.DB.QueryRowContext(ctx, `SELECT status, token_hash, revoked_at FROM car_transfer_offers WHERE id = ?`, offer.ID).Scan(&status, &after, &revokedAt); err != nil {
+		t.Fatal(err)
+	}
+	if status != "revoked" || revokedAt == nil || bytes.Equal(before, after) {
+		t.Fatalf("restored offer status=%q revokedAt=%v tokenHashChanged=%v", status, revokedAt, !bytes.Equal(before, after))
+	}
+	if _, err := db.TransferOfferPreview(ctx, offer.Token); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("restored transfer offer preview err = %v", err)
+	}
+	buyer, err := db.EnsureDevGuest(ctx, 802, "Buyer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.AcceptTransferOffer(ctx, buyer.ID, offer.Token); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("restored transfer offer accept err = %v", err)
 	}
 }
 

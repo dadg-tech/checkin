@@ -13,7 +13,8 @@ const maintenanceLastAmount = `(SELECT sl.amount_kopecks FROM service_logs sl WH
 
 const maintenanceColumns = `id, kind, title, notes, interval_months, interval_km, last_done_date,
 	last_done_odometer_km, due_date, due_odometer_km, remind_days_before, remind_km_before,
-	created_at, updated_at, expected_amount_kopecks, ` + maintenanceLastAmount + authorColumn
+	created_at, updated_at, expected_amount_kopecks, ` + maintenanceLastAmount + authorColumn + `, assigned_user_id,
+    (SELECT display_name FROM users WHERE id = maintenance_items.assigned_user_id)`
 
 func scanMaintenance(row scanner) (domain.MaintenanceItem, error) {
 	var item domain.MaintenanceItem
@@ -21,7 +22,7 @@ func scanMaintenance(row scanner) (domain.MaintenanceItem, error) {
 	err := row.Scan(&item.ID, &item.Kind, &item.Title, &item.Notes, &item.IntervalMonths, &item.IntervalKm,
 		&item.LastDoneDate, &item.LastDoneOdometerKm, &item.DueDate, &item.DueOdometerKm,
 		&item.RemindDaysBefore, &item.RemindKmBefore, &item.CreatedAt, &item.UpdatedAt,
-		&item.ExpectedAmountKopecks, &item.LastAmountKopecks, &author)
+		&item.ExpectedAmountKopecks, &item.LastAmountKopecks, &author, &item.AssignedUserID, &item.AssignedUserName)
 	item.CreatedBy = decodeAuthor(author)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -67,6 +68,35 @@ func (s *MaintenanceRepo) Maintenance(ctx context.Context, today string) (domain
 	}
 	domain.SortMaintenance(items)
 	return car, items, tx.Commit()
+}
+
+func (s *MaintenanceRepo) MaintenanceAssignees(ctx context.Context) ([]domain.RecordAuthor, error) {
+	return queryItems(ctx, s.summaryDB(), func(row scanner) (domain.RecordAuthor, error) {
+		var person domain.RecordAuthor
+		err := row.Scan(&person.ID, &person.DisplayName)
+		return person, err
+	}, `SELECT u.id, u.display_name FROM (
+            SELECT user_id AS id, 0 AS sort_order FROM cars WHERE id = ?1 AND user_id = ?2
+            UNION ALL
+            SELECT member_user_id AS id, 1 AS sort_order FROM car_members
+            WHERE car_id = ?1 AND owner_user_id = ?2 AND revoked_at IS NULL
+        ) AS assignees JOIN users u ON u.id = assignees.id
+        ORDER BY assignees.sort_order, u.display_name, u.id`, s.scope.CarID, s.scope.UserID)
+}
+
+func loadMaintenanceAssignee(ctx context.Context, tx *sql.Tx, carID domain.CarID, item *domain.MaintenanceItem) error {
+	item.AssignedUserName = nil
+	if item.AssignedUserID == nil {
+		return nil
+	}
+	err := tx.QueryRowContext(ctx, `SELECT u.display_name FROM users u JOIN cars c ON c.id = ?
+        WHERE u.id = ? AND (u.id = c.user_id OR EXISTS (
+            SELECT 1 FROM car_members m WHERE m.owner_user_id = c.user_id AND m.car_id = c.id
+            AND m.member_user_id = u.id AND m.revoked_at IS NULL))`, carID, *item.AssignedUserID).Scan(&item.AssignedUserName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return &domain.ValidationError{Field: "assignedUserId", Message: "Выберите владельца или участника с доступом к автомобилю."}
+	}
+	return err
 }
 
 func (s *MaintenanceRepo) MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error) {
@@ -172,18 +202,21 @@ func (s *carCore) createMaintenanceTx(ctx context.Context, tx *sql.Tx, item doma
 }
 
 func insertMaintenance(ctx context.Context, tx *sql.Tx, carID domain.CarID, item *domain.MaintenanceItem) error {
+	if err := loadMaintenanceAssignee(ctx, tx, carID, item); err != nil {
+		return err
+	}
 	item.CreatedAt = domain.Timestamp()
 	item.UpdatedAt = item.CreatedAt
 	err := tx.QueryRowContext(ctx, `
 		INSERT INTO maintenance_items (
 		    car_id, kind, title, notes, interval_months, interval_km, last_done_date, last_done_odometer_km,
 		    due_date, due_odometer_km, remind_days_before, remind_km_before, created_by_user_id, created_at, updated_at,
-		    expected_amount_kopecks
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		    expected_amount_kopecks, assigned_user_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		carID, item.Kind, item.Title, item.Notes, item.IntervalMonths, item.IntervalKm,
 		item.LastDoneDate, item.LastDoneOdometerKm, item.DueDate, item.DueOdometerKm,
 		item.RemindDaysBefore, item.RemindKmBefore, actorArg(ctx), item.CreatedAt, item.UpdatedAt,
-		item.ExpectedAmountKopecks).Scan(&item.ID)
+		item.ExpectedAmountKopecks, item.AssignedUserID).Scan(&item.ID)
 	if err == nil {
 		item.CreatedBy = loadActor(ctx, tx)
 	}
@@ -197,19 +230,50 @@ func (s *carCore) requireMaintenanceWrite(ctx context.Context, tx *sql.Tx, id in
 	return s.checkSnoozeAuthor(ctx, tx, id)
 }
 
+// Editors may complete a task assigned to them even when someone else created it.
+func (s *carCore) maintenanceAssignedToEditor(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
+	if s.scope.Role != string(domain.RoleEditor) || s.scope.ActorID == 0 {
+		return false, nil
+	}
+	var assigned bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM maintenance_items WHERE car_id = ? AND id = ? AND assigned_user_id = ?)`,
+		s.scope.CarID, id, s.scope.ActorID).Scan(&assigned)
+	return assigned, err
+}
+
+func (s *carCore) requireMaintenanceCompletion(ctx context.Context, tx *sql.Tx, id int64) error {
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return err
+	}
+	assigned, err := s.maintenanceAssignedToEditor(ctx, tx, id)
+	if err != nil || assigned {
+		return err
+	}
+	return s.requireMaintenanceWrite(ctx, tx, id)
+}
+
 func (s *carCore) writeMaintenance(ctx context.Context, tx *sql.Tx, item *domain.MaintenanceItem) error {
 	if err := s.requireMaintenanceWrite(ctx, tx, item.ID); err != nil {
+		return err
+	}
+	return s.saveMaintenance(ctx, tx, item)
+}
+
+// saveMaintenance expects the caller to have checked write access.
+func (s *carCore) saveMaintenance(ctx context.Context, tx *sql.Tx, item *domain.MaintenanceItem) error {
+	if err := loadMaintenanceAssignee(ctx, tx, s.scope.CarID, item); err != nil {
 		return err
 	}
 	item.UpdatedAt = domain.Timestamp()
 	_, err := tx.ExecContext(ctx, `
 		UPDATE maintenance_items SET kind = ?, title = ?, notes = ?, interval_months = ?, interval_km = ?,
 		    last_done_date = ?, last_done_odometer_km = ?, due_date = ?, due_odometer_km = ?,
-		    remind_days_before = ?, remind_km_before = ?, updated_at = ?, expected_amount_kopecks = ?
+		    remind_days_before = ?, remind_km_before = ?, updated_at = ?, expected_amount_kopecks = ?, assigned_user_id = ?
 		WHERE car_id = ? AND id = ?`,
 		item.Kind, item.Title, item.Notes, item.IntervalMonths, item.IntervalKm,
 		item.LastDoneDate, item.LastDoneOdometerKm, item.DueDate, item.DueOdometerKm,
-		item.RemindDaysBefore, item.RemindKmBefore, item.UpdatedAt, item.ExpectedAmountKopecks, s.scope.CarID, item.ID)
+		item.RemindDaysBefore, item.RemindKmBefore, item.UpdatedAt, item.ExpectedAmountKopecks, item.AssignedUserID, s.scope.CarID, item.ID)
 	return err
 }
 
@@ -217,6 +281,43 @@ func (s *MaintenanceRepo) UpdateMaintenance(ctx context.Context, id int64, today
 	return s.changeMaintenance(ctx, id, today, func(item *domain.MaintenanceItem, _ int64) {
 		apply(item)
 	})
+}
+
+func (s *MaintenanceRepo) AssignMaintenance(ctx context.Context, id int64, assignedUserID *domain.UserID, today string) (domain.MaintenanceItem, error) {
+	if s.scope.IsFuelOnly() {
+		return domain.MaintenanceItem{}, ErrCarForbidden
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.MaintenanceItem{}, err
+	}
+	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.MaintenanceItem{}, err
+	}
+	item, err := maintenanceByID(ctx, tx, s.scope.CarID, id)
+	if err != nil {
+		return item, err
+	}
+	item.AssignedUserID = assignedUserID
+	if err := loadMaintenanceAssignee(ctx, tx, s.scope.CarID, &item); err != nil {
+		return item, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE maintenance_items SET assigned_user_id = ? WHERE car_id = ? AND id = ?`,
+		assignedUserID, s.scope.CarID, id); err != nil {
+		return item, err
+	}
+	car, err := queryCar(ctx, tx, s.scope.CarID)
+	if err != nil {
+		return item, err
+	}
+	forecast, err := maintenanceMileageForecast(ctx, tx, s.scope.CarID, car, today)
+	if err != nil {
+		return item, err
+	}
+	item = domain.EvaluateMaintenance(item, car.OdometerKm, today)
+	item.EstimatedDueDate = forecast.Estimate(item)
+	return item, tx.Commit()
 }
 
 func (s *MaintenanceRepo) PostponeMaintenance(ctx context.Context, id int64, input domain.PostponeMaintenanceInput, today string) (domain.MaintenanceItem, error) {
@@ -232,6 +333,9 @@ func (s *carCore) changeMaintenance(ctx context.Context, id int64, today string,
 		return domain.MaintenanceItem{}, err
 	}
 	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.MaintenanceItem{}, err
+	}
 	item, err := s.changeMaintenanceTx(ctx, tx, id, today, apply)
 	if err != nil {
 		return item, err
@@ -315,11 +419,14 @@ func (s *carCore) completeMaintenanceTx(ctx context.Context, tx *sql.Tx, item do
 }
 
 func (s workTx) WriteMaintenance(ctx context.Context, item *domain.MaintenanceItem) error {
-	return s.writeMaintenance(ctx, s.tx, item)
+	if err := s.requireMaintenanceCompletion(ctx, s.tx, item.ID); err != nil {
+		return err
+	}
+	return s.saveMaintenance(ctx, s.tx, item)
 }
 
 func (s workTx) Attach(ctx context.Context, att domain.Attachment) error {
-	_, err := createAttachment(ctx, s.tx, s.scope.CarID, att)
+	_, err := s.createAttachment(ctx, s.tx, att)
 	return err
 }
 

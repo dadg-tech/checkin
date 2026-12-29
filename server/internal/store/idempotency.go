@@ -14,6 +14,8 @@ const (
 	IdempotencyParkingExpense = "parking.expense"
 	IdempotencySymptomCreate  = "symptom.create"
 	IdempotencyOdometerCreate = "odometer.create"
+	IdempotencyTripAutoStart  = "trip.auto_start"
+	IdempotencyTripAutoFinish = "trip.auto_finish"
 )
 
 type idempotencyReceipt struct {

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CarCheatSheet,
@@ -8,11 +9,13 @@ import type {
   MarketSelection,
   OnboardingRequest,
   SaveCarPassportRequest,
+  StoredTelemetryEvent,
   StudioLight,
   UpdateCarRequest,
   VoiceStatusResponse,
 } from "@shared/types";
 import { api } from "../api.ts";
+import { request } from "../api/http.ts";
 import { carsKey, useCarScope } from "../car-scope.ts";
 import { loadOfflineCheatSheet, saveOfflineCheatSheet, type CheatSheetContext } from "../cheat-sheet-cache.ts";
 import { isActiveUser, queryKeys } from "./keys.ts";
@@ -165,19 +168,6 @@ export function useBmwCoversQuery(enabled: boolean) {
     enabled,
     staleTime: 60 * 60 * 1000,
     queryFn: ({ signal }) => api.getBmwCovers(signal),
-  });
-}
-
-export function useBmwClubQuery(enabled: boolean) {
-  const { api, key } = useCarScope();
-  return useQuery({
-    queryKey: key(["bmw-club"]),
-    queryFn: ({ signal }) => api.getClub(signal),
-    enabled,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-    networkMode: "always",
   });
 }
 
@@ -351,4 +341,31 @@ export function useCreateOdometerMutation() {
       void qc.invalidateQueries({ queryKey: key(["summary"]) });
     },
   });
+}
+
+export function useLatestMileageCapture(enabled: boolean) {
+  const { carId, key } = useCarScope();
+  return useQuery({
+    queryKey: key(["telemetry", "mileage-capture"]),
+    queryFn: ({ signal }) => request<StoredTelemetryEvent | null>(
+      `/api/v1/cars/${carId}/telemetry/latest?source=home_assistant`, { signal },
+    ),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: false,
+  });
+}
+
+export function useMileageForecastRefresh(enabled: boolean) {
+  const { key } = useCarScope();
+  const queryClient = useQueryClient();
+  const { data } = useLatestMileageCapture(enabled);
+  const captureId = data?.id;
+  useEffect(() => {
+    if (!captureId) return;
+    for (const queryKey of [queryKeys.car, queryKeys.odometer, queryKeys.history, queryKeys.maintenance, ["summary"]]) {
+      void queryClient.invalidateQueries({ queryKey: key(queryKey) });
+    }
+  }, [captureId, key, queryClient]);
 }

@@ -1,16 +1,37 @@
+import type { HistorySelectionRequest, ServiceBookResponse } from "@shared/types";
 import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getErrorMessage } from "../lib/api.ts";
+import { ApiError, getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import type { FriendInviteMoment } from "../lib/friend-invite-prompt.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import type { RedactionGuarantee } from "../lib/resale-passport.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { FriendInvitePrompt } from "./FriendInvitePrompt.tsx";
+import { HistorySelection } from "./HistorySelection.tsx";
 import { Icon, UploadIcon } from "./Icons.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
 import { CopyField } from "./TokenControls.tsx";
+import { LazyPanel } from "./ChunkBoundary.tsx";
+
+const loadDossierQR = () => import("qrcode.react").then(module => ({ default: module.QRCodeSVG }));
+
+function DossierQR({ path }: { path: string }) {
+  const [visible, setVisible] = useState(false);
+  return <details onToggle={event => setVisible(event.currentTarget.open)}>
+    <summary className="service-book-btn">{t("ServiceBookLinks.showQR")}</summary>
+    {visible && <>
+      <p className="service-book-screen-note">{t("ServiceBookLinks.qrPrivacy")}</p>
+      <LazyPanel
+        load={loadDossierQR}
+        componentProps={{ value: window.location.origin + path, size: 192, level: "M" as const, marginSize: 4, title: t("ServiceBookLinks.showQR") }}
+        loading={<p role="status">{t("App.loading")}</p>}
+        errorMessage={t("ServiceBookLinks.qrUnavailable")}
+      />
+    </>}
+  </details>;
+}
 
 type LinkAction = "share" | "unshare" | "transfer" | "cancelTransfer";
 
@@ -19,11 +40,13 @@ export function ServiceBookLinks({
   isOffline,
   redactionGuarantees,
   maskedVin,
+  report,
 }: {
   inMiniApp: boolean;
   isOffline: boolean;
   redactionGuarantees: readonly RedactionGuarantee[];
   maskedVin: string | null;
+  report: ServiceBookResponse;
 }) {
   const { api, key } = useCarScope();
   const { manageCar } = useGarageAccess();
@@ -46,15 +69,20 @@ export function ServiceBookLinks({
   const action = useMutation({
     gcTime: 0,
     networkMode: "always",
-    mutationFn: async (kind: LinkAction) => {
+    mutationFn: async ({ kind, selection }: { kind: LinkAction; selection?: HistorySelectionRequest }) => {
       switch (kind) {
         case "share": return (await api.shareDossier({ hideAmounts })).path;
         case "unshare": await api.revokeDossier(); return "";
-        case "transfer": return (await api.createHistoryTransfer()).path;
+        case "transfer": return selection ? (await api.createHistoryTransfer(selection)).path : "";
         case "cancelTransfer": await api.revokeHistoryTransfer(); return "";
       }
     },
-    onError: () => void links.refetch(),
+    onError: (error, { kind }) => {
+      if (kind === "cancelTransfer" && error instanceof ApiError && error.status === 404) {
+        setTransferPath("");
+      }
+      void links.refetch();
+    },
   });
   const disabled = isOffline || action.isPending || links.isFetching;
   const shareActive = links.data?.shareActive;
@@ -66,7 +94,7 @@ export function ServiceBookLinks({
       .then(setDossierFeedback);
   }
 
-  function changeLink(kind: LinkAction) {
+  function changeLink(kind: LinkAction, selection?: HistorySelectionRequest) {
     setDossierFeedback("");
     setTransferFeedback("");
     if (kind === "share" && canReuseDossier && dossier) {
@@ -74,7 +102,7 @@ export function ServiceBookLinks({
       share(dossier.path);
       return;
     }
-    action.mutate(kind, {
+    action.mutate({ kind, selection }, {
       onSuccess: (path) => {
         if (kind === "share" || kind === "unshare") {
           setDossier(path ? { path, hideAmounts } : undefined);
@@ -87,7 +115,7 @@ export function ServiceBookLinks({
             setDossierFeedback(t("ServiceBookLinks.dossierLinkRevoked"));
           }
         } else {
-          client.setQueryData(linksKey, { ...links.data, transferActive: Boolean(path) });
+          client.setQueryData(linksKey, { ...links.data, transferActive: Boolean(path), transferLegacy: undefined });
           setTransferPath(path);
           if (!path) setTransferFeedback(t("ServiceBookLinks.transferCanceledTheHistoryStaysWithYou"));
         }
@@ -148,6 +176,11 @@ export function ServiceBookLinks({
                     onChange={event => setHideAmounts(event.currentTarget.checked)} />
                   {t("ServiceBookLinks.hidePrices")}
                 </label>
+                {disabled
+                  ? <button type="button" className="service-book-btn" disabled>{t("HistorySelection.previewDossier")}</button>
+                  : <a className="service-book-btn" href={api.dossierPreviewPath(hideAmounts)} target="_blank" rel="noopener noreferrer">
+                    {t("HistorySelection.previewDossier")}
+                  </a>}
                 <button type="button" className="service-book-btn primary" disabled={disabled}
                   onClick={() => changeLink("share")}>
                   <UploadIcon size={20} />
@@ -167,6 +200,7 @@ export function ServiceBookLinks({
                   <p className="service-book-screen-note">
                     {t("ServiceBookLinks.pricesOnTheActiveLinkAre")}{dossier.hideAmounts ? t("ServiceBookLinks.hidden") : t("ServiceBookLinks.visible")}.
                   </p>
+                  {canReuseDossier && <DossierQR key={dossier.path} path={dossier.path} />}
                 </>
               ) : (
                 <p className="service-book-screen-note">{t("ServiceBookLinks.theLinkIsActiveCreatingANewLink")}</p>
@@ -190,13 +224,13 @@ export function ServiceBookLinks({
         <div className="service-book-transfer">
           <button type="button" className="service-book-disclosure" aria-expanded={transferOpen}
             onClick={() => setTransferOpen(!transferOpen)}>
-            {transferActive ? t("ServiceBookLinks.transferAwaitingConfirmation") : t("ServiceBookLinks.transferHistoryToTheBuyer")}
+            {t(transferActive ? "ServiceBookLinks.transferAwaitingConfirmation" : "ServiceBookLinks.transferHistoryToTheBuyer")}
             <Icon name="next" size={16} />
           </button>
           {transferOpen && (
             <div className="service-book-link">
               <p className="service-book-screen-note">
-                {t("ServiceBookLinks.sendTheLinkOnlyToTheBuyerThe")}
+                {t(links.data.transferLegacy ? "ServiceBookLinks.sendTheLinkOnlyToTheBuyerThe" : "HistorySelection.linkHelp")}
               </p>
               {transferActive ? (
                 <>
@@ -214,16 +248,15 @@ export function ServiceBookLinks({
                   </button>
                 </>
               ) : (
-                <button type="button" className="service-book-btn" disabled={disabled}
-                  onClick={() => changeLink("transfer")}>
-                  {t("ServiceBookLinks.createSingleUseLink")}
-                </button>
+                <HistorySelection report={report} disabled={disabled}
+                  onCreate={selection => changeLink("transfer", selection)} />
               )}
             </div>
           )}
         </div>
       )}
-      {action.isError && <p className="service-book-screen-note" role="alert">{getErrorMessage(action.error)}</p>}
+      {action.isError && <p className="service-book-screen-note" role="alert">{action.variables.kind === "cancelTransfer" && action.error instanceof ApiError && action.error.status === 404
+        ? t("HistorySelection.offerUnavailable") : getErrorMessage(action.error)}</p>}
       {transferFeedback && <p className="service-book-screen-note" role="status">{transferFeedback}</p>}
     </>
   );

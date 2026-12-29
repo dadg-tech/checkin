@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=0.8.0
+version=0.9.0
 fail() { echo "$*" >&2; exit 1; }
 
 [[ $# -le 1 ]] || fail 'Expected at most one option.'
@@ -61,24 +61,42 @@ fi
 
 # Read Compose's effective values, including interpolation. Never print the environment.
 if ! docker compose -f docker-compose.yml config --format json 2>/dev/null | jq -er '
+  def trim: (. // "") | gsub("^\\s+|\\s+$"; "");
   .services.app.environment as $e |
   ([$e.TELEGRAM_OIDC_CLIENT_ID, $e.TELEGRAM_OIDC_CLIENT_SECRET, $e.TELEGRAM_OIDC_REDIRECT_URL]
-    | map(select(. != null and . != "")) | length) as $oidc |
+    | map(trim | select(. != "")) | length) as $oidc |
+  ([$e.DADG_ID_ISSUER, $e.DADG_ID_CLIENT_ID, $e.DADG_ID_REDIRECT_URL]
+    | map(trim | select(. != "")) | length) as $dadg |
+  ($e.TELEGRAM_BOT_TOKEN | trim) as $bot |
+  ($e.OWNER_TELEGRAM_ID | trim) as $owner |
+  ($e.WHITELIST_TELEGRAM_IDS | trim) as $whitelist |
   .volumes.garage.name as $volume |
   ($e.COOKIE_SECURE // "") as $cookie |
   (["", "1", "t", "T", "true", "True", "TRUE"] | index($cookie)) as $secure |
   (if ($secure == null and (["0", "f", "F", "false", "False", "FALSE"] | index($cookie)) == null) then
     error("Invalid COOKIE_SECURE boolean.")
+  elif ($oidc > 0 and $oidc < 3) then
+    error("Set TELEGRAM_OIDC_CLIENT_ID, TELEGRAM_OIDC_CLIENT_SECRET and TELEGRAM_OIDC_REDIRECT_URL together. See docs/auth.md.")
+  elif ($dadg > 0 and $dadg < 3) then
+    error("Set DADG_ID_ISSUER, DADG_ID_CLIENT_ID and DADG_ID_REDIRECT_URL together. See docs/auth.md.")
   elif ($e.LOCAL_LOGIN_KEY // "") != "" then
     if (($e.LOCAL_LOGIN_KEY | test("^[0-9a-fA-F]{64}$")) and
         $secure != null and
-        $oidc == 0 and ($e.TELEGRAM_BOT_TOKEN // "") == "" and
-        ($e.OWNER_TELEGRAM_ID // "") == "" and ($e.WHITELIST_TELEGRAM_IDS // "") == "")
+        $oidc == 0 and $dadg == 0 and $bot == "" and
+        $owner == "" and $whitelist == "")
     then "personal key"
-    else error("Check LOCAL_LOGIN_KEY, secure cookies and conflicting Telegram settings. See docs/auth.md.") end
-  elif (($e.TELEGRAM_BOT_TOKEN // "") != "" or $oidc == 3) and
-       ($e.OWNER_TELEGRAM_ID // "" | test("^[1-9][0-9]*$")) then "Telegram"
-  else error("Configure a personal key or Telegram sign-in in .env. See docs/self-host.md.") end) as $mode |
+    else error("Check LOCAL_LOGIN_KEY, secure cookies and conflicting Telegram or DADG ID settings. See docs/auth.md.") end
+  elif ($owner != "" and (($owner | test("^[1-9][0-9]*$")) | not)) then
+    error("OWNER_TELEGRAM_ID must be a positive integer. See docs/auth.md.")
+  elif $dadg == 3 then
+    if $secure == null then
+      error("Set COOKIE_SECURE=1 for DADG ID sign-in. See docs/auth.md.")
+    elif ($bot != "" or $oidc == 3) then
+      if ($owner | test("^[1-9][0-9]*$")) then "Telegram + DADG ID"
+      else error("OWNER_TELEGRAM_ID is required when Telegram credentials are configured. See docs/self-host.md.") end
+    else "DADG ID" end
+  elif ($bot != "" or $oidc == 3) and ($owner | test("^[1-9][0-9]*$")) then "Telegram"
+  else error("Configure a personal key, Telegram or DADG ID sign-in in .env. See docs/self-host.md.") end) as $mode |
   "Garage volume: \($volume). Sign-in: \($mode)."
 '; then
   fail 'Configuration check failed. No services were started.'

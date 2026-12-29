@@ -204,6 +204,9 @@ func (s *carCore) archiveRecordTx(ctx context.Context, tx *sql.Tx, recordType st
 	}
 	switch recordType {
 	case RecordTypeExpense:
+		if err := enqueueRecordWebhook(ctx, tx, s.scope.CarID, domain.WebhookEventExpenseDeleted, id); err != nil {
+			return err
+		}
 		if _, err = tx.ExecContext(ctx, `DELETE FROM odometer_readings WHERE car_id = ? AND expense_id = ?`, s.scope.CarID, id); err != nil {
 			return err
 		}
@@ -652,6 +655,15 @@ func (s *MCPRepo) MCPRestoreRecord(ctx context.Context, recordType string, id in
 			return 0, err
 		}
 		if err = insertArchivedRowTx(ctx, tx, table, payload.Row); err != nil {
+			return 0, err
+		}
+		switch recordType {
+		case RecordTypeExpense:
+			err = enqueueRecordWebhook(ctx, tx, s.scope.CarID, domain.WebhookEventExpenseCreated, id)
+		case RecordTypeServiceLog:
+			err = enqueueRecordWebhook(ctx, tx, s.scope.CarID, domain.WebhookEventServiceCompleted, id)
+		}
+		if err != nil {
 			return 0, err
 		}
 		for _, reading := range payload.Dependents {

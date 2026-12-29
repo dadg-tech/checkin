@@ -1,29 +1,29 @@
 import { formatOdometerKm, ledgerLabel } from "../../lib/money.ts";
 import { locale, t } from '../../lib/i18n.ts';
-import { useModuleFeatures } from "../../lib/module-features.ts";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { AgreedEstimate, BmwClubReport, EstimateAIItem, EstimateDraft, Expense, SaveEstimateRequest } from "@shared/types";
+import type { AgreedEstimate, EstimateAIItem, EstimateDraft, EstimateSource, Expense, SaveEstimateRequest } from "@shared/types";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
-import { formatDateRu, formatMonthRu } from "../../lib/date.ts";
+import { formatDateRu } from "../../lib/date.ts";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
-import { estimateReviewDraftId } from "../../lib/estimate-review.ts";
+import { createEstimateReview } from "../../lib/estimate-review.ts";
 import type { FriendInviteMoment } from "../../lib/friend-invite-prompt.ts";
 import {
-  aboveClubRange, checkEstimate, estimateFindings, estimatePrices, estimateTextLimit, formatEstimateReview,
-  mechanicQuestions, type EstimateReview, type EstimateRow,
+  checkEstimate, estimateFindings, estimateTextLimit, formatEstimateReview,
+  workshopChecklist, workshopFindings, type EstimateReview, type WorkshopFinding,
 } from "../../lib/estimate.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
-import { formatWrappableKopecks as money, parseRublesToKopecks } from "../../lib/money.ts";
-import { matchOperation, operations, operationTitle, suggestOperation } from "../../lib/operations.ts";
+import { formatWrappableKopecks as money } from "../../lib/money.ts";
+import { operationTitle } from "../../lib/operations.ts";
 import { formatAdvisorMessage } from "../../lib/advisor-message.ts";
 import { zoneNames } from "../../lib/service-map.ts";
 import { estimateAIText, estimateAIWorks, prefillWorkOrderFromEstimate, type WorkOrderPrefill } from "../../lib/work-order-prefill.ts";
-import { useAssistantStatusQuery, useBmwClubQuery, useCarQuery, useExpenseQuery, useEstimatesQuery, useServiceBookQuery, useWarrantiesQuery } from "../../lib/queries.ts";
+import { readWorkshopDraft, workshopDraftKey, writeWorkshopDraft } from "../../lib/visit-draft.ts";
+import { uncertainOrderTotal } from "../../lib/work-order.ts";
+import { useAssistantStatusQuery, useCarQuery, useExpenseQuery, useEstimatesQuery, useServiceBookQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import { FriendInvitePrompt } from "../FriendInvitePrompt.tsx";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
-import { ClubPriceRange } from "./ClubPriceRange.tsx";
 import { EstimateAuditPanel } from "./EstimateAuditPanel.tsx";
 import { EstimateTender } from "./EstimateTender.tsx";
 import { useVisitTargets } from "./useVisitTargets.ts";
@@ -31,16 +31,23 @@ import { useVisitTargets } from "./useVisitTargets.ts";
 interface EstimateProps {
   today: string;
   initialText?: string;
+  initialEstimateId?: number;
+  fromAssistant?: boolean;
   onVisit: (estimate: AgreedEstimate, payment?: Expense, prefill?: WorkOrderPrefill) => void;
+  onPlanVisit?: (estimate: AgreedEstimate) => void;
   onAsk?: (summary: string) => void;
   onEdit?: () => void;
 }
 
 type SaveAttempt = { body: SaveEstimateRequest; idempotencyKey: string };
-type ChooseMaterials = (row: EstimateRow, included?: boolean) => void;
-
-function priceKey(row: EstimateRow) {
-  return [row.line, row.amountKopecks, row.name].join("/");
+interface ReviewDraft {
+  text: string;
+  checked: boolean;
+  target: string;
+  selected?: AgreedEstimate;
+  discussed: string[];
+  source?: EstimateSource;
+  attempt?: SaveAttempt;
 }
 
 function estimateTarget(estimate?: AgreedEstimate) {
@@ -49,17 +56,25 @@ function estimateTarget(estimate?: AgreedEstimate) {
   return "";
 }
 
-export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: EstimateProps) {
+export function Estimate(props: EstimateProps) {
+  const scope = useCarScope();
+  const kind = props.initialEstimateId ? `estimate:${props.initialEstimateId}` as const : props.fromAssistant ? "estimate:assistant" : "estimate";
+  const storageKey = workshopDraftKey(scope, kind);
+  return <EstimateEditor key={storageKey} storageKey={storageKey} {...props} />;
+}
+
+function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, onPlanVisit, onAsk, onEdit, storageKey }: EstimateProps & { storageKey: string }) {
   const { api, key, carId, currency } = useCarScope();
   const client = useQueryClient();
   const { readOnly, editor, manageCar, canChangeRecord } = useGarageAccess();
+  const [local] = useState(() => !initialText && !readOnly ? readWorkshopDraft<ReviewDraft>(storageKey) : undefined);
   const assistant = useAssistantStatusQuery(manageCar && !readOnly);
-  const auditStatus = assistant;
   const estimates = useEstimatesQuery();
   const { calendar, open, parts, items, issues } = useVisitTargets();
-  const [selected, setSelected] = useState<AgreedEstimate>();
-  const [target, setTarget] = useState("");
-  const attempt = useRef<SaveAttempt | null>(null);
+  const [selected, setSelected] = useState(local?.selected);
+  const [target, setTarget] = useState(local?.target ?? "");
+  const restore = useRef(initialEstimateId);
+  const attempt = useRef<SaveAttempt | null>(local?.attempt ?? null);
   const save = useMutation({
     networkMode: "always",
     gcTime: 0,
@@ -71,7 +86,13 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
   const upload = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const visionInput = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(initialText);
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const inputSummary = useRef<HTMLDivElement>(null);
+  const returningToInput = useRef(false);
+  const [text, setText] = useState(local?.text ?? initialText);
+  const [source, setSource] = useState<EstimateSource | undefined>(local ? local.source : initialText ? undefined : "entered");
+  const [discussed, setDiscussed] = useState<string[]>(local?.discussed ?? []);
   const [tenderMode, setTenderMode] = useState(false);
   const [tenderSeed, setTenderSeed] = useState<string>();
   const [sourceFile, setSourceFile] = useState<File | null>(null);
@@ -81,13 +102,11 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
   const aiItems = aiDraft?.aiItems;
   const reviewedText = aiItems ? estimateAIText(aiItems, aiDraft.aiTotalKopecks) : text;
   const [error, setError] = useState("");
-  const [checked, setChecked] = useState(Boolean(initialText));
+  const [checked, setChecked] = useState(local?.checked ?? Boolean(initialText));
+  const [showSummary, setShowSummary] = useState(false);
   const [inviteMoment, setInviteMoment] = useState<FriendInviteMoment | null>(() =>
     (initialText.trim() ? "estimate_review" : null));
-  const [reviewGeneration, setReviewGeneration] = useState(() => (initialText.trim() ? 1 : 0));
-  // Keep the choice when appending another job, never transfer it to a
-  // modified line, a different estimate or the work order's sharing form.
-  const [materials, setMaterials] = useState<Record<string, boolean | undefined>>({});
+  const [flow, setFlow] = useState(createEstimateReview);
   const busy = uploading || parsing || save.isPending;
   const records = estimates.data?.items ?? [];
   const saved = records.find(item => item.id === selected?.id) ?? selected;
@@ -101,22 +120,70 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
   ].filter(Boolean).join(", ");
   const unknownCurrency = Boolean(aiItems) && currency !== "RUB";
   const review = checked && !unknownCurrency ? checkEstimate(reviewedText, book.data?.works ?? [], warranties.data?.items ?? [], today, parts.data?.items, currency) : null;
-  for (const row of review?.rows ?? []) row.withMaterials ??= materials[priceKey(row)];
 
   useEffect(() => () => upload.current?.abort(), []);
+  function saveLocal(nextAttempt?: SaveAttempt) {
+    if (readOnly) return;
+    const draft: ReviewDraft = {
+      text: unknownCurrency ? text : reviewedText, checked: checked && !unknownCurrency, target,
+      discussed, source, selected, attempt: nextAttempt,
+    };
+    writeWorkshopDraft(storageKey, draft.text.trim() ? draft : undefined);
+  }
   useEffect(() => {
+    saveLocal(attempt.current ?? undefined);
+  }, [readOnly, storageKey, text, reviewedText, checked, unknownCurrency, target, selected, discussed, source]);
+  const hasText = Boolean(text.trim());
+  const reportShown = !tenderMode && Boolean(review?.rows.length);
+  const collapsed = showSummary && reportShown;
+  useEffect(() => {
+    if (collapsed) {
+      resultHeading.current?.focus({ preventScroll: true });
+      inputSummary.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    } else if (returningToInput.current) {
+      returningToInput.current = false;
+      textInput.current?.focus();
+    }
+  }, [collapsed]);
+  useEffect(() => {
+    if (!hasText) return;
+    const started = flow.observe(carId, "estimate_started");
+    if (started) api.recordRetentionEvent(started);
     if (!checked) return;
-    // Read-scoped telemetry: a read-only viewer can record the check without editing the car.
-    const draftId = estimateReviewDraftId(carId, reviewGeneration, text);
-    if (draftId) api.recordRetentionEvent({ event: "estimate_reviewed", draftId });
-  }, [api, carId, checked, reviewGeneration, text]);
-  function edit(value: string) {
+    const reviewed = flow.observe(carId, "estimate_reviewed");
+    if (reviewed) api.recordRetentionEvent(reviewed);
+    if (reportShown) {
+      const shown = flow.observe(carId, "estimate_report_shown");
+      if (shown) api.recordRetentionEvent(shown);
+    }
+  }, [api, carId, checked, flow, hasText, reportShown]);
+  useEffect(() => {
+    if (!restore.current || !estimates.data || busy || hasText || selected) return;
+    const estimate = estimates.data.items.find(item => item.id === restore.current);
+    if (!estimate && estimates.isFetching) return;
+    restore.current = undefined;
+    if (!estimate) {
+      setError(t("EstimateReview.notFound"));
+      return;
+    }
+    setText(estimate.text);
+    setSource(estimate.source);
+    setSelected(estimate);
+    setTarget(estimateTarget(estimate));
+    setChecked(true);
+  }, [estimates.data, estimates.isFetching, busy, hasText, selected]);
+
+  function edit(value: string, replace = false) {
+    restore.current = undefined;
+    if (checked || replace || (hasText && !value.trim())) setFlow(createEstimateReview());
     save.reset();
     setText(value);
     setAIDraft(undefined);
-    setSourceFile(null);
+    if (replace || !value.trim()) setSourceFile(null);
+    setSource("entered");
     setError("");
     setChecked(false);
+    setShowSummary(false);
     setInviteMoment(null);
     onEdit?.();
   }
@@ -142,9 +209,9 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
   }
 
   function openEstimate(estimate?: AgreedEstimate) {
-    edit(estimate?.text ?? "");
-    setMaterials({});
-    if (estimate) setReviewGeneration((generation) => generation + 1);
+    edit(estimate?.text ?? "", true);
+    setDiscussed([]);
+    if (estimate) setSource(estimate.source);
     setChecked(!!estimate);
     setSelected(estimate);
     setTarget(estimateTarget(estimate));
@@ -160,17 +227,22 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
     const [kind, id] = target.split(":");
     const body: SaveEstimateRequest = {
       text: reviewedText.trim(),
+      source,
       aiMetricId: aiDraft?.aiMetricId,
       maintenanceItemId: kind === "maintenance" ? Number(id) : undefined,
       issueId: kind === "issue" ? Number(id) : undefined,
     };
     // Retrying the same draft after an interrupted request must reuse its key.
-    if (!attempt.current || JSON.stringify(attempt.current.body) !== JSON.stringify(body)) {
+    const matchingBody = { ...body, aiMetricId: body.aiMetricId ?? attempt.current?.body.aiMetricId };
+    if (attempt.current && !attempt.current.body.source) delete matchingBody.source;
+    if (!attempt.current || JSON.stringify(attempt.current.body) !== JSON.stringify(matchingBody)) {
       attempt.current = { body, idempotencyKey: generateIdempotencyKey() };
     }
+    saveLocal(attempt.current);
     save.mutate(attempt.current, { onSuccess: estimate => {
+      const confirmed = flow.observe(carId, "estimate_save_confirmed");
+      if (confirmed) api.recordRetentionEvent(confirmed);
       setSelected(estimate);
-      if (!aiItems) setText(estimate.text);
       if (visit && estimate.expenseId == null) handoff(estimate);
     } });
   }
@@ -198,8 +270,9 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
         setSourceFile(file);
         setText(lines);
         setAIDraft(draft);
-        setReviewGeneration(generation => generation + 1);
+        setSource("ai");
         setChecked(true);
+        setShowSummary(true);
         return;
       }
       const invalid = await orderFileError(file);
@@ -214,6 +287,7 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
       }
       edit(next);
       setSourceFile(file);
+      setSource("document");
     } catch (reason) {
       if (!controller.signal.aborted) {
         setError(reason instanceof ApiError && (vision || reason.code.startsWith("estimate_")) ? reason.message : getErrorMessage(reason));
@@ -238,8 +312,9 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
         return;
       }
       setAIDraft(draft);
-      if (!checked) setReviewGeneration(generation => generation + 1);
+      setSource("ai");
       setChecked(true);
+      setShowSummary(true);
     } catch (reason) {
       if (!controller.signal.aborted) setError(getErrorMessage(reason));
     } finally {
@@ -250,7 +325,6 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
 
   const singleEstimate = (
     <div className="own-stack">
-      <div className="own-note">{t("Estimate.weLlCheckTotalsDuplicatesAndMatchesAgainst")}</div>
       {estimates.isError && <div className="own-row">
         <span role="alert" className="own-error">{t("Estimate.couldNotLoadEstimates")}</span>
         <button type="button" onClick={() => void estimates.refetch()}>{t("Estimate.retry")}</button>
@@ -269,83 +343,88 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
           })}
         </select>
       </label>}
-      {!readOnly && (
-        <>
-          <input ref={input} hidden type="file" disabled={busy} aria-label={t("Estimate.estimateFile")} accept="image/jpeg,image/png,image/webp,application/pdf"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void recognize(file);
-            }} />
-          <button type="button" disabled={busy} onClick={() => input.current?.click()}>
-            {uploading ? t("Estimate.extractingText") : text.trim() ? t("Estimate.addLinesFromFile") : t("Estimate.uploadAPhotoOrPDF")}
-          </button>
-          <div className="own-note">{t("Estimate.upTo10MBWeReadTheFirst")}</div>
-          {manageCar && assistant.data?.visionAvailable && <details>
-            <summary>{t("Estimate.readAnEstimatePhotoWithAI")}</summary>
-            <p className="own-note">{t("Estimate.thePhotoWillBeSentToTheAI")}{assistant.data.provider}{t("Estimate.coverTheNameContactDetailsVINAndRegistration")}</p>
-            <input ref={visionInput} hidden type="file" disabled={busy} aria-label={t("Estimate.readAnEstimatePhotoWithAI")}
-              accept="image/jpeg,image/png,image/webp" onChange={event => {
+      {error && <div role="alert" className="own-error">{error}</div>}
+      <div className="own-stack" hidden={collapsed}>
+        <div className="own-note">{t("Estimate.weLlCheckTotalsDuplicatesAndMatchesAgainst")}</div>
+        {!readOnly && (
+          <>
+            <input ref={input} hidden type="file" disabled={busy} aria-label={t("Estimate.estimateFile")} accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) void recognize(file, true);
+                if (file) void recognize(file);
               }} />
-            <button type="button" disabled={busy} onClick={() => visionInput.current?.click()}>
-              {t("Estimate.chooseAndSendPhoto")}
+            <button type="button" disabled={busy} onClick={() => input.current?.click()}>
+              {uploading ? t("Estimate.extractingText") : text.trim() ? t("Estimate.addLinesFromFile") : t("Estimate.uploadAPhotoOrPDF")}
             </button>
-          </details>}
-        </>
-      )}
-      {error && <div role="alert" className="own-error">{error}</div>}
-      <label>{t("Estimate.estimateLines")}
-        <textarea rows={5} value={text} readOnly={busy} spellCheck={false}
-          placeholder={t("Estimate.pasteEstimateLinesOrEnterThemManually")}
-          onChange={event => edit(event.target.value)} />
-      </label>
-      <span className="own-note">{ledgerLabel(t("Estimate.enterOneItemPerLineWithThePrice"))}</span>
-      {!editor && <details>
-        <summary>{t("Estimate.jobsComparedByBMWClub")}</summary>
-        <p className="own-note">{t("Estimate.useANameFromTheListBeforeThe")}</p>
-        <ul className="own-note">{operations.map(item => <li key={item.code}>{item.title}</li>)}</ul>
-        <p className="own-note">{t("Estimate.comparisonsAreAvailableToClubMembersReviewingAn")}</p>
-      </details>}
-      <div className="own-actions">
-        <button type="button" className={review ? undefined : "own-primary"} disabled={busy || !text.trim()} onClick={() => {
-          if (!checked) setReviewGeneration((generation) => generation + 1);
-          setChecked(true);
-          setInviteMoment("estimate_review");
-        }}>{t("Estimate.reviewEstimate")}</button>
-        {manageCar && !readOnly && assistant.data?.available && <button type="button"
-          disabled={busy || !text.trim() || !!aiItems} onClick={() => void parseWithAI()}>
-          {parsing ? t("Estimate.readingEstimate") : t("Estimate.readWithAI")}
-        </button>}
-        {text && <button type="button" disabled={busy} onClick={() => openEstimate()}>{t("Estimate.clear")}</button>}
+            <div className="own-note">{t("Estimate.upTo10MBWeReadTheFirst")}</div>
+            {manageCar && assistant.data?.visionAvailable && <details>
+              <summary>{t("Estimate.readAnEstimatePhotoWithAI")}</summary>
+              <p className="own-note">{t("Estimate.thePhotoWillBeSentToTheAI")}{assistant.data.provider}{t("Estimate.coverTheNameContactDetailsVINAndRegistration")}</p>
+              <input ref={visionInput} hidden type="file" disabled={busy} aria-label={t("Estimate.readAnEstimatePhotoWithAI")}
+                accept="image/jpeg,image/png,image/webp" onChange={event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void recognize(file, true);
+                }} />
+              <button type="button" disabled={busy} onClick={() => visionInput.current?.click()}>
+                {t("Estimate.chooseAndSendPhoto")}
+              </button>
+            </details>}
+          </>
+        )}
+        <label>{t("Estimate.estimateLines")}
+          <textarea ref={textInput} rows={5} value={text} readOnly={busy} spellCheck={false}
+            placeholder={t("Estimate.pasteEstimateLinesOrEnterThemManually")}
+            onChange={event => edit(event.target.value)} />
+        </label>
+        <span className="own-note">{ledgerLabel(t("Estimate.enterOneItemPerLineWithThePrice"))}</span>
+        <div className="own-actions">
+          <button type="button" className={review ? undefined : "own-primary"} disabled={busy || !text.trim()} onClick={() => {
+            setChecked(true);
+            setShowSummary(true);
+            setInviteMoment("estimate_review");
+          }}>{t("Estimate.reviewEstimate")}</button>
+          {manageCar && !readOnly && assistant.data?.available && <button type="button"
+            disabled={busy || !text.trim() || !!aiItems} onClick={() => void parseWithAI()}>
+            {parsing ? t("Estimate.readingEstimate") : t("Estimate.readWithAI")}
+          </button>}
+          {text && <button type="button" disabled={busy} onClick={() => openEstimate()}>{t("Estimate.clear")}</button>}
+        </div>
+        {manageCar && !readOnly && assistant.data?.available && !aiItems && text.trim() &&
+          <p className="own-note">{t("Estimate.weLlMaskDetectedVINsRegistrationNumbersAnd")}</p>}
       </div>
-      {manageCar && !readOnly && assistant.data?.available && !aiItems && text.trim() &&
-        <p className="own-note">{t("Estimate.weLlMaskDetectedVINsRegistrationNumbersAnd")}</p>}
-      {aiItems && (aiDraft.aiDate || aiDraft.aiOdometerKm != null) && <p className="own-note">{[
-        aiDraft.aiDate && formatDateRu(aiDraft.aiDate, 0),
-        aiDraft.aiOdometerKm != null && formatOdometerKm(aiDraft.aiOdometerKm),
-      ].filter(Boolean).join(" · ")}</p>}
-      {aiDraft?.aiWarnings?.map((warning, index) =>
-        <p key={index} className="own-note" role="status">{warning}</p>)}
-      {!readOnly && !editor && auditStatus.data?.estimateAuditAvailable && text.trim() && (
-        <EstimateAuditPanel key={JSON.stringify([carId, text])} text={text.trim()} provider={auditStatus.data.provider} />
-      )}
+      {collapsed && review && <div ref={inputSummary} className="own-row estimate-summary">
+        <span className="own-note">{t("EstimateReview.inputSummary", {
+          count: review.rows.length, amount: money(review.quotedKopecks ?? review.totalKopecks),
+        })}</span>
+        <button type="button" disabled={busy} onClick={() => {
+          returningToInput.current = true;
+          setShowSummary(false);
+        }}>{t("EstimateReview.editInput")}</button>
+      </div>}
       {unknownCurrency && <p role="alert">{t("Estimate.checkTheDocumentCurrencyAndEnterTheAmounts")}</p>}
       {review && (
         <>
-          {pending && <p role="status">{t("Estimate.loadingCarHistory")}</p>}
-          {unavailable && <div className="own-stack">
-            <span className="own-error" role="alert">{t("Estimate.reviewIncompleteUnavailable")} {unavailable}.</span>
-            <button type="button" onClick={() => {
-              if (book.isError) void book.refetch();
-              if (warranties.isError) void warranties.refetch();
-              if (parts.isError) void parts.refetch();
-            }}>{t("Estimate.retryLoading")}</button>
-          </div>}
-          <EstimateResults review={review} aiItems={aiItems} today={today} onAsk={pending || unavailable || busy ? undefined : onAsk}
-            onMaterials={(row, included) => setMaterials(prev => ({ ...prev, [priceKey(row)]: included }))}>
+          <EstimateResults key={flow.draftId} review={review} headingRef={resultHeading} aiItems={aiItems} today={today} onAsk={pending || unavailable || busy ? undefined : onAsk}
+            source={source} discussed={discussed} onDiscussed={setDiscussed} historyPending={pending}
+            incomplete={Boolean(unavailable)} details={<>
+              {pending && <p role="status">{t("Estimate.loadingCarHistory")}</p>}
+              {unavailable && <div className="own-stack">
+                <span className="own-error" role="alert">{t("Estimate.reviewIncompleteUnavailable")} {unavailable}.</span>
+                <button type="button" onClick={() => {
+                  if (book.isError) void book.refetch();
+                  if (warranties.isError) void warranties.refetch();
+                  if (parts.isError) void parts.refetch();
+                }}>{t("Estimate.retryLoading")}</button>
+              </div>}
+              {aiItems && (aiDraft.aiDate || aiDraft.aiOdometerKm != null) && <p className="own-note">{[
+                aiDraft.aiDate && formatDateRu(aiDraft.aiDate, 0),
+                aiDraft.aiOdometerKm != null && formatOdometerKm(aiDraft.aiOdometerKm),
+              ].filter(Boolean).join(" · ")}</p>}
+              {aiDraft?.aiWarnings?.map((warning, index) =>
+                <p key={index} className="own-note" role="status">{warning}</p>)}
+            </>}>
             {unchanged && saved?.expenseId && (visit.isError
               ? <p role="alert">{t("Estimate.couldNotOpenTheVisit")} <button type="button" onClick={() => void visit.refetch()}>{t("Estimate.retry")}</button></p>
               : <button type="button" disabled={!visit.data} onClick={() => visit.data && handoff(saved, visit.data)}>{t("Estimate.seeComparisonAndWork")}</button>)}
@@ -375,6 +454,8 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
               {unchanged && saved && <span role="status" className="own-note">
                 {saved.expenseId != null ? t("Estimate.aVisitHasAlreadyBeenRecordedForThis") : t("Estimate.estimateSavedNoExpenseWasCreated")}
               </span>}
+              {unchanged && saved && saved.expenseId == null && canChangeRecord(saved.createdBy) && onPlanVisit &&
+                <button type="button" disabled={busy} onClick={() => onPlanVisit(saved)}>{t("ServiceVisit.open")}</button>}
               {!unchanged && <button type="button" className="own-primary" disabled={busy || missingTarget}
                 onClick={() => persist(false)}>
                 {save.isPending ? t("Estimate.saving") : saved ? t("Estimate.saveAsANewEstimate") : t("Estimate.saveEstimate")}
@@ -387,6 +468,9 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
             </>}
           </EstimateResults>
         </>
+      )}
+      {!readOnly && !editor && assistant.data?.estimateAuditAvailable && text.trim() && (
+        <EstimateAuditPanel key={JSON.stringify([carId, text])} text={text.trim()} provider={assistant.data.provider} />
       )}
       {review && <FriendInvitePrompt moment={inviteMoment} />}
     </div>
@@ -464,9 +548,20 @@ function CopyForAdvisor({ review, today }: { review: EstimateReview; today: stri
   </div>;
 }
 
-function WorkshopQuestions({ review, report }: { review: EstimateReview; report?: BmwClubReport }) {
+function WorkshopQuestions({ findings, discussed, onDiscussed }: {
+  findings: WorkshopFinding[]; discussed: string[]; onDiscussed: (values: string[]) => void;
+}) {
   const [notice, setNotice] = useState("");
-  const questions = mechanicQuestions(review, report);
+  const checklist = workshopChecklist(findings);
+  const questions = checklist.map(item => item.question);
+  const done = questions.filter(question => discussed.includes(question)).length;
+  const rows = checklist.map(({ question, evidence }) => (
+    <label key={question}>
+      <input type="checkbox" checked={discussed.includes(question)} onChange={event =>
+        onDiscussed(event.target.checked ? [...discussed, question] : discussed.filter(value => value !== question))} />
+      <span>{question}{evidence && <><br /><span className="own-note">{evidence}</span></>}</span>
+    </label>
+  ));
   async function copy() {
     try {
       await navigator.clipboard.writeText(questions.join("\n"));
@@ -477,110 +572,79 @@ function WorkshopQuestions({ review, report }: { review: EstimateReview; report?
   }
   return <section className="own-card own-stack" aria-label={t("Estimate.questionsForYourMechanic")}>
     <h3>{t("Estimate.questionsForYourMechanic")}</h3>
-    <div style={{ whiteSpace: "pre-line", userSelect: "text", WebkitUserSelect: "text" }}>{questions.join("\n\n")}</div>
+    <span className="own-note" role="status">{t("EstimateReview.progress", { done, total: rows.length })}</span>
+    {rows.slice(0, 4)}
+    {rows.length > 4 && <details>
+      <summary>{t("EstimateReview.more", { count: rows.length - 4 })}</summary>
+      <div className="own-stack">{rows.slice(4)}</div>
+    </details>}
     <button type="button" onClick={() => void copy()}>{t("Estimate.copyQuestions")}</button>
     {notice && <span className="own-note" role="status">{notice}</span>}
   </section>;
 }
 
-function QuotePrices({ row, report, onMaterials }: {
-  row: EstimateRow;
-  report: BmwClubReport;
-  onMaterials: ChooseMaterials;
-}) {
-  const [laborInput, setLabor] = useState("");
-  const operation = matchOperation(row.name);
-  if (!operation) return null;
-  const prices = estimatePrices(report, row.name, row.withMaterials);
-  const known = row.withMaterials != null;
-  const parsed = parseRublesToKopecks(laborInput);
-  const labor = parsed && parsed < row.amountKopecks ? parsed : undefined;
-  return <section className="own-stack" aria-label={t("Estimate.bmwClubPricesForLineLine", { line: row.line })}>
-    <div>
-      <strong>BMW Club · {operationTitle(operation.code)}</strong>
-      <p className="own-note">{report.variant.split("/").join(" · ")} · {formatMonthRu(report.from.slice(0, 7))} — {formatMonthRu(report.to.slice(0, 7))}</p>
-    </div>
-    {operation.withMaterials == null && <label>{t("Estimate.whatSIncludedInTheEstimatePrice")}
-      <select value={known ? String(row.withMaterials) : ""} onChange={event => {
-        const value = event.target.value;
-        setLabor("");
-        onMaterials(row, value === "" ? undefined : value === "true");
-      }}>
-        <option value="">{t("Estimate.unspecified")}</option>
-        <option value="false">{t("Estimate.labourOnly")}</option>
-        <option value="true">{t("Estimate.withMaterials")}</option>
-      </select>
-    </label>}
-    {!prices.length ? <p className="own-note">
-      {t("Estimate.thereIsInsufficientDataThisJobAndPrice")}
-    </p> : <>
-      {!known && <p className="own-note">{t("Estimate.chooseWhatSIncludedInThisLineS")}</p>}
-      {prices.map(price => <div key={String(price.withMaterials)}>
-        <p className="own-note">{price.city || t("Estimate.acrossAllCities")} · <span className="club-owners">{t("Estimate.ownersOwners", { owners: price.owners })}</span></p>
-        <ClubPriceRange label={price.withMaterials ? t("Estimate.totalWithMaterials") : t("Estimate.labourOnly")}
-          range={price.total} quote={known ? row.amountKopecks : undefined} />
-        {price.withMaterials && <details>
-          <summary>{t("Estimate.labourAndMaterialsSeparately")}</summary>
-          <div className="own-stack">
-            {known && <label>{ledgerLabel(t("Estimate.labourPortionIfKnown"))}
-              <input inputMode="decimal" value={laborInput} onChange={e => setLabor(e.target.value)} />
-              {laborInput.trim() && labor == null && <span className="own-error">{t("Estimate.enterALabourCostAboveZeroAndBelow")}</span>}
-            </label>}
-            <ClubPriceRange label={t("Estimate.labour")} range={price.labor} quote={labor} />
-            <ClubPriceRange label={t("Estimate.materials")} range={price.materials} quote={labor == null ? undefined : row.amountKopecks - labor} />
-            <p className="own-note">{t("Estimate.averagesAreCalculatedSeparatelySoTheFiguresMay")}</p>
-          </div>
-        </details>}
-      </div>)}
-      <p className="own-note">{t("Estimate.theTypicalRangeCoversTheMiddleHalfOf")}
-        {aboveClubRange(report, row) && (known
-          ? t("Estimate.theAmountIsAboveTheRangeConfirmWhat")
-          : t("Estimate.theAmountIsAboveTheRangeEvenWith"))}
-      </p>
-    </>}
-  </section>;
-}
+const findingPriority: Record<WorkshopFinding["kind"], number> = {
+  total: 0, duplicate: 1, calculation: 2, warranty: 3, recent: 4, scope: 5,
+};
 
-function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children }: {
+function EstimateResults({ review, headingRef, aiItems, today, onAsk, source, discussed, onDiscussed, historyPending, incomplete, details, children }: {
   review: EstimateReview;
+  headingRef: Ref<HTMLHeadingElement>;
   aiItems?: EstimateAIItem[];
   today: string;
   onAsk?: EstimateProps["onAsk"];
-  onMaterials: ChooseMaterials;
+  source?: EstimateSource;
+  discussed: string[];
+  onDiscussed: (values: string[]) => void;
+  historyPending: boolean;
+  incomplete: boolean;
+  details: ReactNode;
   children: ReactNode;
 }) {
   const byLine = new Map(review.rows.map(row => [row.line, row]));
   const diff = review.quotedKopecks == null ? null : review.quotedKopecks - review.totalKopecks;
-  const { editor } = useGarageAccess();
-  const { currency } = useCarScope();
-  const compare = useModuleFeatures().bmwClub && currency === "RUB" && !editor && review.rows.some(row => suggestOperation(row.name));
-  const club = useBmwClubQuery(compare);
-  const report = compare && club.isSuccess && club.data.variant ? club.data : undefined;
+  const findings = workshopFindings(review)
+    .sort((a, b) => findingPriority[a.kind] - findingPriority[b.kind] || (a.line ?? 0) - (b.line ?? 0));
+  // An unfinished check must not read as a clean result.
+  const emptyVerdict = historyPending ? t("Estimate.loadingCarHistory")
+    : incomplete || review.skipped.length > 0 || review.warning ? t("EstimateReview.incomplete")
+      : t("EstimateReview.noFindings");
   return (
     <>
       <div className="own-card own-stack">
-        <div className="own-stack" role="status">
-          {review.warning && <p className="own-error">{review.warning}</p>}
-          {review.skipped.length > 0 && <p className="own-error">{t("Estimate.excludedLines")} {review.skipped.slice(0, 10).join(", ")}{review.skipped.length > 10 ? "…" : ""}{t("Estimate.checkThatAllItemsAreIncluded")}</p>}
-          {review.rows.length > 0 && (
-            <div>
-              <span className="own-note">{t("Estimate.recognisedItems")} {review.rows.length}</span>
-              <div className="own-value">{money(review.totalKopecks)}</div>
-            </div>
-          )}
-          {review.quotedKopecks != null && <div className="own-row"><span>{t("Estimate.inEstimate")}</span><strong>{money(review.quotedKopecks)}</strong></div>}
-          {diff != null && review.rows.length > 0 && (diff === 0 ? <span>{t("Estimate.theAmountsMatch")}</span> :
-            <strong className="own-error">{t("Estimate.theEstimateAmountIs")} {diff > 0 ? t("Estimate.higher") : t("Estimate.lower")} {t("Estimate.by")} {money(Math.abs(diff))}.</strong>)}
-        </div>
-        {compare && club.isError && <p className="own-note">{t("Estimate.bmwClubPricesAreUnavailable")}{" "}
-          <button type="button" onClick={() => void club.refetch()}>{t("Estimate.retryComparison")}</button></p>}
-        {compare && club.isSuccess && !club.data.variant &&
-          <p className="own-note">{t("Estimate.joinBMWClubInTheGarageToCompare")}</p>}
-        {(review.rows.length > 0 || review.quotedKopecks != null || aiItems?.length) ? children : null}
-        {review.rows.length > 0 && onAsk && <button type="button" onClick={() => onAsk(formatEstimateReview(review))}>{t("Estimate.discussWithAssistant")}</button>}
-        {review.rows.length > 0 && <CopyForAdvisor review={review} today={today} />}
+        {review.rows.length > 0 && <>
+          <h3 ref={headingRef} tabIndex={-1}>{findings.length
+            ? t("EstimateReview.findingCount", { count: findings.length }) : emptyVerdict}</h3>
+          <div className="own-row"><span>{t("EstimateReview.lineTotal")}</span><strong>{money(review.totalKopecks)}</strong></div>
+        </>}
+        {review.quotedKopecks != null && <div className="own-row"><span>{t("Estimate.inEstimate")}</span><strong>{money(review.quotedKopecks)}</strong></div>}
+        {diff != null && review.rows.length > 0 && (diff === 0 ? <span>{uncertainOrderTotal(review)
+          ? t("OrderComparison.recognizedTotalsMatch") : t("Estimate.theAmountsMatch")}</span> :
+          <strong className="own-error">{t("Estimate.theEstimateAmountIs")} {diff > 0 ? t("Estimate.higher") : t("Estimate.lower")} {t("Estimate.by")} {money(Math.abs(diff))}.</strong>)}
+        {!review.rows.length && review.warning && <p className="own-error" role="status">{review.warning}</p>}
       </div>
-      {review.rows.length > 0 && <WorkshopQuestions review={review} report={report} />}
+      {findings.length > 0 && <section className="own-card own-stack" aria-label={t("EstimateReview.findings")}>
+        <ul className="estimate-findings">
+          {findings.map(({ kind, line, evidence, question }) => {
+            const duplicateOf = kind === "duplicate" && line != null ? byLine.get(line)?.duplicateOf : undefined;
+            return <li key={question}>
+              {line != null && <strong>{duplicateOf
+                ? t("EstimateReview.findingLines", { first: duplicateOf, second: line })
+                : t("EstimateReview.findingLine", { line })}{" · "}</strong>}
+              {evidence}
+            </li>;
+          })}
+        </ul>
+      </section>}
+      {review.rows.length > 0 && review.warning && <p className="own-error">{review.warning}</p>}
+      {review.skipped.length > 0 && <p className="own-error">{t("Estimate.excludedLines")} {review.skipped.slice(0, 10).join(", ")}{review.skipped.length > 10 ? "…" : ""}{t("Estimate.checkThatAllItemsAreIncluded")}</p>}
+      {review.rows.length > 0 && <WorkshopQuestions findings={findings} discussed={discussed} onDiscussed={onDiscussed} />}
+      <div className="own-stack">
+        {details}
+        <p className="own-note">{source === "ai" ? t("EstimateReview.aiSource") :
+          source === "document" ? t("EstimateReview.documentSource") :
+            source === "entered" ? t("EstimateReview.enteredSource") : t("EstimateReview.unknownSource")}</p>
+      </div>
       {aiItems?.map((item, index) => {
         const row = byLine.get(index + 1);
         return (
@@ -594,7 +658,6 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children 
               item.operationCode && operationTitle(item.operationCode),
             ].filter(Boolean).join(" · ")}</div>
             {row && estimateFindings(row).map(note => <div key={note} className="own-note">{note}</div>)}
-            {report && row && <QuotePrices key={priceKey(row)} row={row} report={report} onMaterials={onMaterials} />}
           </div>
         );
       })}
@@ -608,10 +671,14 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children 
             className={row.markupFlags?.some(flag => flag.message === note && flag.severity === "warn") ? "own-error" : "own-note"}>
             {note}
           </div>)}
-          {report && <QuotePrices key={priceKey(row)} row={row} report={report} onMaterials={onMaterials} />}
         </div>
       ))}
       {review.rows.length > 0 && <p className="own-note">{t("Estimate.weCompareJobNamesAndPartNumbersDifferent")}</p>}
+      {(review.rows.length > 0 || review.quotedKopecks != null || aiItems?.length) ? <div className="own-card own-stack">
+        {review.rows.length > 0 && onAsk && <button type="button" onClick={() => onAsk(formatEstimateReview(review))}>{t("Estimate.discussWithAssistant")}</button>}
+        {review.rows.length > 0 && <CopyForAdvisor review={review} today={today} />}
+        {children}
+      </div> : null}
     </>
   );
 }

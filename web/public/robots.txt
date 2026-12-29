@@ -3,4 +3,6 @@ Disallow: /api/
 Disallow: /assets/bmw-covers/
 Disallow: /checkin-fuel.shortcut
 Disallow: /checkin-watch.shortcut
+Disallow: /checkin-notice.shortcut
+Disallow: /checkin-widget.shortcut
 Disallow: /checkin-odometer.yaml

@@ -5,11 +5,11 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 if [ "$#" -eq 0 ]; then
-  set -- checkin-fuel checkin-watch
+  set -- checkin-fuel checkin-watch checkin-notice checkin-widget
 fi
 for name do
   case "$name" in
-    checkin-fuel|checkin-watch) ;;
+    checkin-fuel|checkin-watch|checkin-notice|checkin-widget) ;;
     *) printf 'Unknown shortcut: %s\n' "$name" >&2; exit 1 ;;
   esac
   mkdir "$tmp/$name"

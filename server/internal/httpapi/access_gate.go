@@ -49,6 +49,10 @@ func (a *accessGate) withAuthorizedCar(w http.ResponseWriter, r *http.Request, c
 		handleError(w, r, err)
 		return
 	}
+	if scope.Role == string(domain.RoleViewer) && r.Method != http.MethodGet && r.Method != http.MethodHead {
+		handleError(w, r, store.ErrCarForbidden)
+		return
+	}
 	ctx := store.WithActor(r.Context(), scope.ActorID)
 	ctx = context.WithValue(ctx, carRequestKey{}, a.requestScope(scope))
 	next(w, r.WithContext(ctx))
@@ -76,12 +80,24 @@ func carPerm(r *http.Request) store.CarPerm {
 		return store.PermManage
 	}
 	rest = "/" + rest
+	// Running a read-only proactive scenario is a read action: family editors
+	// and read-only owners can use the local deterministic fallback.
+	if r.Method == http.MethodPost && strings.HasPrefix(rest, "/assistant/scenarios/") && strings.HasSuffix(rest, "/run") {
+		return store.PermRead
+	}
 	// Owners can still revoke external access after their subscription ends.
 	// The handlers also check ownership, as PermRead includes family editors.
-	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || rest == "/sto-link" ||
-		rest == "/inbound-email" ||
+	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || strings.HasPrefix(rest, "/transfer-offers/") || rest == "/sto-link" ||
+		rest == "/inbound-email" || rest == "/benchmarks" ||
 		strings.HasPrefix(rest, "/family/members/") || strings.HasPrefix(rest, "/automation-tokens/")) {
 		return store.PermRead
+	}
+	if (rest == "/saved-places" && r.Method == http.MethodPut) ||
+		(rest == "/expenses" && r.Method == http.MethodPost) ||
+		(rest == "/receipts/expenses" && r.Method == http.MethodPost) ||
+		(strings.HasPrefix(rest, "/expenses/") && !strings.Contains(rest, "/csv/") &&
+			(r.Method == http.MethodPatch || r.Method == http.MethodDelete)) {
+		return store.PermRecordFuel
 	}
 	if isRecordPath(r.Method, rest) {
 		return store.PermRecord

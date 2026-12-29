@@ -19,8 +19,47 @@
   backdrop-filter: blur(10px) saturate(120%);
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  [data-platform] .composer-overlay::backdrop {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 [data-platform] .composer-overlay .compose-sheet {
   position: absolute;
   inset-inline: 0;
   width: 100%;
+}
+
+[data-platform] .compose-tools button {
+  padding-inline: var(--space-2);
+  font-size: var(--fs-12);
+}
+[data-platform] .compose-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+[data-platform] .compose-quick button,
+[data-platform] .mileage-scan button {
+  min-width: var(--tap-size);
+  min-height: var(--tap-size);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+[data-platform] .compose-quick button:active,
+[data-platform] .mileage-scan button:active { background: var(--surface-2); }
+@media (hover: hover) {
+  [data-platform] .compose-quick button:hover,
+  [data-platform] .mileage-scan button:hover { background: var(--surface-2); }
+}
+[data-platform] .mileage-scan img {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  object-fit: contain;
 }

@@ -10,8 +10,10 @@ const FamilyMemberLimit = 3
 type AccessRole string
 
 const (
-	RoleOwner  AccessRole = "owner"
-	RoleEditor AccessRole = "editor"
+	RoleOwner    AccessRole = "owner"
+	RoleEditor   AccessRole = "editor"
+	RoleFuelOnly AccessRole = "fuel_only"
+	RoleViewer   AccessRole = "viewer"
 )
 
 // RecordAuthor is the person who added a garage record.
@@ -28,6 +30,16 @@ type CarScope struct {
 	Role          string
 	OwnerName     string
 	WritesAllowed bool
+}
+
+// IsMember reports whether the actor is a granted family member rather than
+// the car owner. Empty roles are legacy owner scopes.
+func (s CarScope) IsMember() bool {
+	return ValidMemberRole(s.Role)
+}
+
+func (s CarScope) IsFuelOnly() bool {
+	return s.Role == string(RoleFuelOnly)
 }
 
 type User struct {
@@ -58,13 +70,14 @@ func (u User) AllowsCarCount(active int) bool {
 }
 
 type NotificationSettings struct {
-	DueSoon       bool `json:"dueSoon"`
-	Overdue       bool `json:"overdue"`
-	MonthlyReport bool `json:"monthlyReport"`
-	AIInsights    bool `json:"aiInsights"`
-	WeeklyDigest  bool `json:"weeklyDigest"`
-	MissedFuel    bool `json:"missedFuel"`
-	WeatherAlerts bool `json:"weatherAlerts"`
+	DueSoon         bool `json:"dueSoon"`
+	Overdue         bool `json:"overdue"`
+	MonthlyReport   bool `json:"monthlyReport"`
+	AIInsights      bool `json:"aiInsights"`
+	WeeklyDigest    bool `json:"weeklyDigest"`
+	MissedFuel      bool `json:"missedFuel"`
+	WeatherAlerts   bool `json:"weatherAlerts"`
+	Recommendations bool `json:"recommendations"`
 }
 
 func (n NotificationSettings) Allows(status MaintenanceStatus) bool {
@@ -72,14 +85,15 @@ func (n NotificationSettings) Allows(status MaintenanceStatus) bool {
 }
 
 type NotificationSettingsPatch struct {
-	DueSoon       *bool
-	Overdue       *bool
-	MonthlyReport *bool
-	AIInsights    *bool
-	WeeklyDigest  *bool
-	MissedFuel    *bool
-	WeatherAlerts *bool
-	CityCode      *string
+	DueSoon         *bool
+	Overdue         *bool
+	MonthlyReport   *bool
+	AIInsights      *bool
+	WeeklyDigest    *bool
+	MissedFuel      *bool
+	WeatherAlerts   *bool
+	CityCode        *string
+	Recommendations *bool
 }
 
 type CarOption struct {
@@ -124,9 +138,11 @@ func (in CarProfileInput) validateWithPlate(plate *string) error {
 type CarSetup struct {
 	Currency string `json:"currency,omitempty"`
 	CarProfileInput
-	VIN            *string `json:"vin,omitempty"`
-	CoverCatalogID *string `json:"coverCatalogId,omitempty"`
-	Plate          *string `json:"plate,omitempty"`
+	VIN                *string    `json:"vin,omitempty"`
+	CoverCatalogID     *string    `json:"coverCatalogId,omitempty"`
+	Plate              *string    `json:"plate,omitempty"`
+	Powertrain         Powertrain `json:"powertrain,omitempty"`
+	BatteryCapacityKwh *float64   `json:"batteryCapacityKwh,omitempty"`
 }
 
 func (in *CarSetup) Normalize() error {
@@ -141,7 +157,14 @@ func (in *CarSetup) Normalize() error {
 		}
 		in.VIN = &vin
 	}
-	return nil
+	if in.Powertrain != "" {
+		powertrain, err := NormalizePowertrain(Powertrain(strings.ToLower(strings.TrimSpace(string(in.Powertrain)))))
+		if err != nil {
+			return err
+		}
+		in.Powertrain = powertrain
+	}
+	return ValidateBatteryCapacityKwh(in.BatteryCapacityKwh)
 }
 
 func (in CarSetup) Validate() error {

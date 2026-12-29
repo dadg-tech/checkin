@@ -1,11 +1,9 @@
 import { jsonRequest, request } from "./http.ts";
 import type {
+  AnnualWrappedReport,
   BillingAction,
+  BillingDuration,
   BillingResponse,
-  ClubServicesResponse,
-  ServiceReviewInput,
-  ClubPollResponse,
-  ClubVoteRequest,
   AdminOpsResponse,
   ErrorIssueListResponse,
   AdminInvitesResponse,
@@ -33,6 +31,8 @@ import type {
   OnboardingEventRequest,
   HistoryTransferRequest,
   HistoryTransferPreview,
+  TransferOfferAcceptResponse,
+  TransferOfferPreview,
   SessionResponse,
   SetWhitelistRequest,
   TelegramMiniAppLoginRequest
@@ -43,12 +43,16 @@ export const api = {
     return request<BillingResponse>("/api/v1/billing", { signal });
   },
 
-  billing(action: BillingAction, key?: string, checkoutScope?: string): Promise<BillingResponse> {
-    return jsonRequest<BillingResponse>("/api/v1/billing", "POST", { action, checkoutScope }, key ? { "Idempotency-Key": key } : undefined);
+  billing(action: BillingAction, key?: string, checkoutScope?: string, duration?: BillingDuration, priceKopecks?: number): Promise<BillingResponse> {
+    return jsonRequest<BillingResponse>("/api/v1/billing", "POST", { action, checkoutScope, duration, priceKopecks }, key ? { "Idempotency-Key": key } : undefined);
   },
 
   getSession(signal: AbortSignal): Promise<SessionResponse> {
     return request<SessionResponse>("/api/v1/auth/session", { skipAuthRedirect: true, signal });
+  },
+
+  getWrappedCard(token: string, signal?: AbortSignal): Promise<AnnualWrappedReport> {
+    return request<AnnualWrappedReport>(`/api/v1/wrapped/${encodeURIComponent(token)}`, { skipAuthRedirect: true, signal });
   },
 
   recordOnboardingEvent(body: OnboardingEventRequest): Promise<void> {
@@ -113,24 +117,6 @@ export const api = {
     return request<SessionResponse>("/api/v1/access/recheck", { method: "POST" });
   },
 
-  clubServices(signal: AbortSignal) {
-    return request<ClubServicesResponse>("/api/v1/club/services", { signal });
-  },
-
-  reviewService(id: string, review: ServiceReviewInput | null) {
-    const path = `/api/v1/club/services/${encodeURIComponent(id)}/review`;
-    return review ? jsonRequest<ClubServicesResponse>(path, "PUT", review)
-      : request<ClubServicesResponse>(path, { method: "DELETE" });
-  },
-
-  clubPoll(signal: AbortSignal) {
-    return request<ClubPollResponse>("/api/v1/club/poll", { signal });
-  },
-
-  voteForFeature(body: ClubVoteRequest) {
-    return jsonRequest<ClubPollResponse>("/api/v1/club/poll", "POST", body);
-  },
-
   adminInvites(offset: number, signal: AbortSignal) {
     return request<AdminInvitesResponse>(`/api/v1/admin/invites?offset=${offset}`, { signal });
   },
@@ -145,6 +131,14 @@ export const api = {
 
   acceptHistoryTransfer(input: HistoryTransferRequest) {
     return jsonRequest<CreateCarResponse>("/api/v1/history-transfers/accept", "POST", input);
+  },
+
+  previewTransferOffer(token: string, signal?: AbortSignal) {
+    return jsonRequest<TransferOfferPreview>("/api/v1/transfer-offers/preview", "POST", { token }, undefined, signal);
+  },
+
+  acceptTransferOffer(token: string) {
+    return jsonRequest<TransferOfferAcceptResponse>("/api/v1/transfer-offers/accept", "POST", { token }, undefined, undefined, 30_000);
   },
 
   miniAppLogin(initData: string, transfer = false): Promise<SessionResponse> {

@@ -32,10 +32,10 @@
   font: inherit;
   font-weight: var(--weight-semibold);
   cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-spring), opacity var(--duration-state) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-spring), opacity var(--duration-state) var(--ease-out);
 }
 
-.friend-invite-prompt button:active { transform: scale(0.98); }
+.friend-invite-prompt button:active { scale: 0.98; }
 .friend-invite-prompt button:disabled { opacity: 0.5; cursor: not-allowed; }
 .friend-invite-primary { background: var(--accent); color: var(--on-accent); }
 .friend-invite-secondary { background: var(--surface-2); color: var(--ink-1); }

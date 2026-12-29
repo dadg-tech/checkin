@@ -19,6 +19,24 @@ const payIssuer = "https://identity.example"
 const billingPath = "/api/v1/billing"
 
 type billingView struct {
+	ManageURL string `json:"manageUrl"`
+	Offers    []struct {
+		CheckoutScope string `json:"checkoutScope"`
+		PriceKopecks  int64  `json:"priceKopecks"`
+		Duration      struct {
+			Unit  string
+			Count int
+		} `json:"duration"`
+	} `json:"offers"`
+	TrialDuration *struct {
+		Unit  string
+		Count int
+	} `json:"trialDuration"`
+	Entitlements *struct {
+		MaxCars        int       `json:"maxCars"`
+		ReportInsights bool      `json:"reportInsights"`
+		ValidUntil     time.Time `json:"validUntil"`
+	} `json:"entitlements"`
 	Linked          bool      `json:"linked"`
 	PremiumUntil    time.Time `json:"premiumUntil"`
 	ConnectURL      string    `json:"connectUrl"`
@@ -32,10 +50,33 @@ type billingView struct {
 
 func payGarage(t *testing.T, pay http.HandlerFunc) fixture {
 	t.Helper()
+	return payGarageWithCatalog(t, pay, nil)
+}
+
+func payGarageWithCatalog(t *testing.T, pay, catalog http.HandlerFunc) fixture {
+	t.Helper()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-App-ID") != mockDADGClientID || r.Header.Get("Authorization") != "Bearer test-app-key" {
 			t.Errorf("Pay request lacks application credentials")
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path == "/api/v1/catalog" && r.Method == "GET" {
+			if catalog != nil {
+				catalog(w, r)
+				return
+			}
+			_, _ = w.Write([]byte(`{
+                "checkout_enabled":true,
+                "plans":[{"id":"pro","app_id":"checkin","features":{"checkin.premium":true,"checkin.max_cars":5,"checkin.analytics":true}}],
+                "prices":[
+                    {"id":"price-365","plan_version_id":"pro","currency":"RUB","amount":230000,"duration":{"kind":"calendar","unit":"year","count":1}},
+                    {"id":"price-30","plan_version_id":"pro","currency":"RUB","amount":21000,"duration":{"kind":"fixed","unit":"day","count":30}},
+                    {"id":"price-review","plan_version_id":"reviews","currency":"RUB","amount":100,"duration":{"kind":"fixed","unit":"day","count":30}},
+                    {"id":"unusable","plan_version_id":"pro","currency":"RUB","amount":0,"duration":{"kind":"calendar","unit":"month","count":1}}
+                ],
+                "trial_policies":[{"id":"trial-30","plan_version_id":"pro","duration":{"kind":"fixed","unit":"day","count":30}}]
+            }`))
 			return
 		}
 		pay(w, r)
@@ -130,7 +171,7 @@ func TestDADGPayBindingSnapshot(t *testing.T) {
 	}
 	phase.Store(1)
 	state = response[billingView](t, refresh(), http.StatusOK)
-	if !state.PremiumUntil.Equal(boundary) || !state.CanCheckout || state.CanStartTrial {
+	if state.Entitlements != nil || !state.PremiumUntil.Equal(boundary) || !state.CanCheckout || state.CanStartTrial {
 		t.Fatalf("wrong Premium boundary or checkout options: %+v", state)
 	}
 	other := devLoginAs(t, api, ownerID+1)
@@ -183,7 +224,11 @@ func TestDADGPayBrowserActions(t *testing.T) {
 				t.Errorf("wrong Pay write generation: %+v, %v", payload, err)
 			}
 			if r.URL.Path == "/internal/v1/checkouts" {
-				if payload.LinkID != "link" || payload.PriceID != "price-30" {
+				expectedPrice := "price-30"
+				if checkoutStatus.Load() == 4 {
+					expectedPrice = "price-365"
+				}
+				if payload.LinkID != "link" || payload.PriceID != expectedPrice {
 					t.Errorf("wrong product checkout: %+v", payload)
 				}
 				switch checkoutStatus.Load() {
@@ -230,7 +275,7 @@ func TestDADGPayBrowserActions(t *testing.T) {
 		requireErrorCode(t, w, http.StatusForbidden, "billing_web_only", "")
 	}
 	miniView := response[billingView](t, request(api, "POST", billingPath, `{"action":"refresh"}`, mini), http.StatusOK)
-	if miniView.CanCheckout || miniView.CanStartTrial || miniView.ConnectURL != "" {
+	if miniView.CanCheckout || miniView.CanStartTrial || miniView.ConnectURL != "" || miniView.ManageURL != "" || len(miniView.Offers) > 0 || miniView.TrialDuration != nil {
 		t.Fatalf("Mini App saw external billing actions: %+v", miniView)
 	}
 	requireErrorCode(t, request(api, "POST", billingPath, `{"action":"checkout"}`, browser), 400, "billing_invalid_action", "")
@@ -239,6 +284,23 @@ func TestDADGPayBrowserActions(t *testing.T) {
 	if !eligibility.CanStartTrial || !eligibility.CanCheckout {
 		t.Fatalf("browser did not see configured billing actions: %+v", eligibility)
 	}
+	if eligibility.ManageURL != "https://pay.example" || eligibility.TrialDuration == nil || eligibility.TrialDuration.Count != 30 ||
+		len(eligibility.Offers) != 2 || eligibility.Offers[0].PriceKopecks != 21000 ||
+		eligibility.Offers[0].CheckoutScope != eligibility.CheckoutScope || eligibility.Offers[1].Duration.Unit != "year" ||
+		eligibility.Offers[1].PriceKopecks != 230000 || eligibility.Offers[1].CheckoutScope == eligibility.CheckoutScope {
+		t.Fatalf("wrong commercial catalog: %+v", eligibility)
+	}
+	annual := eligibility.Offers[1].CheckoutScope
+	sendAnnual := func(amount string) *httptest.ResponseRecorder {
+		return request(api, "POST", billingPath, `{"action":"checkout","checkoutScope":"`+annual+`","priceKopecks":`+amount+`,"duration":{"kind":"calendar","unit":"year","count":1}}`, browser, "Idempotency-Key", "retry-key")
+	}
+	requireErrorCode(t, sendAnnual("21000"), 409, "billing_checkout_scope_changed", "")
+	requireErrorCode(t, request(api, "POST", billingPath, `{"action":"trial","duration":{"kind":"fixed","unit":"day","count":45}}`, browser, "Idempotency-Key", "retry-key"), 409, "billing_checkout_scope_changed", "")
+	checkoutStatus.Store(4)
+	if annualCheckout := response[billingView](t, sendAnnual("230000"), 200); annualCheckout.CheckoutURL == "" {
+		t.Fatal("annual checkout missing")
+	}
+	checkoutStatus.Store(0)
 	body := `{"action":"checkout","checkoutScope":"` + eligibility.CheckoutScope + `"}`
 	sendCheckout := func(cookie *http.Cookie) *httptest.ResponseRecorder {
 		return request(api, "POST", billingPath, body, cookie, "Idempotency-Key", "retry-key")
@@ -326,7 +388,11 @@ func TestDADGPayQuotaAndConcurrentRevocation(t *testing.T) {
 	refresh := func() *httptest.ResponseRecorder {
 		return request(api, "POST", billingPath, `{"action":"refresh"}`, guest)
 	}
-	requireStatus(t, refresh(), 200)
+	rights := response[billingView](t, refresh(), 200)
+	if rights.Entitlements == nil || rights.Entitlements.MaxCars != 5 || !rights.Entitlements.ReportInsights ||
+		!rights.Entitlements.ValidUntil.Equal(rights.PremiumUntil) {
+		t.Fatalf("wrong paid entitlements: %+v", rights.Entitlements)
+	}
 	if current := session(); current.User.CarLimit != 5 || current.Access.Status != domain.AccessInvitedGuest {
 		t.Fatalf("paid limit or admission mismatch: %+v", current)
 	}
@@ -349,7 +415,9 @@ func TestDADGPayQuotaAndConcurrentRevocation(t *testing.T) {
 	phase.Store(2)
 	requireStatus(t, refresh(), 200)
 	close(release)
-	requireStatus(t, <-revoked, 200)
+	if revokedView := response[billingView](t, <-revoked, 200); revokedView.Entitlements != nil {
+		t.Fatalf("revoked entitlements remain: %+v", revokedView.Entitlements)
+	}
 	if current := session(); current.User.CarLimit != 1 || len(current.Cars) != 5 {
 		t.Fatalf("late higher revision did not revoke quota or hid existing cars: %+v", current)
 	}
@@ -427,5 +495,52 @@ func TestDADGPayRenewsBeforeSessionAndGarageAdmission(t *testing.T) {
 	requireErrorCode(t, create(), http.StatusForbidden, "car_limit_reached", "")
 	if current := session(); current.User.CarLimit != 1 || len(current.Cars) != 2 || requests.Load() != 3 {
 		t.Fatalf("outage should preserve cars, expire only the benefits and throttle retries: %+v, calls=%d", current, requests.Load())
+	}
+}
+
+func TestDADGPayUnverifiedOffersPreserveEntitlementRefresh(t *testing.T) {
+	t.Parallel()
+	var offline atomic.Bool
+	garage := payGarageWithCatalog(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/v1/bindings/link/entitlements" {
+			t.Errorf("unexpected Pay action %s", r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"link_id": "link", "generation": 1, "product_id": "checkin", "revision": 1,
+			"features": map[string]bool{"checkin.premium": true}, "next_change_at": nil,
+			"cache_until": time.Now().Add(time.Minute),
+		})
+	}, func(w http.ResponseWriter, r *http.Request) {
+		if offline.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte(`{
+            "checkout_enabled":true,
+            "plans":[{"id":"wrong","app_id":"other","features":{"checkin.premium":true,"checkin.analytics":true,"checkin.max_cars":5}}],
+            "prices":[{"id":"price-30","plan_version_id":"wrong","currency":"RUB","amount":21000,"duration":{"kind":"fixed","unit":"day","count":30}}],
+            "trial_policies":[{"id":"trial-30","plan_version_id":"wrong","duration":{"kind":"fixed","unit":"day","count":30}}]
+        }`))
+	})
+	api := garage.handler
+	browser := devLoginAs(t, api, ownerID)
+	user := response[auth.Session](t, request(api, "GET", "/api/v1/me", "", browser), 200).User
+	if err := garage.db.LinkDADGIdentityWithLink(t.Context(), user.ID, payIssuer, "subject", "link", 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, unavailable := range []bool{false, true} {
+		offline.Store(unavailable)
+		state := response[billingView](t, request(api, "POST", billingPath, `{"action":"refresh"}`, browser), 200)
+		if state.CanCheckout || state.CanStartTrial || len(state.Offers) > 0 || state.TrialDuration != nil || state.PremiumUntil.IsZero() {
+			t.Fatalf("unverified offers or lost Pro rights: %+v", state)
+		}
+		checkout := request(api, "POST", billingPath, `{"action":"checkout","checkoutScope":"`+state.CheckoutScope+`"}`, browser, "Idempotency-Key", "test")
+		if unavailable {
+			requireErrorCode(t, checkout, 502, "billing_unavailable", "")
+		} else {
+			requireErrorCode(t, checkout, 409, "billing_checkout_scope_changed", "")
+		}
 	}
 }

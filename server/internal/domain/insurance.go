@@ -200,3 +200,36 @@ func (c InsurancePolicyChanges) Apply(in *InsurancePolicyInput) error {
 	}
 	return in.Normalize()
 }
+
+// KBMClassM is the sentinel integer for the Bank of Russia "M" class.
+const KBMClassM = -1
+
+// OSAGO bonus-malus classes and the current Bank of Russia premium
+// multipliers in hundredths. Class 3 is the initial class; each
+// accident-free year moves one class up toward 13.
+var kbmHundredths = map[int]int64{
+	KBMClassM: 392, 0: 294, 1: 225, 2: 176, 3: 117, 4: 100, 5: 91,
+	6: 83, 7: 78, 8: 74, 9: 68, 10: 63, 11: 57, 12: 52, 13: 46,
+}
+
+// KBMForClass returns the OSAGO/KASKO bonus-malus multiplier for a driver class.
+func KBMForClass(class int) (float64, bool) {
+	factor, ok := kbmHundredths[class]
+	if !ok {
+		return 0, false
+	}
+	return float64(factor) / 100, true
+}
+
+// ApplyKBMToPremium scales a base premium by the class multiplier, rounding
+// to the nearest kopeck. KASKO insurers may use the same driving-history scale.
+func ApplyKBMToPremium(basePremium Kopecks, class int) (Kopecks, error) {
+	if basePremium <= 0 {
+		return 0, &ValidationError{"premiumKopecks", "Укажите базовую премию больше нуля."}
+	}
+	factor, ok := kbmHundredths[class]
+	if !ok {
+		return 0, &ValidationError{"kbmClass", fmt.Sprintf("Укажите класс КБМ от %d до %d или M (%d).", MinKBMClass, MaxKBMClass, KBMClassM)}
+	}
+	return Kopecks((int64(basePremium)*factor + 50) / 100), nil
+}

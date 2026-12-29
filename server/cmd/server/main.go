@@ -28,12 +28,14 @@ import (
 	"checkin/server/internal/httpapi"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/ops"
+	"checkin/server/internal/pilot"
 	"checkin/server/internal/processhealth"
 	"checkin/server/internal/receipts"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
 	"checkin/server/internal/uploads"
 	"checkin/server/internal/weather"
+	"checkin/server/internal/webhooks"
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 )
@@ -142,6 +144,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return err
 	}
 	defer db.Close()
+	db.SetMediaFiles(files)
 	if command == "pilot-status" {
 		return pilotStatus(ctx, db, os.Stdout, getenv)
 	}
@@ -508,9 +511,14 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			return false
 		})
 	}
+	webhookCipher, err := webhooks.ParseKey(getenv("WEBHOOK_SECRET_KEY"))
+	if err != nil {
+		return err
+	}
 	runReminders := jobs.interval > 0 && reminderService.Available()
-	if command == "worker" && !runReminders && len(pilotRuntime.partners) == 0 {
-		return errors.New("worker has no jobs: configure a positive REMINDER_CHECK_INTERVAL or enable partner notifications")
+	runWebhooks := mode.jobs && webhookCipher != nil
+	if mode.jobs {
+		workers.Go(func() { runAnalyticsRetention(ctx, db.OpsRepo) })
 	}
 	if runReminders {
 		workers.Go(func() {
@@ -568,10 +576,14 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		watchdog.Register("telegram_poller", false, 0, 0)
 	}
 
-	if botPolling || runReminders {
+	if runWebhooks {
+		webhookWorker := webhooks.NewWorker(db, webhookCipher, nil)
+		workers.Go(func() { webhookWorker.Run(ctx, 15*time.Second) })
+	}
+	if botPolling || runReminders || runWebhooks {
 		workers.Go(func() { watchdog.Run(ctx) })
 	}
-	slog.Info("process started", "mode", command, "telegramPolling", botPolling, "reminderLoop", runReminders)
+	slog.Info("process started", "mode", command, "telegramPolling", botPolling, "reminderLoop", runReminders, "webhookLoop", runWebhooks)
 	if !mode.http {
 		if sharedHealth {
 			workers.Go(func() {
@@ -585,6 +597,10 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		<-ctx.Done()
 		return nil
 	}
+	var fuelCheckoutAdapter pilot.FuelCheckoutAdapter
+	if features.FuelCheckout {
+		fuelCheckoutAdapter = pilot.NewSandboxFuelCheckout()
+	}
 	server := &http.Server{
 		Addr: env("ADDR", ":8080"),
 		Handler: httpapi.New(db, authService, httpapi.Config{
@@ -595,7 +611,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			CommunityURL:        os.Getenv("COMMUNITY_TELEGRAM_URL"),
 			MCPSitesRedirectURL: os.Getenv("MCP_SITES_REDIRECT_URL"),
 			ClubDirectory:       clubDirectory,
-			Partners:            pilotRuntime.partners, WashDay: pilotRuntime.forecast.WashDay,
+			Partners:            pilotRuntime.partners, FuelCheckout: fuelCheckoutAdapter, WashDay: pilotRuntime.forecast.WashDay,
 			DataDir: dataDir, Files: files, WebDistDir: os.Getenv("WEB_DIST_DIR"), Reminders: reminderService,
 			BMWCoversDir:      env("BMW_COVERS_DIR", filepath.Join(dataDir, "bmw-covers")),
 			AssetsBaseURL:     os.Getenv("ASSETS_BASE_URL"),
@@ -607,6 +623,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			InboundEmailDomain:   os.Getenv("INBOUND_EMAIL_DOMAIN"),
 			InboundEmailSecret:   os.Getenv("INBOUND_EMAIL_WEBHOOK_SECRET"),
 			InboundEmailNotifier: inboundNotifier,
+			WebhookSecretKey:     os.Getenv("WEBHOOK_SECRET_KEY"),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       45 * time.Second,

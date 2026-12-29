@@ -4,6 +4,9 @@ import type {
   BankItem,
   BankReconciliation,
   BankResult,
+  AnnualWrappedReport,
+  AnnualWrappedShareRequest,
+  AnnualWrappedShareResponse,
   Attachment,
   AttachmentListResponse,
   UploadAttachmentRequest,
@@ -26,10 +29,13 @@ import type {
   ExpenseTemplateListResponse,
   FuelHistoryResponse,
   MonthlyAnalyticsResponse,
+  MonthlyReportResponse,
   MonthlySummaryResponse,
   QRReceiptDraft,
   ReceiptDraft,
   ReceiptAIRequest,
+  RecommendationAction,
+  RecommendationListResponse,
   ReceiptAIResult,
   SearchResponse,
   SearchScope,
@@ -112,6 +118,27 @@ export function createCarExpensesApi(path: string) {
       return request<MonthlySummaryResponse>(`${path}/summary?${params}`, { signal });
     },
 
+    getMonthlyReport(month: string | undefined, signal: AbortSignal): Promise<MonthlyReportResponse> {
+      const query = month ? "?" + new URLSearchParams({ month }) : "";
+      return request<MonthlyReportResponse>(`${path}/monthly-report${query}`, { signal });
+    },
+
+    getAnnualWrapped(year: number, signal: AbortSignal): Promise<AnnualWrappedReport> {
+      return request<AnnualWrappedReport>(`${path}/wrapped/${year}`, { signal });
+    },
+
+    shareAnnualWrapped(year: number, body: AnnualWrappedShareRequest = {}): Promise<AnnualWrappedShareResponse> {
+      return jsonRequest<AnnualWrappedShareResponse>(`${path}/wrapped/${year}/share`, "POST", body);
+    },
+
+    getRecommendations(signal: AbortSignal): Promise<RecommendationListResponse> {
+      return request<RecommendationListResponse>(`${path}/recommendations`, { signal });
+    },
+
+    actRecommendation(key: string, action: RecommendationAction): Promise<RecommendationListResponse> {
+      return jsonRequest<RecommendationListResponse>(`${path}/recommendations/action`, "POST", { key, action });
+    },
+
     attachmentDownloadUrl: (id: number) => `${path}/attachments/${id}/file?download=1`,
 
     getAttachments(target: { expenseId: number } | { serviceLogId: number }, signal: AbortSignal): Promise<AttachmentListResponse> {
@@ -132,7 +159,7 @@ export function createCarExpensesApi(path: string) {
       return jsonRequest(`${path}/receipts/recognize-ai`, "POST", body, undefined, signal, 20_000);
     },
 
-    parseReceiptQr(text: string, signal: AbortSignal): Promise<QRReceiptDraft> {
+    parseReceiptQR(text: string, signal: AbortSignal): Promise<QRReceiptDraft> {
       return jsonRequest<QRReceiptDraft>(`${path}/receipts/parse-qr`, "POST", { text }, undefined, signal);
     },
 

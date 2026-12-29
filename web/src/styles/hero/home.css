@@ -61,6 +61,7 @@
   line-height: 1.2;
   color: var(--ink-2);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-stats button.hero-home-stat .hero-home-stat-line strong {
@@ -73,6 +74,7 @@
   color: var(--ink-1);
   white-space: nowrap;
   overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-stats button.hero-home-stat .hero-home-stat-line strong.compact-value {
@@ -108,6 +110,17 @@
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
   color: var(--ink-2);
+}
+
+.hero-stats button.hero-home-stat:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-stats button.hero-home-stat:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .car-tab .maintenance-row-main .row-glyph {

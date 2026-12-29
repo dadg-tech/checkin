@@ -60,8 +60,7 @@ export function MaintenanceSheets({
   const { handleMaintenanceSaved, openCompletion, openPostpone, openResolve, openMaintenanceSheet } = forms;
   const maintenanceItems = maintenanceQuery.data?.items ?? [];
   const pilotSource = maintenanceSheet?.kind === "pilot" ? maintenanceSheet.source : undefined;
-  const ownershipOpen = maintenanceSheet?.kind === "ownership" &&
-    (maintenanceSheet.section !== "club" || features.bmwClub);
+  const ownershipOpen = maintenanceSheet?.kind === "ownership";
   const guideOpen = features.bmw && maintenanceSheet?.kind === "guide";
   const pilotDraft = pilotSource
     ? !pilot.data?.requests.some((request) => isActive(request) && request.kind === pilotSource.kind && request.sourceId === pilotSource.id)
@@ -77,6 +76,8 @@ export function MaintenanceSheets({
         {maintenanceSheet?.kind === "addItem" || maintenanceSheet?.kind === "editItem" ? (
           <MaintenanceItemSheet
             bmw={bmw}
+            assignees={maintenanceQuery.data?.assignees}
+            isOnline={isOnline}
             key={maintenanceSheet.kind === "editItem" ? maintenanceSheet.item.id : maintenanceSheet.initialKind}
             {...(maintenanceSheet.kind === "editItem"
               ? { mode: "edit", item: maintenanceSheet.item }

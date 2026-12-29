@@ -59,8 +59,9 @@ export function MaintenanceItemRow({
 }) {
   const progress = computeMaintenanceProgress(item);
   const oilProgress = oilHoursConfig ? computeOilEngineHours(item, carOdometerKm, oilHoursConfig) : null;
-  const { canChangeRecord } = useGarageAccess();
-  const canChange = canChangeRecord(item.createdBy);
+  const { canChangeRecord, canCompleteMaintenance } = useGarageAccess();
+  const complete = canCompleteMaintenance(item) ? onComplete : undefined;
+  const postpone = canChangeRecord(item.createdBy) ? onPostpone : undefined;
 
   return (
     <div className="maintenance-row">
@@ -94,15 +95,15 @@ export function MaintenanceItemRow({
         )}
         <span className="chevron"><ChevronRightIcon /></span>
       </button>
-      {canChange && (onComplete || onPostpone) ? (
+      {complete || postpone ? (
         <div className="maintenance-actions maintenance-row-actions">
-          {onComplete ? (
-            <button type="button" className="maintenance-action primary" aria-label={t("MaintenanceRows.completeTitle", { title: item.title })} onClick={() => onComplete(item)}>
+          {complete ? (
+            <button type="button" className="maintenance-action primary" aria-label={t("MaintenanceRows.completeTitle", { title: item.title })} onClick={() => complete(item)}>
               {t("MaintenanceRows.completed")}
             </button>
           ) : null}
-          {onPostpone ? (
-            <button type="button" className="maintenance-action" aria-label={t("MaintenanceRows.postponeTitle", { title: item.title })} onClick={() => onPostpone(item)}>
+          {postpone ? (
+            <button type="button" className="maintenance-action" aria-label={t("MaintenanceRows.postponeTitle", { title: item.title })} onClick={() => postpone(item)}>
               {t("MaintenanceRows.postpone")}
             </button>
           ) : null}

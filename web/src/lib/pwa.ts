@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { isStandaloneMode } from "../infrastructure/browserPlatform.ts";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: ReadonlyArray<string>;
@@ -10,20 +11,6 @@ export type PwaInstallState = {
   kind: "installed" | "telegram" | "prompt" | "ios-manual" | "android-manual" | "unavailable";
   promptInstall?: () => Promise<boolean>;
 };
-
-function isStandaloneMode(): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  const mediaStandalone =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
-  const iosStandalone =
-    typeof navigator !== "undefined" &&
-    "standalone" in navigator &&
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return mediaStandalone || iosStandalone;
-}
 
 function isIosDevice(): boolean {
   if (typeof navigator === "undefined") {

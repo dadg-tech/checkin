@@ -313,6 +313,7 @@ func removeAccount(ctx context.Context, tx *sql.Tx, uploads string, telegramID, 
 			UNION SELECT file_path FROM attachments WHERE car_id IN (SELECT id FROM cars WHERE user_id = ?1)
 			UNION SELECT file_path FROM car_notes WHERE car_id IN (SELECT id FROM cars WHERE user_id = ?1)
 			UNION SELECT file_path FROM symptoms WHERE car_id IN (SELECT id FROM cars WHERE user_id = ?1)
+			UNION SELECT file_path FROM incident_case_files WHERE car_id IN (SELECT id FROM cars WHERE user_id = ?1)
 			UNION SELECT photo_path FROM parking_sessions WHERE car_id IN (SELECT id FROM cars WHERE user_id = ?1)
 			UNION SELECT pending_file_path FROM telegram_chat_state
 				WHERE chat_id = ?2 OR user_id = ?1 OR active_car_id IN (SELECT id FROM cars WHERE user_id = ?1)
@@ -415,6 +416,7 @@ func (s *storeCore) retryAccountFiles(ctx context.Context, files uploads.Store) 
 			UNION SELECT file_path FROM attachments WHERE file_path IS NOT NULL
 			UNION SELECT file_path FROM car_notes WHERE file_path IS NOT NULL
 			UNION SELECT file_path FROM symptoms WHERE file_path IS NOT NULL
+			UNION SELECT file_path FROM incident_case_files WHERE file_path IS NOT NULL
 			UNION SELECT photo_path FROM parking_sessions WHERE photo_path IS NOT NULL
 			UNION SELECT pending_file_path FROM telegram_chat_state WHERE pending_file_path IS NOT NULL
 		)`); err != nil {

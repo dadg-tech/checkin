@@ -28,7 +28,11 @@ export function WorkspaceSidebar({ children, onOpenPortfolio }: { children: Reac
   const { car, openGarage, openProfile, profileRef, user, isArchived, readOnly } = useMobile();
   return <aside className="workspace-rail" aria-label={t("WorkspaceChrome.mainNavigation")}>
     <div className="workspace-brand"><BrandMark /><b>{t("WorkspaceChrome.checkIn")}</b></div>
-    <button type="button" className="rail-vehicle" onClick={openGarage} aria-haspopup="dialog"
+    <button type="button" className="rail-vehicle" onClick={event => {
+      event.currentTarget.focus({ preventScroll: true });
+      openGarage();
+    }} aria-haspopup="dialog"
+      aria-label={t("WorkspaceChrome.selectVehicle") + ": " + displayCarName(car.name)}
       title={t("WorkspaceChrome.selectVehicle") + ": " + displayCarName(car.name)}>
       <Glyph name="car" /><span><b>{displayCarName(car.name)}</b><small>{isArchived ? t("WorkspaceChrome.archived")
         : readOnly ? t("WorkspaceChrome.readOnly") : car.plate || t("WorkspaceChrome.myCars")}</small></span>
@@ -50,8 +54,9 @@ export function WorkspaceSidebar({ children, onOpenPortfolio }: { children: Reac
   </aside>;
 }
 
-function CommandSearch({ close }: { close: () => void }) {
-  const { navigate, openTools, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived } = useMobile();
+export function CommandSearch({ close }: { close: () => void }) {
+  const { navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived,
+    sheets, forms, openServiceBook, openEstimate, openBank } = useMobile();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -67,10 +72,11 @@ function CommandSearch({ close }: { close: () => void }) {
     { name: t("WorkspaceChrome.marketplace"), icon: "box", run: () => navigate("market") },
     { name: t("WorkspaceChrome.myCars"), icon: "car", run: openGarage },
     { name: t("WorkspaceChrome.profileAndSettings"), icon: "person", run: () => navigate("profile") },
-    { name: t("WorkspaceChrome.vehicleTools"), icon: "sliders", run: () => openTools("overview") },
-    { name: t("WorkspaceChrome.serviceTools"), icon: "wrench", run: () => openTools("maintenance") },
-    { name: t("WorkspaceChrome.advancedAnalytics"), icon: "chart", run: () => openTools("expenses") },
-    { name: t("WorkspaceChrome.advancedJournal"), icon: "receipt", run: () => openTools("journal") },
+    { name: t("CarPassportSection.vehiclePassport"), icon: "doc", run: () => sheets.handleOpenCarSheet("passport") },
+    { name: t("App.serviceBook"), icon: "journal", run: openServiceBook },
+    ...(openEstimate ? [{ name: t("Service.checkEstimate"), icon: "wrench", run: openEstimate }] : []),
+    { name: t("Service.serviceForecast"), icon: "chart", run: () => forms.openMaintenanceSheet({ kind: "ownership", section: "forecast" }) },
+    ...(openBank ? [{ name: t("Expenses.bankStatement"), icon: "receipt", run: openBank }] : []),
   ];
   const term = query.trim().toLocaleLowerCase();
   const results = term ? choices.filter(item => item.name.toLocaleLowerCase().includes(term)) : choices;
@@ -81,7 +87,8 @@ function CommandSearch({ close }: { close: () => void }) {
   return <MobileSheet title={t("WorkspaceChrome.searchTheApp")} className="workspace-search" onClose={close}>
     <input type="search" ref={input} className="input" role="combobox" autoComplete="off" aria-autocomplete="list"
       aria-label={t("WorkspaceChrome.sectionOrAction")} placeholder={t("WorkspaceChrome.sectionOrAction")}
-      aria-controls="workspace-commands" aria-expanded="true" aria-activedescendant={selected ? "command-" + index : undefined}
+      aria-controls={results.length ? "workspace-commands" : undefined} aria-expanded={results.length > 0}
+      aria-activedescendant={selected ? "command-" + index : undefined}
       value={query} onChange={event => { setIndex(0); setQuery(event.target.value); }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || !results.length) return;
@@ -93,10 +100,10 @@ function CommandSearch({ close }: { close: () => void }) {
           choose(selected.run);
         }
       }} />
-    <StaggerList id="workspace-commands" role="listbox" aria-label={t("WorkspaceChrome.actions")}>
-      {results.map((item, i) => <button type="button" id={"command-" + i} key={item.name} role="option" aria-selected={index === i}
-        tabIndex={-1} onClick={() => choose(item.run)}><Glyph name={item.icon} />{item.name}</button>)}
-    </StaggerList>
+    {results.length > 0 && <StaggerList id="workspace-commands" role="listbox" aria-label={t("WorkspaceChrome.actions")}>
+      {results.map((item, i) => <button type="button" id={"command-" + i} key={item.name} className="auto-row" role="option" aria-selected={index === i}
+        tabIndex={-1} onClick={() => choose(item.run)}><Glyph name={item.icon} /><span>{item.name}</span></button>)}
+    </StaggerList>}
     {!results.length && <p role="status" className="mobile-empty">{t("WorkspaceChrome.nothingFound")}</p>}
   </MobileSheet>;
 }
@@ -121,10 +128,14 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
   return <header className="workspace-toolbar">
     <div><h1>{title}</h1>{page === "expenses" && <p>{moneyMonth(journal.month, "heading")}</p>}</div>
     <button type="button" className="workspace-find" title={t("WorkspaceChrome.searchTheApp")}
-      aria-keyshortcuts={mac ? "Meta+k" : "Control+k"} onClick={() => setSearch(true)}>
+      aria-keyshortcuts={mac ? "Meta+k" : "Control+k"} onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setSearch(true);
+      }}>
       <Glyph name="search" /><span>{t("WorkspaceChrome.search")}</span><kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
-    <button type="button" className="workspace-theme" aria-label={t("WorkspaceChrome.switchTheme")}
+    <button type="button" className="workspace-theme" title={t("WorkspaceChrome.switchTheme")}
+      aria-label={t("WorkspaceChrome.switchTheme")}
       onClick={() => onChangeTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}>
       <Glyph name="moon" /><Glyph name="sun" />
     </button>

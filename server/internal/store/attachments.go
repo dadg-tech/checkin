@@ -38,11 +38,11 @@ func (s *AttachmentRepo) SaveAttachment(ctx context.Context, a domain.Attachment
 	}
 	carID := s.scope.CarID
 	if key == "" {
-		a, err = createAttachment(ctx, tx, carID, a)
+		a, err = s.createAttachment(ctx, tx, a)
 	} else {
 		request := []any{a.ExpenseID, a.ServiceLogID, a.OriginalName, digest}
 		id, created, err := s.recordActionTx(ctx, tx, "http:attachment:"+key, request, func(tx *sql.Tx) (int64, error) {
-			saved, err := createAttachment(ctx, tx, carID, a)
+			saved, err := s.createAttachment(ctx, tx, a)
 			a = saved
 			return saved.ID, err
 		})
@@ -63,7 +63,8 @@ func (s *AttachmentRepo) SaveAttachment(ctx context.Context, a domain.Attachment
 	return a, err == nil, err
 }
 
-func createAttachment(ctx context.Context, tx *sql.Tx, carID domain.CarID, a domain.Attachment) (domain.Attachment, error) {
+func (s *carCore) createAttachment(ctx context.Context, tx *sql.Tx, a domain.Attachment) (domain.Attachment, error) {
+	carID := s.scope.CarID
 	if (a.ExpenseID == nil && a.ServiceLogID == nil) || (a.ExpenseID != nil && a.ServiceLogID != nil) {
 		return domain.Attachment{}, &domain.ValidationError{Field: "target", Message: "Укажите расход или запись истории работ."}
 	}
@@ -78,6 +79,9 @@ func createAttachment(ctx context.Context, tx *sql.Tx, carID domain.CarID, a dom
 		}
 	}
 
+	if err := s.checkMediaQuota(ctx, tx, a.SizeBytes, 1, false); err != nil {
+		return domain.Attachment{}, err
+	}
 	a.CreatedAt = domain.Timestamp()
 	err := tx.QueryRowContext(ctx, `
 		INSERT INTO attachments (car_id, expense_id, service_log_id, file_path, original_name, content_type, size_bytes, created_at, created_by_user_id)

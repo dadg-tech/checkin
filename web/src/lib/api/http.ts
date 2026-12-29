@@ -3,7 +3,7 @@ import { csvHeaderError, csvImportRowSummary, englishCsvRowMessage } from "../cs
 import { englishValidationMessage, hasCyrillic } from "../validation-messages.ts";
 import { reportClientError } from "../error-tracker.ts";
 import { OFFLINE_STORAGE_UNAVAILABLE_MESSAGE, OfflineStorageUnavailableError } from "../offline-storage-error.ts";
-import type { ApiErrorBody, CsvImportRowError } from "@shared/types";
+import type { ApiErrorBody, CsvImportRowError, RecurringPaymentCandidate } from "@shared/types";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 // Uploads can include a QR scan and OCR after the entire file has arrived.
@@ -15,6 +15,7 @@ export class ApiError extends Error {
   readonly field?: string;
   readonly tributeUrl?: string;
   readonly rowErrors?: CsvImportRowError[];
+  readonly paymentCandidates?: RecurringPaymentCandidate[];
 
   constructor(
     status: number,
@@ -23,6 +24,7 @@ export class ApiError extends Error {
     field?: string,
     rowErrors?: CsvImportRowError[],
     tributeUrl?: string,
+    paymentCandidates?: RecurringPaymentCandidate[],
   ) {
     super(message);
     this.name = "ApiError";
@@ -31,6 +33,7 @@ export class ApiError extends Error {
     this.field = field;
     this.rowErrors = rowErrors;
     this.tributeUrl = tributeUrl;
+    this.paymentCandidates = paymentCandidates;
   }
 }
 
@@ -254,6 +257,7 @@ async function fetchJson<T>(path: string, options: RequestOptions, signal: Abort
         parsed.error.field,
         parsed.rowErrors,
         parsed.error.tributeUrl,
+        parsed.paymentCandidates,
       );
     }
 

@@ -77,5 +77,9 @@ func (s *IntegrationRepo) AuthenticateAutomationToken(ctx context.Context, diges
 	if errors.Is(err, sql.ErrNoRows) {
 		return AutomationTokenAuth{}, ErrNotFound
 	}
+	if err == nil {
+		_, err = s.DB.ExecContext(ctx, `UPDATE automation_tokens SET last_used_at = ?
+			WHERE digest = ? AND (last_used_at IS NULL OR last_used_at <= ?)`, now.Unix(), digest, now.Unix()-60)
+	}
 	return auth, err
 }

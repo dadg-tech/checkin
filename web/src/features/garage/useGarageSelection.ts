@@ -12,6 +12,7 @@ import {
 } from "../../lib/garage-link.ts";
 import { loadOfflineEnvelope, saveOfflineSessionEnvelope } from "../../lib/offline-envelope.ts";
 import { refreshJournal, useCarsQuery } from "../../lib/queries.ts";
+import { consumeLoginGoal } from "../../lib/login-goals.ts";
 import { getTelegramWebApp } from "../../lib/telegram.ts";
 
 interface GarageSelectionOptions {
@@ -68,8 +69,10 @@ export function useGarageSelection({ user, access, startParam, tgReadyTick }: Ga
   useEffect(() => {
     if (!carsQuery.data || !launchLink || launchHandledRef.current) return;
     launchHandledRef.current = true;
+    const goal = consumeLoginGoal(launchLink.tab === null ? launchLink.action : undefined);
+    if (goal && scope && linkAvailable) scope.api.recordRetentionEvent({ event: `login_goal_${goal}` });
     setGarageURL(linkedCar?.id ?? null);
-  }, [carsQuery.data, launchLink, linkedCar?.id]);
+  }, [carsQuery.data, launchLink, linkedCar?.id, scope, linkAvailable]);
 
   useEffect(() => {
     if (selectedCar && selectedCar.archivedAt === null) {

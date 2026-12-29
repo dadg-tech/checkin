@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, getActiveCar, openCarSettings } from "./garage.ts";
+import { test, expect, getActiveCar, openProfile } from "./garage.ts";
 
 async function settings(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -7,7 +7,7 @@ async function settings(page: Page, telegramId: number) {
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.patch(path, { data: { name: "Migration car" } })).toBeOK();
   await page.goto("/");
-  const car = await openCarSettings(page);
+  const car = await openProfile(page, "backup");
   const guide = car.locator(".recovery-guide");
   await guide.locator("summary").click();
   return { guide, path };

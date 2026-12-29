@@ -1,6 +1,6 @@
 import type { InstalledPart, ServiceZone } from "@shared/types";
 import { todayIso } from "./date.ts";
-import { checkEstimate, estimateRowKey, type EstimateReview, type EstimateRow } from "./estimate.ts";
+import { checkEstimate, estimateArithmeticLines, estimateRowKey, type EstimateReview, type EstimateRow } from "./estimate.ts";
 import { partPositionKey, skuKey } from "./parts.ts";
 
 export function parseOrder(text: string): EstimateReview {
@@ -54,6 +54,11 @@ function documentTotal(review: EstimateReview | null) {
   return review?.quotedKopecks ?? (review && !review.warning ? review.totalKopecks : null);
 }
 
+export function uncertainOrderTotal(review: EstimateReview | null) {
+  return !!review && (!!review.warning || review.skipped.length > 0 ||
+    estimateArithmeticLines(review).length > 0);
+}
+
 export function compareOrder(estimateText: string, orderText: string, paidKopecks: number | null) {
   const estimate = estimateText.trim() ? parseOrder(estimateText) : null;
   const order = orderText.trim() ? parseOrder(orderText) : null;
@@ -65,7 +70,8 @@ export function compareOrder(estimateText: string, orderText: string, paidKopeck
   const actualRows = groupRows(order?.rows ?? [], codes);
   alignArticles(agreedRows, actualRows, codes);
   // A payment or an OCR total on its own says nothing about omitted items.
-  const keys = agreedRows.size && actualRows.size ? new Set([...actualRows.keys(), ...agreedRows.keys()]) : [];
+  const keys = (agreedRows.size || estimate?.quotedKopecks === 0) && actualRows.size
+    ? new Set([...actualRows.keys(), ...agreedRows.keys()]) : [];
   const rows = Array.from(keys, key => {
     const before = agreedRows.get(key);
     const after = actualRows.get(key);
@@ -74,6 +80,7 @@ export function compareOrder(estimateText: string, orderText: string, paidKopeck
   });
   return {
     estimate, order, estimated, ordered, rows,
+    provisional: uncertainOrderTotal(estimate) || uncertainOrderTotal(order),
     difference: estimated !== null && actual !== null ? actual - estimated : null,
     paymentDifference: ordered !== null && paidKopecks !== null ? paidKopecks - ordered : null,
   };

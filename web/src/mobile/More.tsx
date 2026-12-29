@@ -1,17 +1,18 @@
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CarOption } from "@shared/types";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { TelegramLink } from "../components/TelegramLink.tsx";
 import { api, getErrorMessage } from "../lib/api.ts";
-import { displayCarName } from "../lib/car-name.ts";
+import { useAppInfo } from "../lib/app-info.ts";
 import { carChoiceLabel } from "../lib/garage-access.tsx";
+import { navigateToApp } from "../lib/host-bridge.ts";
 import { language, t } from "../lib/i18n.ts";
 import { ledgerLabel, formatOdometerKm } from "../lib/money.ts";
 import { useCalendarFeedQuery, useInboundEmailQuery } from "../lib/queries.ts";
 import { regional } from "../lib/regional.ts";
-import { getTelegramWebApp } from "../lib/telegram.ts";
+import { buildPartsAppHref } from "../lib/shop-links.ts";
 import { useMobile } from "./context.ts";
 import { AvatarImage, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import "./More.css";
@@ -32,7 +33,7 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
   onClose: () => void;
   onSelect: (id: number) => void;
 }) {
-  const { car, sheets, openTools, openSetup } = useMobile();
+  const { car, sheets, openServiceBook, openSetup } = useMobile();
   const [manage, setManage] = useState(false);
   const stageButton = useRef<HTMLButtonElement>(null);
   const wasManaging = useRef(false);
@@ -68,42 +69,18 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
         <button ref={stageButton} className="auto-row" type="button" onClick={() => setManage(true)}>
           <Glyph name="plus" /><span>{manageTitle}<small>{t("More.addArchiveAndCompareVehicles")}</small></span><Glyph name="chevron-right" />
         </button>
-        <button className="mobile-text-button" type="button" onClick={() => { onClose(); openTools("overview"); }}>{t("More.vehicleTools")}</button>
+        <button className="auto-row" type="button" onClick={() => { onClose(); openServiceBook(); }}>
+          <Glyph name="journal" /><span>{t("Service.serviceBookAndBuyerQr")}</span><Glyph name="chevron-right" />
+        </button>
+        <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCarSheet("passport"); }}>
+          <Glyph name="doc" /><span>{t("CarPassportSection.vehiclePassport")}</span><Glyph name="chevron-right" />
+        </button>
+        <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCheatSheet(); }}>
+          <Glyph name="checklist" /><span>{t("More.cheatSheet")}</span><Glyph name="chevron-right" />
+        </button>
       </div>
     </div>}
   </MobileSheet>;
-}
-
-const picks = [t("More.oilFilter"), t("More.cabinAirFilter"), t("More.wiperBlades"), t("More.floorMats"), t("More.tireInflator")];
-
-function Market() {
-  const { car, back, inMiniApp } = useMobile();
-  const input = useRef<HTMLInputElement>(null);
-  const name = displayCarName(car.name);
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = input.current?.value.trim();
-    if (!text) return;
-    const url = new URL("https://market.yandex.ru/search");
-    url.searchParams.set("text", text);
-    const tg = inMiniApp && getTelegramWebApp();
-    if (tg && tg.openLink) tg.openLink(url.href);
-    else window.open(url.href, "_blank", "noopener,noreferrer");
-  }
-  return <>
-    <MobileHead title={t("More.marketplace")} sub={name} onBack={back} />
-    <form className="market-search" onSubmit={search}>
-      <label htmlFor="market-query">{t("More.whatShouldWeFindFor")}{name}?</label>
-      <input ref={input} id="market-query" className="input" type="search" name="text" placeholder={t("More.nameOrPartNumber")} maxLength={120} pattern={".*\\S.*"} required />
-      <div className="market-picks">{picks.map(label => <button key={label} type="button" onClick={() => {
-        if (!input.current) return;
-        input.current.value = (label + " " + name).slice(0, 120);
-        input.current.focus();
-      }}>{label}</button>)}</div>
-      <button type="submit" className="btn-primary">{t("More.searchYandexMarket")} <Glyph name="arrow-up-right" className="sm" /></button>
-      <p>{t("More.anExternalSiteWillOpenCheckThePart")}</p>
-    </form>
-  </>;
 }
 
 type Setting = Exclude<ProfileSection, "garage" | "family"> | "telegram" | "export" | "backup";
@@ -121,8 +98,9 @@ function tokenCount(count: number) {
 }
 
 function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MoreProps) {
-  const { user, selectedCar, isOnline, isArchived, car, manageCar, back, themePref, onChangeTheme } = useMobile();
+  const { user, selectedCar, isOnline, isArchived, car, manageCar, back, platform, themePref, onChangeTheme } = useMobile();
   const [section, setSection] = useState<Row>();
+  const communityUrl = useAppInfo()?.communityUrl;
   const owner = !isArchived && selectedCar.accessRole === "owner";
   const mail = useInboundEmailQuery(car.id, owner && isOnline);
   const calendar = useCalendarFeedQuery(isOnline);
@@ -146,6 +124,7 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
       { id: "telegram", icon: "send", title: t("More.telegramBot"), right: user.telegramId ? connected : t("More.notConnected") },
       { id: "mail", icon: "mail", title: t("More.receiptEmail"), right: !owner || mail.isError ? unavailable : !isOnline ? offline : mail.data ? !mail.data.available ? unavailable : mail.data.address ? t("More.connected2") : t("More.notConnected2") : undefined },
       { id: "calendar", icon: "calendar", title: t("More.calendar"), right: !isOnline ? offline : calendar.isError ? unavailable : calendar.data ? calendar.data.active ? connected : t("More.notConnected") : undefined },
+      { id: "shortcuts", icon: "sliders", title: t("More.shortcutsWatchAndSmartHome") },
       { id: "mcp", icon: "link", title: t("More.mcpAndAPI"), right: !isOnline ? offline : mcp.data != null ? tokenCount(mcp.data) : undefined },
     ]],
     [t("More.securityAndData"), [
@@ -171,14 +150,14 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
       if (!owner) return <p className="mobile-info">{t("More.onlyTheOwnerOfAnActiveCarCan")}</p>;
       if (!isOnline) return <p role="status">{offline}</p>;
       if (mail.isError) return <div role="alert">{getErrorMessage(mail.error)} <button type="button" className="btn-ghost" onClick={() => void mail.refetch()}>{t("App.retry")}</button></div>;
-      if (!mail.data?.available) return <p role="status">{mail.isLoading ? t("More.loading") : t("More.receiptEmailIsNotConfiguredOnThisServer")}</p>;
+      if (!mail.data?.available && !mail.data?.pendingDrafts.length) return <p role="status">{mail.isLoading ? t("More.loading") : t("More.receiptEmailIsNotConfiguredOnThisServer")}</p>;
     }
     return <>
       {id === "region" && <p className="mobile-info">{t("More.vehicleCurrency")} · {selectedCar.currency ?? "RUB"}</p>}
       {id === "language" && <p className="mobile-info">{t("More.currentLanguageEnglishSwitchTo")}</p>}
       {id === "invite" && !canInvite && <p className="mobile-info">{t("More.appInvitationsAreUnavailableForThisAccountYou")}</p>}
       {renderProfile(close, id === "invite" && !canInvite ? "family" : id)}
-      {id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
+      {platform !== "mobile" && id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
         <Glyph name="sliders" /><span>{t("More.useSystemAppearance")}</span>{themePref === "system" && <Glyph name="check" />}
       </button>}
     </>;
@@ -204,12 +183,18 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
     <div className="settings-groups">
       {groups.map(([name, rows]) => <section key={name} className="settings-group">
         <h2>{name}</h2>
-        <div className="r-list mobile-flat-list">{rows.map(row => <button type="button" key={row.id} data-report={row.id} className="r-row" onClick={() => setSection(row)}>
+        <div className="r-list mobile-flat-list">{rows.map(row => <Fragment key={row.id}><button type="button" data-report={row.id} className="r-row" aria-haspopup="dialog" onClick={() => setSection(row)}>
           <span className="op-ico tint-fuel"><Glyph name={row.icon} /></span>
           <span className="r-main"><span className="r-title">{row.title}</span></span>
           {row.right && <span className="r-val soft">{row.right}</span>}
           <Glyph name="chevron-right" className="sm chev" />
-        </button>)}</div>
+        </button>
+          {row.id === "telegram" && communityUrl && <TelegramLink href={communityUrl} className="r-row">
+            <span className="op-ico tint-fuel"><Glyph name="send" /></span>
+            <span className="r-main"><span className="r-title">{t("UserProfile.checkInChannel")}</span></span>
+            <Glyph name="arrow-up-right" className="sm chev" />
+          </TelegramLink>}
+        </Fragment>)}</div>
       </section>)}
     </div>
     {section && <MobileSheet title={section.title} className="mobile-profile-sheet" onClose={close}>
@@ -219,21 +204,25 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
 }
 
 export default function More(props: MoreProps) {
-  const { page, navigate, openGarage, openProfile } = useMobile();
+  const { page, car, navigate, openGarage, openProfile } = useMobile();
   const [family, setFamily] = useState(false);
-  if (page === "market") return <Market />;
+  const partsHref = buildPartsAppHref({ carId: car.id });
+  useEffect(() => {
+    if (page === "market") navigateToApp(partsHref);
+  }, [page, partsHref]);
+  if (page === "market") return null;
   if (page === "profile") return <Settings {...props} />;
   const close = () => setFamily(false);
   return <>
-    <MobileHead title={t("More.more")} action={null} />
+    <MobileHead title={t("More.more")} />
     <div className="more-grid">
       <button type="button" className="more-road" onClick={() => navigate("road")}>
         <Glyph name="map" /><b>{t("More.onTheRoad")}</b><small>{t("More.parkingAndTrips")}</small><Glyph name="chevron-right" className="sm" />
       </button>
-      <button type="button" onClick={() => navigate("market")}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small></button>
-      <button type="button" data-action="garage-list" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small></button>
-      <button type="button" data-report="family" onClick={() => setFamily(true)}><Glyph name="users" /><b>{t("More.family")}</b><small>{t("More.sharing")}</small></button>
-      <button type="button" data-route="profile" onClick={openProfile}><Glyph name="sliders" /><b>{t("More.settings")}</b><small>{t("More.profileAndConnections")}</small></button>
+      <button type="button" onClick={() => navigateToApp(partsHref)}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" data-action="garage-list" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" data-report="family" onClick={() => setFamily(true)}><Glyph name="users" /><b>{t("More.family")}</b><small>{t("More.sharing")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" data-route="profile" onClick={openProfile}><Glyph name="sliders" /><b>{t("More.settings")}</b><small>{t("More.profileAndConnections")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
     </div>
     {family && <MobileSheet className="mobile-profile-sheet" title={t("More.family")} onClose={close}>{props.renderProfile(close, "family")}</MobileSheet>}
   </>;

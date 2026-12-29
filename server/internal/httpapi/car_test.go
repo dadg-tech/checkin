@@ -2,7 +2,9 @@ package httpapi_test
 
 import (
 	"bytes"
+	"fmt"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"mime/multipart"
 	"net/http"
@@ -61,8 +63,11 @@ func TestCarProfileAndPhoto(t *testing.T) {
 	download := request(api, "GET", *saved.PhotoURL+"&download=1", "", cookie)
 	requireStatus(t, download, http.StatusOK)
 	if download.Header().Get("Content-Type") != "image/png" ||
-		download.Header().Get("Cache-Control") != "private, no-store" || !bytes.Equal(download.Body.Bytes(), photo.Bytes()) {
+		download.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatalf("unexpected photo response headers: %v", download.Header())
+	}
+	if decoded, err := png.Decode(bytes.NewReader(download.Body.Bytes())); err != nil || decoded.Bounds().Dx() != 2 || decoded.Bounds().Dy() != 2 {
+		t.Fatalf("sanitized photo = %v, %v", decoded, err)
 	}
 	requireStatus(t, request(api, "GET", *saved.PhotoURL, "", nil), http.StatusUnauthorized)
 
@@ -174,4 +179,44 @@ func TestFrontendFallback(t *testing.T) {
 	if got := w.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
 		t.Fatalf("API fallback Content-Type = %q", got)
 	}
+}
+
+func TestCarCoverDownscaleStripsMetadata(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	api := openGarage(t, dir, devConfig(), "").handler
+	cookie := devLogin(t, api)
+	photo := jpegWithGPS(t, 3000, 1000)
+	saved := response[testCar](t, upload(t, api, cookie, photo), http.StatusOK)
+	download := request(api, "GET", *saved.PhotoURL+"&download=1", "", cookie)
+	requireStatus(t, download, http.StatusOK)
+	if download.Header().Get("Content-Type") != "image/jpeg" || bytes.Contains(download.Body.Bytes(), []byte("Exif\x00\x00")) {
+		t.Fatalf("sanitized cover headers = %v", download.Header())
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(download.Body.Bytes()))
+	if err != nil || cfg.Width != 2048 || cfg.Height != 682 {
+		t.Fatalf("downscaled cover = %+v, %v", cfg, err)
+	}
+}
+
+func TestCarMediaQuota(t *testing.T) {
+	t.Setenv("CHECKIN_MAX_CAR_MEDIA_FILES", "1")
+	t.Setenv("CHECKIN_MAX_CAR_MEDIA_BYTES", "0")
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	cookie := devLogin(t, api)
+	var photo bytes.Buffer
+	if err := png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	upload(t, api, cookie, photo.Bytes())
+	// Replacing the cover keeps one file and must not be rejected.
+	requireStatus(t, upload(t, api, cookie, photo.Bytes()), http.StatusOK)
+
+	expense := response[testExpense](t, request(api, "POST", "/api/v1/cars/1/expenses", fuelExpense, cookie), http.StatusCreated)
+	body := multipartRequest(t, api, "/api/v1/cars/1/attachments", cookie, "file", "receipt.pdf", []byte("%PDF-1.4 quota"), map[string]string{"expenseId": fmt.Sprint(expense.ID)})
+	requireErrorCode(t, body, http.StatusRequestEntityTooLarge, "media_quota_exceeded", "file")
+
+	t.Setenv("CHECKIN_MAX_CAR_MEDIA_FILES", "0")
+	t.Setenv("CHECKIN_MAX_CAR_MEDIA_BYTES", "10")
+	requireErrorCode(t, upload(t, api, cookie, photo.Bytes()), http.StatusRequestEntityTooLarge, "media_quota_exceeded", "file")
 }

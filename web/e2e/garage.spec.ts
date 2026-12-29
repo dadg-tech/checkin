@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
+import type { Page, Response } from "@playwright/test";
 import { expenseAmount, expenseSave, expect, getActiveCar, isMobileGarage, openAnalytics, openExpense, openJournal, openQuickActions, openTools, openVehicleView, test } from "./garage.ts";
 import type { AttachmentListResponse, CompleteMaintenanceResponse, Expense, MaintenanceItem, MonthlySummaryResponse } from "../../shared/types.ts";
 import { formatKopecks } from "../src/lib/money.ts";
@@ -75,8 +75,8 @@ test("выбранная обложка уступает место личном
   await page.reload();
   await openVehicleView(page);
   await card.getByRole("button", { name: "Изменить фото" }).click();
-  await expect(sheet.getByText("Предпросмотр недоступен. Можно скачать оригинал.")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Скачать оригинал" })).toHaveAttribute("href", /\/photo\?download=1$/);
+  await expect(sheet.getByText("Предпросмотр недоступен. Можно скачать фото.")).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Скачать фото" })).toHaveAttribute("href", /\/photo\?download=1$/);
   await page.unroute(photoPreview);
   await sheet.getByRole("button", { name: "Вернуть обложку каталога" }).click();
   await expect(sheet.getByText("Выбрать фото")).toBeVisible();
@@ -94,14 +94,20 @@ test("мобильная навигация и Telegram держат разде�
     const dock = page.getByRole("navigation", { name: "Основная навигация" });
     const action = dock.getByRole("button", { name: label, exact: true });
     await expect(action).toBeInViewport();
+    await expect.poll(async () => {
+      const tabBox = await tabs.boundingBox();
+      const actionBox = await action.boundingBox();
+      if (!tabBox || !actionBox) return Infinity;
+      return Math.abs(actionBox.y + actionBox.height / 2 - tabBox.y - tabBox.height / 2);
+    }).toBeLessThan(2);
     const tabBox = (await tabs.boundingBox())!;
     const actionBox = (await action.boundingBox())!;
     const contentBox = (await page.getByRole("main").boundingBox())!;
     expect(tabBox.y).toBeGreaterThan(contentBox.y);
     expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(contentBox.y + contentBox.height);
     expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(viewport.height - safeBottom);
-    expect(actionBox.y + actionBox.height).toBeLessThan(tabBox.y);
-    expect(Math.abs(actionBox.x + actionBox.width - tabBox.x - tabBox.width)).toBeLessThan(2);
+    expect(actionBox.x).toBeGreaterThanOrEqual(tabBox.x + tabBox.width);
+    expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(viewport.width);
     expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(44);
   }
 
@@ -266,7 +272,7 @@ test("QR на фото чека сохраняется с источником q
   const expense: Expense = await response.json();
   expect(expense).toMatchObject({ source: "qr", amountKopecks: 123456, date: "2026-12-10" });
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: /^Записано:/ })).toBeVisible();
+  await expect(page.getByRole("status").locator(".toast-message").filter({ hasText: /^Записано:/ })).toBeVisible();
   const attachments = await page.request.get(`${path}/attachments?expenseId=${expense.id}`);
   await expect(attachments).toBeOK();
   const { items }: AttachmentListResponse = await attachments.json();
@@ -276,8 +282,13 @@ test("QR на фото чека сохраняется с источником q
 test("подставляет данные с фото и сохраняет правки вместе с файлом", async ({ page }) => {
   await signIn(page, 743211002);
   const { path } = await getActiveCar(page.request);
+  let statusRequests = 0;
+  await page.route("**/api/v1/cars/*/assistant", route => {
+    statusRequests++;
+    return route.fulfill({ json: { receiptAIAvailable: true } });
+  });
   await page.route("**/api/v1/cars/*/receipts/recognize", (route) =>
-    route.fulfill({ json: { amountKopecks: 123345, date: "2026-11-15" } }),
+    route.fulfill({ json: { amountKopecks: 123345, date: "2026-11-15", ocrText: "Итого 1233,45" } }),
   );
   const created: string[] = [];
   page.on("request", (request) => {
@@ -289,9 +300,12 @@ test("подставляет данные с фото и сохраняет пр
   const dialog = await openExpense(page);
   await openReceiptDetails(page);
   await expect(dialog.getByRole("button", { name: "Сканировать QR чека" })).toHaveCount(0);
+  expect(statusRequests).toBe(0);
   await attachExpenseReceipt(page, {
     name: "смета.png", mimeType: "image/png", buffer: receiptImage,
   });
+  await expect(dialog.getByRole("button", { name: "Уточнить через ИИ" })).toBeVisible();
+  expect(statusRequests).toBe(1);
   const amount = expenseAmount(page);
   const date = dialog.getByLabel("Дата расхода");
   await expect(amount).toHaveValue("1233.45");
@@ -311,7 +325,7 @@ test("подставляет данные с фото и сохраняет пр
     category: "service", amountKopecks: 120025, date: "2026-11-16", source: "photo",
   });
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: /^Записано:/ })).toBeVisible();
+  await expect(page.getByRole("status").locator(".toast-message").filter({ hasText: /^Записано:/ })).toBeVisible();
   const attachments = await page.request.get(`${path}/attachments?expenseId=${expense.id}`);
   await expect(attachments).toBeOK();
   const { items }: AttachmentListResponse = await attachments.json();
@@ -375,7 +389,7 @@ test("делит чек, исключает личное и повторяет �
   await review.getByRole("button", { name: "Повторить" }).click();
   expect((await retry).status()).toBe(200);
   await expect(review).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: /^На машину записано/ })).toBeVisible();
+  await expect(page.getByRole("status").locator(".toast-message").filter({ hasText: /^На машину записано/ })).toBeVisible();
   expect(await readExpenses()).toMatchObject([
     { category: "other", amountKopecks: 34999, comment: "Омывайка", attachmentCount: 0 },
     { category: "fuel", amountKopecks: 240050, liters: 40, comment: "Бензин АИ-95", attachmentCount: 1 },
@@ -446,7 +460,7 @@ test("закрывает ТО с заказ-нарядом и повторяет
   }
   const firstResponse = simulateLostResponse ? null : waitForPost(page, endpoint);
   await dialog.getByRole("button", { name: "Записать" }).click();
-  let response;
+  let response: Response;
   if (firstResponse) {
     response = await firstResponse;
     expect(response.status()).toBe(201);
@@ -777,7 +791,7 @@ test("редактирует запись из шаблона и безопас�
   await expect.poll(() => formArea.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   await save.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: /Сохранено на устройстве/ })).toBeVisible();
+  await expect(page.getByRole("status").locator(".toast-message").filter({ hasText: /Сохранено на устройстве/ })).toBeVisible();
   await page.getByRole("button", { name: "Очередь", exact: true }).click();
   const queue = page.getByRole("dialog", { name: "Очередь отправки" });
   const sendNow = queue.getByRole("button", { name: "Отправить сейчас" });
@@ -991,7 +1005,7 @@ test("быстрые действия открывают нужную форму
   await overview.click();
   await page.getByRole("button", { name: /^В день/ }).click();
   await expect(expenses).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Март 2025", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.locator(".m-head .m-sub")).toHaveText("Март 2025");
   await expect(page.getByRole("tabpanel", { name: "Расходы" })).toContainText(/850\s₽/);
 });
 

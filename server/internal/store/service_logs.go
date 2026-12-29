@@ -54,6 +54,10 @@ func (s *MaintenanceRepo) ServiceLogs(ctx context.Context) ([]domain.ServiceLog,
 		return nil, err
 	}
 	defer rows.Close()
+	return scanServiceLogList(rows)
+}
+
+func scanServiceLogList(rows *sql.Rows) ([]domain.ServiceLog, error) {
 	logs := make([]domain.ServiceLog, 0)
 	for rows.Next() {
 		log, err := scanServiceLogWithCount(rows)
@@ -250,6 +254,9 @@ func (s workTx) SaveLog(ctx context.Context, log domain.ServiceLog, uses []domai
 			return result, err
 		}
 	}
+	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventServiceCompleted, log.ID); err != nil {
+		return result, err
+	}
 	result.Log = log
 	// A newly created payment has already recorded this reading.
 	if log.OdometerKm != nil && result.Expense == nil {
@@ -330,6 +337,15 @@ func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key s
 		id    *int64
 	}{{"expenses", work.Log.ExpenseID}, {"maintenance_items", work.Log.MaintenanceItemID}, {"car_issues", work.Log.IssueID}} {
 		if link.id != nil {
+			if link.table == "maintenance_items" {
+				assigned, err := s.maintenanceAssignedToEditor(ctx, tx, *link.id)
+				if err != nil {
+					return false, err
+				}
+				if assigned {
+					continue
+				}
+			}
 			if err = s.requireAuthor(ctx, tx, link.table, *link.id); err != nil {
 				return false, err
 			}

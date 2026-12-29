@@ -11,6 +11,8 @@ import (
 
 func (a *aiAPI) registerAssistant(registerCar func(string, ...route)) {
 	registerCar("/assistant", route{"GET", a.assistantStatus}, route{"POST", a.askAssistant})
+	registerCar("/assistant/scenarios", route{"GET", a.assistantScenarios})
+	registerCar("/assistant/scenarios/{scenarioId}/run", route{"POST", a.runAssistantScenario})
 }
 
 func (a *aiAPI) assistantStatus(w http.ResponseWriter, r *http.Request) {

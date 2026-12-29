@@ -4,6 +4,59 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+## 0.9.0
+
+### Upgrade notes
+
+- Back up the database and attachments before upgrading. Combined deployments apply migrations 119, 120, 122, and 126–146 automatically at startup for SQLite or PostgreSQL. For split deployments, stop all application roles and run the migration job before restarting.
+- Breaking car-photo API change: `?download=1` now returns the stored cover image instead of the original upload. New photo uploads are re-encoded, stripped of metadata, and capped at 2048 px; API clients that need the original bytes must retain them before uploading.
+- Migration 120 turns off legacy Telegram monthly reports. To resume delivery, enable monthly reports in Profile. Existing opt-outs remain off.
+
+### Changes
+
+- Add a bilingual README (`README.md` and `README.en.md`) with refreshed `docs/demo.gif`, and standardize the DADG repository harness (`AGENTS.md`, `REVIEW.md`, `CODE_OF_CONDUCT.md`, `mise.toml`, `lefthook.yml`, `scripts/check.sh`, `.kb/card.md`).
+- Validate DADG ID settings in `scripts/install.sh`, including requiring `OWNER_TELEGRAM_ID` when DADG ID and Telegram are configured together.
+- Enforce the plain-language audit and documentation link checks in CI.
+- Let household editors complete maintenance tasks assigned to them. For household editors, editing, postponing and deleting a task stay with its author; car owners can still edit, postpone and delete tasks created by other members. API key expiry warnings now show a placeholder for unnamed keys.
+- Add a Russian translation of the local demo walkthrough (`docs/demo.ru.md`) linked both ways with `docs/demo.md` and `README.md`.
+- Remove BMW Club and club repair-shop screens from the app; `COMMUNITY_TELEGRAM_URL` now surfaces only as an optional Telegram channel link in sign-in, profile and settings when configured at deployment.
+- Fix saved places history truncation past 100 records, exclude records linked to other pins, allow dismissing uncertain matches, allow `fuel_only` members to save private pins, and align account-scoped empty-state copy.
+- Add the `viewer` household role, maintenance task assignment with assignee reminders, unified inbound email and bank notice review in Document Inbox (category override, mileage, matching, batch confirm and undo), inline mileage capture in statement review, Home/Expenses parity with mobile action search and record-based assistant starters, and Service Visit symptom/task/brief linking with approved-only invoice diffs.
+- Harden the disabled-by-default fuel checkout sandbox (optional empty-body reconcile, existing `ofdFiscalKey` linking, rune-length validation, updated webhook and pilot docs).
+- Enter expenses and completed work in Russian or English, then review the amount, date and mileage before saving. Fuel totals can be calculated from liters and unit price.
+- Fill the public demo garage with twelve months of fictional history, a complete previous-month report, a service plan with due-soon and overdue work, documents, a warranty, an open issue and a sample quote.
+- Transfer car ownership with a single-use buyer link, a redacted preview and optional history. The seller’s car moves to the archive after acceptance. The repeat-fault notice now follows the app language.
+- Configure [signed webhooks](docs/webhooks.md) for expenses, completed service and odometer changes in Settings and inspect recent deliveries.
+- See catalog prices and trial terms before selecting Pro. Existing installations with an explicit Pay opt-out keep it. New installations can configure Pay directly with its private origin and credentials.
+- Try an example before signing in. Review documents, track warranty evidence, compare recurring costs to prior estimates, and share buyer links with locally generated QR codes.
+- Link directly to an estimate or forecast, review workshop questions with supporting evidence, and plan a year of expenses. Warranty suggestions require confirmation. Printed passports describe the source of supporting evidence.
+- Show verified Pro benefits and measure estimate review sessions in product analytics.
+- Add opt-in monthly reports with categories, largest expenses, mileage and fuel coverage, source links and report history. Telegram reports exclude private expense comments, disclose missing fuel volumes and require a fresh manual opt-in for existing accounts. Add personal recommendations for overdue work, stale mileage, seasonal preparation, warranty and insurance with owner-only done, snooze and dismiss actions and frequency-capped opt-in Telegram digests.
+- Deduplicate fiscal receipts by OFD QR data, add fines and transport tax, vehicle valuations and financing, and a cached FX rates table.
+- Add telemetry and OBD connectors with DTC symptom drafts, trip purpose and EV charging records, and tire mileage with tread tracking.
+- Expand multi-brand maintenance templates and parts comparison, workshop handoffs, symptom media, multi-brand benchmarks and incident cases.
+- Add family budget and settlement, annual wrapped snapshots, the small fleet tier, token expiry reminders, and upload normalization with media quotas.
+- Buttons and icons now shrink together on press. Expandable sections fade in unless you prefer reduced motion. The Expenses heading stays on one line at double text size on narrow phones.
+- Show estimate totals and prioritized findings immediately after checking, with the original quote available to edit.
+- The mobile garage keeps service map details clear of the tabs. The assistant input and navigation now transition together and respect reduced motion.
+- Home shows a single prompt when a car has no service plan. In Expenses, trends come before the monthly report, and a month without expenses takes one line.
+- Improved mobile text wrapping, keyboard navigation and touch targets in expense, parking, service and document views.
+
+### Driver workflows
+
+- Choose a goal during setup, import records, or start a service plan with unknown history.
+- Repeat an expense and review the new entry before saving. Confirm a dashboard photo reading or enter mileage manually.
+- Review maintenance and scheduled payments for the next 90 days on Home. Check which costs lack prices or dates before using the total.
+- Compare service estimates, record approved and deferred work, and link the final invoice to the visit.
+- Review the buyer preview and offer selected service and mileage records to a specific buyer while keeping the original history.
+- Save a forecast budget and compare it with recorded spending after the forecast window closes.
+- Save places by vehicle and review past visits and recorded prices.
+
+### Pilots
+
+- The Home Assistant pilot sends mileage and observation time from a compatible odometer sensor. Verify readings against your vehicle. [Home Assistant pilot](docs/mileage-capture-pilot.md)
+- The workshop pilot uses fictional data and a local Check-in server to verify invoice import and retry handling. [Workshop import](docs/partner-pilots.md)
+
 ## 0.8.0
 
 ### Upgrade notes
@@ -64,7 +117,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 - Select English and set regional dates, numbers, fuel economy, distances and volumes. [Contribute translations](docs/translations.md).
 - Choose a ledger from 19 supported currencies when setting up a car. Foreign purchases retain their amount and conversion rate. Mixed-currency portfolios show costs per car. API clients must handle nullable mixed totals and use the correct ledger for writes. See the [contract](shared/api-contract.md).
 - Import and export amounts with explicit currency headers. Old RUB files and existing car ledgers keep their original meaning. Bank imports and some specialized tools still require RUB.
-- Install the mobile app from Profile, connect [Home Assistant](integrations/home-assistant/README.md) or use [additional Compose templates](ops/templates/README.md).
+- Install the mobile app from Profile, connect [Home Assistant](integrations/home-assistant/README.md) or use [additional Compose templates](deploy/templates/README.md).
 
 Sync pending entries, make an encrypted backup and keep your existing volume before upgrading. Review the [product checks](docs/product-validation.md).
 

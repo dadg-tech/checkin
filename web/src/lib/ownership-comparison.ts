@@ -1,4 +1,20 @@
-import type { TcoHorizonYears, TcoSimulationResult } from "./tco-simulator.ts";
+import type { ForecastResult, MaintenanceItem } from "@shared/types";
+import { simulateTco, type TcoHorizonYears, type TcoSimulationInput, type TcoSimulationResult } from "./tco-simulator.ts";
+
+export function plannedServiceCost(forecast: ForecastResult | undefined, items: MaintenanceItem[] | undefined) {
+  if (!forecast || forecast.incomplete || !items) return undefined;
+  const serviceIds = new Set(items.filter(item => item.kind === "service").map(item => item.id));
+  const entries = forecast.entries.filter(entry => serviceIds.has(entry.itemId));
+  return entries.length ? entries.reduce((sum, entry) => sum + (entry.amountKopecks ?? 0), 0) : undefined;
+}
+
+// Recalculate the baseline to remove service and tires even when the mileage is unknown
+// and those costs were annualized instead of being projected per kilometer.
+export function annualTotalWithPlan(input: TcoSimulationInput, serviceKopecks?: number) {
+  if (input.horizonYears !== 1 || serviceKopecks == null) return undefined;
+  const cost = { ...input.cost, serviceKopecks: 0, tiresKopecks: 0 };
+  return simulateTco({ ...input, cost }).annualTotalKopecks + serviceKopecks;
+}
 
 export interface Loan {
   balance: number;

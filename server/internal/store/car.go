@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -71,13 +72,13 @@ func queryCar(ctx context.Context, db carQuerier, carID domain.CarID) (domain.Ca
 		)
 		SELECT id, name, currency, spec, plate, vin, odometer_km, odometer_updated_at, photo_path,
 		       photo_updated_at, photo_focal_y, photo_style, studio_lights_json, archived_at,
-		       body_code, cover_catalog_id, cover_source, cover_pinned,
+		       body_code, cover_catalog_id, cover_source, cover_pinned, powertrain, battery_capacity_kwh,
 		       (SELECT amount_kopecks FROM priced), (SELECT liters_ml FROM priced),
                (SELECT data_json FROM car_cheat_sheets WHERE car_id = cars.id)
 		FROM cars WHERE id = ?`, carID, carID).Scan(
 		&car.ID, &car.Name, &car.Currency, &car.Spec, &car.Plate, &car.VIN, &car.OdometerKm, &car.OdometerUpdatedAt,
 		&car.PhotoPath, &car.PhotoUpdatedAt, &car.PhotoFocalY, &car.PhotoStyle, &lightsJSON, &car.ArchivedAt,
-		&car.BodyCode, &car.CoverCatalogID, &car.CoverSource, &pinned, &amount, &priceML, &cheatSheetJSON)
+		&car.BodyCode, &car.CoverCatalogID, &car.CoverSource, &pinned, &car.Powertrain, &car.BatteryCapacityKwh, &amount, &priceML, &cheatSheetJSON)
 	car.CoverPinned = pinned == 1
 	if lightsJSON.Valid && lightsJSON.String != "" {
 		var lights []domain.StudioLight
@@ -155,8 +156,8 @@ func (s *CarRepo) UpdateCarWithLights(ctx context.Context, explicit *string, lig
 }
 
 func (s *carCore) writeCarProfile(ctx context.Context, tx *sql.Tx, car domain.Car, explicitCover, vin *string) error {
-	const update = "UPDATE cars SET name = ?, spec = ?, plate = ?, updated_at = ?, "
-	args := []any{car.Name, car.Spec, car.Plate, domain.Timestamp()}
+	const update = "UPDATE cars SET name = ?, spec = ?, plate = ?, powertrain = ?, battery_capacity_kwh = ?, updated_at = ?, "
+	args := []any{car.Name, car.Spec, car.Plate, car.Powertrain, car.BatteryCapacityKwh, domain.Timestamp()}
 	var err error
 	if vin != nil {
 		_, err = tx.ExecContext(ctx, update+"vin = ? WHERE id = ? AND user_id = ?",
@@ -179,12 +180,15 @@ func (s *CarRepo) Photo(ctx context.Context) (path, contentType *string, err err
 	return
 }
 
-func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string) (domain.Car, *string, error) {
+func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string, sizes ...int64) (domain.Car, *string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return domain.Car{}, nil, err
+	}
 	var previous *string
 	if err = tx.QueryRowContext(ctx, "SELECT photo_path FROM cars WHERE id = ?", s.scope.CarID).Scan(&previous); errors.Is(err, sql.ErrNoRows) {
 		return domain.Car{}, nil, ErrNotFound
@@ -194,12 +198,21 @@ func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string) (
 
 	now := domain.Timestamp()
 	var photoUpdatedAt *string
+	var photoSize *int64
 	if path != nil {
 		photoUpdatedAt = &now
+		var size int64
+		if len(sizes) > 0 {
+			size = sizes[0]
+			photoSize = &size
+		}
+		if err := s.checkMediaQuota(ctx, tx, size, 1, true); err != nil {
+			return domain.Car{}, nil, err
+		}
 	}
 	_, err = tx.ExecContext(ctx, `
-		UPDATE cars SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?, studio_lights_json = NULL, updated_at = ?
-		WHERE id = ?`, path, contentType, photoUpdatedAt, now, s.scope.CarID)
+		UPDATE cars SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?, photo_size_bytes = ?, studio_lights_json = NULL, updated_at = ?
+		WHERE id = ?`, path, contentType, photoUpdatedAt, photoSize, now, s.scope.CarID)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
@@ -216,12 +229,15 @@ func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string) (
 	return car, previous, nil
 }
 
-func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight) (domain.Car, *string, error) {
+func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight, size int64) (domain.Car, *string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return domain.Car{}, nil, err
+	}
 	var previous *string
 	if err = tx.QueryRowContext(ctx, "SELECT photo_path FROM cars WHERE id = ?", s.scope.CarID).Scan(&previous); errors.Is(err, sql.ErrNoRows) {
 		return domain.Car{}, nil, ErrNotFound
@@ -229,6 +245,9 @@ func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType stri
 		return domain.Car{}, nil, err
 	}
 
+	if err := s.checkMediaQuota(ctx, tx, size, 1, true); err != nil {
+		return domain.Car{}, nil, err
+	}
 	var lightsParam *string
 	if len(lights) > 0 {
 		raw, err := json.Marshal(lights)
@@ -241,9 +260,9 @@ func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType stri
 	now := domain.Timestamp()
 	_, err = tx.ExecContext(ctx, `
 		UPDATE cars
-		SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?,
+		SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?, photo_size_bytes = ?,
 		    photo_style = 'studio', photo_focal_y = 50, studio_lights_json = ?, updated_at = ?
-		WHERE id = ?`, path, contentType, now, lightsParam, now, s.scope.CarID)
+		WHERE id = ?`, path, contentType, now, size, lightsParam, now, s.scope.CarID)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
@@ -260,12 +279,31 @@ func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType stri
 	return car, previous, nil
 }
 
-const readingColumns = "id, odometer_km, recorded_date, source, expense_id, service_log_id, created_at" + authorColumn
+const mileageCorrectionTimeSQL = `SELECT created_at FROM record_audit
+	WHERE car_id = odometer_readings.car_id AND record_id = odometer_readings.id
+	AND record_type = '` + RecordTypeOdometerReading + `' AND action = 'update' AND changes <> '[]'
+	ORDER BY id DESC LIMIT 1`
+
+const mileageObservationSQL = `SELECT observed_at FROM car_telemetry_events AS capture
+	WHERE capture.car_id = odometer_readings.car_id AND capture.source = 'home_assistant'
+	AND capture.external_id = odometer_readings.mcp_request_key
+	AND capture.odometer_km = odometer_readings.odometer_km
+	AND NOT EXISTS (` + mileageCorrectionTimeSQL + `)`
+
+const handoverCaptureSourceSQL = "CASE WHEN handover_capture_source IS NOT NULL AND NOT EXISTS (" +
+	mileageCorrectionTimeSQL + ") THEN handover_capture_source END"
+
+const readingColumns = "id, odometer_km, recorded_date, source, expense_id, service_log_id, created_at" +
+	authorColumn + ", (" + mileageObservationSQL + "), " + handoverCaptureSourceSQL
 
 func scanReading(row scanner) (domain.Reading, error) {
 	var r domain.Reading
-	var author sql.NullString
-	err := row.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &r.ExpenseID, &r.ServiceLogID, &r.CreatedAt, &author)
+	var author, observedAt, handoverSource sql.NullString
+	err := row.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &r.ExpenseID, &r.ServiceLogID, &r.CreatedAt, &author, &observedAt, &handoverSource)
+	if observedAt.Valid || handoverSource.Valid {
+		r.CaptureSource = domain.TelemetryHomeAssistant
+		r.ObservedAt = observedAt.String
+	}
 	r.CreatedBy = decodeAuthor(author)
 	return r, err
 }
@@ -430,7 +468,10 @@ func manualReadingByKey(ctx context.Context, tx *sql.Tx, carID domain.CarID, key
 }
 
 func reconcileOdometer(ctx context.Context, tx *sql.Tx, carID domain.CarID) error {
-	_, err := tx.ExecContext(ctx, `
+	var owner domain.UserID
+	var archived *string
+	data := odometerWebhookData{CarID: carID, UpdatedAt: domain.Timestamp()}
+	err := tx.QueryRowContext(ctx, `
 		WITH latest AS (
 		    SELECT odometer_km, recorded_date FROM odometer_readings WHERE car_id = ?
 		    ORDER BY recorded_date DESC, odometer_km DESC, id DESC LIMIT 1
@@ -439,8 +480,17 @@ func reconcileOdometer(ctx context.Context, tx *sql.Tx, carID domain.CarID) erro
 		SET odometer_km = COALESCE((SELECT odometer_km FROM latest), 0),
 		    odometer_updated_at = (SELECT recorded_date FROM latest),
 		    updated_at = ?
-		WHERE id = ?`, carID, domain.Timestamp(), carID)
-	return err
+		WHERE id = ? AND (odometer_km IS DISTINCT FROM COALESCE((SELECT odometer_km FROM latest), 0)
+		    OR odometer_updated_at IS DISTINCT FROM (SELECT recorded_date FROM latest))
+		RETURNING user_id, archived_at, odometer_km, odometer_updated_at`, carID, data.UpdatedAt, carID).
+		Scan(&owner, &archived, &data.OdometerKm, &data.Date)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil || archived != nil {
+		return err
+	}
+	return enqueueWebhookEventTx(ctx, tx, owner, carID, domain.WebhookEventOdometerUpdated, data, time.Now())
 }
 
 // AllCarPhotoPaths enumerates photos for local backup verification.

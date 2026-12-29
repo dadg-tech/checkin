@@ -11,6 +11,7 @@ import { useGarageAccess } from "../../lib/garage-access.tsx";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { useExpenseJournal } from "./useExpenseJournal.ts";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
+import { expenseRestoreRequest } from "../../lib/expense-restore.ts";
 import { formatKopecks } from "../../lib/money.ts";
 import { useCreateExpenseMutation, useDeleteExpenseMutation } from "../../lib/queries.ts";
 import { voiceRecordsWord } from "../../lib/voice.ts";
@@ -98,7 +99,7 @@ export function useExpenseForms(
     });
   }, [handleCloseSheets, rememberSheetOpener, month, setExpenseSheet]);
 
-  const { confirm, freshId, forgetExpense, showToast, toast } = useExpenseFeedback(handleOpenEditExpense);
+  const { confirm, freshId, forgetExpense, showToast, feedback } = useExpenseFeedback(handleOpenEditExpense);
 
   const quickSaveAttempt = useRef<{ signature: string; key: string } | null>(null);
 
@@ -214,28 +215,7 @@ export function useExpenseForms(
             showToast(null);
             void createExpenseMutation
               .mutateAsync({
-                body: {
-                  ledgerCurrency: deleted.ledgerCurrency ?? currency,
-                  exchange: deleted.exchange,
-                  category: deleted.category,
-                  amountKopecks: deleted.amountKopecks,
-                  date: deleted.date,
-                  liters: deleted.liters,
-                  odometerKm: deleted.odometerKm,
-                  comment: deleted.comment,
-                  source: deleted.source,
-                  datePrecision: deleted.datePrecision,
-                  subcategory: deleted.subcategory,
-                  isFullTank: deleted.isFullTank,
-                  tankStatus: deleted.tankStatus,
-                  missedPrevious: deleted.missedPrevious,
-                  externalTransactionId: deleted.externalTransactionId,
-                  lineItems: deleted.lineItems,
-                  refundOfExpenseId: deleted.refundOfExpenseId,
-                  refundReason: deleted.refundReason,
-                  links: deleted.links,
-                  tripId: deleted.tripId,
-                },
+                body: expenseRestoreRequest(deleted, currency),
                 idempotencyKey: generateIdempotencyKey(),
               })
               .then(() => {
@@ -253,7 +233,7 @@ export function useExpenseForms(
   );
 
   return {
-    pausedExpense, setPausedExpense, receiptPicker, freshId, toast, showToast,
+    pausedExpense, setPausedExpense, receiptPicker, freshId, feedback, showToast,
     pendingQuickTemplateId, handleOpenAddExpense, handleOpenEditExpense, handleSelectTemplate,
     handleOpenTemplatesSheet, handleQuickTemplateTap, handleExpenseSaved, handleVoiceSaved,
     handleExpenseDeleted,

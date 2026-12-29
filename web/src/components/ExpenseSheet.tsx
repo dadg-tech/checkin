@@ -10,7 +10,7 @@ import { Glyph, MobileSheet } from "../mobile/ui.tsx";
 import { Dictation } from "../mobile/Dictation.tsx";
 import { ExchangeAmount } from "./ExchangeAmount.tsx";
 import { locale, t } from "../lib/i18n.ts";
-import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { lazy, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelStats, RetentionDraftEvent } from "@shared/types";
 import { ApiError, getErrorMessage, isConnectionError, isRetryableWriteError } from "../lib/api.ts";
@@ -50,7 +50,7 @@ import {
   useWorkOrderQuery,
   useUpdateExpenseMutation,
 } from "../lib/queries.ts";
-import { isTelegramQrScannerSupported, telegramHaptic } from "../lib/telegram.ts";
+import { telegramHaptic } from "../lib/telegram.ts";
 import { validateTemplateDraft } from "../lib/templates.ts";
 import { tripDates } from "../lib/trips.ts";
 import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
@@ -61,7 +61,8 @@ import { useExpenseDrafts } from "./useExpenseDrafts.ts";
 import { CategoryIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
 import { ReceiptBankMatch } from "./ReceiptBankMatch.tsx";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
-import { ReceiptExpensesSheet, type SplitDraft } from "./ReceiptExpensesSheet.tsx";
+import { LazySheet } from "./LazySheet.tsx";
+import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
 import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile, type RecognizedReceiptFields, type ReceiptStatus } from "./ReceiptFilePicker.tsx";
 import { Warranties } from "./Warranties.tsx";
 import {
@@ -93,6 +94,7 @@ import "../features/expenses/sheet/ExpenseMobileEntry.css";
 
 export type { ExpensePreset, ExpenseSheetState, PausedExpense };
 
+const ReceiptExpensesSheet = lazy(() => import("./ReceiptExpensesSheet.tsx").then(m => ({ default: m.ReceiptExpensesSheet })));
 const fuelReadingFormat = readingFormat(locale);
 const mobileFieldIds = { ...fieldIds, amount: "rec-amount", liters: "rec-liters", fuelPrice: "rec-price", date: "rec-day", comment: "rec-note" };
 const recordCategories = [
@@ -229,6 +231,8 @@ export function ExpenseSheet({
   const deleteMutation = useDeleteExpenseMutation();
   const createTemplateMutation = useCreateTemplateMutation();
 
+  const inboundDraftId = sheetState?.mode === "add" ? sheetState.inboundDraftId : undefined;
+
   const isBusy =
     createMutation.isPending ||
     updateMutation.isPending ||
@@ -255,6 +259,7 @@ export function ExpenseSheet({
       setPaused({
         mode: "add", category: draft.category, expandDetails: mobileEntry ? recordPanel === "details" : showDetails,
         tripId: canRetry ? lastSentTripId.current : tripChoice,
+        inboundDraftId: sheetState.inboundDraftId,
         preset: fullForm ? "full" : sheetState.preset,
         template: activeTemplate, idempotencyKey: sheetState.idempotencyKey,
         resume: {
@@ -291,8 +296,9 @@ export function ExpenseSheet({
     onOpen({
       mode: "add", category: entry.fields.category, preset: "full", expandDetails: true, tripId: entry.tripId,
       idempotencyKey: entry.idempotencyKey,
+      inboundDraftId: entry.inboundDraftId,
       resume: {
-        draft: restoreFields(entry), stored: entry, file: null, status: { kind: "idle" },
+        draft: restoreFields(entry), stored: entry, file: null, status: { kind: "idle" }, templateId: entry.templateId,
         retryError: entry.status === "retry" ? t("ExpenseSheet.noServerConfirmationRetryWithoutCreatingADuplicate") : undefined,
       },
     });
@@ -430,32 +436,14 @@ export function ExpenseSheet({
     const pulse = motion.animate(amountInputRef.current, { scale: [.96, 1] }, spring.bouncy);
     return () => pulse.stop();
   }, [amountInput, mobileEntry, motion]);
-  const categoryPill = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, 3, 2);
+  const categoryButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const { pill: categoryPill } = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, categoryButtons);
   const mobileFuel = mobileEntry && draft.category === "fuel";
   const inferredPrice = draft.category === "fuel" && (showDetails || mobileFuel) && draft.fuelPriceInput === null && parsedAmount !== null
     ? computePricePerLiterKopecks(parsedAmount, draft.litersInput, gallons)
     : null;
   const priceInput = draft.fuelPriceInput ?? (inferredPrice === null ? "" : kopecksToInputString(inferredPrice));
   const parsedDraftLiters = draft.category === "fuel" ? parseLiters(draft.litersInput) : null;
-  const parsedDraftOdometer = parseOdometerKm(draft.odometerInput);
-  const editingExpenseId = sheetState?.mode === "edit" ? sheetState.expense.id : null;
-  const fuelInsight = draft.category === "fuel"
-    ? computeFuelRefuelInsight({
-        liters: parsedDraftLiters,
-        odometerKm: parsedDraftOdometer,
-        isFullTank: draft.isFullTank,
-        missedPrevious: draft.missedPrevious,
-        date: draft.date,
-        fuelStats,
-        recentExpenses,
-        editingExpenseId,
-        tankVolumeLiters,
-      })
-    : null;
-  const showFuelInsight = fuelInsight !== null
-    && (fuelInsight.estimatedRangeKm !== null
-      || fuelInsight.filledRangeKm !== null
-      || fuelInsight.anomalyPercent !== null);
   const unchanged = completion && matchesExpense(draft, completion);
   const canSubmit = (mobileEntry || amountInput.trim() !== "" || priceDriven) && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
   const today = todayIso();
@@ -479,6 +467,25 @@ export function ExpenseSheet({
   if (!open && mobile?.platform === "mobile") return null;
   if (mobileEntry && sheetState?.mode === "add" && readyDraftId !== sheetState.idempotencyKey) return null;
 
+  const editingExpenseId = editingExpense?.id ?? null;
+  const parsedDraftOdometer = parseOdometerKm(draft.odometerInput);
+  const fuelInsight = draft.category === "fuel"
+    ? computeFuelRefuelInsight({
+        liters: parsedDraftLiters,
+        odometerKm: parsedDraftOdometer,
+        isFullTank: draft.isFullTank,
+        missedPrevious: draft.missedPrevious,
+        date: draft.date,
+        fuelStats,
+        recentExpenses,
+        editingExpenseId,
+        tankVolumeLiters,
+      })
+    : null;
+  const showFuelInsight = fuelInsight !== null
+    && (fuelInsight.estimatedRangeKm !== null
+      || fuelInsight.filledRangeKm !== null
+      || fuelInsight.anomalyPercent !== null);
   const issue = !validation.ok && checkedField === validation.field ? validation : null;
 
   function entryFieldId(field: DraftField) {
@@ -585,7 +592,7 @@ export function ExpenseSheet({
     try {
       if (sheetState.mode === "add") {
         const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
-        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId };
+        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId, inboundDraftId: sheetState.inboundDraftId };
         if (offlineNow && queueableAdd && onQueued) {
           const operation = await queue.enqueueExpense({
             id: sheetState.idempotencyKey,
@@ -642,7 +649,7 @@ export function ExpenseSheet({
       const retryable = isRetryableWriteError(err);
       if (sheetState.mode === "add" && retryable && queueableAdd && onQueued) {
         const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
-        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId };
+        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId, inboundDraftId: sheetState.inboundDraftId };
         try {
           const operation = await queue.enqueueExpense({
             id: sheetState.idempotencyKey,
@@ -732,7 +739,7 @@ export function ExpenseSheet({
   function startReceiptApply(baseline: ExpenseDraft) {
     return async (recognized: RecognizedReceiptFields, signal: AbortSignal) => {
       const { date, amountKopecks } = recognized;
-      if (date && amountKopecks !== null) {
+      if (!inboundDraftId && date && amountKopecks !== null) {
         try {
           const { entries } = await carApi.bankHistory(signal, { from: date, to: date });
           if (signal.aborted) return;
@@ -760,7 +767,7 @@ export function ExpenseSheet({
         };
       });
       if (recognized.ai?.litersMl || recognized.ai?.odometerKm || recognized.ai?.comment) setShowDetails(true);
-      setSplitReceipt(needsReceiptSplit(recognized));
+      setSplitReceipt(!inboundDraftId && needsReceiptSplit(recognized));
     };
   }
 
@@ -885,7 +892,7 @@ export function ExpenseSheet({
     draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)));
   const canResume = fresh && paused && !paused.resume?.stored && !dirty;
 
-  const canScanQr = sheetState?.mode === "add" && isTelegramQrScannerSupported();
+  const canScanQr = sheetState?.mode === "add";
   const captureExpanded = Boolean(templateKey || pendingFile || receipt.selectionError || receipt.status.kind !== "idle");
 
   if (sheetState?.mode === "add" && bankMatches.length) {
@@ -895,36 +902,35 @@ export function ExpenseSheet({
 
   if (splitReceipt && sheetState?.mode === "add") {
     return (
-      <ReceiptExpensesSheet
-        back={back}
-        resume={splitDraft}
-        draft={draft}
-        fields={receipt.status.kind === "review" ? receipt.status.fields : undefined}
-        file={pendingFile}
-        idempotencyKey={sheetState.idempotencyKey}
-        onBack={() => {
-          setSplitDraft(undefined);
-          setSplitReceipt(false);
-        }}
-        onClose={closeDraft}
-        tripId={addTripId}
-        onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
-        onSaveFailed={() => trackDraft("expense_save_failed")}
-        onSaved={(...args) => {
-          local.session.current?.discard();
-          onSaved(...args);
-        }}
-      />
+      <LazySheet open title={t("ReceiptExpensesSheet.receiptDetails")} onClose={closeDraft}>
+        <ReceiptExpensesSheet
+          back={back}
+          resume={splitDraft}
+          draft={draft}
+          fields={receipt.status.kind === "review" ? receipt.status.fields : undefined}
+          file={pendingFile}
+          idempotencyKey={sheetState.idempotencyKey}
+          onBack={() => {
+            setSplitDraft(undefined);
+            setSplitReceipt(false);
+          }}
+          onClose={closeDraft}
+          tripId={addTripId}
+          onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
+          onSaveFailed={() => trackDraft("expense_save_failed")}
+          onSaved={(...args) => {
+            local.session.current?.discard();
+            onSaved(...args);
+          }}
+        />
+      </LazySheet>
     );
   }
 
   const saving = createMutation.isPending || updateMutation.isPending;
-  const totalId = !completion && parsedAmount !== null && !saving ? `${formId}-total` : undefined;
-  const saveDescription = [carLabelId, totalId, warningId].filter(Boolean).join(" ") || undefined;
-
-  const morePanelId = `${formId}-more`;
   const odometerNext = compact ? (showDetails ? "comment" : undefined) : "comment";
-  const odometerField = (
+  const renderDetails = !mobileEntry || detailsMounted;
+  const odometerField = renderDetails && (
     <ExpenseOdometerField
       fieldProps={fieldProps}
       fieldError={mobileEntry ? () => null : fieldError}
@@ -940,7 +946,276 @@ export function ExpenseSheet({
     />
   );
 
-  const litersNext: DraftField = compact ? "odometer" : completion ? "odometer" : "fuelPrice";
+  const fullTankToggle = renderDetails && (
+    <ExpenseFullTankToggle
+      lockedRecord={lockedRecord}
+      checked={draft.isFullTank}
+      onChange={(isFullTank) => setDraft((prev) => ({ ...prev, isFullTank, tankStatus: undefined }))}
+    />
+  );
+
+  const missedPreviousToggle = renderDetails && (
+    <ExpenseMissedPreviousToggle
+      lockedRecord={lockedRecord}
+      checked={draft.missedPrevious}
+      onChange={(missedPrevious) => setDraft((prev) => ({ ...prev, missedPrevious }))}
+    />
+  );
+
+  const exchangeField = renderDetails && sheetState && !completion && !lockedRecord ? (
+    <ExchangeAmount
+      key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
+      ledgerCurrency={currency}
+      date={draft.date}
+      value={draft.exchange}
+      apply={(amountInput, exchange) => {
+        setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+    />
+  ) : null;
+
+  if (mobileEntry) {
+    const action = isEdit ? t("ExpenseSheet.save") : t("ExpenseSheet.record");
+    const receiptAttached = !!(pendingFile || receipt.status.kind === "unverified" || editingExpense?.attachmentCount);
+    const detailsOpen = recordPanel === "details";
+    const templatesOpen = recordPanel === "templates" && !workLinked;
+    const displayedLiters = litersEdit?.metric === draft.litersInput && litersEdit.unit === volume
+      ? litersEdit.raw
+      : (volume !== "l" && gallons?.quantity != null && toMetric(String(gallons.quantity), volume) === draft.litersInput
+        ? String(gallons.quantity) : fromMetric(draft.litersInput, volume)).replace(".", fuelReadingFormat.decimal);
+    const feedback = errorText ? (
+      <div ref={saveErrorRef} id="rec-error" role="alert" tabIndex={-1}>
+        {errorText}{canRetry && <button type="button" className="record-template-link" disabled={isBusy}
+          onClick={() => void submitDraft()}>{t("ExpenseSheet.retry")}</button>}
+      </div>
+    ) : issue && <div id="rec-error">{fieldError(issue.field)}</div>;
+    const changeDate = (date: string) => {
+      setDraft(prev => ({ ...prev, date }));
+      setErrorText(null);
+      setCanRetry(false);
+    };
+    function startDictating() {
+      setVoiceError("");
+      if (fresh && !dirty && tripChoice === undefined) {
+        closeDraft();
+        mobile?.openComposer("voice");
+      } else {
+        setDictating(true);
+      }
+    }
+    function finishDictation(text: string, error = "") {
+      flushSync(() => {
+        setDictating(false);
+        setVoiceError(error);
+        setRecordPanel("details");
+        if (text.trim()) {
+          templateNote.current = undefined;
+          setDraft(prev => ({ ...prev, comment: [prev.comment.trim(), text.trim()].filter(Boolean).join(" ") }));
+        }
+      });
+      document.getElementById(mobileFieldIds.comment)?.focus();
+    }
+    const microphone = <button type="button" id="rec-mic" className="record-mic" aria-label={t("ExpenseSheet.dictateExpense")}
+      disabled={isBusy || canRetry} onClick={startDictating}><Glyph name="mic" className="sm" /></button>;
+    return <MobileSheet title={isEdit ? t("ExpenseSheet.editExpense") : t("ExpenseSheet.newExpense")}
+      registered className="mobile-record-sheet" footerClassName="stack" onClose={requestClose} busy={isBusy}
+      headerAction={microphone} footer={feedback}
+      submitAction={<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
+        disabled={!canSubmit} aria-busy={saving} onMouseDown={keepFocusUntilValidation}>
+        {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> <AnimatedNumber value={parsedAmount} format={formatKopecks} /></>}</>}
+      </button>}>
+      <form id={formId} className="record-form" autoComplete="off" onSubmit={handleFormSubmit} noValidate>
+        <fieldset className="record-fields" disabled={isBusy || (canRetry && isAdd)}>
+          <input type="hidden" name="cat" id="rec-cat" value={draft.category} />
+          <div className="field" id="rec-manual">
+            <div className="record-amount-head">
+              <label htmlFor={mobileFieldIds.amount}>{t("ExpenseSheet.amount")}</label>
+              <div className="chat-context" id={carLabelId}>
+                <span className="ci"><Glyph name="car" className="sm" /></span><b>{carName}</b>
+                {carOdometerKm > 0 && <span>· {formatOdometerKm(carOdometerKm)}</span>}
+                {mobile.platform === "mobile" && microphone}
+              </div>
+            </div>
+            <div className="amount-input">
+              <input ref={amountInputRef} {...fieldProps("amount")} name="amount"
+                className="input"
+                value={amountInput} data-long={amountInput.length > 10 || undefined} type="text" inputMode="decimal" enterKeyHint="done" placeholder="0" required
+                readOnly={!!draft.exchange} onChange={(e) => changeAmount(e.target.value)}
+                onFocus={(e) => { if (priceDriven) e.currentTarget.select(); }} />
+              <span aria-hidden="true">{symbol}</span>
+            </div>
+            {amountRecognized && <span className="record-template-feedback" role="status">{t("ExpenseSheet.receiptTotal")}</span>}
+            {draft.exchange && <div className="record-template-feedback">{exchangeLabel(draft.exchange, currency)}{" "}
+              <button type="button" className="record-template-link" onClick={() => setDraft(prev => ({ ...prev, exchange: undefined }))}>
+                {t("ExpenseSheet.removeConversion")}
+              </button>
+            </div>}
+          </div>
+          <div className="record-context">
+            <div className="field"><label htmlFor={mobileFieldIds.date}>{t("ExpenseSheet.expenseDate")}</label>
+              <input className="input" {...fieldProps("date")} type="date" name="day" max={today} required
+                value={draft.date} onChange={(e) => changeDate(e.target.value)} />
+            </div>
+            <div className="field" hidden={!trips.options.length && !selectedTripId && !trips.failed}>
+              <label htmlFor="rec-trip">{t("ExpenseSheet.trip")}</label>
+              <select className="input" id="rec-trip" name="trip" value={selectedTripId} disabled={trips.loading}
+                onChange={event => {
+                  setTripChoice(Number(event.currentTarget.value));
+                  setErrorText(null);
+                  setCanRetry(false);
+                }}>
+                <option value={0}>{t("ExpenseSheet.noTrip")}</option>
+                {selectedTripId > 0 && !trips.options.some(trip => trip.id === selectedTripId) &&
+                  <option value={selectedTripId}>{t("ExpenseSheet.trip")} №{selectedTripId}</option>}
+                {tripOptions}
+              </select>
+              {trips.failed && <button type="button" className="record-template-link" onClick={() => void trips.failed?.refetch()}>
+                {t("ExpenseSheet.retryLoadingTrips")}
+              </button>}
+            </div>
+          </div>
+          {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
+            {recordCategories.map(({ id, icon, label }, index) => (
+              <button key={id} ref={el => { categoryButtons.current[index] = el; }} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
+                data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
+                {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
+                <Glyph name={icon} className="xs" />{label}
+              </button>
+            ))}
+            {draft.category === "tires" && <span className="cat-pick on" aria-current="true">{selectedCategory.label}</span>}
+          </div></div>}
+          {mobileFuel && <div className="record-fuel" id="rec-fuel">
+            <div className="record-fuel-fields">
+              <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
+                <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder="0"
+                  aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
+                  className="input"
+                  inputMode="decimal" enterKeyHint="next" onChange={(e) => changeMobileLiters(e.target.value)} />
+              </div>
+              <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
+                <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder="0"
+                  aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
+                  className="input"
+                  readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => changePrice(e.target.value)}
+                  onFocus={(e) => { if (!priceDriven) e.currentTarget.select(); }} />
+              </div>
+            </div>
+            <p id="rec-fuel-hint">{priceDriven
+              ? amountInput ? t("ExpenseSheet.totalCalculatedFromVolumeAndPrice")
+                : t("ExpenseSheet.enterVolumeAndPriceToCalculateTheTotal")
+              : priceInput ? t("ExpenseSheet.priceCalculatedFromTotalAndVolume")
+                : t("ExpenseSheet.youCanEnterJustTheTotal")}</p>
+          </div>}
+          {showFuelInsight && fuelInsight && <ExpenseFuelInsight insight={fuelInsight} parsedDraftLiters={parsedDraftLiters} />}
+          {fresh && local.offers.length > 0 && <ExpenseDraftOffer key={sheetState.idempotencyKey} offers={local.offers}
+            cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={resumeStored} onDelete={(entry) => {
+              if (removeExpenseDraft(entry)) carApi.recordRetentionEvent({ event: "expense_cancelled", draftId: entry.idempotencyKey });
+              else setErrorText(t("ExpenseSheet.couldNotRemoveDraftFromThisDevice"));
+            }} />}
+          <div className="record-shortcuts">
+            <button type="button" id="rec-presets-toggle" hidden={!!workLinked} aria-expanded={templatesOpen} aria-controls="rec-presets"
+              onClick={() => setRecordPanel(templatesOpen ? null : "templates")}>{t("ExpenseSheet.templates")}</button>
+            <button type="button" id="rec-details-toggle" aria-expanded={detailsOpen} aria-controls="rec-details"
+              aria-label={receiptAttached ? t("ExpenseSheet.receiptAttachedCommentAndReceipt") : undefined}
+              onClick={() => setRecordPanel(detailsOpen ? null : "details")}>
+              {receiptAttached ? t("ExpenseSheet.receiptAttached") : t("ExpenseSheet.commentAndReceipt")}
+            </button>
+          </div>
+          <section className="record-presets" id="rec-presets" aria-labelledby="rec-presets-toggle" hidden={!templatesOpen}>
+            {templatesOpen && <MobileExpenseTemplates currency={currency} items={templates.data?.items ?? []}
+              error={templates.isError} loading={templates.isLoading} retry={() => void templates.refetch()}
+              categoryLabel={recordCategories.find(item => item.id === draft.category)?.label ?? selectedCategory.label}
+              values={{ category: draft.category, amountInput, litersInput: mobileFuel ? draft.litersInput : "", comment: draft.comment }}
+              apply={applyTemplate} validate={validateRecordTemplate} onValidateMouseDown={keepFocusUntilValidation} onDeleted={(id) => {
+                if (local.session.current?.templateId === id) local.session.current.setTemplateId(null);
+              }} />}
+          </section>
+          <section className="record-details" id="rec-details" aria-labelledby="rec-details-toggle" hidden={!detailsOpen}>
+            {detailsMounted && <>
+              <div className="field">
+                <label htmlFor={mobileFieldIds.comment}>{t("ExpenseSheet.comment")}</label>
+                <input className="input" {...fieldProps("comment")} name="note" value={draft.comment}
+                  placeholder={mobileFuel ? t("ExpenseSheet.forExampleFuelStation95Octane") : t("ExpenseSheet.placeOrDescription")}
+                  onChange={(e) => {
+                    templateNote.current = undefined;
+                    setDraft(prev => ({ ...prev, comment: e.target.value }));
+                    setErrorText(null);
+                    setCanRetry(false);
+                  }} />
+              </div>
+              {voiceError && <p className="record-voice-error record-error" role="alert">{voiceError}</p>}
+              {isAdd && <ReceiptFilePicker mobileRecord label={t("ExpenseSheet.receiptOrEstimate")} receipt={receipt}
+                disabled={isBusy} reviewCategory onSelect={selectReceipt}
+                onRefine={currency === "RUB" ? (text) => void receipt.refine(text, startReceiptApply(draft)) : undefined}
+                onSplit={currency === "RUB" && !inboundDraftId ? () => setSplitReceipt(true) : undefined}
+                onScanQr={currency === "RUB" && canScanQr ? scanReceiptQr : undefined} />}
+              {editingExpense && <AttachmentSection mobileRecord target={{ expenseId: editingExpense.id }}
+                label={t("ExpenseSheet.receiptOrFile")} onNotify={onNotify}
+                comparison={{ title: editingExpense.comment || t("ExpenseSheet.expense"), date: editingExpense.date }} />}
+              <details className="record-extra" open={issue?.field === "odometer" || undefined}>
+                <summary>{t("ExpenseSheet.moreOptions")}</summary>
+                {odometerField}
+                {!workLinked && draft.category !== "tires" && <button className="record-template-link" type="button"
+                  onClick={() => { changeCategory("tires"); setRecordPanel(null); }}>{getCategoryMeta("tires").label}</button>}
+                {mobileFuel && <>{fullTankToggle}{missedPreviousToggle}</>}
+                {exchangeField}
+                {editingExpense && detailsOpen && <Warranties key={editingExpense.id} source={{
+                  target: { expenseId: editingExpense.id }, title: draft.comment, date: draft.date, km: parsedDraftOdometer,
+                }} onNotify={onNotify} />}
+              </details>
+            </>}
+          </section>
+          {canResume && paused && <div className="draft-resume">
+            <button type="button" onClick={() => { onOpen(paused); setPaused(null); }}>
+              <Icon name="history" size={18} /><span>{t("ExpenseSheet.restoreDraft")} {getCategoryMeta(paused.category).label}</span>
+            </button>
+            <button type="button" aria-label={t("ExpenseSheet.deleteDraft")} onClick={() => setPaused(null)}><Icon name="close" size={18} /></button>
+          </div>}
+          {isAdd && local.failed && <div className="record-template-feedback" role="status">{t("ExpenseSheet.couldNotSaveDraftOnThisDevice")}</div>}
+          {editingExpense && <details className="record-extra">
+            <summary>{t("ExpenseSheet.expenseActions")}</summary>
+            {editingExpense.category === "service" && (matchesExpense(draft, editingExpense) && !tripChanged
+              ? <button type="button" className="record-template-link" onClick={() => onVisit(editingExpense)}>{t("ExpenseSheet.workOrderAndService")}</button>
+              : <p className="record-template-feedback">{t("ExpenseSheet.saveChangesToOpenTheWorkOrder")}</p>)}
+            {editingExpense.isRefund && <p className="record-template-feedback">
+              {t("ExpenseSheet.refund")}{editingExpense.refundReason ? ` · ${editingExpense.refundReason}` : ""}
+            </p>}
+            {editingExpense.lineItems?.map((item, index) => <div className="form-cell" key={`${item.kind}-${index}`}>
+              <span>{item.name}{item.quantity !== 1 ? ` · ${item.quantity}${item.unit ? ` ${item.unit}` : ""}` : ""}</span>
+              <strong className="tnum">{formatKopecks(item.amountKopecks)}</strong>
+            </div>)}
+            <button type="button" className="record-template-link" onClick={() => flushSync(() => onOpen({
+              mode: "add", category: editingExpense.category, preset: "full", repeat: editingExpense,
+              expandDetails: Boolean(editingExpense.comment), idempotencyKey: generateIdempotencyKey(),
+            }))}>{t("ExpenseSheet.repeatExpense")}</button>
+            <ExpenseDeleteConfirmation confirming={confirmDelete} isBusy={isBusy} deleting={deleteMutation.isPending}
+              isService={editingExpense.category === "service"} onAskConfirm={() => setConfirmDelete(true)}
+              onCancel={() => setConfirmDelete(false)} onDelete={() => void handleDelete()} />
+          </details>}
+        </fieldset>
+        <ExpenseAnomalyGuard warnings={anomalyWarnings} boxRef={anomalyBoxRef} isBusy={isBusy}
+          onConfirm={confirmAnomalyAndSave} onDismiss={dismissAnomaly} />
+      </form>
+      {isEdit && <dialog ref={discardDialog} className="record-discard" aria-labelledby="record-discard-title"
+        onKeyDown={(event) => event.stopPropagation()}>
+        <h2 id="record-discard-title">{t("ExpenseSheet.closeWithoutSaving")}</h2>
+        <button type="button" onClick={() => discardDialog.current?.close()}>{t("ExpenseSheet.keepEditing")}</button>
+        <button type="button" data-discard onClick={() => { discardDialog.current?.close(); closeDraft(); }}>
+          {t("ExpenseSheet.discardChanges")}
+        </button>
+      </dialog>}
+      {dictating && <Dictation onText={finishDictation} onError={(message, partial) => finishDictation(partial, message)}
+        onCancel={() => setDictating(false)} />}
+    </MobileSheet>;
+  }
+
+  const totalId = !completion && parsedAmount !== null && !saving ? `${formId}-total` : undefined;
+  const saveDescription = [carLabelId, totalId, warningId].filter(Boolean).join(" ") || undefined;
+
+  const morePanelId = `${formId}-more`;
+  const litersNext: DraftField = compact || completion ? "odometer" : "fuelPrice";
   const litersField = (
     <ExpenseLitersField
       fieldProps={fieldProps}
@@ -980,35 +1255,6 @@ export function ExpenseSheet({
         setCanRetry(false);
       }}
       keepAmountFocus={keepAmountFocus}
-    />
-  ) : null;
-
-  const fullTankToggle = (
-    <ExpenseFullTankToggle
-      lockedRecord={lockedRecord}
-      checked={draft.isFullTank}
-      onChange={(isFullTank) => setDraft((prev) => ({ ...prev, isFullTank }))}
-    />
-  );
-
-  const missedPreviousToggle = (
-    <ExpenseMissedPreviousToggle
-      lockedRecord={lockedRecord}
-      checked={draft.missedPrevious}
-      onChange={(missedPrevious) => setDraft((prev) => ({ ...prev, missedPrevious }))}
-    />
-  );
-
-  const exchangeField = sheetState && !completion && !lockedRecord ? (
-    <ExchangeAmount
-      key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
-      ledgerCurrency={currency}
-      value={draft.exchange}
-      apply={(amountInput, exchange) => {
-        setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));
-        setErrorText(null);
-        setCanRetry(false);
-      }}
     />
   ) : null;
 
@@ -1061,7 +1307,7 @@ export function ExpenseSheet({
         reviewCategory
         onSelect={selectReceipt}
         onRefine={(text) => void receipt.refine(text, startReceiptApply(draft))}
-        onSplit={() => setSplitReceipt(true)}
+        onSplit={inboundDraftId ? undefined : () => setSplitReceipt(true)}
         onScanQr={canScanQr ? scanReceiptQr : undefined}
       />}
       {templateAction}
@@ -1088,239 +1334,6 @@ export function ExpenseSheet({
       ))}
     </div>
   );
-
-  if (mobileEntry) {
-    const action = isEdit ? t("ExpenseSheet.save") : t("ExpenseSheet.record");
-    const receiptAttached = !!(pendingFile || receipt.status.kind === "unverified" || editingExpense?.attachmentCount);
-    const detailsOpen = recordPanel === "details";
-    const templatesOpen = recordPanel === "templates" && !workLinked;
-    const displayedLiters = litersEdit?.metric === draft.litersInput && litersEdit.unit === volume
-      ? litersEdit.raw
-      : (volume !== "l" && gallons?.quantity != null && toMetric(String(gallons.quantity), volume) === draft.litersInput
-        ? String(gallons.quantity) : fromMetric(draft.litersInput, volume)).replace(".", fuelReadingFormat.decimal);
-    const feedback = errorText ? (
-      <div ref={saveErrorRef} id="rec-error" role="alert" tabIndex={-1}>
-        {errorText}{canRetry && <button type="button" className="record-template-link" disabled={isBusy}
-          onClick={() => void submitDraft()}>{t("ExpenseSheet.retry")}</button>}
-      </div>
-    ) : issue && <div id="rec-error">{fieldError(issue.field)}</div>;
-    const changeDate = (date: string) => {
-      setDraft(prev => ({ ...prev, date }));
-      setErrorText(null);
-      setCanRetry(false);
-    };
-    function startDictating() {
-      setVoiceError("");
-      if (fresh && !dirty && tripChoice === undefined) {
-        closeDraft();
-        mobile?.openComposer("voice");
-      } else {
-        setDictating(true);
-      }
-    }
-    function finishDictation(text: string, error = "") {
-      flushSync(() => {
-        setDictating(false);
-        setVoiceError(error);
-        setRecordPanel("details");
-        if (text.trim()) {
-          templateNote.current = undefined;
-          setDraft(prev => ({ ...prev, comment: [prev.comment.trim(), text.trim()].filter(Boolean).join(" ") }));
-        }
-      });
-      document.getElementById(mobileFieldIds.comment)?.focus();
-    }
-    return <MobileSheet title={isEdit ? t("ExpenseSheet.editExpense") : t("ExpenseSheet.newExpense")}
-      registered className="mobile-record-sheet" footerClassName="stack" onClose={requestClose} busy={isBusy}
-      headerAction={<button type="button" id="rec-mic" className="record-mic" aria-label={t("ExpenseSheet.dictateExpense")}
-        disabled={isBusy || canRetry} onClick={startDictating}><Glyph name="mic" className="sm" /></button>}
-      footer={<>{feedback}<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
-        disabled={!canSubmit} aria-busy={saving} onMouseDown={keepFocusUntilValidation}>
-        {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> <AnimatedNumber value={parsedAmount} format={formatKopecks} /></>}</>}
-      </button></>}>
-      <form id={formId} className="record-form" autoComplete="off" onSubmit={handleFormSubmit} noValidate>
-        <fieldset className="record-fields" disabled={isBusy || (canRetry && isAdd)}>
-          <input type="hidden" name="cat" id="rec-cat" value={draft.category} />
-          <div className="field" id="rec-manual">
-            <div className="record-amount-head">
-              <label htmlFor={mobileFieldIds.amount}>{t("ExpenseSheet.amount")}</label>
-              <div className="chat-context" id={carLabelId}>
-                <span className="ci"><Glyph name="car" className="sm" /></span><b>{carName}</b>
-                {carOdometerKm > 0 && <span>· {formatOdometerKm(carOdometerKm)}</span>}
-              </div>
-            </div>
-            <div className="amount-input">
-              <input ref={amountInputRef} {...fieldProps("amount")} name="amount"
-                className="input"
-                value={amountInput} data-long={amountInput.length > 10 || undefined} type="text" inputMode="decimal" enterKeyHint="done" placeholder="0" required
-                readOnly={!!draft.exchange} onChange={(e) => changeAmount(e.target.value)}
-                onFocus={(e) => { if (priceDriven) e.currentTarget.select(); }} />
-              <span aria-hidden="true">{symbol}</span>
-            </div>
-            {amountRecognized && <span className="record-template-feedback" role="status">{t("ExpenseSheet.receiptTotal")}</span>}
-            {draft.exchange && <div className="record-template-feedback">{exchangeLabel(draft.exchange, currency)}{" "}
-              <button type="button" className="record-template-link" onClick={() => setDraft(prev => ({ ...prev, exchange: undefined }))}>
-                {t("ExpenseSheet.removeConversion")}
-              </button>
-            </div>}
-          </div>
-          <div className="record-context">
-            <div className="field"><label htmlFor={mobileFieldIds.date}>{t("ExpenseSheet.expenseDate")}</label>
-              <input className="input" {...fieldProps("date")} type="date" name="day" max={today} required
-                value={draft.date} onChange={(e) => changeDate(e.target.value)} />
-            </div>
-            <div className="field" hidden={!trips.options.length && !selectedTripId && !trips.failed}>
-              <label htmlFor="rec-trip">{t("ExpenseSheet.trip")}</label>
-              <select className="input" id="rec-trip" name="trip" value={selectedTripId} disabled={trips.loading}
-                onChange={event => {
-                  setTripChoice(Number(event.currentTarget.value));
-                  setErrorText(null);
-                  setCanRetry(false);
-                }}>
-                <option value={0}>{t("ExpenseSheet.noTrip")}</option>
-                {selectedTripId > 0 && !trips.options.some(trip => trip.id === selectedTripId) &&
-                  <option value={selectedTripId}>{t("ExpenseSheet.trip")} №{selectedTripId}</option>}
-                {tripOptions}
-              </select>
-              {trips.failed && <button type="button" className="record-template-link" onClick={() => void trips.failed?.refetch()}>
-                {t("ExpenseSheet.retryLoadingTrips")}
-              </button>}
-            </div>
-          </div>
-          <div className="record-shortcuts">
-            <button type="button" id="rec-presets-toggle" hidden={!!workLinked} aria-expanded={templatesOpen} aria-controls="rec-presets"
-              onClick={() => setRecordPanel(templatesOpen ? null : "templates")}>{t("ExpenseSheet.templates")}</button>
-            <button type="button" id="rec-details-toggle" aria-expanded={detailsOpen} aria-controls="rec-details"
-              aria-label={receiptAttached ? t("ExpenseSheet.receiptAttachedCommentAndReceipt") : undefined}
-              onClick={() => setRecordPanel(detailsOpen ? null : "details")}>
-              {receiptAttached ? t("ExpenseSheet.receiptAttached") : t("ExpenseSheet.commentAndReceipt")}
-            </button>
-          </div>
-          <section className="record-presets" id="rec-presets" aria-labelledby="rec-presets-toggle" hidden={!templatesOpen}>
-            {templatesOpen && <MobileExpenseTemplates currency={currency} items={templates.data?.items ?? []}
-              error={templates.isError} loading={templates.isLoading} retry={() => void templates.refetch()}
-              categoryLabel={recordCategories.find(item => item.id === draft.category)?.label ?? selectedCategory.label}
-              values={{ category: draft.category, amountInput, litersInput: mobileFuel ? draft.litersInput : "", comment: draft.comment }}
-              apply={applyTemplate} validate={validateRecordTemplate} onValidateMouseDown={keepFocusUntilValidation} onDeleted={(id) => {
-                if (local.session.current?.templateId === id) local.session.current.setTemplateId(null);
-              }} />}
-          </section>
-          <section className="record-details" id="rec-details" aria-labelledby="rec-details-toggle" hidden={!detailsOpen}>
-            {detailsMounted && <>
-              <div className="field">
-                <label htmlFor={mobileFieldIds.comment}>{t("ExpenseSheet.comment")}</label>
-                <input className="input" {...fieldProps("comment")} name="note" value={draft.comment}
-                  placeholder={mobileFuel ? t("ExpenseSheet.forExampleFuelStation95Octane") : t("ExpenseSheet.placeOrDescription")}
-                  onChange={(e) => {
-                    templateNote.current = undefined;
-                    setDraft(prev => ({ ...prev, comment: e.target.value }));
-                    setErrorText(null);
-                    setCanRetry(false);
-                  }} />
-              </div>
-              {voiceError && <p className="record-voice-error record-error" role="alert">{voiceError}</p>}
-              {isAdd && <ReceiptFilePicker mobileRecord label={t("ExpenseSheet.receiptOrEstimate")} receipt={receipt}
-                disabled={isBusy} reviewCategory onSelect={selectReceipt}
-                onRefine={currency === "RUB" ? (text) => void receipt.refine(text, startReceiptApply(draft)) : undefined}
-                onSplit={currency === "RUB" ? () => setSplitReceipt(true) : undefined}
-                onScanQr={currency === "RUB" && canScanQr ? scanReceiptQr : undefined} />}
-              {editingExpense && <AttachmentSection mobileRecord target={{ expenseId: editingExpense.id }}
-                label={t("ExpenseSheet.receiptOrFile")} onNotify={onNotify}
-                comparison={{ title: editingExpense.comment || t("ExpenseSheet.expense"), date: editingExpense.date }} />}
-              <details className="record-extra" open={issue?.field === "odometer" || undefined}>
-                <summary>{t("ExpenseSheet.moreOptions")}</summary>
-                {odometerField}
-                {!workLinked && draft.category !== "tires" && <button className="record-template-link" type="button"
-                  onClick={() => { changeCategory("tires"); setRecordPanel(null); }}>{getCategoryMeta("tires").label}</button>}
-                {mobileFuel && <>{fullTankToggle}{missedPreviousToggle}</>}
-                {exchangeField}
-                {editingExpense && detailsOpen && <Warranties key={editingExpense.id} source={{
-                  target: { expenseId: editingExpense.id }, title: draft.comment, date: draft.date, km: parsedDraftOdometer,
-                }} onNotify={onNotify} />}
-              </details>
-            </>}
-          </section>
-          {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
-            {recordCategories.map(({ id, icon, label }) => (
-              <button key={id} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
-                data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
-                {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
-                <Glyph name={icon} className="xs" />{label}
-              </button>
-            ))}
-            {draft.category === "tires" && <button type="button" className="cat-pick on" aria-pressed="true">{selectedCategory.label}</button>}
-          </div></div>}
-          {mobileFuel && <div className="record-fuel" id="rec-fuel">
-            <div className="record-fuel-fields">
-              <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
-                <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder="0"
-                  aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                  className="input"
-                  inputMode="decimal" enterKeyHint="next" onChange={(e) => changeMobileLiters(e.target.value)} />
-              </div>
-              <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
-                <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder="0"
-                  aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                  className="input"
-                  readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => changePrice(e.target.value)}
-                  onFocus={(e) => { if (!priceDriven) e.currentTarget.select(); }} />
-              </div>
-            </div>
-            <p id="rec-fuel-hint">{priceDriven
-              ? amountInput ? t("ExpenseSheet.totalCalculatedFromVolumeAndPrice")
-                : t("ExpenseSheet.enterVolumeAndPriceToCalculateTheTotal")
-              : priceInput ? t("ExpenseSheet.priceCalculatedFromTotalAndVolume")
-                : t("ExpenseSheet.youCanEnterJustTheTotal")}</p>
-          </div>}
-          {showFuelInsight && fuelInsight && <ExpenseFuelInsight insight={fuelInsight} parsedDraftLiters={parsedDraftLiters} />}
-          {fresh && local.offers.length > 0 && <ExpenseDraftOffer key={sheetState.idempotencyKey} offers={local.offers}
-            cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={resumeStored} onDelete={(entry) => {
-              if (removeExpenseDraft(entry)) carApi.recordRetentionEvent({ event: "expense_cancelled", draftId: entry.idempotencyKey });
-              else setErrorText(t("ExpenseSheet.couldNotRemoveDraftFromThisDevice"));
-            }} />}
-          {canResume && paused && <div className="draft-resume">
-            <button type="button" onClick={() => { onOpen(paused); setPaused(null); }}>
-              <Icon name="history" size={18} /><span>{t("ExpenseSheet.restoreDraft")} {getCategoryMeta(paused.category).label}</span>
-            </button>
-            <button type="button" aria-label={t("ExpenseSheet.deleteDraft")} onClick={() => setPaused(null)}><Icon name="close" size={18} /></button>
-          </div>}
-          {isAdd && local.failed && <div className="record-template-feedback" role="status">{t("ExpenseSheet.couldNotSaveDraftOnThisDevice")}</div>}
-          {editingExpense && <details className="record-extra">
-            <summary>{t("ExpenseSheet.expenseActions")}</summary>
-            {editingExpense.category === "service" && (matchesExpense(draft, editingExpense) && !tripChanged
-              ? <button type="button" className="record-template-link" onClick={() => onVisit(editingExpense)}>{t("ExpenseSheet.workOrderAndService")}</button>
-              : <p className="record-template-feedback">{t("ExpenseSheet.saveChangesToOpenTheWorkOrder")}</p>)}
-            {editingExpense.isRefund && <p className="record-template-feedback">
-              {t("ExpenseSheet.refund")}{editingExpense.refundReason ? ` · ${editingExpense.refundReason}` : ""}
-            </p>}
-            {editingExpense.lineItems?.map((item, index) => <div className="form-cell" key={`${item.kind}-${index}`}>
-              <span>{item.name}{item.quantity !== 1 ? ` · ${item.quantity}${item.unit ? ` ${item.unit}` : ""}` : ""}</span>
-              <strong className="tnum">{formatKopecks(item.amountKopecks)}</strong>
-            </div>)}
-            <button type="button" className="record-template-link" onClick={() => flushSync(() => onOpen({
-              mode: "add", category: editingExpense.category, preset: "full", repeat: editingExpense,
-              expandDetails: Boolean(editingExpense.comment), idempotencyKey: generateIdempotencyKey(),
-            }))}>{t("ExpenseSheet.repeatExpense")}</button>
-            <ExpenseDeleteConfirmation confirming={confirmDelete} isBusy={isBusy} deleting={deleteMutation.isPending}
-              isService={editingExpense.category === "service"} onAskConfirm={() => setConfirmDelete(true)}
-              onCancel={() => setConfirmDelete(false)} onDelete={() => void handleDelete()} />
-          </details>}
-        </fieldset>
-        <ExpenseAnomalyGuard warnings={anomalyWarnings} boxRef={anomalyBoxRef} isBusy={isBusy}
-          onConfirm={confirmAnomalyAndSave} onDismiss={dismissAnomaly} />
-      </form>
-      {isEdit && <dialog ref={discardDialog} className="record-discard" aria-labelledby="record-discard-title"
-        onKeyDown={(event) => event.stopPropagation()}>
-        <h2 id="record-discard-title">{t("ExpenseSheet.closeWithoutSaving")}</h2>
-        <button type="button" onClick={() => discardDialog.current?.close()}>{t("ExpenseSheet.keepEditing")}</button>
-        <button type="button" data-discard onClick={() => { discardDialog.current?.close(); closeDraft(); }}>
-          {t("ExpenseSheet.discardChanges")}
-        </button>
-      </dialog>}
-      {dictating && <Dictation onText={finishDictation} onError={(message, partial) => finishDictation(partial, message)}
-        onCancel={() => setDictating(false)} />}
-    </MobileSheet>;
-  }
 
   return (
     <DraggableSheet

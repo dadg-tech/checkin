@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { SessionResponse } from "../../shared/types.ts";
-import { closeProfile, expect, openProfile, openServiceSection, test } from "./garage.ts";
+import { closeProfile, expect, getActiveCar, openCarTab, openProfile, openServiceSection, test } from "./garage.ts";
 
 const tribute = "https://t.me/tribute/app?startapp=test_garage";
 const checkout = "/api/v1/access/subscribe";
@@ -21,11 +21,42 @@ async function expectNoCheckout(page: Page) {
   await expect(page.locator("body")).not.toContainText(/149 ₽|Tribute|оформить подписку|продлить подписку|продлите подписку/i);
 }
 
-test("гость видит канал и не видит оплату", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("link", { name: "Канал Чек-ин" })).toHaveAttribute("href", channel);
-  await expectNoCheckout(page);
-});
+for (const communityUrl of [channel, undefined]) {
+  test(`ссылка на канал Check-in ${communityUrl ? "настроена" : "не настроена"}`, async ({ page }) => {
+    const info = page.waitForResponse("**/api/v1/info");
+    await page.route("**/api/v1/info", route => route.fulfill({ json: { version: "test", communityUrl } }));
+    await page.goto("/");
+    await info;
+
+    const link = page.getByRole("link", { name: "Канал Check-in", exact: true });
+    if (communityUrl) await expect(link).toHaveAttribute("href", communityUrl);
+    else await expect(link).toHaveCount(0);
+    await expectNoCheckout(page);
+
+    const telegramId = communityUrl ? 708310031 : 708310032;
+    await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+    const { path } = await getActiveCar(page.request);
+    await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 84000 } })).toBeOK();
+    await page.route("**/api/v1/auth/session", async route => {
+      const session: SessionResponse = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...session, features: { bmw: true, club: true, pilot: false } } });
+    });
+    await page.reload();
+    await openCarTab(page);
+    await expect(page.locator(".ownership-entry")).toBeVisible();
+    await expect(page.getByRole("button", { name: "BMW Club", exact: true })).toHaveCount(0);
+
+    const profile = await openProfile(page);
+    const profileLink = profile.getByRole("link", { name: "Канал Check-in", exact: true });
+    if (communityUrl) {
+      await expect(link.and(page.locator(".settings-group a"))).toHaveAttribute("href", communityUrl);
+      await expect(profileLink).toHaveAttribute("href", communityUrl);
+    } else {
+      await expect(link).toHaveCount(0);
+      await expect(profileLink).toHaveCount(0);
+    }
+  });
+}
 
 async function miniApp(page: Page) {
   await page.addInitScript(() => {
@@ -47,14 +78,14 @@ test("в Mini App после окончания подписки остаютс�
     } satisfies SessionResponse });
   });
   await page.goto("/");
-  await expect(page.locator(".access-banner")).toContainText("DADG Garage");
+  await expect(page.locator(".access-banner")).toContainText("проверьте подписку или приглашение");
   await expect(page.locator(".access-banner").getByRole("button", { name: "Проверить доступ" })).toBeEnabled();
   await expectNoCheckout(page);
   await openProfile(page);
   await expectNoCheckout(page);
 });
 
-test("после отказа Telegram можно вступить в канал и повторить вход с исходными параметрами", async ({ page }) => {
+test("после отказа Telegram можно повторить вход с исходными параметрами", async ({ page }) => {
   await page.route("**/api/v1/auth/session", route => route.fulfill({
     json: {
       authenticated: false, isAdmin: false, user: null, tributeUrl: tribute,
@@ -64,7 +95,7 @@ test("после отказа Telegram можно вступить в канал
   await page.route("**/api/v1/auth/telegram/login**", route => route.fulfill({ body: "Telegram" }));
   await page.goto("/?auth=access_required&tab=journal");
   const notice = page.getByRole("alert");
-  await expect(notice).toContainText("закрытый канал обновлений DADG Garage");
+  await expect(notice).toContainText("Войдите по приглашению или оформите подписку через Tribute");
   await expect(notice).toContainText("149 ₽ в месяц плюс сбор Tribute");
   await expect(notice.getByRole("link", { name: "Оформить подписку" })).toHaveAttribute("href", checkout);
   await notice.getByRole("button", { name: "Проверить доступ" }).click();
@@ -95,7 +126,7 @@ test("отказ Mini App отменяет устаревшую ссылку н�
   await expect(page.getByRole("button", { name: "Проверить доступ" })).toBeEnabled();
 });
 
-test("Mini App повторно проверяет подписанный запуск после вступления в канал", async ({ page }) => {
+test("Mini App повторно проверяет подписанный запуск", async ({ page }) => {
   await page.addInitScript(() => {
     window.Telegram = { WebApp: { initData: "hash=signed", version: "8.0", platform: "ios",
       ready() {}, expand() {},
@@ -118,7 +149,7 @@ test("Mini App повторно проверяет подписанный зап
     return route.fulfill({ response });
   });
   await page.goto("/");
-  await expect(page.getByRole("alert")).toContainText("DADG Garage");
+  await expect(page.getByRole("alert")).toContainText("Если подписка уже есть, проверьте доступ");
   await expectNoCheckout(page);
   await expect(page.getByRole("link", { name: /поддержку/ })).toHaveAttribute("href", "https://t.me/checkin_test_support_bot?start=login");
   await page.getByRole("button", { name: "Проверить доступ" }).click();
@@ -149,7 +180,7 @@ test("режим просмотра сохраняет все машины и э
   });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Продлить подписку" })).toHaveAttribute("href", checkout);
-  await expect(page.locator(".access-banner")).toContainText("DADG Garage");
+  await expect(page.locator(".access-banner")).toContainText("проверьте подписку или приглашение");
   await expect(page.locator(".access-banner")).toContainText("149 ₽ в месяц плюс сбор Tribute");
   const add = page.getByRole("button", { name: "Новый расход", exact: true });
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
@@ -201,7 +232,7 @@ test("режим просмотра сохраняет все машины и э
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   await expect(add).toBeEnabled();
   await openServiceSection(page);
-  await serviceSections.getByRole("button", { name: "План", exact: true }).click();
+  await serviceSections.getByRole("button", { name: /^(Регламент ТО|План)$/ }).click();
   await expect(addService).toBeEnabled();
   await page.getByRole("button", { name: "Назад", exact: true }).click();
   await page.route("**/api/v1/invites", route => route.fulfill({ json: { quota: 2, remaining: 0 } }));

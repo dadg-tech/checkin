@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { MobileContext } from "../mobile/context.ts";
+import { useContext, useEffect, useRef } from "react";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
@@ -51,6 +52,7 @@ export interface MaintenanceTabProps {
   onOpenServiceLog: (log: ServiceLog) => void;
   onOpenServiceBook: (opener: HTMLElement) => void;
   autoOpenPlan?: boolean;
+  defaultUnknownHistory?: boolean;
   passport?: CarPassport;
   passportLoaded?: boolean;
   onOpenLastOrder?: () => void;
@@ -59,6 +61,7 @@ export interface MaintenanceTabProps {
 }
 
 export function MaintenanceTab(props: MaintenanceTabProps) {
+  const compact = useContext(MobileContext)?.platform === "mobile";
   const [view, setView] = useTabFilter("maintenanceView", "plan");
   const { readOnly } = useGarageAccess();
   const issuesButton = useRef<HTMLButtonElement>(null);
@@ -83,7 +86,7 @@ export function MaintenanceTab(props: MaintenanceTabProps) {
     <div className="maintenance-tab" data-view={view}>
       <div className="mini-seg" role="group" aria-label={t("MaintenanceTab.serviceSection")}>
         <button type="button" aria-pressed={view === "plan"} onClick={() => setView("plan")}>
-          {t("MaintenanceTab.plan")}
+          {compact ? t("MaintenanceTab.serviceSchedule") : t("MaintenanceTab.plan")}
           {planCount > 0 ? <span className="maintenance-seg-count tnum" aria-hidden="true">{countLabel(planCount)}</span> : null}
         </button>
         <button ref={issuesButton} type="button" aria-pressed={view === "issues"} onClick={() => setView("issues")}>

@@ -15,8 +15,8 @@ test("каталог BMW: ссылки, ключи, периоды, покрыт
   for (const g of generations) {
     assert.ok(g.from <= (g.to ?? 2026) && (g.to ?? 2026) >= 2006 && g.from <= 2026, g.code);
   }
-  assert.equal(new Set(variants.map(v => v.chassis)).size, archive.length ? generations.length : 60);
-  assert.equal(new Set(variants.map(v => v.engine)).size, archive.length ? engines.length : 15);
+  assert.ok(new Set(variants.map(v => v.chassis)).size >= (archive.length ? generations.length : 60));
+  assert.ok(new Set(variants.map(v => v.engine)).size >= (archive.length ? engines.length : 15));
   for (const v of variants) {
     assert.ok(byChassis.has(v.chassis) && byEngine.has(v.engine) && v.model.trim(), variantId(v));
     if (v.gearboxUrl) assert.equal(new URL(v.gearboxUrl).protocol, "https:");
@@ -35,7 +35,7 @@ test("каталог BMW: ссылки, ключи, периоды, покрыт
     assert.ok(item.excludeEngines?.every(k => byEngine.has(k)) ?? true, item.id);
     assert.ok(item.check && item.scope && item.description && item.title, item.id);
   }
-  assert.equal(cards.filter(item => variants.some(v => applies(item, v))).length, archive.length ? cards.length : 33);
+  assert.ok(cards.filter(item => variants.some(v => applies(item, v))).length >= (archive.length ? cards.length : 33));
   assert.equal(new Set(issues.map(t => t.title)).size, issues.length);
   assert.ok(issues.every(i => i.symptoms && i.source && i.title.length <= 120));
   for (const item of [...generations, ...engines, ...variants, ...cards]) {

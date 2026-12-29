@@ -18,7 +18,7 @@ import (
 const (
 	estimateAuditTTL      = 15 * time.Minute
 	estimateAuditCapacity = 256
-	clubAIRequired        = "Эта функция доступна владельцу автомобиля с доступом в клуб."
+	clubAIRequired        = "Эта функция доступна владельцу автомобиля с подпиской."
 )
 
 type pendingEstimateAudit struct {
@@ -110,7 +110,7 @@ func (s *chatSession) auditEstimate(ctx context.Context, cb *models.CallbackQuer
 		return
 	}
 	now := s.clock()
-	input, err := ai.LoadEstimateAuditInput(ctx, s.car, text, now.Format(time.DateOnly), now)
+	input, err := ai.LoadEstimateAuditInput(ctx, s.car, text, now.Format(time.DateOnly))
 	if err != nil {
 		s.replyAIError(ctx, err)
 		return

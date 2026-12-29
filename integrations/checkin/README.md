@@ -18,7 +18,7 @@ Replace `https://garage.example` with your public Check-in origin. If the server
 codex mcp login checkin --scopes read,edit_car
 ```
 
-Sign in via Telegram. Only approve «Локальное приложение» after running the command on this machine. Codex defaults to `read`. Append `,write` for expenses/odometer, `,passport` for reading/writing VIN, plate, and passport fields, or `,manage_cars` for garage/car lifecycle management.
+Sign in via Telegram. Only approve «Локальное приложение» after running the command on this machine. Codex defaults to `read`. Append `,write` for expenses and odometer updates, `,passport` to read VIN, plate, and passport fields, or `,manage_cars` to manage the garage and vehicle lifecycle. Writing passport fields requires both `passport` and `edit_passport`.
 
 ## First-time setup in chat
 

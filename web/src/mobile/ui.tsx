@@ -1,10 +1,11 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { cloneElement, type ButtonHTMLAttributes, type ReactElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DraggableSheet } from "../components/DraggableSheet.tsx";
 import { SheetPresence } from "../components/SheetHost.ts";
 import { t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
-import { useMobile } from "./context.ts";
+import { MobileContext, useMobile } from "./context.ts";
 import { Glyph } from "./Glyph.tsx";
+import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 
 export { Glyph };
 
@@ -26,15 +27,18 @@ export function MobileAvatar() {
   );
 }
 
-export function MobileHead({ title, sub, onBack, action }: {
+export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   title: string;
-  sub?: string;
+  sub?: ReactNode;
   onBack?: () => void;
   action?: ReactNode;
+  onSwipe?: (step: number) => void;
 }) {
+  const { platform, openSearch } = useMobile();
+  const swipe = useHorizontalSwipe(Boolean(onSwipe), step => onSwipe?.(step), true);
   return (
     <header className={onBack ? "m-head has-back" : "m-head"}>
-      <div className="m-head-main">
+      <div className="m-head-main" {...(onSwipe && swipe)}>
         <div className="m-title-row">
           {onBack && <button className="m-back icon-only" type="button" aria-label={t("ui.back")} onClick={onBack}>
             <Glyph name="chevron-left" className="sm" />
@@ -45,23 +49,33 @@ export function MobileHead({ title, sub, onBack, action }: {
           </div>
         </div>
       </div>
-      {action === undefined && !onBack ? <div className="m-actions"><MobileAvatar /></div> : action}
+      {action === undefined && !onBack ? <div className="m-actions">
+        {platform === "mobile" && <button type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
+          title={t("WorkspaceChrome.searchTheApp")} onClick={openSearch}><Glyph name="search" /></button>}
+        <MobileAvatar />
+      </div> : action}
     </header>
   );
 }
 
-export function MobileSheet({ title, sub, onClose, children, footer, headerAction, className = "", footerClassName = "", registered, busy = false }: {
+export function MobileSheet({ title, sub, onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false }: {
   title: string;
   sub?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  submitAction?: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>> | false;
   headerAction?: ReactNode;
   className?: string;
   footerClassName?: string;
   registered?: boolean;
   busy?: boolean;
 }) {
+  const compact = useContext(MobileContext)?.platform === "mobile";
+  const save = compact && submitAction && cloneElement(submitAction, {
+    className: "panel-save",
+    children: <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
+  });
   const visible = useContext(SheetPresence)?.open ?? true;
   const close = useRef(onClose);
   useLayoutEffect(() => { close.current = onClose; }, [onClose]);
@@ -80,7 +94,8 @@ export function MobileSheet({ title, sub, onClose, children, footer, headerActio
 
   return (
     <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName, registered }}
-      dismissDisabled={busy} onClose={onClose} leftAction={headerAction} bottomAction={footer}
+      dismissDisabled={busy} onClose={onClose} leftAction={save || headerAction}
+      bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
       rightAction={<button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
         <Glyph name="xmark" className="sm" />
       </button>}>

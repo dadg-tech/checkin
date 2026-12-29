@@ -129,7 +129,7 @@ export async function isMobileGarage(page: Page) {
   return await viewport.getAttribute("data-platform") === "mobile";
 }
 
-type Section = "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "calendar" | "mail";
+type Section = "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
 
 async function openMobileMore(page: Page) {
   if (await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) await page.keyboard.press("Escape");
@@ -174,27 +174,31 @@ export async function openCarSettings(page: Page) {
 }
 
 export async function openTools(page: Page, tab: "overview" | "maintenance" | "journal" | "expenses") {
-  if (await page.locator('.mobile-tools .tab-panel[data-tab="' + tab + '"]').isVisible()) return;
-  if (tab === "overview") {
-    await page.getByRole("tab", { name: /^(Авто|Car)$/ }).click();
-    await page.locator(".auto-id button").click();
-    await page.getByRole("button", { name: /^(Инструменты автомобиля|Vehicle tools)$/ }).click();
-  } else if (tab === "maintenance") {
-    await page.getByRole("tab", { name: /^(Сервис|Service)$/ }).click();
-    await page.getByRole("tab", { name: /^(Диагностика|Diagnostics)$/ }).click();
-    await page.getByRole("button", { name: /^(Инструменты сервиса|Service tools)$/ }).click();
-  } else {
-    await page.getByRole("tab", { name: /^(Расходы|Expenses)$/ }).click();
-    if (tab === "journal") {
-      await page.getByRole("button", { name: /^(Журнал операций|Operations journal)$/ }).click();
-      await page.getByRole("button", { name: /^(Инструменты журнала|Journal tools)$/ }).click();
-    } else await page.getByRole("button", { name: /^(Расширенная аналитика|Advanced analytics)$/ }).click();
-  }
-  await expect(page.locator('.mobile-tools .tab-panel[data-tab="' + tab + '"]')).toBeVisible();
+  const panel = page.locator(`.mobile-tools .tab-panel[data-tab="${tab}"]`);
+  if (await panel.isVisible()) return;
+  await page.evaluate(tools => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tools", tools);
+    window.history.replaceState(window.history.state, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+  }, tab);
+  await expect(panel).toBeVisible();
 }
 
 export const openJournal = (page: Page) => openTools(page, "journal");
 export const openAnalytics = (page: Page) => openTools(page, "expenses");
+
+export async function chooseCostMode(page: Page, mode: "cash" | "ownership") {
+  if (await page.locator('.app-viewport[data-layout="compact"]').count()) {
+    const picker = page.getByRole("combobox", { name: /^(Расчёт расходов|Expense calculation)$/ });
+    await picker.selectOption(mode);
+    await expect(picker).toHaveValue(mode);
+  } else {
+    const button = page.getByRole("button", { name: mode === "cash" ? /^(По оплате|Payments)$/ : /^(Стоимость владения|Ownership cost)$/, exact: true });
+    await button.press("Enter");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+}
 
 export function expenseAmount(page: Page) {
   return page.getByRole("dialog").getByRole("textbox", { name: /^(?:Сумма(?: в рублях)?|Amount(?: in rubles)?)(?: \([^)]+\)|, .*)?$/i });

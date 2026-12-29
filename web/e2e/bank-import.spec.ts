@@ -71,6 +71,7 @@ test("сверка Т-Банка сохраняет только выбранн�
   await dialog.getByRole("button", { name: "Парковка · 2" }).click();
   expect(await dialog.locator(".sheet-body").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(body).toHaveLength(0);
+  await dialog.getByLabel("Пробег, км (необязательно)", { exact: true }).first().fill("84000");
   await confirmMonth.check();
   await dialog.getByRole("button", { name: /Добавить 180\s₽/ }).click();
   await dialog.getByRole("button", { name: "Повторить сохранение" }).click();
@@ -82,6 +83,7 @@ test("сверка Т-Банка сохраняет только выбранн�
   const items: BankItem[] = JSON.parse(body[0]!).items;
   expect(JSON.parse(body[0]!).reconciliation).toMatchObject({ month: "2026-04", revision: expect.any(Number) });
   expect(items).toHaveLength(3);
+  expect(items.filter(item => item.odometerKm === 84000)).toHaveLength(1);
   expect(items.find((i) => i.category === "fuel")?.linkExpenseId).toBe(receipt.id);
   await openAnalytics(page);
   await expect(page.getByRole("region", { name: "Итог за месяц" })).toContainText(/3\s030,50\s₽/);

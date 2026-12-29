@@ -23,10 +23,12 @@ import { CarCover } from "./CarCover.tsx";
 import { CarPassportSection } from "./CarPassportSection.tsx";
 import { Icon } from "./Icons.tsx";
 import { ServiceBookLinks } from "./ServiceBookLinks.tsx";
+import { OwnershipTransferOffers } from "./OwnershipTransferOffers.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
 import "./ServiceBook.css";
 
 interface ServiceBookProps {
+  compact: boolean;
   isOffline: boolean;
   archived: boolean;
   inMiniApp: boolean;
@@ -66,7 +68,7 @@ function WorkEvidence({ work }: { work: ServiceBookResponse["works"][number] }) 
   );
 }
 
-export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack }: ServiceBookProps) {
+export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel, onBack }: ServiceBookProps) {
   const { editor } = useGarageAccess();
   const { api } = useCarScope();
   const aiStatus = useAssistantStatusQuery(!isOffline && !archived && !editor);
@@ -123,7 +125,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack 
   ];
 
   return (
-    <main className="service-book-page" aria-busy={isLoading}>
+    <main className="service-book-page" data-layout={compact ? "compact" : undefined} aria-busy={isLoading}>
       <div className="service-book-sheet">
         <header className="service-book-masthead">
           <div className="service-book-toolbar-row">
@@ -131,7 +133,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack 
               {t("ServiceBook.serviceBook")}
             </h1>
             <button type="button" className="service-book-btn service-book-back" onClick={onBack}>
-              <Icon name="previous" size={16} />{backLabel}
+              <Icon name="previous" size={16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
             </button>
           </div>
           <p className="service-book-subtitle">{t("ServiceBook.digitalVehiclePassport")}</p>
@@ -255,19 +257,21 @@ export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack 
           </div>
         ) : report ? (
           <>
-            {!editor && !archived && (
+            {!editor && (
               <section className="service-book-section service-book-share-section" aria-labelledby="service-book-share-heading">
                 <div className="service-book-section-head">
                   <h2 id="service-book-share-heading" className="service-book-section-title">
-                    {t("ServiceBook.publicVehicleDossierAndBuyerTransfer")}
+                    {t(archived ? "OwnershipTransfer.title" : "ServiceBook.publicVehicleDossierAndBuyerTransfer")}
                   </h2>
                 </div>
-                <ServiceBookLinks
+                <OwnershipTransferOffers archived={archived} isOffline={isOffline} />
+                {!archived && <ServiceBookLinks
                   isOffline={isOffline}
                   inMiniApp={inMiniApp}
                   redactionGuarantees={readModel.redactionGuarantees}
                   maskedVin={readModel.maskedVin}
-                />
+                  report={report}
+                />}
               </section>
             )}
 
@@ -396,7 +400,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack 
                           </td>
                           <td className="tnum">{formatOdometerKm(reading.odometerKm)}</td>
                           <td>
-                            {READING_SOURCE_LABELS[reading.source]}
+                            {reading.captureSource === "home_assistant" ? "Home Assistant" : READING_SOURCE_LABELS[reading.source]}
                             {reading.archived && <span className="service-book-archive">{t("ServiceBook.fromTheOwnerSArchive")}</span>}
                           </td>
                         </tr>

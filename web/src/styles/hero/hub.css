@@ -23,6 +23,11 @@
   cursor: pointer;
 }
 
+.hero-hub button:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
 .hero-health {
   min-width: 0;
   display: grid;
@@ -35,8 +40,8 @@
   gap: var(--space-3);
   min-width: 0;
   min-height: var(--tap-size);
-  padding: 4px var(--space-3);
-  border-radius: var(--radius-pill);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-md);
   color: var(--ink-1);
   font: inherit;
   text-align: left;
@@ -68,8 +73,8 @@
 }
 
 .hero-health[data-tone="warn"] .hero-health-pill {
-  background: color-mix(in srgb, var(--warning) 16%, transparent);
-  color: var(--cat-service);
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .hero-health[data-tone="bad"] .hero-health-pill {
@@ -83,6 +88,7 @@
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-title);
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-readiness-grade {
@@ -176,7 +182,8 @@
 .hero-health-factor strong {
   flex: none;
   font-size: var(--text-meta);
-  color: var(--cat-service);
+  color: var(--warning);
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-health-factor > svg {
@@ -215,6 +222,8 @@
 
 .hero-health-action {
   flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   min-height: var(--tap-size);
   padding: 0 14px;
   border: none;
@@ -259,7 +268,7 @@
 .hero-next[data-status="high"] small,
 .hero-next[data-status="overdue"] small { color: var(--danger); }
 .hero-next[data-status="medium"] small,
-.hero-next[data-status="due_soon"] small { color: var(--cat-service); }
+.hero-next[data-status="due_soon"] small { color: var(--warning); }
 
 .hero-next strong {
   font-size: var(--text-label);
@@ -309,7 +318,7 @@
 .hero-subsystem-icon svg { display: block; width: 20px; height: 20px; }
 
 .hero-subsystem[data-status="urgent"] .hero-subsystem-icon { color: var(--danger); }
-.hero-subsystem[data-status="soon"] .hero-subsystem-icon { color: var(--cat-service); }
+.hero-subsystem[data-status="soon"] .hero-subsystem-icon { color: var(--warning); }
 .hero-subsystem[data-status="no_data"] .hero-subsystem-icon { color: var(--ink-3); opacity: .6; }
 
 .hero-subsystem-label {
@@ -385,8 +394,9 @@
   gap: 5px;
   flex: none;
   min-height: var(--tap-size);
-  padding: 0 2px;
+  padding: 0 var(--space-1);
   border: none;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--ink-1);
   font: inherit;
@@ -396,9 +406,11 @@
 
 .hero-hub-links {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  flex: none;
-  gap: var(--space-3);
+  max-width: 100%;
+  flex: 0 1 auto;
+  gap: var(--space-1) var(--space-3);
 }
 
 .hero-passport-link svg { flex: none; }
@@ -459,6 +471,7 @@
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-title);
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-stats button + button strong {
@@ -482,6 +495,7 @@
   letter-spacing: -.015em;
   color: var(--ink-2);
   font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-pace-track {
@@ -547,4 +561,31 @@
 @container (width < 22rem) {
   .hero-stats button { padding: var(--space-2); }
   .hero-stats strong { font-size: clamp(1.125rem, 7cqi, var(--text-heading)); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-health-row:hover,
+  .hero-next:hover,
+  .hero-subsystem:hover {
+    border-color: var(--line-strong);
+    background: var(--surface-2);
+  }
+  .hero-health-factor:hover,
+  .hero-passport-link:hover {
+    background: var(--surface-2);
+    border-radius: var(--radius-xs);
+  }
+  .hero-health-action:hover { background: var(--action-hover); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .hero-hub {
+    background: var(--surface-1);
+    border-color: var(--line-strong);
+  }
+  .hero-stats button,
+  .hero-health-row {
+    background: var(--surface-1);
+    border-color: var(--line-strong);
+  }
 }

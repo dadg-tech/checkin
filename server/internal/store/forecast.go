@@ -39,5 +39,9 @@ func queryForecast(ctx context.Context, tx *sql.Tx, carID domain.CarID, today st
 		return domain.Forecast{}, err
 	}
 	domain.SortMaintenance(items)
-	return domain.BuildForecast(items, pace, today), nil
+	obligations, err := queryEstimatedObligations(ctx, tx, carID, today, items, false)
+	if err != nil {
+		return domain.Forecast{}, err
+	}
+	return domain.BuildForecast(items, pace, today, obligations...), nil
 }

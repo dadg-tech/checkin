@@ -13,6 +13,8 @@ import type {
   PilotDraft,
   PilotRequest,
   PostponeMaintenanceRequest,
+  RecommendationAction,
+  RecommendationListResponse,
   ResolveIssueRequest,
   TireChangeoverInput,
   TireSeason,
@@ -35,6 +37,31 @@ import {
 export function useMaintenanceQuery() {
   const { api: carApi, key } = useCarScope();
   return useQuery({ queryKey: key(queryKeys.maintenance), queryFn: ({ signal }) => carApi.getMaintenance(signal) });
+}
+
+export function useRecommendationsQuery(enabled = true) {
+  const { api: carApi, key } = useCarScope();
+  return useQuery({
+    queryKey: key(queryKeys.recommendations),
+    queryFn: ({ signal }) => carApi.getRecommendations(signal),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useRecommendationActionMutation() {
+  const { api: carApi, key } = useCarScope();
+  const qc = useQueryClient();
+  const recommendationsKey = key(queryKeys.recommendations);
+  return useMutation({
+    mutationFn: ({ key: recKey, action }: { key: string; action: RecommendationAction }) =>
+      carApi.actRecommendation(recKey, action),
+    networkMode: "always",
+    onSuccess: (list: RecommendationListResponse) => {
+      qc.setQueryData(recommendationsKey, list);
+      return invalidateCarQueries(qc, key, [queryKeys.maintenance, ["monthlyReport"]]);
+    },
+  });
 }
 
 export function usePilotQuery(enabled: boolean) {
@@ -216,7 +243,7 @@ export function useUpdateMaintenanceItemMutation() {
 export function useDeleteMaintenanceItemMutation() {
   const { api: carApi } = useCarScope();
   return useGarageMutation(carApi.deleteMaintenanceItem, [
-    queryKeys.maintenance, queryKeys.history, queryKeys.issues, queryKeys.serviceLogs, queryKeys.reminders, ["summary"],
+    queryKeys.maintenance, queryKeys.history, queryKeys.issues, queryKeys.serviceLogs, queryKeys.savedPlaceHistory, queryKeys.reminders, ["summary"],
   ]);
 }
 
@@ -299,7 +326,7 @@ export function useUpdateIssueMutation() {
 
 export function useDeleteIssueMutation() {
   const { api: carApi } = useCarScope();
-  return useGarageMutation(carApi.deleteIssue, [queryKeys.issues, queryKeys.history, queryKeys.serviceLogs, queryKeys.serviceMap, queryKeys.maintenance]);
+  return useGarageMutation(carApi.deleteIssue, [queryKeys.issues, queryKeys.history, queryKeys.serviceLogs, queryKeys.savedPlaceHistory, queryKeys.serviceMap, queryKeys.maintenance]);
 }
 
 export function useResolveIssueMutation() {

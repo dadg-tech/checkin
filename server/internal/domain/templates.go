@@ -106,6 +106,19 @@ func (t ExpenseTemplate) RecurrenceOnOrAfter(day time.Time) string {
 	}
 }
 
+// ScheduledOccurrence recovers the calendar date for a postponed occurrence.
+// Postponement must stay before the next calendar occurrence.
+func (t ExpenseTemplate) ScheduledOccurrence(due time.Time) string {
+	day := due.Format(time.DateOnly)
+	previous := day
+	for next := t.RecurrenceOnOrAfter(due.AddDate(-1, -1, 0)); next <= day; {
+		previous = next
+		parsed, _ := time.Parse(time.DateOnly, next)
+		next = t.RecurrenceOnOrAfter(parsed.AddDate(0, 0, 1))
+	}
+	return previous
+}
+
 // RecurringRevision identifies the schedule and expense details shown by a reminder.
 func (t ExpenseTemplate) RecurringRevision() string {
 	data, _ := json.Marshal([]any{

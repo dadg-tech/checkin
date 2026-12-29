@@ -65,7 +65,7 @@ func (s *MCPRepo) MCPUpdateCar(ctx context.Context, patch MCPCarChanges, key str
 			return 0, err
 		}
 		if len(change.Items) > 0 {
-			passport, err := queryCarPassport(ctx, tx, id)
+			passport, err := queryCarPassport(ctx, tx, s.isPG(), id)
 			if err != nil {
 				return 0, err
 			}
@@ -134,7 +134,7 @@ func (s *IntegrationRepo) MCPCoverUpload(ctx context.Context, ticket []byte, now
 	return u, err
 }
 
-func (s *MCPRepo) ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, now time.Time) (*string, bool, error) {
+func (s *MCPRepo) ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, size int64, now time.Time) (*string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return nil, false, err
 	}
@@ -143,6 +143,9 @@ func (s *MCPRepo) ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, 
 		return nil, false, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return nil, false, err
+	}
 	var previous *string
 	var key string
 	err = tx.QueryRowContext(ctx, `DELETE FROM mcp_cover_uploads WHERE digest=? AND file_hash=? AND car_id=? AND expires_at>?
@@ -157,8 +160,11 @@ func (s *MCPRepo) ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, 
 		return nil, false, err
 	}
 	_, changed, err := s.recordActionTx(ctx, tx, key, hash, func(tx *sql.Tx) (int64, error) {
+		if err := s.checkMediaQuota(ctx, tx, size, 1, true); err != nil {
+			return 0, err
+		}
 		stamp := domain.Timestamp()
-		_, err := tx.ExecContext(ctx, `UPDATE cars SET photo_path=?,photo_content_type=?,photo_updated_at=?,updated_at=?,photo_style='studio',photo_focal_y=50 WHERE id=?`, path, mime, stamp, stamp, s.scope.CarID)
+		_, err := tx.ExecContext(ctx, `UPDATE cars SET photo_path=?,photo_content_type=?,photo_updated_at=?,photo_size_bytes=?,updated_at=?,photo_style='studio',photo_focal_y=50 WHERE id=?`, path, mime, stamp, size, stamp, s.scope.CarID)
 		if err != nil {
 			return 0, err
 		}

@@ -19,6 +19,7 @@ type Dossier struct {
 	OdometerKm                               int64
 	LiveSince, LiveUntil                     string
 	LiveCount, AttachmentCount, ReceiptCount int
+	TransparencyIndex                        domain.TransparencyIndex `json:"transparencyIndex"`
 	Works                                    []DossierWork
 	Readings                                 []DossierReading
 	Warranties                               []DossierWarranty
@@ -26,15 +27,16 @@ type Dossier struct {
 }
 
 type DossierWork struct {
-	PublishedAmount *domain.Kopecks       `json:"-"`
-	Kind            domain.ServiceLogKind `json:"kind"`
-	Title           string                `json:"title"`
-	DoneDate        string                `json:"doneDate"`
-	OdometerKm      *int64                `json:"odometerKm"`
-	Archived        bool                  `json:"archived"`
-	Evidence        string                `json:"evidence"`
-	Parts           []DossierPart         `json:"parts"`
-	CreatedDate     string                `json:"-"`
+	PublishedAmount *domain.Kopecks          `json:"-"`
+	Kind            domain.ServiceLogKind    `json:"kind"`
+	Title           string                   `json:"title"`
+	DoneDate        string                   `json:"doneDate"`
+	OdometerKm      *int64                   `json:"odometerKm"`
+	Archived        bool                     `json:"archived"`
+	Evidence        string                   `json:"evidence"`
+	Verification    domain.VerificationLevel `json:"-"`
+	Parts           []DossierPart            `json:"parts"`
+	CreatedDate     string                   `json:"-"`
 }
 
 type DossierPart struct {
@@ -44,9 +46,10 @@ type DossierPart struct {
 }
 
 type DossierReading struct {
-	RecordedDate, CreatedDate string
-	OdometerKm                int64
-	Archived                  bool
+	RecordedDate, CreatedDate, Source string
+	OdometerKm                        int64
+	Archived                          bool
+	Verification                      domain.VerificationLevel
 }
 
 type DossierWarranty struct {
@@ -64,25 +67,47 @@ type DossierTireSet struct {
 // Technical labels can repeat the VIN or plate, sometimes with spaces or
 // hyphens. Redact those occurrences as well as explicitly labelled prices.
 func redactCarIdentifiers(vin, plate string) func(string) string {
-	patterns := []string{domain.RublesPattern + `[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.)`}
-	for _, id := range []string{vin, plate} {
-		var letters []string
-		for _, r := range id {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				letter := string(r)
-				// Russian plates are often retyped with Latin letters.
-				for _, pair := range []string{"AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР", "CС", "TТ", "YУ", "XХ"} {
-					if strings.ContainsRune(pair, unicode.ToUpper(r)) {
-						letter = "[" + pair + "]"
-						break
+	return RedactCarText(vin, plate, true, true)
+}
+
+// RedactCarText masks the car's VIN/plate, contact details, and/or explicitly
+// labelled ruble amounts, matching the workshop export redaction rules.
+func RedactCarText(vin, plate string, identifiers, amounts bool) func(string) string {
+	patterns := make([]string, 0, 8)
+	if identifiers || amounts {
+		patterns = append(patterns,
+			`[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,}`,
+			`\+?7[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
+			`8[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
+			`\+?\d{10,15}`,
+		)
+	}
+	if amounts {
+		patterns = append(patterns, domain.RublesPattern+`[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.)`)
+	}
+	if identifiers {
+		for _, id := range []string{vin, plate} {
+			var letters []string
+			for _, r := range id {
+				if unicode.IsLetter(r) || unicode.IsDigit(r) {
+					letter := string(r)
+					// Russian plates are often retyped with Latin letters.
+					for _, pair := range []string{"AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР", "CС", "TТ", "YУ", "XХ"} {
+						if strings.ContainsRune(pair, unicode.ToUpper(r)) {
+							letter = "[" + pair + "]"
+							break
+						}
 					}
+					letters = append(letters, letter)
 				}
-				letters = append(letters, letter)
+			}
+			if len(letters) > 0 {
+				patterns = append(patterns, strings.Join(letters, `[^\p{L}\p{N}]*`))
 			}
 		}
-		if len(letters) > 0 {
-			patterns = append(patterns, strings.Join(letters, `[^\p{L}\p{N}]*`))
-		}
+	}
+	if len(patterns) == 0 {
+		return func(s string) string { return s }
 	}
 	re := regexp.MustCompile("(?i)" + strings.Join(patterns, "|"))
 	// Keep the result within the original field's length limit for transfers.
@@ -126,15 +151,46 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 	}
 	defer tx.Rollback()
 
-	var d Dossier
 	var carID domain.CarID
-	var vin, plate string
 	cutoff := time.Now().UTC().Add(-30 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err = tx.QueryRowContext(ctx, `
-        SELECT c.id, c.name, c.spec, c.vin, c.plate, c.odometer_km
-        FROM dossier_shares ds JOIN cars c ON c.id = ds.car_id
-        WHERE ds.token = ? AND c.archived_at IS NULL AND ds.created_at > ?`, linkDigest(token), cutoff).
-		Scan(&carID, &d.Name, &d.Spec, &vin, &plate, &d.OdometerKm)
+		SELECT c.id FROM dossier_shares ds JOIN cars c ON c.id = ds.car_id
+		WHERE ds.token = ? AND c.archived_at IS NULL AND ds.created_at > ?`, linkDigest(token), cutoff).Scan(&carID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Dossier{}, ErrNotFound
+	}
+	if err != nil {
+		return Dossier{}, err
+	}
+	d, err := loadDossier(ctx, tx, s.IsPostgres(), carID, today, showAmounts)
+	if err != nil {
+		return Dossier{}, err
+	}
+	return d, tx.Commit()
+}
+
+func (s *DossierRepo) PreviewDossier(ctx context.Context, today string, showAmounts bool) (Dossier, error) {
+	if err := s.requireOwner(ctx); err != nil {
+		return Dossier{}, err
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return Dossier{}, err
+	}
+	defer tx.Rollback()
+	d, err := loadDossier(ctx, tx, s.account.IsPostgres(), s.scope.CarID, today, showAmounts)
+	if err != nil {
+		return Dossier{}, err
+	}
+	return d, tx.Commit()
+}
+
+func loadDossier(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, today string, showAmounts bool) (Dossier, error) {
+	var d Dossier
+	var vin, plate string
+	err := tx.QueryRowContext(ctx, `
+		SELECT name, spec, vin, plate, odometer_km FROM cars WHERE id = ? AND archived_at IS NULL`, carID).
+		Scan(&d.Name, &d.Spec, &vin, &plate, &d.OdometerKm)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Dossier{}, ErrNotFound
 	}
@@ -147,13 +203,14 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 	redact := redactCarIdentifiers(vin, plate)
 	d.Name, d.Spec = redact(d.Name), redact(d.Spec)
 
-	works, _, err := queryServiceBookWorks(ctx, tx, s.IsPostgres(), carID, today, false, showAmounts)
+	works, _, err := queryServiceBookWorks(ctx, tx, pg, carID, today, false, showAmounts)
 	if err != nil {
 		return Dossier{}, err
 	}
 	for _, work := range works {
 		work.Title = redact(work.Title)
 		work.PublishedAmount = work.AmountKopecks
+		work.DossierWork.Verification = work.verification
 		for i, p := range work.Parts {
 			work.Parts[i] = DossierPart{Name: redact(p.Name), SKU: redact(p.SKU)}
 		}
@@ -163,7 +220,7 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 		}
 		d.Works = append(d.Works, work.DossierWork)
 	}
-	if err = tx.QueryRowContext(ctx, technicalReceiptCount(s.IsPostgres()), carID).Scan(&d.ReceiptCount); err != nil {
+	if err = tx.QueryRowContext(ctx, technicalReceiptCount(pg), carID).Scan(&d.ReceiptCount); err != nil {
 		return Dossier{}, err
 	}
 	readings, err := queryServiceBookReadings(ctx, tx, carID, today)
@@ -173,16 +230,25 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 	for _, r := range readings {
 		d.observe(r.createdDate, r.Archived)
 		d.Readings = append(d.Readings, DossierReading{
-			RecordedDate: r.RecordedDate, CreatedDate: r.createdDate, OdometerKm: r.OdometerKm, Archived: r.Archived,
+			RecordedDate: r.RecordedDate, CreatedDate: r.createdDate, Source: r.provenance(), OdometerKm: r.OdometerKm, Archived: r.Archived,
+			Verification: r.verification,
 		})
 	}
-	if err = d.activeWarranties(ctx, tx, s.IsPostgres(), carID, today, redact); err != nil {
+	if err = d.activeWarranties(ctx, tx, pg, carID, today, redact); err != nil {
 		return Dossier{}, err
 	}
 	if err = d.tireSets(ctx, tx, carID, redact); err != nil {
 		return Dossier{}, err
 	}
-	return d, tx.Commit()
+	entries := make([]domain.VerificationEntry, 0, len(d.Works)+len(d.Readings))
+	for _, work := range d.Works {
+		entries = append(entries, domain.VerificationEntry{Level: work.Verification, Archived: work.Archived})
+	}
+	for _, reading := range d.Readings {
+		entries = append(entries, domain.VerificationEntry{Level: reading.Verification, Archived: reading.Archived})
+	}
+	d.TransparencyIndex = domain.ComputeTransparencyIndex(entries)
+	return d, nil
 }
 
 // One order can cover multiple works or be split into several expenses.

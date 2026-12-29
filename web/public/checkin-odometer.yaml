@@ -4,9 +4,9 @@ rest_command:
     method: post
     headers:
       Authorization: !secret checkin_odometer_auth
-      Idempotency-Key: "ha-{{ day }}-{{ km }}"
+      Idempotency-Key: "ha-{{ observed_at }}-{{ km }}"
     content_type: "application/json"
-    payload: '{"odometerKm":"{{ km | int }}","date":"{{ day }}"}'
+    payload: '{"odometerKm":"{{ km | int }}","observedAt":"{{ observed_at }}"}'
 
 automation:
   - alias: "Чек-ин. Пробег после поездки"
@@ -21,9 +21,10 @@ automation:
           {{ trigger.to_state is not none
              and trigger.to_state.attributes.get('unit_of_measurement') == 'km'
              and is_number(trigger.to_state.state)
+             and trigger.to_state.state | float(0) == trigger.to_state.state | int(0)
              and 0 < trigger.to_state.state | int(0) <= 9999999 }}
     actions:
       - action: rest_command.checkin_odometer
         data:
           km: "{{ trigger.to_state.state | int }}"
-          day: "{{ as_local(trigger.to_state.last_changed).date().isoformat() }}"
+          observed_at: "{{ as_local(trigger.to_state.last_changed).isoformat() }}"

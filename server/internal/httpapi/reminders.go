@@ -22,6 +22,7 @@ func (a *maintenanceAPI) updateNotifications(w http.ResponseWriter, r *http.Requ
 		"dueSoon": &patch.DueSoon, "overdue": &patch.Overdue,
 		"monthlyReport": &patch.MonthlyReport, "missedFuel": &patch.MissedFuel,
 		"weatherAlerts": &patch.WeatherAlerts, "weeklyDigest": &patch.WeeklyDigest, "aiInsights": &patch.AIInsights,
+		"recommendations": &patch.Recommendations,
 	}
 	for field, value := range fields {
 		var err error

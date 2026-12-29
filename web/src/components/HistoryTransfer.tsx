@@ -1,67 +1,61 @@
-import { t } from '../lib/i18n.ts';
-import { useState } from "react";
+import { locale, t } from '../lib/i18n.ts';
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { SessionResponse } from "@shared/types";
 import garageCover from "../assets/garage.webp";
 import { api, ApiError, getErrorMessage } from "../lib/api.ts";
+import { HistoryRecordLabel } from "./HistorySelection.tsx";
 import { BrandMark, TelegramIcon } from "./Icons.tsx";
 
-const transferKey = "checkin:pending-transfer";
-const oidcResumePrefix = "oidc:";
+import { clearPendingTransfer, storeTransferOIDCResume } from "../lib/history-transfer-location.ts";
 
-function storedTransfer(): string | null {
-  if (new URLSearchParams(window.location.search).get("transfer") !== "1") return null;
-  try {
-    return sessionStorage.getItem(transferKey) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export function hasTransferOIDCResume(): boolean {
-  return storedTransfer()?.startsWith(oidcResumePrefix) === true;
-}
-
-// Only the originating tab can resume the one-time link after OIDC.
-export function transferFromLocation(): string | null {
-  const fragment = new URLSearchParams(window.location.hash.slice(1)).get("transfer");
-  if (fragment !== null) return fragment;
-  const saved = storedTransfer();
-  return saved?.startsWith(oidcResumePrefix) ? saved.slice(oidcResumePrefix.length) : saved;
-}
-
-export function clearPendingTransfer() {
-  try {
-    sessionStorage.removeItem(transferKey);
-  } catch {
-    // Storage can be disabled in an embedded browser.
-  }
-}
-
-function leaveTransfer(carId?: number) {
+export function leaveTransfer(carId?: number) {
   clearPendingTransfer();
   // Reload both the garage list and the session, including a new guest grant.
   window.location.replace(carId ? `/?car=${carId}` : "/");
 }
 
-interface HistoryTransferProps {
+export interface TransferScreenProps {
   token: string;
   verified: boolean;
   session: SessionResponse;
   inMiniApp: boolean;
+  isOnline: boolean;
   busy: boolean;
   error: unknown;
   onMiniAppLogin: () => void;
   onDevLogin: () => void;
 }
 
+export function TransferScreen({ children }: { children: ReactNode }) {
+  return (
+    <div className="app-stage">
+      <div className="app-viewport">
+        <div className="app-canvas">
+          <main className="auth-screen">
+            <div className="auth-card auth-garage">
+              <div className="auth-cover">
+                <img src={garageCover} alt="" />
+                <div className="auth-cover-header">
+                  <div className="auth-wordmark"><BrandMark />{t("HistoryTransfer.checkIn")}</div>
+                </div>
+              </div>
+              <div className="auth-body">{children}</div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function HistoryTransfer({
   token, verified, session, inMiniApp, busy, error, onMiniAppLogin, onDevLogin,
-}: HistoryTransferProps) {
+}: TransferScreenProps) {
   const [storageBlocked, setStorageBlocked] = useState(false);
   const valid = /^[a-zA-Z0-9_-]{43}$/.test(token);
   const preview = useQuery({
-    queryKey: ["historyTransfer"],
+    queryKey: ["historyTransfer", session.user?.id, verified],
     queryFn: ({ signal }) => api.previewHistoryTransfer({ token }, signal),
     gcTime: 0,
     retry: false,
@@ -76,7 +70,7 @@ export function HistoryTransfer({
 
   function login() {
     try {
-      sessionStorage.setItem(transferKey, oidcResumePrefix + token);
+      storeTransferOIDCResume(token);
     } catch {
       setStorageBlocked(true);
       return;
@@ -86,73 +80,69 @@ export function HistoryTransfer({
 
   const problem = preview.error ?? accept.error ?? error;
   const unavailable = !valid || (problem instanceof ApiError && problem.status === 404);
+  const selection = preview.data?.records;
+  const canAccept = verified && !preview.data?.signIn;
   const canLogin = inMiniApp ? session.authModes.telegramMiniApp : session.authModes.telegramOidc;
   return (
-    <div className="app-stage">
-      <div className="app-viewport">
-        <div className="app-canvas">
-          <main className="auth-screen">
-            <div className="auth-card auth-garage">
-              <div className="auth-cover">
-                <img src={garageCover} alt="" />
-                <div className="auth-cover-header">
-                  <div className="auth-wordmark"><BrandMark />{t("HistoryTransfer.checkIn")}</div>
-                </div>
-              </div>
-              <div className="auth-body">
-                <div className="auth-brand">
-                  <h1 className="auth-title">{unavailable ? t("HistoryTransfer.linkUnavailable") : t("HistoryTransfer.historyTransfer")}</h1>
-                  {unavailable ? (
-                    <p role="alert" className="auth-subtitle">
-                      {t("HistoryTransfer.theLinkHasExpiredWasRevokedOrHas")}
-                    </p>
-                  ) : preview.data ? (
-                    <>
-                      <h2 className="auth-subtitle">{preview.data.name}</h2>
-                      {verified && session.user?.displayName && <p className="auth-subtitle">{t("HistoryTransfer.recipient")} {session.user.displayName}</p>}
-                      <p className="auth-subtitle">
-                        {t("HistoryTransfer.yourGarageWillReceiveMaintenancePartsOdometerReadings")}
-                      </p>
-                      <p className="auth-subtitle">
-                        {verified
-                          ? t("HistoryTransfer.afterConfirmationTheCarIsArchivedInThe")
-                          : t("HistoryTransfer.signInWithTelegramToAcceptTheTransfer")}
-                      </p>
-                    </>
-                  ) : preview.isPending && <p role="status">{t("HistoryTransfer.checkingTheLink")}</p>}
-                </div>
-                {!unavailable && problem != null && <p className="auth-error" role="alert">{getErrorMessage(problem)}</p>}
-                {storageBlocked && <p className="auth-error" role="alert">{t("HistoryTransfer.openTheLinkInABrowserWithSession")}</p>}
-                <div className="auth-actions">
-                  {!unavailable && (preview.isError ? (
-                    <button className="auth-primary-btn" onClick={() => void preview.refetch()}>{t("HistoryTransfer.checkAgain")}</button>
-                  ) : preview.data && (verified ? (
-                    <button className="auth-primary-btn" disabled={accept.isPending || accept.isSuccess}
-                      onClick={() => accept.mutate()}>
-                      {accept.isPending ? t("HistoryTransfer.acceptingHistory") : t("HistoryTransfer.acceptHistory")}
-                    </button>
-                  ) : (
-                    <>
-                      {canLogin && (
-                        <button className="auth-primary-btn" disabled={busy} onClick={inMiniApp ? onMiniAppLogin : login}>
-                          <TelegramIcon />{busy ? t("HistoryTransfer.signingIn") : t("HistoryTransfer.signInWithTelegram")}
-                        </button>
-                      )}
-                      {session.authModes.devBypass && (
-                        <button className="auth-secondary-btn" disabled={busy} onClick={onDevLogin}>{t("HistoryTransfer.localSignInDev")}</button>
-                      )}
-                      {!canLogin && !session.authModes.devBypass && <p role="alert">{t("HistoryTransfer.telegramSignInIsCurrentlyUnavailable")}</p>}
-                    </>
-                  )))}
-                  <button className="auth-secondary-btn" disabled={accept.isPending} onClick={() => leaveTransfer()}>
-                    {session.authenticated ? t("HistoryTransfer.goToGarage") : t("HistoryTransfer.close")}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </main>
-        </div>
+    <TransferScreen>
+      <div className="auth-brand">
+        <h1 className="auth-title">{unavailable ? t("HistoryTransfer.linkUnavailable") : t("HistoryTransfer.historyTransfer")}</h1>
+        {unavailable ? (
+          <p role="alert" className="auth-subtitle">
+            {t("HistoryTransfer.theLinkHasExpiredWasRevokedOrHas")}
+          </p>
+        ) : preview.data ? (
+          <>
+            {preview.data.name && <h2 className="auth-subtitle">{preview.data.name}</h2>}
+            {verified && session.user?.displayName && <p className="auth-subtitle">{t("HistoryTransfer.recipient")} {session.user.displayName}</p>}
+            {selection ? <>
+              <p className="auth-subtitle">{t("HistorySelection.acceptCopy")}</p>
+              <ul aria-label={t("HistorySelection.preview")}>
+                {selection.map((record, index) => <li key={index}><HistoryRecordLabel record={record} /></li>)}
+              </ul>
+              {preview.data.expiresAt && <p>{t("HistorySelection.expires", {
+                date: new Date(preview.data.expiresAt * 1000).toLocaleString(locale),
+              })}</p>}
+              <p className="auth-subtitle">{t("HistorySelection.exclusions")}</p>
+            </> : <>
+              {preview.data.name && <p className="auth-subtitle">
+                {t("HistoryTransfer.yourGarageWillReceiveMaintenancePartsOdometerReadings")}
+              </p>}
+              <p className="auth-subtitle">
+                {canAccept ? t("HistoryTransfer.afterConfirmationTheCarIsArchivedInThe")
+                  : preview.data.signIn ? t("HistorySelection.signIn") : t("HistoryTransfer.signInWithTelegramToAcceptTheTransfer")}
+              </p>
+            </>}
+          </>
+        ) : preview.isPending && <p role="status">{t("HistoryTransfer.checkingTheLink")}</p>}
       </div>
-    </div>
+      {!unavailable && problem != null && <p className="auth-error" role="alert">{getErrorMessage(problem)}</p>}
+      {storageBlocked && <p className="auth-error" role="alert">{t("HistoryTransfer.openTheLinkInABrowserWithSession")}</p>}
+      <div className="auth-actions">
+        {!unavailable && (preview.isError ? (
+          <button className="auth-primary-btn" onClick={() => void preview.refetch()}>{t("HistoryTransfer.checkAgain")}</button>
+        ) : preview.data && (canAccept ? (
+          <button className="auth-primary-btn" disabled={accept.isPending || accept.isSuccess}
+            onClick={() => accept.mutate()}>
+            {accept.isPending ? t("HistoryTransfer.acceptingHistory") : t("HistoryTransfer.acceptHistory")}
+          </button>
+        ) : (
+          <>
+            {canLogin && (
+              <button className="auth-primary-btn" disabled={busy} onClick={inMiniApp ? onMiniAppLogin : login}>
+                <TelegramIcon />{busy ? t("HistoryTransfer.signingIn") : t("HistoryTransfer.signInWithTelegram")}
+              </button>
+            )}
+            {session.authModes.devBypass && (
+              <button className="auth-secondary-btn" disabled={busy} onClick={onDevLogin}>{t("HistoryTransfer.localSignInDev")}</button>
+            )}
+            {!canLogin && !session.authModes.devBypass && <p role="alert">{t("HistoryTransfer.telegramSignInIsCurrentlyUnavailable")}</p>}
+          </>
+        )))}
+        <button className="auth-secondary-btn" disabled={accept.isPending} onClick={() => leaveTransfer()}>
+          {session.authenticated ? t("HistoryTransfer.goToGarage") : t("HistoryTransfer.close")}
+        </button>
+      </div>
+    </TransferScreen>
   );
 }

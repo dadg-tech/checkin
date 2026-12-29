@@ -22,7 +22,7 @@ The public export includes only supplemental VIN keys and independently sourced 
 
 ## Matching logic
 
-Logic lives in [bmw-guide.ts](../../web/src/lib/bmw-guide.ts) and is lazy-loaded by the web app. VIN lookup runs locally against the existing catalog and never enters source URLs or SQLite; garage data stays in its own database. There are no dedicated HTTP or MCP endpoints for this reference in this version.
+Logic lives in [bmw-guide.ts](../../web/src/lib/bmw-guide.ts) and is lazy-loaded by the web app. VIN lookup runs locally against the existing catalog and never enters source URLs or SQLite; garage data stays in its own database. There are no dedicated HTTP endpoints for this reference; the MCP `search_bmw` tool reads the embedded projection regenerated from `variants` by [scripts/bmw-mcp-catalog.ts](../../scripts/bmw-mcp-catalog.ts).
 
 Within `chassis`, `engines`, and `models`, any single match suffices; all specified groups must match together. Empty chassis or engine arrays impose no restriction. `excludeEngines` and `excludeModels` exclude specific variants. `since` and `until` year bounds are inclusive. Results are reading candidates — exact build dates, revisions, market, part supplier, and VIN limits remain in `scope`. US notices do not confirm a recall in Russia or China.
 
@@ -31,8 +31,10 @@ Within `chassis`, `engines`, and `models`, any single match suffices; all specif
 From the repository root with Node.js 24, run the commands below. Running without an argument validates the data in memory; pass a new output path to export (requires SQLite with FTS5).
 
 ```sh
-node scripts/bmw-knowledge.mjs
-node scripts/bmw-knowledge.mjs BMW-2006-2026.sqlite
+node scripts/bmw-knowledge.ts
+node scripts/bmw-knowledge.ts BMW-2006-2026.sqlite
+node scripts/bmw-mcp-catalog.ts
+node scripts/bmw-mcp-catalog.ts --check
 cd web && npm run typecheck && npm test && npm run build
 ```
 

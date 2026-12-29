@@ -2,6 +2,14 @@
   right: 12px;
   bottom: calc(82px + env(safe-area-inset-bottom));
   max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-layout="compact"] .service-menu button {
+  flex-shrink: 0;
+  padding-block: var(--space-2);
+  text-align: start;
 }
 
 [data-platform] .service-task-tools {
@@ -159,8 +167,6 @@
 [data-layout="wide"] .service-menu-layer .service-menu {
   top: 64px;
   bottom: auto;
-  max-height: calc(100% - 16px);
-  overflow: auto;
 }
 
 [data-layout="wide"] .service-menu button {
@@ -170,4 +176,71 @@
 
 [data-layout="wide"] .service-menu button:hover {
   background: var(--surface-3);
+}
+
+[data-platform] .plan-empty-hint {
+  max-width: 34rem;
+  font-size: var(--fs-13);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+[data-platform] .plan-template-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 36rem;
+}
+
+[data-platform] .plan-template-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: var(--tap-size);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-medium);
+  text-align: start;
+}
+
+[data-platform] .plan-template-chip small {
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+[data-platform] .plan-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+[data-platform] .plan-assignee {
+  display: inline-block;
+  padding: 0 0.4em;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-platform] .plan-template-chip:hover {
+    background: var(--surface-3);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app-viewport[data-platform] .service-menu-layer .service-menu {
+    background: var(--surface-sheet);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

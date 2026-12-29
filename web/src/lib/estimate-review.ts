@@ -1,16 +1,17 @@
+import type { RetentionDraftEvent } from "@shared/types";
 import { generateIdempotencyKey } from "./draft.ts";
 
-const sessions = new Map<string, string>();
-
-// One id per car, explicit review generation and text. Re-renders reuse it.
-// A new check or a saved estimate opens the next generation.
-export function estimateReviewDraftId(carId: number, generation: number, text: string): string {
-  const normalized = text.trim();
-  if (carId <= 0 || generation <= 0 || normalized === "") return "";
-  const key = `${carId}:${generation}:${normalized}`;
-  const existing = sessions.get(key);
-  if (existing) return existing;
-  const id = generateIdempotencyKey();
-  sessions.set(key, id);
-  return id;
+// The flow belongs to one mounted draft. Never retain a copy of the estimate text.
+export function createEstimateReview() {
+  const draftId = generateIdempotencyKey();
+  const observed = new Set<string>();
+  return {
+    draftId,
+    observe(carId: number, event: Extract<RetentionDraftEvent, `estimate_${string}`>) {
+      const key = `${carId}:${event}`;
+      if (carId <= 0 || observed.has(key)) return;
+      observed.add(key);
+      return { event, draftId };
+    },
+  };
 }

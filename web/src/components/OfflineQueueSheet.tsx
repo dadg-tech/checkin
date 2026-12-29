@@ -23,6 +23,9 @@ function operationDetails(operation: OfflineOperation): string {
   if (payload.kind === "odometer") {
     return formatOdometerKm(payload.body.odometerKm);
   }
+  if (payload.kind === "savedPlaces") {
+    return payload.places.map(place => place.name).join(" · ").slice(0, 160);
+  }
   const odometer = payload.odometerKm !== null ? ` · ${formatOdometerKm(payload.odometerKm)}` : "";
   return `${payload.note}${odometer}`;
 }

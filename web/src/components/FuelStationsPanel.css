@@ -81,7 +81,7 @@
   line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -93,7 +93,7 @@
 }
 
 .fuel-stations-switch button:active:not(:disabled) {
-  transform: scale(0.97);
+  scale: 0.97;
 }
 
 .fuel-stations-switch button:focus-visible {

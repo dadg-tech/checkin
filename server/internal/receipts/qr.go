@@ -52,7 +52,22 @@ func ParseQR(text string) (Draft, error) {
 		return Draft{}, ErrInvalidQR
 	}
 	date := parsed.Format(time.DateOnly)
-	return Draft{AmountKopecks: &amount, Date: &date, Source: domain.QR}, nil
+	return Draft{
+		AmountKopecks: &amount,
+		Date:          &date,
+		Source:        domain.QR,
+		OFDFiscalKey:  qrFiscalKey(fields),
+	}, nil
+}
+
+// qrFiscalKey builds the canonical FNS receipt identity from the fiscal drive,
+// receipt number and fiscal sign. Partial or ambiguous values yield no key.
+func qrFiscalKey(fields url.Values) string {
+	fn, number, fp := fields.Get("fn"), fields.Get("i"), fields.Get("fp")
+	if fn == "" || number == "" || fp == "" || strings.ContainsAny(fn+number+fp, ":") {
+		return ""
+	}
+	return fn + ":" + number + ":" + fp
 }
 
 func parseQRAmount(raw string) (domain.Kopecks, bool) {

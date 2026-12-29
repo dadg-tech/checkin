@@ -9,6 +9,7 @@ import type {
   CreateServiceLogRequest,
   CreateServiceLogResponse,
   CreateSupplyRequest,
+  CreateSymptomAttachmentRequest,
   CreateSymptomRequest,
   Inspection,
   InspectionTemplate,
@@ -17,14 +18,19 @@ import type {
   IssueStatus,
   MaintenanceItem,
   MaintenanceOverviewResponse,
+  MechanicBrief,
   PostponeMaintenanceRequest,
   RemindersStatusResponse,
   ResolveIssueRequest,
   ResolveIssueResponse,
   ServiceBookResponse,
   DossierShareRequest,
+  HistorySelectionRequest,
   ServiceBookLink,
   ServiceBookLinks,
+  TransferOfferCreated,
+  TransferOfferListResponse,
+  TransferOfferRequest,
   StoLink,
   StoLinkState,
   CreateStoLinkRequest,
@@ -40,14 +46,20 @@ import type {
   SuppliesResponse,
   Supply,
   Symptom,
+  SymptomAttachment,
   TireChangeoverInput,
+  TireRotationInput,
   TireSeason,
   TireSetDetails,
+  TireTreadLog,
+  TireTreadLogInput,
+  TireTreadLogsResponse,
   TiresResponse,
   WarrantyInput,
   WarrantyListResponse,
   UpdateIssueRequest,
-  UpdateMaintenanceItemRequest
+  UpdateMaintenanceItemRequest,
+  UpdateSymptomRequest
 } from "@shared/types";
 
 export function createCarMaintenanceApi(path: string) {
@@ -64,6 +76,22 @@ export function createCarMaintenanceApi(path: string) {
       return id === undefined
         ? jsonRequest(`${path}/tires/changeovers`, "POST", body)
         : jsonRequest(`${path}/tires/changeovers/${id}`, "PUT", body);
+    },
+
+    getTireTreadLogs(signal?: AbortSignal): Promise<TireTreadLogsResponse> {
+      return request<TireTreadLogsResponse>(`${path}/tires/tread-logs`, { signal });
+    },
+
+    createTireTreadLog(body: TireTreadLogInput): Promise<TireTreadLog> {
+      return jsonRequest<TireTreadLog>(`${path}/tires/tread-logs`, "POST", body);
+    },
+
+    deleteTireTreadLog(id: number): Promise<void> {
+      return request<void>(`${path}/tires/tread-logs/${id}`, { method: "DELETE" });
+    },
+
+    rotateTires(body: TireRotationInput = {}): Promise<void> {
+      return jsonRequest(`${path}/tires/rotate`, "POST", body);
     },
 
     getMaintenance(signal: AbortSignal): Promise<MaintenanceOverviewResponse> {
@@ -145,18 +173,44 @@ export function createCarMaintenanceApi(path: string) {
       return request(`${path}/symptoms`, { signal });
     },
 
-    createSymptom({ note, file, zones, date, odometerKm }: CreateSymptomRequest, key: string): Promise<Symptom> {
+    createSymptom({ note, file, zones, date, odometerKm, ambientTempC, drivingConditions }: CreateSymptomRequest, key: string): Promise<Symptom> {
       const body = new FormData();
       body.set("note", note);
       for (const zone of zones ?? []) body.append("zone", zone);
+      for (const condition of drivingConditions ?? []) body.append("drivingConditions", condition);
       if (date) body.set("date", date);
       if (odometerKm != null) body.set("odometerKm", String(odometerKm));
+      if (ambientTempC != null) body.set("ambientTempC", String(ambientTempC));
       if (file) body.set("file", file);
       return request(`${path}/symptoms`, { method: "POST", body, headers: { "Idempotency-Key": key } });
     },
 
+    updateSymptom(id: number, body: UpdateSymptomRequest): Promise<Symptom> {
+      return jsonRequest<Symptom>(`${path}/symptoms/${id}`, "PATCH", body);
+    },
+
     deleteSymptom(id: number): Promise<void> {
       return request(`${path}/symptoms/${id}`, { method: "DELETE" });
+    },
+
+    getSymptomAttachments(symptomId: number, signal?: AbortSignal): Promise<{ items: SymptomAttachment[] }> {
+      return request(`${path}/symptoms/${symptomId}/attachments`, { signal });
+    },
+
+    uploadSymptomAttachment(symptomId: number, { file, durationSec }: CreateSymptomAttachmentRequest): Promise<SymptomAttachment> {
+      const body = new FormData();
+      body.set("file", file);
+      if (durationSec != null) body.set("durationSec", String(durationSec));
+      return request(`${path}/symptoms/${symptomId}/attachments`, { method: "POST", body });
+    },
+
+    deleteSymptomAttachment(symptomId: number, attachmentId: number): Promise<void> {
+      return request(`${path}/symptoms/${symptomId}/attachments/${attachmentId}`, { method: "DELETE" });
+    },
+
+    getMechanicBrief(include?: ("vin" | "costs" | "notes")[], signal?: AbortSignal): Promise<MechanicBrief> {
+      const query = include?.length ? `?include=${encodeURIComponent(include.join(","))}` : "";
+      return request(`${path}/symptoms/mechanic-brief${query}`, { signal });
     },
 
     symptomReportUrl: `${path}/symptom-report`,
@@ -205,17 +259,29 @@ export function createCarMaintenanceApi(path: string) {
     getBookLinks(signal: AbortSignal) {
       return request<ServiceBookLinks>(`${path}/service-book/links`, { signal });
     },
+    dossierPreviewPath(hideAmounts: boolean) {
+      return `${path}/service-book/share-preview?hideAmounts=${hideAmounts}`;
+    },
     shareDossier(body: DossierShareRequest) {
       return jsonRequest<ServiceBookLink>(`${path}/service-book/share`, "POST", body);
     },
     revokeDossier() {
       return request<void>(`${path}/service-book/share`, { method: "DELETE" });
     },
-    createHistoryTransfer() {
-      return request<ServiceBookLink>(`${path}/service-book/transfer`, { method: "POST" });
+    createHistoryTransfer(input: HistorySelectionRequest) {
+      return jsonRequest<ServiceBookLink>(`${path}/service-book/transfer`, "POST", input);
     },
     revokeHistoryTransfer() {
       return request<void>(`${path}/service-book/transfer`, { method: "DELETE" });
+    },
+    createTransferOffer(body: TransferOfferRequest) {
+      return jsonRequest<TransferOfferCreated>(`${path}/transfer-offers`, "POST", body);
+    },
+    getTransferOffers(signal?: AbortSignal) {
+      return request<TransferOfferListResponse>(`${path}/transfer-offers`, { signal });
+    },
+    revokeTransferOffer(offerId: number) {
+      return request<void>(`${path}/transfer-offers/${offerId}`, { method: "DELETE" });
     },
     getStoLink(signal: AbortSignal) {
       return request<StoLinkState>(`${path}/sto-link`, { signal });

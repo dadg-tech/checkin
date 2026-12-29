@@ -61,6 +61,11 @@ func normalized(text string) string {
 	return strings.Join(strings.Fields(invisible.ReplaceAllString(text, "")), " ")
 }
 
+// HasExplicitDate reports whether the notice carries its own calendar date.
+func HasExplicitDate(raw string) bool {
+	return date.MatchString(normalized(raw))
+}
+
 // IsStatement uses the same document headings for chat files and HTTP uploads.
 // A receipt can also mention "Дата операции" and "Сумма", so a table header is
 // treated as a statement only when the column names share a digit-free line or

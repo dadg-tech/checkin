@@ -61,10 +61,12 @@ test("synthetic worker updates never reload an open sheet or expose details in t
   await expect(notice).toHaveCount(0);
 });
 
-test("a pending offline expense delays the synthetic update until sync succeeds", async ({ page, context }) => {
-  await fakeWorker(page);
+const offlineTest = test.extend({ serviceWorkers: "allow" });
+
+offlineTest("a pending offline expense delays the synthetic update until sync succeeds", async ({ page, context }) => {
   const panel = await openSettings(page);
   await expect(panel).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.keyboard.press("Escape");
   await context.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
@@ -73,16 +75,20 @@ test("a pending offline expense delays the synthetic update until sync succeeds"
   await expenseAmount(page).fill("801");
   await expenseSave(page).click();
   await expect(page.locator(".offline-banner")).toContainText("Ждёт отправки · 1");
-  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+  await page.evaluate(() => {
+    const workers = navigator.serviceWorker;
+    Object.defineProperty(workers, "controller", { value: {} });
+    workers.dispatchEvent(new Event("controllerchange"));
+  });
   const notice = page.locator(".update-notice");
   await expect(notice).toHaveCount(0);
   let release!: () => void;
   const hold = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/expenses", async route => {
+  await context.route("**/expenses", async route => {
     if (route.request().method() === "POST") await hold;
     await route.continue();
   });
-  const request = page.waitForRequest(r => r.method() === "POST" && r.url().endsWith("/expenses"));
+  const request = context.waitForEvent("request", r => r.method() === "POST" && r.url().endsWith("/expenses"));
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   try {

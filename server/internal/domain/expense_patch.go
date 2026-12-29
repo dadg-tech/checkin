@@ -31,6 +31,9 @@ type ExpensePatch struct {
 	LitersML              ExpenseField[int64]
 	OdometerKm            ExpenseField[int64]
 	ExternalTransactionID ExpenseField[string]
+	EnergyWh              ExpenseField[int64]
+	ChargingType          ExpenseField[ChargingType]
+	BatterySoHPct         ExpenseField[float64]
 	LineItems             ExpenseField[[]ExpenseLineItem]
 	RefundOfExpenseID     ExpenseField[int64]
 	RefundReason          ExpenseField[string]
@@ -92,6 +95,15 @@ func (p ExpensePatch) Apply(e *Expense) error {
 	}
 	if p.ExternalTransactionID.Set {
 		e.ExternalTransactionID = p.ExternalTransactionID.Value
+	}
+	if p.EnergyWh.Set {
+		e.EnergyWh = p.EnergyWh.Value
+	}
+	if p.ChargingType.Set {
+		e.ChargingType = p.ChargingType.Value
+	}
+	if p.BatterySoHPct.Set {
+		e.BatterySoHPct = p.BatterySoHPct.Value
 	}
 	if p.RefundOfExpenseID.Set {
 		e.RefundOfExpenseID = p.RefundOfExpenseID.Value

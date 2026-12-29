@@ -107,6 +107,18 @@ func (s *carCore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain
 			return err
 		}
 	}
+	if e.OFDFiscalKey != "" {
+		var existing int64
+		err := tx.QueryRowContext(ctx, `
+			SELECT id FROM expenses WHERE car_id = ? AND ofd_fiscal_key = ? AND id <> ?`,
+			carID, e.OFDFiscalKey, e.ID).Scan(&existing)
+		if err == nil {
+			return &domain.ValidationError{Field: "ofdFiscalKey", Message: "Чек с этим фискальным ключом уже записан."}
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
 	if err := expenses.ValidateRefund(ctx, expenseTx{s, tx}, *e); err != nil {
 		return err
 	}
@@ -182,7 +194,7 @@ func replaceExpenseLinks(ctx context.Context, tx *sql.Tx, carID domain.CarID, ex
 }
 
 func (s *carCore) requireIncomingLinkAuthors(ctx context.Context, tx *sql.Tx, target string, id int64) error {
-	if s.scope.Role != string(domain.RoleEditor) {
+	if !s.scope.IsMember() {
 		return nil
 	}
 	var forbidden bool

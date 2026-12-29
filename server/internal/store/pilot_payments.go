@@ -110,7 +110,10 @@ func (s *carCore) linkPilotPayments(ctx context.Context, tx *sql.Tx, logID int64
 	// insertWork uses the primary payment amount by default. Maintenance
 	// forecasts need the full confirmed job price, including the other receipts.
 	_, err := tx.ExecContext(ctx, "UPDATE service_logs SET amount_kopecks=? WHERE car_id=? AND id=?", total, s.scope.CarID, logID)
-	return err
+	if err != nil {
+		return err
+	}
+	return enqueueRecordWebhook(ctx, tx, s.scope.CarID, domain.WebhookEventServiceCompleted, logID)
 }
 
 func loadPilotPayments(ctx context.Context, tx *sql.Tx, r *pilot.Request) error {

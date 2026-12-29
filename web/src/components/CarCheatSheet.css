@@ -65,9 +65,9 @@
   box-shadow: var(--glass-specular);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
-  font-variant-numeric: tabular-nums;
   color: var(--ink-1);
   font: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
   line-height: 1.25;
@@ -365,6 +365,6 @@
   }
 
   .sheet-primary-btn.cheat-export-btn:active {
-    transform: none;
+    scale: none;
   }
 }

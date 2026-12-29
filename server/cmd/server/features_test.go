@@ -12,9 +12,9 @@ func TestModuleFeatureConfig(t *testing.T) {
 		env  map[string]string
 		want httpapi.ModuleFeatures
 	}{
-		{"defaults", nil, httpapi.ModuleFeatures{BMW: true, Club: true}},
+		{"defaults", nil, httpapi.ModuleFeatures{BMW: true}},
 		{"configured", map[string]string{"CLUB_SERVICES": "[]", "PILOT_PARTNERS": "[]"},
-			httpapi.ModuleFeatures{BMW: true, Club: true, Pilot: true}},
+			httpapi.ModuleFeatures{BMW: true, Pilot: true}},
 		{"explicit enabled", map[string]string{"ENABLE_CLUB": "true", "ENABLE_PILOT": "true"},
 			httpapi.ModuleFeatures{BMW: true, Club: true, Pilot: true}},
 		{"explicit disabled", map[string]string{"ENABLE_BMW_PACK": "false", "ENABLE_CLUB": "false",

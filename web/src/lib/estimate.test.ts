@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Warranty } from "@shared/types";
-import { checkEstimate, estimateFindings, estimatePrices, formatEstimateReview, mechanicQuestions, medianDeviation } from "./estimate.ts";
+import { checkEstimate, estimateFindings, formatEstimateReview, mechanicQuestions } from "./estimate.ts";
 import fixtures from "../../../shared/estimate.fixture.json" with { type: "json" };
 import { includesBrakePads, matchOperation, operations, suggestOperation } from "./operations.ts";
 
@@ -130,9 +130,9 @@ test("estimate retains SKU order for duplicates and joins multiword SKUs at whol
 
 for (const fixture of fixtures) {
   test("Единый разбор в Telegram и Mini App · " + fixture.name, () => {
-    const actual = checkEstimate(fixture.text, [], [], today);
-    const rows = actual.rows.map(({ markupFlags: _markupFlags, ...row }) => row);
-    assert.deepEqual(JSON.parse(JSON.stringify({ ...actual, rows })), fixture.expected);
+    const { quotedLine: _quotedLine, rows, ...actual } = checkEstimate(fixture.text, [], [], today);
+    const sharedRows = rows.map(({ markupFlags: _markupFlags, ...row }) => row);
+    assert.deepEqual(JSON.parse(JSON.stringify({ ...actual, rows: sharedRows })), fixture.expected);
   });
 }
 
@@ -175,31 +175,6 @@ test("диски требуют ось, пару и состав, замена �
   assert.deepEqual(rows.map(row => suggestOperation(row.name)), [undefined, undefined]);
 });
 
-test("сравниваем строку по её составу и медиане итога независимо от остальных позиций", () => {
-  const labor = { lowKopecks: 1000000, medianKopecks: 1000000, highKopecks: 2000000 };
-  const kit = { operation: "front_discs", city: "", withMaterials: true, owners: 10, labor,
-    materials: { lowKopecks: 5130000, medianKopecks: 5350000, highKopecks: 5580000 },
-    total: { lowKopecks: 6530000, medianKopecks: 6750000, highKopecks: 6980000 } };
-  const local = { ...kit, city: "Уфа", withMaterials: false, total: labor };
-  const report = { variant: "G30/520I/B48", city: "Уфа", cities: [], from: "2025-12-01", to: "2026-11-30",
-    prices: [kit, local, { ...kit, city: "Москва" }, { ...kit, operation: "rear_discs" }] };
-  const title = "Замена пары передних дисков без колодок";
-  for (const extra of ["", "\nЗамена ОЖ 15000\nИтого 100000"]) {
-    const row = checkEstimate(title + " с материалами 85 000" + extra, [], [], today).rows[0]!;
-    const prices = estimatePrices(report, row.name);
-    assert.deepEqual(prices, [kit]);
-    assert.equal(medianDeviation(row.amountKopecks, prices[0]!.total.medianKopecks), "+26%");
-  }
-  assert.deepEqual(estimatePrices(report, title), [local, kit]);
-  assert.deepEqual(estimatePrices(report, title, false), [local]);
-  assert.deepEqual(estimatePrices(report, title + " без материалов"), [local]);
-  assert.deepEqual(estimatePrices({ ...report, prices: [local] }, title, true), []);
-  assert.deepEqual(estimatePrices({ ...report, prices: [{ ...kit, owners: 9 }] }, title, true), []);
-  assert.equal(medianDeviation(123, 0), undefined);
-  assert.equal(medianDeviation(8000, 10000), "−20%");
-  assert.equal(medianDeviation(10000, 10000), "0%");
-});
-
 test("вопросы мастеру учитывают повторы, гарантию и арифметику без передачи текста документа", () => {
   const review = checkEstimate(
     "Клиент ИВАНОВ\nЗамена моторного масла 1000\nЗамена масла 1000\nИтого 2500",
@@ -220,22 +195,6 @@ test("находит гарантию на весь визит по назван
   const review = checkEstimate("Замена масла 1200\nСервис по регламенту 1500", [custom], [visit], today);
   assert.deepEqual(review.rows.map(row => row.warranty), [visit, visit]);
   assert.equal(checkEstimate("Замена масла 1200", [custom], [{ ...visit, expenseId: 56 }], today).rows[0]?.warranty, undefined);
-});
-
-test("ориентиры клуба подбираются отдельно для работы и комплекта, местным данным отдаётся приоритет", () => {
-  const range = { lowKopecks: 150000, medianKopecks: 210000, highKopecks: 260000 };
-  const all = { operation: "engine_oil", owners: 20, city: "", withMaterials: false, labor: range, materials: range, total: range };
-  const local = { ...all, city: "Казань", owners: 10 };
-  const kit = { ...all, withMaterials: true };
-  const report = { variant: "G28/320LI/B48", city: "Казань", cities: [], from: "2025-12-01", to: "2026-11-30",
-    prices: [all, kit, local, { ...kit, city: "Москва" }] };
-  assert.deepEqual(estimatePrices(report, "Замена масла"), [local, kit]);
-  assert.deepEqual(estimatePrices(report, "Замена масла АКПП"), []);
-  assert.deepEqual(estimatePrices({ ...report, variant: "" }, "Замена масла"), []);
-  const quote = checkEstimate("Замена масла 3000", [], [], today);
-  assert.match(mechanicQuestions(quote, report).join(" "), /Строка 1. Какие дополнительные/);
-  assert.doesNotMatch(mechanicQuestions(quote, { ...report, prices: [local] }).join(" "), /дополнительные/);
-  assert.doesNotMatch(mechanicQuestions(checkEstimate("Замена масла 2600", [], [], today), report).join(" "), /дополнительные/);
 });
 
 test("an explicitly RUB quote cannot be displayed as a foreign ledger amount", () => {

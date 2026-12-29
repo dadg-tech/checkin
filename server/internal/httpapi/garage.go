@@ -17,26 +17,32 @@ type carRequestKey struct{}
 type carRequestScope struct {
 	domain.CarScope
 	vehicle       carVehicleRepo
+	family        familyCarRepo
 	garage        garageCarRepo
 	finance       financeCarRepo
 	maintenance   maintenanceCarRepo
 	aiCar         aiCarRepo
+	wrapped       wrappedCarRepo
 	sharing       sharingCarRepo
 	integrations  integrationsCarRepo
 	mobileRecords mobileRecordsRepo
+	savedPlaces   savedPlacesRepo
 }
 
 func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestScope {
 	return carRequestScope{
 		CarScope:      scope,
 		vehicle:       repo,
+		family:        repo,
 		garage:        repo,
 		finance:       repo,
 		maintenance:   repo,
 		aiCar:         repo,
+		wrapped:       repo,
 		sharing:       repo,
 		integrations:  repo,
 		mobileRecords: repo,
+		savedPlaces:   repo,
 	}
 }
 
@@ -54,9 +60,12 @@ func isRecordPath(method, rest string) bool {
 		return true
 	case method == http.MethodPut && strings.HasPrefix(rest, "/trips/") && strings.HasSuffix(rest, "/split"):
 		return true
+	case method == http.MethodPatch && strings.HasPrefix(rest, "/trips/"):
+		return true
 	case (rest == "/odometer" || rest == "/telemetry") && method == http.MethodPost:
 		return true
-	case (rest == "/trips" || strings.HasPrefix(rest, "/trips/") && strings.HasSuffix(rest, "/finish")) && method == http.MethodPost:
+	case (rest == "/trips" || rest == "/trips/auto-start" || rest == "/trips/auto-finish" ||
+		strings.HasPrefix(rest, "/trips/") && strings.HasSuffix(rest, "/finish")) && method == http.MethodPost:
 		return true
 	case rest == "/expenses" && method == http.MethodPost:
 		return true

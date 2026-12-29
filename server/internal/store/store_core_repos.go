@@ -7,6 +7,7 @@ import (
 
 	"checkin/server/internal/bmwcover"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/uploads"
 )
 
 // storeCore holds process-wide database handles and configuration shared by
@@ -25,6 +26,7 @@ type storeCore struct {
 	renewBilling    func(context.Context, domain.UserID)
 	envWhitelist    map[int64]bool
 	covers          bmwcover.Manifest
+	mediaFiles      uploads.Store
 	owner           *Store
 }
 
@@ -40,6 +42,7 @@ type (
 	OpsRepo         struct{ *storeCore }
 	IntegrationRepo struct{ *storeCore }
 	ReminderJobRepo struct{ *storeCore }
+	WebhookRepo     struct{ *storeCore }
 )
 
 // Store is the account-level composition root for database repositories.
@@ -53,6 +56,7 @@ type Store struct {
 	*OpsRepo
 	*IntegrationRepo
 	*ReminderJobRepo
+	*WebhookRepo
 }
 
 // Explicit nil-safe forwarders keep direct method calls on a nil *Store from
@@ -117,6 +121,7 @@ func newStoreFromCore(core *storeCore) *Store {
 		OpsRepo:         &OpsRepo{core},
 		IntegrationRepo: &IntegrationRepo{core},
 		ReminderJobRepo: &ReminderJobRepo{core},
+		WebhookRepo:     &WebhookRepo{core},
 	}
 	core.owner = s
 	return s

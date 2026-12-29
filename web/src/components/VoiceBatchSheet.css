@@ -42,7 +42,7 @@
   place-items: center;
   cursor: pointer;
   box-shadow: var(--glass-specular), var(--elev-2);
-  transition: transform var(--duration-tab) var(--ease-spring), opacity var(--duration-press) var(--ease-out), filter var(--duration-state) var(--ease-out);
+  transition: scale var(--duration-tab) var(--ease-spring), opacity var(--duration-press) var(--ease-out);
 }
 
 .voice-mic-btn:disabled {
@@ -58,7 +58,7 @@
 }
 
 .voice-mic-btn:enabled:active {
-  transform: scale(.94);
+  scale: .94;
   transition-duration: var(--duration-press);
 }
 
@@ -188,7 +188,7 @@
   padding: 8px 14px;
   border-radius: var(--control-radius);
   cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-state) var(--ease-out), background-color var(--duration-state) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-out), opacity var(--duration-state) var(--ease-out), background-color var(--duration-state) var(--ease-out);
 }
 
 .voice-consent-allow {
@@ -211,7 +211,7 @@
 
 .voice-consent-allow:enabled:active,
 .voice-secondary-btn:enabled:active {
-  transform: scale(.98);
+  scale: .98;
 }
 
 .voice-consent-allow:focus-visible,

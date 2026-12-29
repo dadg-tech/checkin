@@ -31,6 +31,7 @@ for (const lang of ["ru", "en"] as const) {
       book.works = Array.from({ length: 72 }, (_, i) => ({
         ...work,
         id: 90000 + i,
+        evidence: i === 0 ? "qr" : i === 1 ? "receipt" : i === 2 ? "attachment" : "none",
         doneDate: new Date(Date.UTC(2025, 5 - i, 15)).toISOString().slice(0, 10),
         odometerKm: 56789 - 500 * i,
       }));
@@ -53,9 +54,13 @@ for (const lang of ["ru", "en"] as const) {
       expect(await preview.evaluate(() => window.opener === null)).toBe(true);
       await expect(preview.locator("img, a, iframe, video, canvas, script")).toHaveCount(0);
       const printable = preview.getByRole("main");
+      await expect(printable.getByRole("heading", { name: en ? "Work by year" : "Работы по годам" })).toHaveCount(mode === "owner" ? 0 : 1);
       await expect(printable).toContainText(/56\s?[,\s]?789/);
       await expect(printable).not.toContainText(/PrivatePhone|PrivateNote/);
       await expect(printable.locator("table").last().locator("tbody tr")).toHaveCount(en ? 72 : 1);
+      for (const label of en ? ["QR scan", "Receipt", "Attachment"] : ["Нет отметки"]) {
+        await expect(printable.getByRole("cell", { name: label, exact: true })).toBeVisible();
+      }
       if (mode === "owner") {
         await expect(printable).toContainText("PrivateOwner");
         await expect(printable).toContainText("WVGZZZ5NZKW123456");
@@ -76,3 +81,46 @@ for (const lang of ["ru", "en"] as const) {
     }
   });
 }
+
+test("hosted buyer PDF survives plan expiry while the annual work summary follows Pro", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 784562000 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+  await expect(await page.request.post(path + "/service-logs", {
+    data: { kind: "repair", title: "PrivateWork", doneDate: "2025-06-15", odometerKm: 56789 },
+  })).toBeOK();
+  await page.route("**/api/v1/auth/session", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), billingEnabled: true } });
+  });
+  await page.clock.install();
+  for (const active of [true, false]) {
+    const now = await page.evaluate(() => Date.now());
+    let reads = 0;
+    await page.route("**/api/v1/billing", route => {
+      const first = ++reads === 1;
+      const premiumUntil = first || active ? new Date(now + (first ? 300_000 : 600_000)).toISOString() : undefined;
+      return route.fulfill({ json: { linked: true, premiumUntil } });
+    }, { times: 2 });
+    await page.goto("/");
+    await openServiceSection(page, "История");
+    const plan = page.waitForResponse("**/api/v1/billing");
+    await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
+    await (await plan).finished();
+    await expect(page.getByRole("button", { name: "Паспорт для покупателя" })).toBeVisible();
+    const renewal = page.waitForResponse("**/api/v1/billing");
+    await page.clock.fastForward(293_000);
+    await (await renewal).finished();
+    await page.clock.fastForward(10_000);
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Паспорт для покупателя" }).click();
+    const preview = await popup;
+    await expect(preview.getByRole("heading", { name: "Обслуживание и ремонт" })).toBeVisible();
+    await expect(preview.getByRole("heading", { name: "Работы по годам" })).toHaveCount(active ? 1 : 0);
+    await expect(preview.getByRole("main")).not.toContainText("PrivateWork");
+    await preview.close();
+  }
+});

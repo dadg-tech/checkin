@@ -1,4 +1,5 @@
-import type { AgreedEstimate, CarIssue, InstalledPart, MaintenanceItem, ServiceMapLog, Supply, WorkOrderLine } from "@shared/types";
+import type { AgreedEstimate, CarIssue, InstalledPart, MaintenanceItem, ServiceMapLog, Supply, VisitRevision, WorkOrderLine } from "@shared/types";
+import { estimateInputLines } from "./estimate.ts";
 import { discOperation, suggestOperation } from "./operations.ts";
 import { partPositionKey } from "./parts.ts";
 import { parseOrder, suggestPart, suggestWork, suggestZone } from "./work-order.ts";
@@ -8,6 +9,43 @@ interface Suggestions {
   items: readonly Pick<MaintenanceItem, "id" | "title">[];
   issues: readonly Pick<CarIssue, "id" | "title">[];
   history?: readonly InstalledPart[];
+}
+
+export function retainVisitDecisions(previous: VisitRevision, text: string): VisitRevision["decisions"] {
+  const indexLines = (value: string) => {
+    const byText = new Map<string, number[]>();
+    estimateInputLines(value).forEach((line, index) => {
+      const key = line.trim();
+      const positions = byText.get(key) ?? [];
+      positions.push(index + 1);
+      byText.set(key, positions);
+    });
+    return byText;
+  };
+  const before = indexLines(previous.text);
+  const after = indexLines(text);
+  const lines = estimateInputLines(previous.text);
+  return previous.decisions.flatMap(decision => {
+    const key = lines[decision.line - 1]?.trim() ?? "";
+    const previousPositions = before.get(key);
+    const positions = after.get(key);
+    if (!positions || positions.length !== previousPositions?.length) return [];
+    const line = positions[previousPositions.indexOf(decision.line)];
+    return line === undefined ? [] : [{ ...decision, line }];
+  });
+}
+
+// With line decisions present, compare only approved work. Keeping the raw
+// line text preserves parsed quantities and prices; totals are dropped so the
+// comparison recomputes the approved subtotal instead of using the full quote.
+// A zero total keeps an all-deferred revision distinct from a missing estimate.
+export function approvedEstimateBaseline(revision?: VisitRevision, fallbackText = ""): string {
+  if (!revision) return fallbackText;
+  const { text, decisions } = revision;
+  if (!decisions?.length) return text;
+  const approved = new Set(decisions.filter(decision => decision.status === "approved").map(decision => decision.line));
+  const lines = estimateInputLines(text).filter((_, index) => approved.has(index + 1)).map(line => line.trim());
+  return lines.join("\n") || "Total 0";
 }
 
 // Keep only actual charges in the service book. Discounts and printed totals

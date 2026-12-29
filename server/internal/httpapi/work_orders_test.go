@@ -12,6 +12,53 @@ import (
 	"checkin/server/internal/store"
 )
 
+func TestServiceVisitConfirmationIsAtomicAndReplays(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner, other := loginAs(t, api, 417), loginAs(t, api, 418)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	issue := response[domain.CarIssue](t, request(api, "POST", car+"/issues", `{"title":"Oil leak"}`, owner), 201)
+	date := domain.MaxClientToday()
+	body := fmt.Sprintf(`{"expenseId":0,"paidDate":%q,"paidKopecks":340000,
+		"newPayment":{"currency":"RUB","comment":"Workshop visit"},"text":"Oil seal 3400",
+		"works":[{"title":"Oil seal","issueId":%d}],"warranty":{"title":"Oil seal","months":12},
+		"visit":{"symptoms":"Oil under car","questions":"Is the seal covered?",
+		"revisions":[{"text":"Oil seal 3200","decisions":[{"line":1,"title":"Oil seal","status":"approved"}]},
+		{"text":"Oil seal 3400\nDrive belt 2200","decisions":[{"line":1,"title":"Oil seal","status":"approved"},{"line":2,"title":"Drive belt","status":"deferred"}]}]}}`, date, issue.ID)
+	path := car + "/work-orders"
+	post := func(body, key string) *httptest.ResponseRecorder {
+		return request(api, "POST", path, body, owner, "Idempotency-Key", key)
+	}
+	requireStatus(t, request(api, "POST", path, body, other, "Idempotency-Key", "visit"), 404)
+	requireStatus(t, post(strings.Replace(body, `"status":"deferred"`, `"status":"invalid"`, 1), "bad-visit"), 400)
+	expenses := car + "/expenses?month=" + date[:7]
+	listExpenses := func() []domain.Expense {
+		return response[itemsResponse[domain.Expense]](t, request(api, "GET", expenses, "", owner), 200).Items
+	}
+	if len(listExpenses()) != 0 {
+		t.Fatal("failed confirmation left a payment")
+	}
+	result := response[store.WorkOrderResult](t, post(body, "visit"), 201)
+	requireErrorCode(t, post(body, "another-visit"), 409, "service_payments_changed", "newPayment")
+	replay := response[store.WorkOrderResult](t, post(body, "visit"), 200)
+	if !reflect.DeepEqual(result, replay) || len(result.LogIDs) != 1 {
+		t.Fatalf("confirmation = %+v, replay = %+v", result, replay)
+	}
+	requireErrorCode(t, post(strings.Replace(body, "340000", "350000", 1), "visit"), 400, "validation_error", "Idempotency-Key")
+	if rows := listExpenses(); len(rows) != 1 || rows[0].ID != result.ExpenseID {
+		t.Fatalf("expenses = %+v", rows)
+	}
+	record := response[store.WorkOrderRecord](t, request(api, "GET", fmt.Sprintf("%s/%d", path, result.ExpenseID), "", owner), 200)
+	if record.Visit == nil || len(record.Visit.Revisions) != 2 || len(record.Visit.FollowUpIDs) != 1 ||
+		record.Visit.Symptoms != "Oil under car" || record.Visit.Questions != "Is the seal covered?" {
+		t.Fatalf("record = %+v", record)
+	}
+	open := response[itemsResponse[domain.CarIssue]](t, request(api, "GET", car+"/issues?status=open", "", owner), 200)
+	if len(open.Items) != 1 || open.Items[0].Title != "Drive belt" || open.Items[0].ID != record.Visit.FollowUpIDs[0] {
+		t.Fatalf("open issues = %+v", open.Items)
+	}
+}
+
 func TestAgreedEstimateLinksAndReplay(t *testing.T) {
 	t.Parallel()
 	api := openGarage(t, t.TempDir(), devConfig(), "").handler
@@ -35,11 +82,11 @@ func TestAgreedEstimateLinksAndReplay(t *testing.T) {
 	}
 	item := response[domain.MaintenanceItem](t, request(api, "POST", car+"/maintenance",
 		`{"kind":"service","title":"Масло","intervalMonths":12,"dueDate":"2026-10-01"}`, owner), 201)
-	body := fmt.Sprintf(`{"text":"Замена масла 1 200\nИтого 1 200","maintenanceItemId":%d}`, item.ID)
+	body := fmt.Sprintf(`{"text":"Замена масла 1 200\nИтого 1 200","source":"document","maintenanceItemId":%d}`, item.ID)
 	requireStatus(t, request(api, "POST", second+"/estimates", body, other, "Idempotency-Key", "agreed"), 404)
 	saved := response[store.AgreedEstimate](t, post(body), 201)
 	if saved.Text != "Замена масла 1 200\nИтого 1 200" || saved.MaintenanceItemID == nil || *saved.MaintenanceItemID != item.ID ||
-		saved.CreatedBy == nil || saved.ID == 0 || saved.ExpenseID != nil || saved.CreatedAt == "" {
+		saved.CreatedBy == nil || saved.ID == 0 || saved.ExpenseID != nil || saved.CreatedAt == "" || saved.Source != "document" {
 		t.Fatalf("saved estimate = %+v", saved)
 	}
 	if again := response[store.AgreedEstimate](t, post(body), 200); !reflect.DeepEqual(again, saved) {

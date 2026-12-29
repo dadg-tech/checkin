@@ -63,7 +63,7 @@
   font-weight: var(--weight-medium);
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-spring);
+  transition: background-color var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-spring);
 }
 
 .ownership button.own-fact-chip span:first-child {
@@ -97,10 +97,14 @@
 .own-row { justify-content: space-between; }
 .own-stack > *, .own-actions > *, .own-row > * { min-width: 0; }
 .own-actions a { display: inline-flex; align-items: center; min-height: var(--tap-size); }
+.estimate-summary { scroll-margin-block-start: var(--space-3); }
+.estimate-findings {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
 .own-note { color: var(--ink-2); font-size: var(--text-meta); }
-.club-range { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-top: 1px solid var(--line-strong); }
-.club-delta { color: var(--ink-1); font-size: var(--text-label); }
-.club-owners { display: inline-block; }
 .own-error { color: var(--danger); font-size: var(--text-label); }
 .own-value { font-size: var(--text-heading); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); padding-block: 4px; }
 .ownership :where(button:not([class]), .own-primary, .own-danger) {
@@ -116,7 +120,7 @@
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
-  transition: transform var(--duration-press) var(--ease-spring), background-color var(--duration-state) var(--ease-out), filter var(--duration-state) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-spring), background-color var(--duration-state) var(--ease-out);
 }
 
 .ownership .own-danger { background: var(--danger-soft); color: var(--danger); }
@@ -127,7 +131,7 @@
   box-shadow: var(--glass-specular), var(--elev-2);
 }
 .ownership button:disabled { opacity: .48; cursor: default; box-shadow: none; }
-.ownership button:enabled:active { transform: scale(.975); }
+.ownership button:enabled:active { scale: .975; }
 .ownership :where(label:not([class])) {
   color: var(--ink-2);
   font-size: var(--text-label);

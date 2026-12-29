@@ -18,11 +18,15 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 			sl.maintenance_item_id IS NOT NULL OR EXISTS (
 				SELECT 1 FROM tire_sets t WHERE t.car_id = e.car_id AND t.purchase_expense_id = e.id
 			),
-			e.refund_of_expense_id IS NOT NULL
+			e.refund_of_expense_id IS NOT NULL,
+			EXISTS (SELECT 1 FROM recurring_template_confirmations c
+				JOIN expense_templates t ON t.id = c.template_id
+				WHERE c.expense_id = COALESCE(e.refund_of_expense_id, e.id)
+				  AND t.car_id = e.car_id AND t.recurrence_kind <> '')
 		FROM expenses e
 		LEFT JOIN paid_work sl ON sl.expense_id = e.id
 		WHERE e.car_id = ?1 AND e.entry_date >= ?2 AND e.entry_date < ?3`,
-		carID, start.AddDate(0, -12, 0).Format(time.DateOnly), start.AddDate(0, 1, 0).Format(time.DateOnly))
+		carID, start.AddDate(0, -24, 0).Format(time.DateOnly), start.AddDate(0, 1, 0).Format(time.DateOnly))
 	if err != nil {
 		return nil, err
 	}
@@ -36,6 +40,9 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 		bucket[key].Add(bucket[key], amount)
 	}
 	history := make(map[string]spending)
+	budgetHistory := make(map[string]spending)
+	replay := make(map[string]*big.Int)
+	historyStart := start.AddDate(0, -12, 0).Format("2006-01")
 	current := spending{}
 	oneOff := new(big.Int)
 	annual := new(big.Int)
@@ -45,8 +52,8 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 		var month string
 		var category domain.Category
 		var amount int64
-		var linked, refund bool
-		if err := rows.Scan(&month, &category, &amount, &linked, &refund); err != nil {
+		var linked, refund, scheduled bool
+		if err := rows.Scan(&month, &category, &amount, &linked, &refund, &scheduled); err != nil {
 			return nil, err
 		}
 		value := big.NewInt(amount)
@@ -59,11 +66,26 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 				add(current, category, value)
 				continue
 			}
+			if replay[month] == nil {
+				replay[month] = new(big.Int)
+			}
+			replay[month].Add(replay[month], value)
+			if month < historyStart {
+				continue
+			}
 			if history[month] == nil {
 				history[month] = spending{}
+				budgetHistory[month] = spending{}
 			}
 			add(history[month], "", value)
 			add(history[month], category, value)
+			if !scheduled {
+				budgetCategory := domain.Category("")
+				if category == domain.Fuel {
+					budgetCategory = domain.Fuel
+				}
+				add(budgetHistory[month], budgetCategory, value)
+			}
 		case domain.CadenceAnnual:
 			if month >= annualStart && month <= currentMonth {
 				annual.Add(annual, value)
@@ -80,9 +102,9 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 	if err := rows.Err(); err != nil || len(history) < 3 {
 		return nil, err
 	}
-	median := func(category domain.Category) *big.Int {
-		values := make([]*big.Int, 0, len(history))
-		for _, month := range history {
+	median := func(months map[string]spending, category domain.Category) *big.Int {
+		values := make([]*big.Int, 0, len(months))
+		for _, month := range months {
 			value := month[category]
 			if value == nil {
 				value = new(big.Int)
@@ -92,18 +114,22 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 		return robustMedian(values)
 	}
 	annualPerMonth := domain.CostPerUnit(annual, 12)
-	regular := median("")
-	regular.Add(regular, annualPerMonth)
+	recurring := median(history, "")
+	regular := new(big.Int).Add(recurring, annualPerMonth)
 	reserve := new(big.Int)
 	if summary.Forecast != nil && summary.Forecast.MonthlyReserveKopecks != nil {
 		reserve.Set(summary.Forecast.MonthlyReserveKopecks)
 	}
 	norm := &domain.MonthlyNorm{
-		RegularKopecks: regular,
-		ReserveKopecks: reserve,
-		OneOffKopecks:  oneOff,
-		TotalKopecks:   new(big.Int).Add(regular, reserve),
-		HistoryMonths:  len(history),
+		Backtest:                  backtestRecurring(start, replay),
+		RecurringKopecks:          recurring,
+		BudgetFuelKopecks:         median(budgetHistory, domain.Fuel),
+		BudgetOtherRunningKopecks: median(budgetHistory, ""),
+		RegularKopecks:            regular,
+		ReserveKopecks:            reserve,
+		OneOffKopecks:             oneOff,
+		TotalKopecks:              new(big.Int).Add(regular, reserve),
+		HistoryMonths:             len(history),
 	}
 	regularActual := new(big.Int)
 	for _, amount := range current {
@@ -118,7 +144,7 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 				continue
 			}
 			if actual := current[group.Category]; actual != nil {
-				increase := new(big.Int).Sub(actual, median(group.Category))
+				increase := new(big.Int).Sub(actual, median(history, group.Category))
 				if increase.Cmp(largest) > 0 {
 					largest = increase
 					norm.Reason = &domain.NormReason{Category: group.Category, TotalKopecks: new(big.Int).Set(actual)}
@@ -127,6 +153,40 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 		}
 	}
 	return norm, nil
+}
+
+// Replay the same rolling baseline using only records before each target month.
+// Missing months are gaps in the journal, not zero-cost observations.
+func backtestRecurring(start time.Time, spending map[string]*big.Int) *domain.RecurringBacktest {
+	result := &domain.RecurringBacktest{}
+	absoluteError := new(big.Int)
+	for offset := -12; offset < 0; offset++ {
+		target := start.AddDate(0, offset, 0)
+		month := target.Format("2006-01")
+		actual := spending[month]
+		if actual == nil {
+			continue
+		}
+		values := make([]*big.Int, 0, 12)
+		for n := 1; n <= 12; n++ {
+			if amount := spending[target.AddDate(0, -n, 0).Format("2006-01")]; amount != nil {
+				values = append(values, amount)
+			}
+		}
+		if len(values) < 3 {
+			continue
+		}
+		expected := robustMedian(values)
+		diff := new(big.Int).Sub(actual, expected)
+		absoluteError.Add(absoluteError, diff.Abs(diff))
+		result.Months++
+		result.LastMonth, result.ActualKopecks, result.ExpectedKopecks = month, actual, expected
+	}
+	if result.Months == 0 {
+		return nil
+	}
+	result.MeanAbsoluteErrorKopecks = domain.CostPerUnit(absoluteError, int64(result.Months))
+	return result
 }
 
 // robustMedian is the median after rejecting outliers with the NIST modified

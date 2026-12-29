@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openAnalytics, openCarTab, test } from "./garage.ts";
+import { chooseCostMode, expect, getActiveCar, openAnalytics, openCarTab, test } from "./garage.ts";
 
 test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified TCO + LCCA reserve, and Digital Product Passport", async ({ page, request }) => {
   await page.clock.setFixedTime(new Date("2026-06-15T12:00:00Z"));
@@ -107,7 +107,7 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
 
   // Pillar 3: Unified Cost Screen (Realized TCO + 3/6/12-month LCCA Reserve)
   await openAnalytics(page);
-  await page.getByRole("button", { name: /Стоимость владения/ }).click();
+  await chooseCostMode(page, "ownership");
   await expect(page.getByText(/Фактический TCO/)).toBeVisible();
   await expect(page.getByText(/Резерв на плановое ТО/)).toBeVisible();
   const horizon = page.getByRole("group", { name: "Период резерва ТО" });
@@ -123,7 +123,8 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
   await expect(page.getByText(/Серверная защита приватности/)).toBeVisible();
   await expect(page.getByText("U5Y••••••••••3456")).toBeVisible();
   await expect(page.getByRole("region", { name: "Паспорт машины" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Передать историю покупателю" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Передать автомобиль", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Скопировать выбранные записи истории" })).toBeVisible();
 
   await page.getByRole("button", { name: "Поделиться ссылкой на досье" }).click();
   const dossierUrl = await page.getByRole("textbox", { name: "Ссылка на досье" }).inputValue();

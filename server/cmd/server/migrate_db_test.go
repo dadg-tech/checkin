@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"checkin/server/internal/storetest"
+	"checkin/server/internal/uploads"
 
 	"filippo.io/age"
 )
@@ -93,6 +95,31 @@ func TestMigrateDBAndPostgresBackupRestoreRoundTrip(t *testing.T) {
 		scope.CarID, exp1.ID, attRel, len(attPayload), user.ID); err != nil {
 		t.Fatal(err)
 	}
+	uploadStore := uploads.NewLocal(filepath.Join(srcDir, "uploads"))
+	namespace := fmt.Sprintf("users/%d/cars/%d/", user.ID, scope.CarID)
+	coverPath, symptomPath := namespace+"car-cover-test", namespace+"symptoms/test.jpg"
+	const coverBytes, symptomBytes = 120, 240
+	for path, size := range map[string]int64{coverPath: coverBytes, symptomPath: symptomBytes} {
+		if _, err := uploadStore.Put(path, bytes.NewReader(make([]byte, size)), size); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := car.ReplacePhoto(actCtx, &coverPath, new("image/jpeg"), coverBytes); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := car.CreateSymptomWithReceipt(actCtx, domain.Symptom{
+		Date: "2026-04-12", Note: "Check vibration", FilePath: symptomPath,
+		ContentType: "image/jpeg", FileDigest: make([]byte, 32),
+	}, "symptom", [32]byte{}, symptomBytes); err != nil {
+		t.Fatal(err)
+	}
+	assertMediaUsage := func(db *store.Store) {
+		t.Helper()
+		usage, err := db.ForCar(scope).CarMediaUsage(ctx)
+		if err != nil || usage.Bytes != int64(len(attPayload))+coverBytes+symptomBytes || usage.Files != 3 {
+			t.Fatalf("media usage = %+v, err = %v", usage, err)
+		}
+	}
 	if err := accountdeletion.NewRegistry().Save(filepath.Join(srcDir, accountdeletion.RegistryName)); err != nil {
 		t.Fatal(err)
 	}
@@ -135,6 +162,7 @@ func TestMigrateDBAndPostgresBackupRestoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pgDB.Close()
+	assertMediaUsage(pgDB)
 	pgCar := pgDB.ForCar(scope)
 	exp2, created, err := pgCar.CreateExpenseWithTemplate(store.WithActor(ctx, user.ID), domain.Expense{
 		Date:     "2026-04-15",
@@ -181,6 +209,7 @@ func TestMigrateDBAndPostgresBackupRestoreRoundTrip(t *testing.T) {
 	}
 	defer restoredSQLite.Close()
 	assertExpenseSum(t, ctx, restoredSQLite, 1352000)
+	assertMediaUsage(restoredSQLite)
 
 	// 4b. Restore Postgres backup into a populated PostgreSQL schema with --force
 	//     and verify stale login sessions are cleared and uploads/registry stay intact.
@@ -209,6 +238,7 @@ func TestMigrateDBAndPostgresBackupRestoreRoundTrip(t *testing.T) {
 	}
 	defer restoredPG.Close()
 	assertExpenseSum(t, ctx, restoredPG, 1352000)
+	assertMediaUsage(restoredPG)
 	var remainingSessions int
 	if err := restoredPG.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions").Scan(&remainingSessions); err != nil || remainingSessions != 0 {
 		t.Fatalf("forced postgres restore left stale sessions: count=%d err=%v", remainingSessions, err)

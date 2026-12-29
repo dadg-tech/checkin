@@ -15,6 +15,7 @@ import { MaintenanceItemRow, MaintenanceOdometer, MaintenanceStatusPill } from "
 import { MaintenanceQuickSetupCard, ProgressiveVinCard } from "../../../components/ProgressiveOnboarding.tsx";
 import { OilEngineHoursCard } from "../../../components/OilEngineHoursCard.tsx";
 import { RecallCampaigns } from "../../../components/RecallCampaigns.tsx";
+import { RecommendationsPanel } from "../../../components/RecommendationsPanel.tsx";
 import type { MaintenanceTabProps } from "../../../components/MaintenanceTab.tsx";
 import { QueryContent, SERVICE_SECTIONS } from "./MaintenanceTabShared.tsx";
 
@@ -38,6 +39,7 @@ export function MaintenancePlanView({
   onComplete,
   onPostpone,
   autoOpenPlan,
+  defaultUnknownHistory,
   passport,
   passportLoaded,
   onOpenLastOrder,
@@ -124,6 +126,18 @@ export function MaintenancePlanView({
             })}
           </section>
 
+          <RecommendationsPanel
+            writable={manageCar && writable && !isOffline}
+            isOffline={isOffline}
+            currency={car?.currency}
+            onOpenMaintenance={(id) => {
+              const item = items.find((candidate) => candidate.id === id);
+              if (item) onOpenItem(item);
+            }}
+            onOpenOdometer={onOpenOdometer}
+            onOpenPassport={onOpenPassport}
+          />
+
           <div className="ios-group maintenance-summary">
             <div className="maintenance-odometer">
               <span className="row-glyph"><Icon name="gauge" size={23} /></span>
@@ -140,6 +154,7 @@ export function MaintenancePlanView({
                 <MaintenanceQuickSetupCard
                   car={car}
                   autoOpen={autoOpenPlan}
+                  defaultUnknownHistory={defaultUnknownHistory}
                   onOpenLastOrder={onOpenLastOrder}
                   onSaved={onNotify}
                 />

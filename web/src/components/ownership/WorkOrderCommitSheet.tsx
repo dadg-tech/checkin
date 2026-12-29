@@ -4,7 +4,7 @@ import { regional } from "../../lib/regional.ts";
 import { distanceLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { AgreedEstimate, Attachment, CommitWorkOrderRequest, WorkOrderLine } from "@shared/types";
+import type { AgreedEstimate, Attachment, CommitWorkOrderRequest, VisitRevision, WorkOrderLine } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -18,7 +18,8 @@ import {
   queryKeys, useAttachmentsQuery, useCommitWorkOrderMutation, useEstimatesQuery, useServiceMapQuery,
   useUploadAttachmentMutation, useWorkOrderQuery,
 } from "../../lib/queries.ts";
-import { supplementWorks } from "../../lib/visit-works.ts";
+import { suggestedWarrantyMonths } from "../../lib/warranty-review.ts";
+import { approvedEstimateBaseline, supplementWorks } from "../../lib/visit-works.ts";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
 import { PickupChecklistSheet, usePickupChecklist } from "./PickupChecklistSheet.tsx";
@@ -42,7 +43,7 @@ const seededUploads = new Map<string, Promise<{ error: string }>>();
 
 function OrderFiles({ expenseId, onText, onBusy, seedFile }: {
   expenseId: number;
-  onText: (text: string) => void;
+  onText?: (text: string) => void;
   onBusy: (busy: boolean) => void;
   seedFile?: File;
 }) {
@@ -58,7 +59,7 @@ function OrderFiles({ expenseId, onText, onBusy, seedFile }: {
   useEffect(() => () => scan.current?.abort(), []);
 
   async function recognize(file: Attachment) {
-    if (scan.current) return;
+    if (scan.current || !onText) return;
     const controller = new AbortController();
     scan.current = controller;
     setReading(true);
@@ -136,7 +137,7 @@ function OrderFiles({ expenseId, onText, onBusy, seedFile }: {
     {files.isError && <p role="alert">{t("WorkOrderCommitSheet.couldNotLoadFiles")} <button type="button" onClick={() => void files.refetch()}>{t("WorkOrderCommitSheet.retry")}</button></p>}
     {files.data?.items.map(file => <div className="own-row" key={file.id}>
       <a href={api.attachmentDownloadUrl(file.id)} download aria-label={t("WorkOrderCommitSheet.downloadOriginalName", { originalName: file.originalName })}>{file.originalName} ↓</a>
-      <button type="button" disabled={busy} onClick={() => void recognize(file)}>{t("WorkOrderCommitSheet.readWorkOrder")}</button>
+      {onText && <button type="button" disabled={busy} onClick={() => void recognize(file)}>{t("WorkOrderCommitSheet.readWorkOrder")}</button>}
     </div>)}
     {manageCar && <>
       <input hidden ref={picker} type="file" accept={orderFiles} aria-label={t("WorkOrderCommitSheet.attachWorkOrderToPayment")}
@@ -152,6 +153,16 @@ function OrderFiles({ expenseId, onText, onBusy, seedFile }: {
     {busy && <p role="status">{reading ? t("WorkOrderCommitSheet.readingWorkOrder") : t("WorkOrderCommitSheet.attachingFile")}</p>}
     {error && <p role="alert" className="own-error">{error}</p>}
   </>;
+}
+
+export function VisitRevisions({ revisions }: { revisions: VisitRevision[] }) {
+  return <>{revisions.map((revision, index) => <details key={index}>
+    <summary>{t("ServiceVisit.revision", { number: index + 1 })}</summary>
+    <p style={{ whiteSpace: "pre-wrap" }}>{revision.text}</p>
+    <ul>{revision.decisions.map(decision => <li key={decision.line}>
+      {decision.title} · {decision.status === "approved" ? t("ServiceVisit.approved") : t("ServiceVisit.deferred")}
+    </li>)}</ul>
+  </details>)}</>;
 }
 
 export default function WorkOrderCommitSheet({ payment, estimate, installation, onBusy, onClose }: Props) {
@@ -199,6 +210,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const unavailable = selected && estimates.data?.items.some(item => item.id === selected.id && item.expenseId != null);
   const subtotal = works.reduce((sum, line) => sum + (line.amountKopecks ?? 0), 0);
   const odometerKm = parseOdometerKm(km);
+  const suggestedMonths = !months && !replacement && text.trim() !== handedText ? suggestedWarrantyMonths(text) : null;
   const distanceKm = months ? parseOdometerKm(distance) : null;
   const validation = unavailable ? t("WorkOrderCommitSheet.anotherVisitHasAlreadyBeenRecordedForThis") :
     changed ? t("WorkOrderCommitSheet.theLinesOrEstimateChangedChooseWhichJobs") :
@@ -214,7 +226,10 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     const body: CommitWorkOrderRequest = retry ?? {
       expenseId: expense.id, paidKopecks: paid, paidDate: expense.date,
       aiMetricId: aiWorks ? payment.aiMetricId : undefined,
-      estimateId: selected?.id, odometerKm: intake ? undefined : odometerKm, text, works,
+      estimateId: selected?.id, odometerKm: intake ? undefined : odometerKm, text,
+      works: works.map(work => work.priceBreakdown?.share
+        ? { ...work, priceBreakdown: { ...work.priceBreakdown, share: false } }
+        : work),
       warranty: months ? { title: t("WorkOrderCommitSheet.workOrderDated") + formatDateRu(expense.date, 0), months: Number(months), distanceKm } : undefined,
     };
     submitting.current = true;
@@ -257,10 +272,19 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const saved = record.data ?? commit.data;
   if (saved) {
     const agreed = record.data ? estimates.data?.items.find(e => e.id === record.data?.estimateId) : selected;
+    const plan = record.data?.visit;
     return <div className="own-stack">
       <h3 role="status">{t("WorkOrderCommitSheet.visitRecorded")}</h3>
       <p>{paymentLabel(expense)}</p>
-      <OrderComparison estimateText={agreed?.text} orderText={record.data?.text ?? text} paidKopecks={paid} />
+      <OrderComparison estimateText={approvedEstimateBaseline(plan?.revisions.at(-1), agreed?.text)} orderText={record.data?.text ?? text}
+        paidKopecks={paid} useLedgerCurrency={!!plan} />
+      {plan && <>
+        {plan.symptoms && <p><strong>{t("ServiceVisit.symptoms")}</strong><br />{plan.symptoms}</p>}
+        {plan.questions && <p style={{ whiteSpace: "pre-wrap" }}><strong>{t("ServiceVisit.questions")}</strong><br />{plan.questions}</p>}
+        <VisitRevisions revisions={plan.revisions} />
+        {!!plan.followUpIds?.length && <p>{t("ServiceVisit.followUps", { count: plan.followUpIds.length })}</p>}
+        <OrderFiles expenseId={expense.id} onBusy={busy => { setReading(busy); onBusy(busy); }} />
+      </>}
       {map.data?.logs.filter(log => saved.logIds.includes(log.id)).map(log => {
         const price = saved.priceBreakdowns?.[log.id];
         return <div key={log.id}>
@@ -268,7 +292,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
             <span>{log.title}</span>{log.amountKopecks != null && <strong>{money(log.amountKopecks)}</strong>}
           </div>
           {price && <>
-            <p className="own-note">{operationTitle(price.operation)}{manageCar && (price.share ? t("WorkOrderCommitSheet.sharedWithBMWClub") : t("WorkOrderCommitSheet.garageOnly"))}</p>
+            <p className="own-note">{operationTitle(price.operation)}</p>
             <p>{t("WorkOrderCommitSheet.labour")} {money(price.laborKopecks)}<br />{t("WorkOrderCommitSheet.materials")} {money(price.materialsKopecks)}</p>
           </>}
         </div>;
@@ -278,7 +302,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
         return log ? [{ id: `log-${log.id}`, title: log.title }] : [];
       })} />
       {record.data?.text && <details><summary>{t("WorkOrderCommitSheet.workOrderLines")}</summary><p style={{ whiteSpace: "pre-wrap" }}>{record.data.text}</p></details>}
-      <button type="button" className="own-primary" onClick={onClose}>{t("WorkOrderCommitSheet.done")}</button>
+      <button type="button" className="own-primary" disabled={reading} onClick={onClose}>{t("WorkOrderCommitSheet.done")}</button>
     </div>;
   }
   if (!map.data || record.data === undefined) {
@@ -371,6 +395,9 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
             {[1, 3, 6, 12, 24, 36].map(n => <option value={n} key={n}>{n} {t("WorkOrderCommitSheet.mo")}</option>)}
           </select>
         </label>
+        {suggestedMonths && <button type="button" disabled={reading} onClick={() => setMonths(String(suggestedMonths))}>
+          {t("WorkOrderCommitSheet.warrantySuggestion", { months: suggestedMonths })}
+        </button>}
         {months && (!intake || odometerKm) && <label>{distanceLabel(t("WorkOrderCommitSheet.warrantyLimitKm"))}
           <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("WorkOrderCommitSheet.optional")} value={distance} onReading={reading => setDistance(reading)} />
         </label>}

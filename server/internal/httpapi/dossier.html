@@ -130,15 +130,17 @@
     {{if .Period}}
     <strong>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z"/><path d="m8 11 3 3 5-5"/></svg>
-      Верифицированная хроника Чек-ин
+      Хроника Чек-ин по датам записей
     </strong>
-    <p>Записи в реальном времени за {{.Period}} · с {{date .LiveSince}} по {{date .LiveUntil}}</p>
+    <p>Период наблюдений — {{.Period}} · с {{date .LiveSince}} по {{date .LiveUntil}}</p>
     {{else if .LiveCount}}
     <strong>Хроника Чек-ин</strong>
     <p>Пока все своевременные записи внесены в один день — {{date .LiveSince}}.</p>
     {{else if .Total}}<strong>Из архива владельца</strong>{{else}}<strong>Хроника пока пуста</strong>{{end}}
     {{if .Total}}<p>В срок до 30 дней внесено {{.LiveCount}} из {{.Total}}.</p>{{end}}
     <p class="counts"><span>{{.Measurements}}</span><span>{{.Receipts}}</span>{{with .Attachments}}<span>{{.}}</span>{{end}}</p>
+    {{if .TransparencyIndex.Total}}<p>Индекс прозрачности — {{.TransparencyIndex.Score}} из 100. Подтверждено записей: {{.TransparencyIndex.Verified}} из {{.TransparencyIndex.Total}}, своевременных — {{.TransparencyIndex.Timely}}.</p>{{end}}
+    {{if .Works}}<p>Работы с отметкой о чеке, QR-коде или файле — {{.RecordedEvidence}} из {{len .Works}}. Сами документы скрыты. Чек-ин не проверяет выполнение работ.</p>{{end}}
     <details>
       <summary>Как проверяется хроника</summary>
       <p>Чек-ин сравнивает дату работы или замера с датой добавления на сервере.
@@ -167,10 +169,11 @@
     <details class="readings">
       <summary>Все замеры ({{len $.Readings}})</summary>
       <table>
-        <thead><tr><th>Дата замера</th><th>Пробег</th><th>Внесено</th></tr></thead>
+        <thead><tr><th>Дата замера</th><th>Пробег</th><th>Источник</th><th>Внесено</th></tr></thead>
         <tbody>{{range $.Readings}}
           <tr>
             <td>{{shortDate .RecordedDate}}</td><td>{{km .OdometerKm}}</td>
+            <td>{{if eq .Source "expense"}}Из расхода{{else if eq .Source "service"}}Из записи о работе{{else if eq .Source "home_assistant"}}Home Assistant{{else}}Ручной замер{{end}}{{if ne .Verification "self_reported"}} · подтверждено: {{verification .Verification}}{{end}}</td>
             <td>{{with .CreatedDate}}{{shortDate .}}{{end}}{{if .Archived}}<span class="archive">Из архива владельца</span>{{end}}</td>
           </tr>
         {{end}}</tbody>
@@ -197,6 +200,7 @@
             {{else if eq .Evidence "receipt"}}<span class="proof">Из чека или заказ-наряда</span>
             {{else if eq .Evidence "attachment"}}Файл прикреплён
             {{else}}Без подтверждения{{end}}
+            {{if ne .Verification "self_reported"}} · подтверждено: {{verification .Verification}}{{end}}
             {{with .CreatedDate}} · внесено {{shortDate .}}{{end}}
           </p>
           {{if .Archived}}<p class="tag archive">Из архива владельца</p>{{end}}
@@ -225,5 +229,17 @@
   </div>
   <footer><a href="/" rel="noreferrer">Собрано в Чек-ине</a><span>Данные на {{date .Today}}</span></footer>
 </main>
+{{if .Preview}}<script nonce="{{.Nonce}}">
+  document.getElementById("print").addEventListener("click", () => window.print());
+  const readings = document.querySelector(".readings");
+  if (readings) {
+    let expanded;
+    window.addEventListener("beforeprint", () => {
+      expanded = readings.open;
+      readings.open = true;
+    });
+    window.addEventListener("afterprint", () => { readings.open = expanded; });
+  }
+</script>{{end}}
 </body>
 </html>

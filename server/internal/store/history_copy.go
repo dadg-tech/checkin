@@ -50,6 +50,7 @@ func (src historyVehicle) destination(ctx context.Context, tx *sql.Tx, buyer dom
 				AND NOT EXISTS (SELECT 1 FROM expenses WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM trips WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM agreed_estimates WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM workshop_handoffs WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM service_logs WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM maintenance_items WHERE car_id = c.id)
@@ -73,10 +74,17 @@ func (src historyVehicle) destination(ctx context.Context, tx *sql.Tx, buyer dom
 				AND NOT EXISTS (SELECT 1 FROM telegram_chat_state WHERE active_car_id = c.id AND mode <> 'idle')
 				AND NOT EXISTS (SELECT 1 FROM bmw_club_consent WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM retrofit_projects WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM car_valuations WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM car_financing WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM car_family_budgets WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM part_candidates WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM dossier_shares WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM annual_wrapped_snapshots WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM history_transfers WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM car_transfer_offers WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM sto_shares WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM fuel_checkout_orders WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM user_webhooks WHERE car_id = c.id)
 				LIMIT 1
 			) RETURNING id`, src.name, src.spec, now, buyer.ID, defaultCarName).Scan(&car.ID)
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -167,6 +175,7 @@ func (src historyVehicle) copyLogs(ctx context.Context, tx *sql.Tx, pg bool, des
 		return nil, err
 	}
 	ids := make(map[int64]int64)
+	ctx = withImportWebhooks(ctx)
 	for _, row := range rows {
 		id, title, item := row.id, row.title, row.item
 		var newID int64
@@ -177,6 +186,9 @@ func (src historyVehicle) copyLogs(ctx context.Context, tx *sql.Tx, pg bool, des
 			FROM service_logs WHERE car_id = ? AND id = ? RETURNING id`,
 			dest, src.redact(title), items[item], src.id, id).Scan(&newID)
 		if err != nil {
+			return nil, err
+		}
+		if err := enqueueRecordWebhook(ctx, tx, dest, domain.WebhookEventServiceCompleted, newID); err != nil {
 			return nil, err
 		}
 		ids[id] = newID

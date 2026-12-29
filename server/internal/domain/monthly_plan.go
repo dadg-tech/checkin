@@ -15,17 +15,21 @@ const MonthlyPlanHorizonDays = 35
 // MonthlyPlan is the concrete spend list for the next month, separate from
 // the three-month savings reserve.
 type MonthlyPlan struct {
-	AsOf         string
-	Items        []MonthlyPlanItem
-	KnownKopecks *big.Int
-	UnknownCount int
+	AsOf         string            `json:"asOf"`
+	Items        []MonthlyPlanItem `json:"items"`
+	KnownKopecks *big.Int          `json:"knownKopecks"`
+	UnknownCount int               `json:"unknownCount"`
 }
 
 type MonthlyPlanItem struct {
-	Date   string
-	End    string
-	Title  string
-	Amount *Kopecks
+	Date       string     `json:"date"`
+	End        string     `json:"end,omitempty"`
+	Title      string     `json:"title"`
+	Amount     *Kopecks   `json:"amountKopecks,omitempty"`
+	TargetType string     `json:"targetType,omitempty"`
+	TargetID   int64      `json:"targetId,omitempty"`
+	Season     TireSeason `json:"season,omitempty"`
+	Estimated  bool       `json:"estimated,omitempty"`
 }
 
 // Tire changeover windows follow the usual Russian seasons: summer tires after
@@ -42,7 +46,7 @@ var tireChangeoverWindows = []struct {
 // BuildMonthlyPlan lists maintenance due by EstimatedDueDate, OSAGO/KASKO
 // renewals, and a seasonal tire changeover when a real tire set exists.
 // Prices stay empty when the garage has no recorded cost.
-func BuildMonthlyPlan(today string, items []MaintenanceItem, policies []InsurancePolicy, tires Tires) MonthlyPlan {
+func BuildMonthlyPlan(today string, items []MaintenanceItem, policies []InsurancePolicy, tires Tires, obligations ...EstimatedObligation) MonthlyPlan {
 	plan := MonthlyPlan{AsOf: today, Items: []MonthlyPlanItem{}, KnownKopecks: new(big.Int)}
 	if ValidateDate("today", today) != nil {
 		return plan
@@ -60,7 +64,10 @@ func BuildMonthlyPlan(today string, items []MaintenanceItem, policies []Insuranc
 		if title == "" {
 			continue
 		}
-		plan.add(MonthlyPlanItem{Date: date, Title: title, Amount: positiveKopecks(item.ExpectedAmountKopecks, item.LastAmountKopecks)})
+		plan.add(MonthlyPlanItem{
+			Date: date, Title: title, Amount: positiveKopecks(item.ExpectedAmountKopecks, item.LastAmountKopecks),
+			TargetType: "maintenance", TargetID: item.ID,
+		})
 	}
 	for _, policy := range policies {
 		if policy.Kind != InsuranceOSAGO && policy.Kind != InsuranceKASKO {
@@ -73,13 +80,36 @@ func BuildMonthlyPlan(today string, items []MaintenanceItem, policies []Insuranc
 		if company := strings.TrimSpace(policy.Company); company != "" {
 			title += " · " + company
 		}
-		plan.add(MonthlyPlanItem{Date: policy.EndDate, Title: title, Amount: positiveKopecks(policy.PremiumKopecks)})
+		plan.add(MonthlyPlanItem{
+			Date: policy.EndDate, Title: title, Amount: positiveKopecks(policy.PremiumKopecks),
+			TargetType: "insurance", TargetID: policy.ID,
+		})
 	}
 	plan.addTireChangeover(today, until, tires)
+	for _, obligation := range obligations {
+		if obligation.Date < today || obligation.Date > until || obligation.AmountKopecks <= 0 {
+			continue
+		}
+		amount := obligation.AmountKopecks
+		plan.add(MonthlyPlanItem{
+			Date: obligation.Date, Title: obligation.Title, Amount: &amount,
+			TargetType: obligation.Kind, Estimated: true,
+		})
+	}
 	slices.SortFunc(plan.Items, func(a, b MonthlyPlanItem) int {
 		return cmp.Or(cmp.Compare(a.sortDate(today), b.sortDate(today)), cmp.Compare(a.Title, b.Title))
 	})
 	return plan
+}
+
+// BuildSeasonalTirePlan lists upcoming tire changeover windows for recommendations.
+func BuildSeasonalTirePlan(today string, tires Tires) []MonthlyPlanItem {
+	if ValidateDate("today", today) != nil {
+		return nil
+	}
+	plan := MonthlyPlan{KnownKopecks: new(big.Int)}
+	plan.addTireChangeover(today, AddCalendarDays(today, MonthlyPlanHorizonDays), tires)
+	return plan.Items
 }
 
 func (plan *MonthlyPlan) add(item MonthlyPlanItem) {
@@ -124,7 +154,10 @@ func (plan *MonthlyPlan) addTireChangeover(today, until string, tires Tires) {
 			start := strconv.Itoa(y) + "-" + window.start
 			end := strconv.Itoa(y) + "-" + window.end
 			if start <= until && today <= end {
-				plan.add(MonthlyPlanItem{Date: start, End: end, Title: window.title})
+				plan.add(MonthlyPlanItem{
+					Date: start, End: end, Title: window.title,
+					TargetType: "tires", Season: window.season,
+				})
 				return
 			}
 		}
