@@ -19,7 +19,7 @@ import {
   useUploadAttachmentMutation, useWorkOrderQuery,
 } from "../../lib/queries.ts";
 import { suggestedWarrantyMonths } from "../../lib/warranty-review.ts";
-import { supplementWorks } from "../../lib/visit-works.ts";
+import { approvedEstimateBaseline, supplementWorks } from "../../lib/visit-works.ts";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
 import { PickupChecklistSheet, usePickupChecklist } from "./PickupChecklistSheet.tsx";
@@ -276,7 +276,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     return <div className="own-stack">
       <h3 role="status">{t("WorkOrderCommitSheet.visitRecorded")}</h3>
       <p>{paymentLabel(expense)}</p>
-      <OrderComparison estimateText={plan?.revisions.at(-1)?.text ?? agreed?.text} orderText={record.data?.text ?? text}
+      <OrderComparison estimateText={approvedEstimateBaseline(plan?.revisions.at(-1), agreed?.text)} orderText={record.data?.text ?? text}
         paidKopecks={paid} useLedgerCurrency={!!plan} />
       {plan && <>
         {plan.symptoms && <p><strong>{t("ServiceVisit.symptoms")}</strong><br />{plan.symptoms}</p>}

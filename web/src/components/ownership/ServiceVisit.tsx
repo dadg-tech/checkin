@@ -107,9 +107,8 @@ function VisitEditor({ storageKey, estimate, onBusy, onClose }: VisitProps & { s
   const review = checkEstimate(draft.quote.text, book.data?.works ?? [], warranties.data?.items ?? [], todayIso(), [], currency);
   const rows = review.rows.filter(row => row.amountKopecks > 0);
   const revisions = draft.quote.text.trim() ? [...draft.revisions, draft.quote] : draft.revisions;
-  const comparisonRevision = draft.quote.text ? draft.quote : revisions.at(-1);
-  const comparisonQuote = comparisonRevision
-    ? approvedEstimateBaseline(comparisonRevision.text, comparisonRevision.decisions) : "";
+  const comparisonRevision = revisions.at(-1);
+  const comparisonQuote = approvedEstimateBaseline(comparisonRevision);
   const deferredDecisions = (comparisonRevision?.decisions ?? []).filter(decision => decision.status === "deferred");
   const selectedSymptomIds = draft.selectedSymptomIds ?? [];
   const selectedTaskIds = draft.selectedTaskIds ?? [];

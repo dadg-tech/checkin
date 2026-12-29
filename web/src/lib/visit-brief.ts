@@ -27,7 +27,7 @@ export function activeWarrantyContext(
 }
 
 // Build the visit's workshop brief from selected records only. Maintenance
-// notes and every amount stay out; master-brief also strips prices, phones,
+// notes and structured amounts stay out; master-brief also strips prices, emails, phones,
 // plates and VINs from free text.
 export function buildVisitBrief(input: VisitBriefInput): string {
   const today = input.today ?? todayIso();

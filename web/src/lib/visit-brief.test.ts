@@ -77,3 +77,23 @@ test("visit brief never includes unselected records or missing selections", () =
   assert.match(brief, /Активные гарантии:\n• Гарантия на стойку/);
   assert.doesNotMatch(brief, /Скрип тормозов|Личный симптом|Замена масла|Личная задача|Истёкшая гарантия|Гарантия по пробегу/);
 });
+
+test("the shared preview and clipboard text redacts selected titles and questions", () => {
+  const brief = buildVisitBrief({
+    draft: {
+      symptoms: "",
+      questions: "Can I email master@shop.example?",
+      selectedSymptomIds: [2],
+      selectedTaskIds: [10, 11],
+    },
+    car: { name: "BMW", spec: "B48" },
+    symptoms: [{ ...symptoms[1]!, note: "Cold squeak, last quote 250 USD" }],
+    tasks: [task(10, "Pads, last quote $250"), task(11, "Service €180 / 12 000 ₽")],
+    warranties: [],
+    today: "2026-12-29",
+  });
+  assert.match(brief, /• Cold squeak, last quote … ·/);
+  assert.match(brief, /• Can I email …\?/);
+  assert.match(brief, /• Pads, last quote …\n• Service … \/ …/);
+  assert.doesNotMatch(brief, /250 USD|\$250|€180|12 000 ₽|master@shop\.example/);
+});

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { currencies } from "./exchange.ts";
 import { buildMasterBrief } from "./master-brief.ts";
 import type { RecurrenceMatch } from "./recurrence.ts";
 
@@ -20,6 +21,26 @@ test("formats questions, planned tasks and warranties with redaction", () => {
   assert.match(brief, /Запланированные работы:\n• Замена масла … · срок до 15 янв 2027 · до 125/);
   assert.match(brief, /Активные гарантии:\n• Стойка · гарантия до 1 июн 2027 · до 130/);
   assert.doesNotMatch(brief, /999|5 000/);
+});
+
+test("redacts supported currency amounts and email addresses while preserving technical specs", () => {
+  const specs = "5W-30, 120 000 км, N55, 2026, B48";
+  const prices = [
+    "$250", "250$", "€250", "250 €", "£250", "$1,250.50", "12 500 ₽", "1 200 руб.", "250 р.",
+    "1.250,50 €", "£1\u202f250.50", "USD 1,250.50", "1 250,50 EUR", "USD250",
+    ...currencies.map(currency => `250 ${currency}`),
+  ];
+  const brief = buildMasterBrief({
+    carName: "Volvo V60", symptoms: [], recurrences: [], parts: [],
+    tasks: [{ title: "Pads, last quote $250" }, { title: "Service €180 / 12 000\n₽" }],
+    questions: `Prices: ${prices.join(" / ")}\nEmail master@shop.example or name+tag@domain.tld?\nCheck ${specs}`,
+  });
+  assert.ok(brief.includes(`• Prices: ${prices.map(() => "…").join(" / ")}`));
+  assert.match(brief, /• Email … or …\?/);
+  assert.match(brief, /• Pads, last quote …\n• Service … \/ …/);
+  assert.ok(brief.includes(specs));
+  for (const price of prices) assert.ok(!brief.includes(price), price);
+  assert.doesNotMatch(brief, /master@shop\.example|name\+tag@domain\.tld|€180|12 000 ₽/);
 });
 
 test("formats workshop details, caps symptoms and deduplicates recurring work", () => {

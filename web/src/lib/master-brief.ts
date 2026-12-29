@@ -1,6 +1,7 @@
 import { t } from "./i18n.ts";
 import type { PartCandidate } from "@shared/types";
 import { formatDateRu } from "./date.ts";
+import { currencies } from "./exchange.ts";
 import { formatOdometerKm } from "./money.ts";
 import type { RecurrenceMatch } from "./recurrence.ts";
 
@@ -21,8 +22,11 @@ export interface MasterBriefInput {
 
 const plateLookalikes = ["AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР", "CС", "TТ", "YУ", "XХ"];
 const identifierSeparator = String.raw`[^\p{L}\p{N}]*`;
+const email = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+(?:xn--[\p{L}\p{N}-]+|\p{L}{2,})(?![\p{L}\p{N}-])/giu;
+const currency = String.raw`(?:\p{Sc}|${currencies.join("|")}|руб(?:лей|ля|ль|\.)?|р\.)`;
+const amount = String.raw`[+−-]?(?:\d{1,3}(?:[.,\p{Zs}]\d{3})+|\d+)(?:[.,]\d{1,2})?`;
+const price = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${amount}\s*${currency}|${currency}\s*${amount})(?![\p{L}\p{N}])`, "giu");
 const privateText = [
-  /(?:\d{1,3}(?:\p{Zs}\d{3})+|\d+)(?:[.,]\d{1,2})?[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.|rub)/giu,
   /(?<![\p{L}\p{N}])[A-HJ-NPR-Z0-9]{17}(?![\p{L}\p{N}])/giu,
   /(?<![\p{L}\p{N}])[ABEKMHOPCTYXАВЕКМНОРСТУХ][\s-]*\d{3}[\s-]*[ABEKMHOPCTYXАВЕКМНОРСТУХ]{2}[\s-]*\d{2,3}(?![\p{L}\p{N}])/giu,
   /(?<![\p{L}\p{N}])\+?\(?\d(?:[\s().-]*\d){9,14}(?![\p{L}\p{N}])/gu,
@@ -38,7 +42,7 @@ function identifierPattern(value: string | undefined, lookalikes: boolean): RegE
 
 export function buildMasterBrief(input: MasterBriefInput): string {
   const identifiers = [identifierPattern(input.vin, false), identifierPattern(input.plate, true)];
-  const redactions = [...identifiers, ...privateText];
+  const redactions = [email, price, ...identifiers, ...privateText];
   const line = (value: string | undefined) => {
     let safe = value ?? "";
     for (const pattern of redactions) {
