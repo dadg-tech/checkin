@@ -144,6 +144,7 @@ export function useComposerSave() {
         carName: car.name,
         queueable: !file,
         confirmedAnomalySignature: input.confirmedAnomalySignature,
+        skipAnomalyCheck: Boolean(replay),
         tankVolumeLiters: car.fuelStats.tankVolumeLiters,
         recentExpenses: input.recentExpenses,
       });

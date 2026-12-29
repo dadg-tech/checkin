@@ -101,6 +101,21 @@ test("executeSaveExpense requires confirmation for anomalies and proceeds once c
   );
   assert.equal(second.kind, "saved");
   assert.equal(created, 1);
+
+  const replayed = await executeSaveExpense(
+    {
+      mode: "add",
+      body: makeBody(),
+      idempotencyKey: "key-1",
+      carId: 7,
+      carName: "Test Car",
+      recentExpenses: recent,
+      skipAnomalyCheck: true,
+    },
+    deps,
+  );
+  assert.equal(replayed.kind, "saved");
+  assert.equal(created, 2);
 });
 
 test("executeSaveExpense queues offline adds when queueable and blocks when attachment/unqueueable", async () => {

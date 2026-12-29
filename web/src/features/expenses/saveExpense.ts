@@ -43,6 +43,7 @@ export type SaveExpenseCommand =
       file?: File | null;
       queueable?: boolean;
       confirmedAnomalySignature?: string | null;
+      skipAnomalyCheck?: boolean;
       tankVolumeLiters?: number | null;
       recentExpenses?: readonly Expense[] | null;
       beforeCreate?: () => void;
@@ -58,6 +59,7 @@ export type SaveExpenseCommand =
         liters?: number | null;
       };
       confirmedAnomalySignature?: string | null;
+      skipAnomalyCheck?: boolean;
       tankVolumeLiters?: number | null;
       recentExpenses?: readonly Expense[] | null;
     };
@@ -102,7 +104,7 @@ export async function executeSaveExpense(
           }
         : null;
 
-  if (anomalyTarget) {
+  if (anomalyTarget && !command.skipAnomalyCheck) {
     const warnings = detectExpenseAnomalies({
       category: anomalyTarget.category,
       amountKopecks: anomalyTarget.amountKopecks,

@@ -574,6 +574,7 @@ export function ExpenseSheet({
             carName,
             queueable: queueableAdd,
             confirmedAnomalySignature: anomalyConfirmedRef.current,
+            skipAnomalyCheck: canRetry,
             tankVolumeLiters,
             recentExpenses,
             beforeCreate: () => {
