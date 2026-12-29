@@ -1,18 +1,38 @@
 import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { SheetHost } from "../components/SheetHost.ts";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
+import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
+import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
+import { resistance, trackMotion } from "../lib/gesture.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
+import { prefersReducedMotion } from "../lib/motion.ts";
 import { resolveOnboardingRole } from "../lib/onboarding.ts";
-import { useAttachmentsQuery, useExpenseQuery, useMobileRecordsQuery, useServiceMapQuery } from "../lib/queries.ts";
+import {
+  useAttachmentsQuery,
+  useCompleteMaintenanceItemMutation,
+  useDeleteServiceLogMutation,
+  useExpenseQuery,
+  useMobileRecordsQuery,
+  usePostponeMaintenanceItemMutation,
+  useServiceMapQuery,
+  useUpdateMaintenanceItemMutation,
+} from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
+import {
+  buildMaintenanceRestoreBody,
+  isEdgeBlocked,
+  resolveTaskSwipe,
+  TASK_SWIPE_THRESHOLD_PX,
+  type TaskRowPhase,
+} from "./taskSwipeModel.ts";
 import { useMobile } from "./context.ts";
 import {
   buildServicePlanPreset,
@@ -269,6 +289,238 @@ function PlanProgress({ task }: { task: MaintenanceItem }) {
   </span>;
 }
 
+type TaskToast = (toast: { message: string; success?: boolean; actionLabel?: string; onAction?: () => void } | null, duration?: number) => void;
+
+function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
+  task: MaintenanceItem;
+  warn: boolean;
+  right: string;
+  rhythm: string;
+  estimate: string;
+  onOpen: () => void;
+}) {
+  const { car, isOnline, isArchived, expenses } = useMobile();
+  const { canAssignMaintenance, canChangeRecord, canCompleteMaintenance } = useGarageAccess();
+  const complete = useCompleteMaintenanceItemMutation();
+  const postpone = usePostponeMaintenanceItemMutation();
+  const update = useUpdateMaintenanceItemMutation();
+  const deleteLog = useDeleteServiceLogMutation();
+  const showToast = (expenses as typeof expenses & { showToast: TaskToast }).showToast;
+  const writable = isOnline && !isArchived;
+  const doneAllowed = writable && canCompleteMaintenance(task);
+  const laterAllowed = writable && canAssignMaintenance && canChangeRecord(task.createdBy);
+  const enabled = doneAllowed || laterAllowed;
+  const [phase, setPhase] = useState<TaskRowPhase>("idle");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    motion: ReturnType<typeof trackMotion>;
+    locked: boolean;
+  } | null>(null);
+  const suppressClick = useRef(false);
+  const alive = useRef(true);
+  const timers = useRef<number[]>([]);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      timers.current.forEach(timer => window.clearTimeout(timer));
+      timers.current = [];
+    };
+  }, []);
+
+  function schedule(action: () => void, wait: number) {
+    const timer = window.setTimeout(action, wait);
+    timers.current.push(timer);
+  }
+
+  function resetDrag() {
+    dragRef.current = null;
+    cardRef.current?.removeAttribute("data-dragging");
+    cardRef.current?.style.removeProperty("--swipe-shift");
+    rootRef.current?.removeAttribute("data-swipe-dir");
+  }
+
+  function undoDone(logId: number | undefined, previous: ReturnType<typeof buildMaintenanceRestoreBody>) {
+    showToast(null);
+    void (async () => {
+      try {
+        if (logId) await deleteLog.mutateAsync(logId);
+        await update.mutateAsync({ id: task.id, body: previous });
+        showToast({ message: t("Service.taskRestoredToast") });
+      } catch (error) {
+        showToast({ message: getErrorMessage(error) }, 3600);
+      }
+    })();
+  }
+
+  function undoLater(previous: ReturnType<typeof buildMaintenanceRestoreBody>) {
+    showToast(null);
+    void (async () => {
+      try {
+        await update.mutateAsync({ id: task.id, body: previous });
+        showToast({ message: t("Service.taskRestoredToast") });
+      } catch (error) {
+        showToast({ message: getErrorMessage(error) }, 3600);
+      }
+    })();
+  }
+
+  async function runDone() {
+    if (phase !== "idle" || !doneAllowed) return;
+    const previous = buildMaintenanceRestoreBody(task);
+    setPhase("folding");
+    const startedAt = Date.now();
+    try {
+      const result = await complete.mutateAsync({
+        id: task.id,
+        body: { doneDate: todayIso(), odometerKm: car.odometerKm || undefined },
+        idempotencyKey: generateIdempotencyKey(),
+        file: null,
+      });
+      const remaining = Math.max(0, (prefersReducedMotion() ? 180 : 260) - (Date.now() - startedAt));
+      if (remaining > 0) await new Promise<void>(resolve => { window.setTimeout(resolve, remaining); });
+      if (alive.current) {
+        setPhase("completed");
+        schedule(() => setPhase("idle"), 500);
+      }
+      showToast({
+        success: true,
+        message: t("Service.taskDoneToast"),
+        actionLabel: t("Service.undo"),
+        onAction: () => undoDone(result?.log?.id, previous),
+      }, 6000);
+    } catch (error) {
+      if (alive.current) setPhase("idle");
+      showToast({ message: getErrorMessage(error) }, 3600);
+    }
+  }
+
+  async function runLater() {
+    if (phase !== "idle" || !laterAllowed) return;
+    const previous = buildMaintenanceRestoreBody(task);
+    setPhase("postponed");
+    try {
+      await postpone.mutateAsync({ id: task.id, body: { postponeDays: 7 } });
+      if (alive.current) setPhase("idle");
+      showToast({
+        success: true,
+        message: t("Service.taskPostponedToast"),
+        actionLabel: t("Service.undo"),
+        onAction: () => undoLater(previous),
+      }, 6000);
+    } catch (error) {
+      if (alive.current) setPhase("idle");
+      showToast({ message: getErrorMessage(error) }, 3600);
+    }
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary) return;
+    suppressClick.current = false;
+    if (!enabled || phase !== "idle" || event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("[data-task-action], a, input, textarea, select, [contenteditable]")) return;
+    if ((window.visualViewport?.scale ?? 1) > 1) return;
+    if (isEdgeBlocked(event.clientX, window.innerWidth)) return;
+    dragRef.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      motion: trackMotion(event.clientX, event.timeStamp),
+      locked: false,
+    };
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    drag.motion.move(event.clientX, event.timeStamp);
+    if (!drag.locked) {
+      if (Math.hypot(dx, dy) < 8) return;
+      suppressClick.current = true;
+      if (Math.abs(dy) > Math.abs(dx)) { resetDrag(); return; }
+      drag.locked = true;
+      rootRef.current?.setPointerCapture(drag.id);
+      cardRef.current?.setAttribute("data-dragging", "");
+    }
+    const distance = Math.abs(dx);
+    const shift = distance <= TASK_SWIPE_THRESHOLD_PX
+      ? dx
+      : Math.sign(dx) * (TASK_SWIPE_THRESHOLD_PX + resistance(distance - TASK_SWIPE_THRESHOLD_PX, 60));
+    cardRef.current?.style.setProperty("--swipe-shift", `${shift}px`);
+    rootRef.current?.setAttribute("data-swipe-dir", dx > 0 ? "done" : "later");
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    const velocityX = drag.motion.release(event.timeStamp);
+    const locked = drag.locked;
+    resetDrag();
+    if (!locked || Math.abs(dx) <= Math.abs(dy)) return;
+    const action = resolveTaskSwipe(dx, velocityX);
+    if (action === "done" && doneAllowed) void runDone();
+    else if (action === "later" && laterAllowed) void runLater();
+  }
+
+  function onClickCapture(event: MouseEvent<HTMLDivElement>) {
+    if (suppressClick.current && event.detail) {
+      event.preventDefault();
+      event.stopPropagation();
+      suppressClick.current = false;
+    }
+  }
+
+  return <div className="task-swipe" ref={rootRef} data-phase={phase}
+    onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+    onPointerCancel={resetDrag} onLostPointerCapture={event => {
+      if (event.target === event.currentTarget) resetDrag();
+    }} onClickCapture={onClickCapture}>
+    <div className="task-swipe-backdrop task-swipe-backdrop-done" aria-hidden="true">
+      <Glyph name="check" /><span>{t("Service.done")}</span>
+    </div>
+    <div className="task-swipe-backdrop task-swipe-backdrop-later" aria-hidden="true">
+      <Glyph name="clock" /><span>{t("Service.later")}</span>
+    </div>
+    <div className="task-swipe-card r-row" ref={cardRef}>
+      <button className="task-row-main" type="button" onClick={onOpen}>
+        <span className={`op-ico tint-${warn ? "amber" : "teal"}`}><Glyph name={warn ? "alert" : "wrench"} /></span>
+        <div className="r-main">
+          <div className="r-title">{task.title}</div>
+          <div className="r-meta">
+            <PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}
+            {task.assignedUserId != null && <> · <span className="plan-assignee">{maintenanceAssigneeLabel(task)}</span></>}
+          </div>
+        </div>
+        <span className={`r-val${warn ? " warn" : " soft"}`}>{right}</span>
+        <Glyph name="chevron-right" className="sm chev" />
+      </button>
+      <div className="task-row-actions">
+        <button type="button" className="task-row-action task-row-action-done" data-task-action="done"
+          disabled={!doneAllowed || phase !== "idle"} aria-label={`${t("Service.done")}: ${task.title}`}
+          onClick={() => void runDone()}>
+          <Glyph name="check" className="sm" /><span>{t("Service.done")}</span>
+        </button>
+        <button type="button" className="task-row-action task-row-action-later" data-task-action="later"
+          disabled={!laterAllowed || phase !== "idle"} aria-label={`${t("Service.later")}: ${task.title}`}
+          onClick={() => void runLater()}>
+          <Glyph name="clock" className="sm" /><span>{t("Service.later")}</span>
+        </button>
+      </div>
+    </div>
+    <div className="task-fold-check" aria-hidden="true"><Glyph name="check" /></div>
+  </div>;
+}
+
 export default function Service() {
   const { manageCar, editor, readOnly, canAssignMaintenance, canChangeRecord } = useGarageAccess();
   const [menu, setMenu] = useState(false);
@@ -350,10 +602,8 @@ export default function Service() {
             onOpenOdometer={() => sheets.handleOpenCarSheet("odometer")}
             onOpenPassport={() => sheets.handleOpenCarSheet("passport")}
           />
-          {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <Row key={task.id}
-            title={task.title} meta={<><PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}
-              {task.assignedUserId != null && <> · <span className="plan-assignee">{maintenanceAssigneeLabel(task)}</span></>}</>}
-            warn={warn} soft tint={warn ? "amber" : "teal"} icon={warn ? "alert" : "wrench"} right={right}
+          {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <PlanTaskRow key={task.id}
+            task={task} warn={warn} right={right} rhythm={rhythm} estimate={estimate}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
             : planEmptyState === "loading" || planEmptyState === "error" || planEmptyState === "offline_unavailable"
               ? <Status pending={planEmptyState === "loading"} error={planEmptyState === "error"} offline={planEmptyState === "offline_unavailable"} retry={() => void query.refetch()} />

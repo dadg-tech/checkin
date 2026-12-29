@@ -244,3 +244,209 @@
     backdrop-filter: none;
   }
 }
+
+/* Plan task rows: swipe actions, visible quick actions, and card fold. */
+[data-platform] .service-rows .task-swipe {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+
+[data-platform] .service-rows .task-swipe + .task-swipe::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 4px;
+  right: 4px;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-platform] .task-swipe-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-4);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease-out);
+  pointer-events: none;
+}
+
+[data-platform] .task-swipe-backdrop-done {
+  justify-content: flex-start;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+[data-platform] .task-swipe-backdrop-later {
+  justify-content: flex-end;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+[data-platform] .task-swipe[data-swipe-dir="done"] .task-swipe-backdrop-done,
+[data-platform] .task-swipe[data-swipe-dir="later"] .task-swipe-backdrop-later {
+  opacity: 1;
+}
+
+[data-platform] .task-swipe-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  background: var(--bg);
+  transform: translateX(var(--swipe-shift, 0px));
+  transition: transform var(--duration-state) var(--ease-out);
+  touch-action: pan-y;
+}
+
+[data-platform] .task-swipe-card[data-dragging] {
+  transition: none;
+}
+
+[data-platform] .task-row-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-platform] .task-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) var(--space-1);
+}
+
+[data-platform] .task-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-size);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+[data-platform] .task-row-action-done {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+[data-platform] .task-row-action-later {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+[data-platform] .task-row-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+[data-platform] .task-row-action:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+[data-platform] .task-row-action:not(:disabled):active {
+  opacity: 0.7;
+}
+
+[data-platform] .task-fold-check {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--success-soft);
+  color: var(--success);
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+}
+
+[data-platform] .task-fold-check .ic {
+  width: 26px;
+  height: 26px;
+}
+
+[data-platform] .task-swipe[data-phase="folding"] .task-swipe-card,
+[data-platform] .task-swipe[data-phase="completed"] .task-swipe-card {
+  animation: task-card-fold 260ms var(--ease-out) forwards;
+}
+
+[data-platform] .task-swipe[data-phase="folding"] .task-fold-check,
+[data-platform] .task-swipe[data-phase="completed"] .task-fold-check {
+  opacity: 1;
+  transform: scale(1);
+  transition: transform 260ms var(--ease-spring) 80ms;
+}
+
+@keyframes task-card-fold {
+  0% {
+    transform: translateX(0) scaleY(1);
+    opacity: 1;
+  }
+  55% {
+    transform: translateX(0) scaleY(0.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0) scaleY(0.06);
+    opacity: 0;
+  }
+}
+
+[data-layout="wide"] .view .service-rows .task-swipe {
+  border-radius: var(--card-radius);
+}
+
+[data-layout="wide"] .view .service-rows .task-swipe + .task-swipe::before {
+  content: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-platform] .task-swipe-card,
+  [data-platform] .task-swipe-backdrop,
+  [data-platform] .task-swipe[data-phase="folding"] .task-fold-check,
+  [data-platform] .task-swipe[data-phase="completed"] .task-fold-check {
+    transition: none;
+  }
+
+  [data-platform] .task-swipe[data-phase="folding"] .task-swipe-card,
+  [data-platform] .task-swipe[data-phase="completed"] .task-swipe-card {
+    animation: task-card-fade 180ms linear forwards;
+  }
+
+  [data-platform] .task-swipe[data-phase="folding"] .task-fold-check,
+  [data-platform] .task-swipe[data-phase="completed"] .task-fold-check {
+    transform: none;
+  }
+
+  @keyframes task-card-fade {
+    to {
+      opacity: 0;
+    }
+  }
+}
