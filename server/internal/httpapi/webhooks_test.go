@@ -28,9 +28,14 @@ type webhookDeliveryListResponse struct {
 func TestUserWebhooksHTTPLifecycleAndOutbox(t *testing.T) {
 	disabled := openGarageWithConfig(t, devConfig(), httpapi.Config{DataDir: t.TempDir()})
 	disabledAlice := loginAs(t, disabled.handler, 9841)
-	requireErrorCode(t, request(disabled.handler, "POST", "/api/v1/webhooks",
+	disabledErr := response[errorEnvelope](t, request(disabled.handler, "POST", "/api/v1/webhooks",
 		`{"url":"https://hooks.example.test/checkin","events":["fuel_checkout.completed"]}`, disabledAlice),
-		http.StatusServiceUnavailable, "webhooks_unavailable", "")
+		http.StatusServiceUnavailable)
+	if disabledErr.Error.Code != "webhooks_unavailable" ||
+		disabledErr.Error.Message != "Отправка уведомлений о событиях не настроена на сервере." ||
+		strings.Contains(strings.ToLower(disabledErr.Error.Message), "вебхук") {
+		t.Fatalf("disabled error = %+v", disabledErr.Error)
+	}
 
 	cfg := httpapi.Config{
 		DataDir: t.TempDir(), FuelCheckout: pilot.NewSandboxFuelCheckout(), WebhookSecretKey: telemetryTestKey(),
@@ -48,9 +53,14 @@ func TestUserWebhooksHTTPLifecycleAndOutbox(t *testing.T) {
 		t.Fatalf("created = %+v", created)
 	}
 	hookID := created.Webhook.ID
-	requireErrorCode(t, request(api, "POST", "/api/v1/webhooks",
+	urlErr := response[errorEnvelope](t, request(api, "POST", "/api/v1/webhooks",
 		`{"url":"https://127.0.0.1/hook","events":["fuel_checkout.completed"]}`, alice),
-		http.StatusBadRequest, "validation_error", "url")
+		http.StatusBadRequest)
+	if urlErr.Error.Code != "validation_error" || urlErr.Error.Field != "url" ||
+		urlErr.Error.Message != "Укажите публичный HTTPS-адрес для уведомлений." ||
+		strings.Contains(strings.ToLower(urlErr.Error.Message), "вебхук") {
+		t.Fatalf("URL error = %+v", urlErr.Error)
+	}
 	requireErrorCode(t, request(api, "POST", "/api/v1/webhooks",
 		`{"url":"http://hooks.example.test/hook","events":["fuel_checkout.completed"]}`, alice),
 		http.StatusBadRequest, "validation_error", "url")
@@ -79,8 +89,13 @@ func TestUserWebhooksHTTPLifecycleAndOutbox(t *testing.T) {
 	if strings.Contains(updatedRaw.Body.String(), `"secret"`) || strings.Contains(updatedRaw.Body.String(), created.Secret) {
 		t.Fatalf("update leaked secret: %s", updatedRaw.Body.String())
 	}
-	requireErrorCode(t, request(api, "PATCH", fmt.Sprintf("/api/v1/webhooks/%d", hookID),
-		`{"url":"https://10.0.0.1/hook"}`, alice), http.StatusBadRequest, "validation_error", "url")
+	patchURLErr := response[errorEnvelope](t, request(api, "PATCH", fmt.Sprintf("/api/v1/webhooks/%d", hookID),
+		`{"url":"https://10.0.0.1/hook"}`, alice), http.StatusBadRequest)
+	if patchURLErr.Error.Code != "validation_error" || patchURLErr.Error.Field != "url" ||
+		patchURLErr.Error.Message != "Укажите публичный HTTPS-адрес для уведомлений." ||
+		strings.Contains(strings.ToLower(patchURLErr.Error.Message), "вебхук") {
+		t.Fatalf("PATCH URL error = %+v", patchURLErr.Error)
+	}
 	requireErrorCode(t, request(api, "PATCH", fmt.Sprintf("/api/v1/webhooks/%d", hookID), `{"enabled":false}`, bob), http.StatusNotFound, "not_found", "")
 	requireErrorCode(t, request(api, "DELETE", fmt.Sprintf("/api/v1/webhooks/%d", hookID), "", bob), http.StatusNotFound, "not_found", "")
 	requireErrorCode(t, request(api, "GET", fmt.Sprintf("/api/v1/webhooks/%d/deliveries", hookID), "", bob), http.StatusNotFound, "not_found", "")

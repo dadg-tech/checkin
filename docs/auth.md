@@ -16,3 +16,9 @@ Use a fresh data volume and a dedicated browser origin for this instance. The fi
 Generate a new key, replace the old value in `.env` and recreate the service by repeating your original install command (`./scripts/install.sh` for the pinned image or `./scripts/install.sh --source` for a local build). Sign in with the new key to access the same garage. Clearing the setting disables local login. Previous sessions are rejected on their next server request. Never reuse an old key.
 
 Changing a key does not remove offline data from other devices or revoke separately issued API credentials and shared links. Sign out on shared devices, clear site data and revoke any exposed integrations or links separately. The login key does not encrypt the database or backups.
+
+## DADG ID sign-in
+
+DADG ID is an optional third sign-in mode alongside the personal key and Telegram. Configure all three values together: `DADG_ID_ISSUER`, `DADG_ID_CLIENT_ID` and `DADG_ID_REDIRECT_URL`. Optional settings control passkey requirements and link signing: `DADG_ID_REQUIRE_PASSKEY=1`, `DADG_ID_PRIVATE_KEY` or `DADG_ID_PRIVATE_KEY_FILE`. It can run alone or together with Telegram; combining it with `LOCAL_LOGIN_KEY` is rejected by the installer.
+
+The redirect URL must point to `/api/v1/auth/dadg/callback` on the public HTTPS origin. When the app is mounted under a subpath, set `APP_ENTRY_PATH` to the default landing path (default `/`). Partial DADG ID configuration stops the installer before services start. See the [self-host guide](self-host.md) and the [API contract](../shared/api-contract.md) for the callback routes.

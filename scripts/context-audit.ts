@@ -40,7 +40,7 @@ const byRel = new Map(sourceFiles.map((path) => [relative(webRoot, path), path])
 
 function resolveImport(fromRel: string, spec: string): string | null {
   if (!spec.startsWith(".")) return null;
-  const base = resolve(webRoot, dirname(fromRel), spec);
+  const base = resolve(webRoot, dirname(fromRel), spec.split("?")[0]);
   const relBase = relative(webRoot, base);
   const candidates = [
     relBase,
@@ -67,9 +67,9 @@ function importsOf(rel: string): string[] {
   return found;
 }
 
-const tests = /\.test\.tsx?$/;
+const tests = /\.(?:test\.tsx?|fixture\.ts)$/;
 const seen = new Set<string>();
-const queue = ["src/main.tsx", "src/apps/parts/main.tsx", "src/vite-env.d.ts"];
+const queue = ["src/main.tsx", "src/apps/parts/main.tsx", "src/apps/mcp-garage/main.ts", "src/vite-env.d.ts"];
 while (queue.length > 0) {
   const rel = queue.pop();
   if (!rel || seen.has(rel) || !byRel.has(rel)) continue;

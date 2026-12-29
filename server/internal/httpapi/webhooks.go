@@ -43,7 +43,7 @@ func (a *webhooksAPI) list(w http.ResponseWriter, r *http.Request) {
 
 func (a *webhooksAPI) create(w http.ResponseWriter, r *http.Request) {
 	if a.cipher == nil {
-		sendError(w, http.StatusServiceUnavailable, "webhooks_unavailable", "Секреты вебхуков не настроены на сервере.", "")
+		sendError(w, http.StatusServiceUnavailable, "webhooks_unavailable", "Отправка уведомлений о событиях не настроена на сервере.", "")
 		return
 	}
 	var input webhookCreateRequest
@@ -52,7 +52,7 @@ func (a *webhooksAPI) create(w http.ResponseWriter, r *http.Request) {
 	}
 	parsed, err := webhooks.ValidateURL(input.URL)
 	if err != nil {
-		sendError(w, http.StatusBadRequest, "validation_error", "Укажите публичный HTTPS-адрес вебхука.", "url")
+		sendError(w, http.StatusBadRequest, "validation_error", "Укажите публичный HTTPS-адрес для уведомлений.", "url")
 		return
 	}
 	secret, err := webhooks.GenerateSecret()
@@ -91,7 +91,7 @@ func (a *webhooksAPI) update(w http.ResponseWriter, r *http.Request) {
 	if input.URL != nil {
 		parsed, err := webhooks.ValidateURL(*input.URL)
 		if err != nil {
-			sendError(w, http.StatusBadRequest, "validation_error", "Укажите публичный HTTPS-адрес вебхука.", "url")
+			sendError(w, http.StatusBadRequest, "validation_error", "Укажите публичный HTTPS-адрес для уведомлений.", "url")
 			return
 		}
 		value := parsed.String()

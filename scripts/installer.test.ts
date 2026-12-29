@@ -75,3 +75,56 @@ test("installer honors Telegram sign-in and the selected build mode", (t) => {
     TELEGRAM_OIDC_REDIRECT_URL: "https://garage.example/callback" }, ["--source"]).status, 0);
   assert.match(readFileSync(started, "utf8"), /up --build --wait/);
 });
+
+test("installer accepts DADG ID sign-in alone and together with Telegram", (t) => {
+  const { run, envFile, started } = fixture(t);
+  writeFileSync(envFile, "");
+  const dadg = {
+    DADG_ID_ISSUER: "https://id.example",
+    DADG_ID_CLIENT_ID: "checkin",
+    DADG_ID_REDIRECT_URL: "https://garage.example/api/v1/auth/dadg/callback",
+  };
+  const alone = run(dadg, ["--check"]);
+  assert.equal(alone.status, 0, alone.output);
+  assert.match(alone.output, /original_garage.*Sign-in: DADG ID\./);
+  const combined = run({ ...dadg, OWNER_TELEGRAM_ID: "1", TELEGRAM_BOT_TOKEN: "stub" }, ["--check"]);
+  assert.equal(combined.status, 0, combined.output);
+  assert.match(combined.output, /original_garage.*Sign-in: Telegram \+ DADG ID\./);
+  assert.equal(existsSync(started), false);
+});
+
+test("installer rejects partial and conflicting DADG ID configuration", (t) => {
+  const { run, envFile, started } = fixture(t);
+  writeFileSync(envFile, "");
+  const key = randomBytes(32).toString("hex");
+  const dadg = {
+    DADG_ID_ISSUER: "https://id.example",
+    DADG_ID_CLIENT_ID: "checkin",
+    DADG_ID_REDIRECT_URL: "https://garage.example/api/v1/auth/dadg/callback",
+  };
+  const partial = [
+    { DADG_ID_ISSUER: "https://id.example" },
+    { DADG_ID_ISSUER: "https://id.example", DADG_ID_CLIENT_ID: "checkin" },
+    { DADG_ID_CLIENT_ID: "checkin", DADG_ID_REDIRECT_URL: "https://garage.example/callback" },
+    { DADG_ID_ISSUER: "   ", DADG_ID_CLIENT_ID: " \t ", DADG_ID_REDIRECT_URL: "" },
+    { DADG_ID_ISSUER: "   ", DADG_ID_CLIENT_ID: "checkin", DADG_ID_REDIRECT_URL: dadg.DADG_ID_REDIRECT_URL },
+  ];
+  for (const config of partial) assert.notEqual(run(config, ["--check"]).status, 0);
+  const conflict = run({ LOCAL_LOGIN_KEY: key, ...dadg }, ["--check"]);
+  assert.notEqual(conflict.status, 0);
+  for (const owner of ["abc", "0", "-1"]) {
+    assert.notEqual(run({ ...dadg, OWNER_TELEGRAM_ID: owner }, ["--check"]).status, 0);
+  }
+  for (const oidc of [
+    { TELEGRAM_OIDC_CLIENT_ID: "client" },
+    { TELEGRAM_OIDC_CLIENT_SECRET: "secret", TELEGRAM_OIDC_REDIRECT_URL: "https://garage.example/callback" },
+  ]) {
+    assert.notEqual(run({ ...dadg, ...oidc }, ["--check"]).status, 0);
+  }
+  const trimmed = run({
+    ...dadg, OWNER_TELEGRAM_ID: " 1 ",
+    TELEGRAM_OIDC_CLIENT_ID: "  ", TELEGRAM_OIDC_CLIENT_SECRET: " ", TELEGRAM_OIDC_REDIRECT_URL: "",
+  }, ["--check"]);
+  assert.equal(trimmed.status, 0, trimmed.output);
+  assert.equal(existsSync(started), false);
+});

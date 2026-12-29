@@ -12,12 +12,13 @@ Run this command from the repository root.
 ./scripts/install.sh
 ```
 
-The wizard starts the versioned GHCR image and waits for the health check. Choose a sign-in method on first launch.
+The wizard starts the versioned GHCR image and waits for the health check. On first launch it prompts for one of two sign-in methods and creates `.env` with owner-only permissions:
 
 - **Personal key** is the default for one owner. Open the new `.env` privately and store the value of `LOCAL_LOGIN_KEY` in a password manager. Paste the key into the sign-in form at [localhost](http://localhost:8080). Anyone with this key can access your garage. Never put it in a URL.
 - **Telegram** requires a public HTTPS hostname. Register the callback shown by the wizard in BotFather. Have your numeric user ID, bot token and OIDC client credentials ready. Open your HTTPS address after setting up the proxy below.
+- **DADG ID** is an optional third sign-in mode that the interactive prompt does not offer. Prepare `.env` with `DADG_ID_ISSUER`, `DADG_ID_CLIENT_ID` and `DADG_ID_REDIRECT_URL`, plus the optional signing key and passkey settings described in [auth.md](auth.md), then run `./scripts/install.sh --check` or `./scripts/install.sh`. It can be used alone or together with Telegram.
 
-The wizard creates `.env` with owner-only permissions. It preserves an existing file and skips the questions. If you copied the example, configure [a personal key](auth.md) or [Telegram](../README.md) before starting. The installer stops if neither sign-in method is configured. Edit the file privately and rerun the script to apply changes. Keep `DEV_ALLOW_BYPASS=0` and `COOKIE_SECURE=1`. To build from the current checkout instead, use `./scripts/install.sh --source`.
+The wizard preserves an existing `.env` and skips the questions. If you prepared the file yourself, configure [a personal key](auth.md), [Telegram](../README.md) or DADG ID before starting. The installer stops if sign-in settings are missing or conflict. Edit the file privately and rerun the script to apply changes. Keep `DEV_ALLOW_BYPASS=0` and `COOKIE_SECURE=1`. To build from the current checkout instead, use `./scripts/install.sh --source`. Set `APP_ENTRY_PATH=/` (or your subpath) to control the default sign-in landing path when the app is mounted under a prefix.
 
 For a remote machine without a public domain, forward the loopback port over SSH with `ssh -N -L 8080:127.0.0.1:8080 user@host`. Use [localhost](http://localhost:8080) on your own machine with personal key sign-in.
 

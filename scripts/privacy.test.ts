@@ -10,13 +10,16 @@ test("public website links are limited to the published docs and exact routes", 
   assert.ok(siteMatch);
   const site = siteMatch[1];
   const link = (url: string) => Buffer.from("[Check-in](" + url + ")");
-  for (const path of ["README.md", "CHANGELOG.md"]) {
+  for (const path of ["README.md", "README.en.md", "CHANGELOG.md"]) {
     assert.equal(privateFile(path, link(site)), undefined);
     assert.equal(privateFile(path, link(site + "demo")), undefined);
   }
   assert.equal(privateFile("other.md", link(site)), "private identifier");
   for (const url of [site + "admin", site + "demo?key=x", site.replace("://", "://internal.")]) {
     assert.equal(privateFile("README.md", link(url)), "private identifier");
+  }
+  for (const url of [site + "docs", site + "admin"]) {
+    assert.equal(privateFile("README.en.md", link(url)), "private identifier");
   }
   assert.ok(privateFile("README.md", Buffer.from(link(site) + " " + site)));
 });
