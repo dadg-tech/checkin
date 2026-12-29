@@ -85,18 +85,10 @@ func toolPermission(tool string) store.CarPerm {
 }
 
 func (a *adapter) carReadStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarReadStore, error) {
-	car, err := a.resolveCarStore(ctx, carID, tool)
-	if err != nil {
-		return nil, err
-	}
-	return car, nil
+	return a.carStore(ctx, carID, tool)
 }
 
 func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarStore, error) {
-	return a.resolveCarStore(ctx, carID, tool)
-}
-
-func (a *adapter) resolveCarStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarStore, error) {
 	perm := toolPermission(tool)
 	userID, ok := ctx.Value(authenticatedUserKey{}).(domain.UserID)
 	if !ok {

@@ -20,7 +20,7 @@ type updateTireSetInput struct {
 	StorageLocation   string  `json:"storageLocation,omitempty" jsonschema:"Where the set is stored, up to 160 characters."`
 }
 
-func updateTireSet(ctx context.Context, car garageCarStore, in updateTireSetInput, key string) (int64, bool, error) {
+func updateTireSet(ctx context.Context, car mcpManagementWriteStore, in updateTireSetInput, key string) (int64, bool, error) {
 	return car.MCPUpdateTireSet(ctx, domain.TireSeason(strings.TrimSpace(in.Season)), domain.TireSetDetails{
 		Model: strings.TrimSpace(in.Model), Size: strings.TrimSpace(in.Size), PurchaseDate: in.PurchaseDate,
 		PurchaseExpenseID: in.PurchaseExpenseID, LifespanKm: in.LifespanKm,
@@ -34,7 +34,7 @@ type addReminderInput struct {
 	Date  string `json:"date" jsonschema:"Calendar date in the garage server's timezone, YYYY-MM-DD."`
 }
 
-func addReminder(ctx context.Context, car garageCarStore, in addReminderInput, key string) (int64, bool, error) {
+func addReminder(ctx context.Context, car mcpManagementWriteStore, in addReminderInput, key string) (int64, bool, error) {
 	return car.CreateReminder(ctx, in.Title, strings.TrimSpace(in.Date), key)
 }
 
@@ -45,7 +45,7 @@ type updateReminderInput struct {
 	Date       *string `json:"date,omitempty" jsonschema:"New date in YYYY-MM-DD format, today or later."`
 }
 
-func updateReminder(ctx context.Context, car garageCarStore, in updateReminderInput, key string) (int64, bool, error) {
+func updateReminder(ctx context.Context, car mcpManagementWriteStore, in updateReminderInput, key string) (int64, bool, error) {
 	title := in.Title
 	if title != nil {
 		title = trimStringPtr(title)
@@ -59,7 +59,7 @@ type deleteReminderInput struct {
 	ReminderID int64 `json:"reminderId" jsonschema:"ID of the pending reminder to delete."`
 }
 
-func deleteReminder(ctx context.Context, car garageCarStore, in deleteReminderInput, key string) (int64, bool, error) {
+func deleteReminder(ctx context.Context, car mcpManagementWriteStore, in deleteReminderInput, key string) (int64, bool, error) {
 	return car.MCPDeleteReminder(ctx, in.ReminderID, key)
 }
 
@@ -80,7 +80,7 @@ type addMaintenanceInput struct {
 	Zones                 []domain.ServiceZone `json:"zones,omitempty" jsonschema:"Optional vehicle zones for a service item."`
 }
 
-func addMaintenance(ctx context.Context, car garageCarStore, in addMaintenanceInput, key string) (int64, bool, error) {
+func addMaintenance(ctx context.Context, car mcpManagementWriteStore, in addMaintenanceInput, key string) (int64, bool, error) {
 	kind := domain.MaintenanceKind(strings.TrimSpace(in.Kind))
 	item := domain.NewMaintenance(kind)
 	item.Title = strings.TrimSpace(in.Title)
@@ -118,7 +118,7 @@ type updateMaintenanceInput struct {
 	RemindKmBefore        *int64          `json:"remindKmBefore,omitempty" jsonschema:"Remind this many kilometers before the due mileage (0–50000)."`
 }
 
-func updateMaintenance(ctx context.Context, car garageCarStore, in updateMaintenanceInput, key string) (int64, bool, error) {
+func updateMaintenance(ctx context.Context, car mcpManagementWriteStore, in updateMaintenanceInput, key string) (int64, bool, error) {
 	var kind *domain.MaintenanceKind
 	if in.Kind != nil {
 		value := domain.MaintenanceKind(strings.TrimSpace(*in.Kind))
@@ -144,7 +144,7 @@ type updateIssueInput struct {
 	MaintenanceItemID  *int64  `json:"maintenanceItemId,omitempty" jsonschema:"Optional linked maintenance item ID."`
 }
 
-func updateIssue(ctx context.Context, car garageCarStore, in updateIssueInput, key string) (int64, bool, error) {
+func updateIssue(ctx context.Context, car mcpManagementWriteStore, in updateIssueInput, key string) (int64, bool, error) {
 	var severity *domain.IssueSeverity
 	if in.Severity != nil {
 		value := domain.IssueSeverity(strings.TrimSpace(*in.Severity))
@@ -162,7 +162,7 @@ type reopenIssueInput struct {
 	IssueID int64 `json:"issueId" jsonschema:"ID of the resolved vehicle issue to reopen."`
 }
 
-func reopenIssue(ctx context.Context, car garageCarStore, in reopenIssueInput, key string) (int64, bool, error) {
+func reopenIssue(ctx context.Context, car mcpManagementWriteStore, in reopenIssueInput, key string) (int64, bool, error) {
 	return car.MCPReopenIssue(ctx, in.IssueID, key)
 }
 
@@ -179,7 +179,7 @@ type addPartInput struct {
 	AmountKopecks *domain.Kopecks `json:"amountKopecks,omitempty" jsonschema:"Optional informational part price in kopecks; requires serviceLogId."`
 }
 
-func addPart(ctx context.Context, car garageCarStore, in addPartInput, key string) (string, bool, error) {
+func addPart(ctx context.Context, car mcpManagementWriteStore, in addPartInput, key string) (string, bool, error) {
 	candidate := store.PartCandidateInput{
 		Zone: domain.ServiceZone(strings.TrimSpace(in.Zone)), Name: in.Name, SKU: in.SKU,
 		PurchaseURL: in.PurchaseURL, Manufacturer: in.Manufacturer, Side: in.Side, Axle: in.Axle,
@@ -211,7 +211,7 @@ type updatePartInput struct {
 	AmountKopecks *domain.Kopecks `json:"amountKopecks,omitempty" jsonschema:"Informational part price in kopecks."`
 }
 
-func updatePart(ctx context.Context, car garageCarStore, in updatePartInput, key string) (string, bool, error) {
+func updatePart(ctx context.Context, car mcpManagementWriteStore, in updatePartInput, key string) (string, bool, error) {
 	var zone *domain.ServiceZone
 	if in.Zone != nil {
 		value := domain.ServiceZone(strings.TrimSpace(*in.Zone))
@@ -230,7 +230,7 @@ type markPartPurchasedInput struct {
 	AmountKopecks *domain.Kopecks `json:"amountKopecks,omitempty" jsonschema:"Optional informational price in kopecks; requires serviceLogId."`
 }
 
-func markPartPurchased(ctx context.Context, car garageCarStore, in markPartPurchasedInput, key string) (string, bool, error) {
+func markPartPurchased(ctx context.Context, car mcpManagementWriteStore, in markPartPurchasedInput, key string) (string, bool, error) {
 	return car.MCPMarkPartPurchased(ctx, in.PartID, in.ServiceLogID, in.AmountKopecks, key)
 }
 
@@ -245,7 +245,7 @@ type addWarrantyInput struct {
 	DistanceKm   *int64 `json:"distanceKm,omitempty" jsonschema:"Optional covered mileage together with startKm."`
 }
 
-func addWarranty(ctx context.Context, car garageCarStore, in addWarrantyInput, key string) (string, bool, error) {
+func addWarranty(ctx context.Context, car mcpManagementWriteStore, in addWarrantyInput, key string) (string, bool, error) {
 	return car.MCPAddWarranty(ctx, domain.WarrantyInput{
 		ExpenseID: in.ExpenseID, ServiceLogID: in.ServiceLogID, Title: in.Title,
 		StartDate: strings.TrimSpace(in.StartDate), Months: in.Months, StartKm: in.StartKm, DistanceKm: in.DistanceKm,
@@ -264,7 +264,7 @@ type updateWarrantyInput struct {
 	DistanceKm   *int64  `json:"distanceKm,omitempty" jsonschema:"New covered mileage together with startKm."`
 }
 
-func updateWarranty(ctx context.Context, car garageCarStore, in updateWarrantyInput, key string) (string, bool, error) {
+func updateWarranty(ctx context.Context, car mcpManagementWriteStore, in updateWarrantyInput, key string) (string, bool, error) {
 	return car.MCPUpdateWarranty(ctx, in.WarrantyID, store.MCPWarrantyPatch{
 		ExpenseID: in.ExpenseID, ServiceLogID: in.ServiceLogID, Title: in.Title,
 		StartDate: trimStringPtr(in.StartDate), Months: in.Months, StartKm: in.StartKm, DistanceKm: in.DistanceKm,
@@ -277,7 +277,7 @@ type createInspectionInput struct {
 	Items []string `json:"items" jsonschema:"1–50 unique checklist items, each up to 120 characters."`
 }
 
-func createInspection(ctx context.Context, car garageCarStore, in createInspectionInput, key string) (int64, bool, error) {
+func createInspection(ctx context.Context, car mcpManagementWriteStore, in createInspectionInput, key string) (int64, bool, error) {
 	return car.MCPCreateInspectionChecklist(ctx, domain.Checklist{Name: in.Name, Items: in.Items}, key)
 }
 
@@ -287,7 +287,7 @@ type completeInspectionInput struct {
 	FailedIndexes []int `json:"failedIndexes" jsonschema:"Zero-based checklist item indexes marked not OK. Pass [] when everything is OK."`
 }
 
-func completeInspection(ctx context.Context, car garageCarStore, in completeInspectionInput, key string) (int64, bool, error) {
+func completeInspection(ctx context.Context, car mcpManagementWriteStore, in completeInspectionInput, key string) (int64, bool, error) {
 	return car.MCPCompleteInspection(ctx, in.TemplateID, in.FailedIndexes, key, domain.Today())
 }
 
@@ -298,7 +298,7 @@ type addSymptomInput struct {
 	Zones []domain.ServiceZone `json:"zones,omitempty" jsonschema:"Optional vehicle zones."`
 }
 
-func addSymptom(ctx context.Context, car garageCarStore, in addSymptomInput, key string) (int64, bool, error) {
+func addSymptom(ctx context.Context, car mcpManagementWriteStore, in addSymptomInput, key string) (int64, bool, error) {
 	return car.MCPAddSymptom(ctx, domain.Symptom{Note: in.Note, Date: strings.TrimSpace(in.Date)}, key, in.Zones)
 }
 
@@ -311,7 +311,7 @@ type updateSymptomInput struct {
 	Zones      *[]domain.ServiceZone `json:"zones,omitempty" jsonschema:"Replacement vehicle zones; [] clears them."`
 }
 
-func updateSymptom(ctx context.Context, car garageCarStore, in updateSymptomInput, key string) (int64, bool, error) {
+func updateSymptom(ctx context.Context, car mcpManagementWriteStore, in updateSymptomInput, key string) (int64, bool, error) {
 	return car.MCPUpdateSymptom(ctx, in.SymptomID, store.MCPSymptomPatch{
 		Note: in.Note, Date: trimStringPtr(in.Date), OdometerKm: in.OdometerKm, Zones: in.Zones,
 	}, key)
@@ -331,44 +331,47 @@ type stringReceipt struct {
 }
 
 func (a *adapter) registerManagement(server *mcp.Server) {
-	addAction(server, a, "update_tire_set", "Update tire set",
+	addAction(server, a, managementWritePort, "update_tire_set", "Update tire set",
 		"Replace the saved details of the summer or winter tire set. Ask for the car, season and details first. Returns the car ID with created=false on replay.", updateTireSet)
-	addAction(server, a, "add_reminder", "Add reminder",
+	addAction(server, a, managementWritePort, "add_reminder", "Add reminder",
 		"Schedule one Telegram reminder for today or a future date. Same as create_reminder with an explicit carId. Returns the reminder ID.", addReminder)
-	addAction(server, a, "update_reminder", "Update reminder",
+	addAction(server, a, managementWritePort, "update_reminder", "Update reminder",
 		"Change the title or date of a pending reminder. Sent reminders cannot be edited. Returns the reminder ID.", updateReminder)
-	addAction(server, a, "delete_reminder", "Delete reminder",
+	addAction(server, a, managementWritePort, "delete_reminder", "Delete reminder",
 		"Delete a pending reminder before it is sent. Sent reminders cannot be deleted. Returns the reminder ID.", deleteReminder)
-	addAction(server, a, "add_maintenance", "Add maintenance item",
+	addAction(server, a, managementWritePort, "add_maintenance", "Add maintenance item",
 		"Add a service or document deadline with its schedule. Ask for the car, kind, title and deadline or interval first.", addMaintenance)
-	addAction(server, a, "update_maintenance", "Update maintenance item",
+	addAction(server, a, managementWritePort, "update_maintenance", "Update maintenance item",
 		"Change supplied fields of a maintenance item. Omitted fields stay unchanged. Returns the item ID.", updateMaintenance)
-	addAction(server, a, "update_issue", "Update issue",
+	addAction(server, a, managementWritePort, "update_issue", "Update issue",
 		"Change supplied fields of a vehicle issue. Omitted fields stay unchanged. Returns the issue ID.", updateIssue)
-	addAction(server, a, "reopen_issue", "Reopen issue",
+	addAction(server, a, managementWritePort, "reopen_issue", "Reopen issue",
 		"Reopen a resolved issue while keeping its repair log and expenses in history. Returns the issue ID.", reopenIssue)
-	addStringAction(server, a, "add_part", "Add part",
+	addStringAction(server, a, managementWritePort, "add_part", "Add part",
 		"Add a part to the purchase plan, or to a completed service or repair when serviceLogId is supplied. Returns the part UUID.", addPart)
-	addStringAction(server, a, "update_part", "Update part",
+	addStringAction(server, a, managementWritePort, "update_part", "Update part",
 		"Change supplied fields of an installed part or planned part. Omitted fields stay unchanged. Returns the part UUID.", updatePart)
-	addStringAction(server, a, "mark_part_purchased", "Mark part purchased",
+	addStringAction(server, a, managementWritePort, "mark_part_purchased", "Mark part purchased",
 		"Remove a planned part from the purchase plan, optionally attaching it to a completed service or repair log. Returns the part UUID.", markPartPurchased)
-	addStringAction(server, a, "add_warranty", "Add warranty",
+	addStringAction(server, a, managementWritePort, "add_warranty", "Add warranty",
 		"Add a warranty linked to exactly one expense or service log. Ask for the target, title, start date and months first. Returns the warranty UUID.", addWarranty)
-	addStringAction(server, a, "update_warranty", "Update warranty",
+	addStringAction(server, a, managementWritePort, "update_warranty", "Update warranty",
 		"Change supplied fields of a warranty without changing its target. Returns the warranty UUID.", updateWarranty)
-	addAction(server, a, "create_inspection", "Create inspection checklist",
+	addAction(server, a, managementWritePort, "create_inspection", "Create inspection checklist",
 		"Save a reusable inspection checklist template. Use complete_inspection to record its results.", createInspection)
-	addAction(server, a, "complete_inspection", "Complete inspection",
+	addAction(server, a, managementWritePort, "complete_inspection", "Complete inspection",
 		"Record a completed inspection from a saved checklist template. Failed items create open issues. Returns the inspection ID.", completeInspection)
-	addAction(server, a, "add_symptom", "Add symptom",
+	addAction(server, a, managementWritePort, "add_symptom", "Add symptom",
 		"Add a symptom diary entry using the car's current odometer. Returns the symptom ID.", addSymptom)
-	addAction(server, a, "update_symptom", "Update symptom",
+	addAction(server, a, managementWritePort, "update_symptom", "Update symptom",
 		"Change supplied fields of a symptom diary entry. Omitted fields stay unchanged. Returns the symptom ID.", updateSymptom)
 }
 
-func addStringAction[In interface{ request() actionRequest }](server *mcp.Server, a *adapter, name, title, description string, apply func(context.Context, garageCarStore, In, string) (string, bool, error)) {
-	registerAction(server, a, name, title, description, false, apply,
+func addStringAction[In interface{ request() actionRequest }, P any](
+	server *mcp.Server, a *adapter, port func(garageCarStore) P, name, title, description string,
+	apply func(context.Context, P, In, string) (string, bool, error),
+) {
+	registerAction(server, a, name, title, description, false, port, apply,
 		func(id string, created bool) stringReceipt { return stringReceipt{ID: id, Created: created} })
 }
 

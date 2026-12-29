@@ -74,6 +74,10 @@ type attachmentList struct {
 	HasMore bool             `json:"hasMore"`
 }
 
+func (a *adapter) attachmentStore(ctx context.Context, carID *domain.CarID, tool string) (mcpAttachmentWriteStore, error) {
+	return a.carStore(ctx, carID, tool)
+}
+
 func (a *adapter) registerAttachments(server *mcp.Server) {
 	read := readTool("get_attachments", "List attachments",
 		"List receipts, photos, work orders and documents for an explicit car, optionally filtered by expense, service log, work order or document. Private image previews are available to the app only.")
@@ -123,7 +127,7 @@ func (a *adapter) prepareAttachment(ctx context.Context, _ *mcp.CallToolRequest,
 	if in.SizeBytes <= 0 || in.SizeBytes > domain.MaxAttachmentBytes {
 		return nil, attachmentUploadTicket{}, &domain.ValidationError{Field: "sizeBytes", Message: "размер файла должен быть от 1 байта до 10 МБ"}
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.attachmentStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, attachmentUploadTicket{}, err
 	}
@@ -161,7 +165,7 @@ func (a *adapter) attachFile(ctx context.Context, _ *mcp.CallToolRequest, in att
 	if in.TargetID <= 0 {
 		return nil, writeReceipt{}, &domain.ValidationError{Field: "targetId", Message: "укажите положительный ID записи"}
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.attachmentStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, writeReceipt{}, err
 	}
@@ -187,7 +191,7 @@ func (a *adapter) getAttachments(ctx context.Context, _ *mcp.CallToolRequest, in
 	if in.CarID <= 0 {
 		return nil, attachmentList{}, &domain.ValidationError{Field: "carId", Message: "укажите положительный ID машины"}
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.attachmentStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, attachmentList{}, err
 	}
@@ -250,7 +254,7 @@ func (a *adapter) deleteAttachment(ctx context.Context, _ *mcp.CallToolRequest, 
 	if err != nil {
 		return nil, writeReceipt{}, err
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.attachmentStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, writeReceipt{}, err
 	}
@@ -267,7 +271,7 @@ func (a *adapter) restoreAttachment(ctx context.Context, _ *mcp.CallToolRequest,
 	if err != nil {
 		return nil, writeReceipt{}, err
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.attachmentStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, writeReceipt{}, err
 	}

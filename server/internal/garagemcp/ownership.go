@@ -799,7 +799,7 @@ func (a *adapter) compareOwnership(ctx context.Context, _ *mcp.CallToolRequest, 
 		Items: make([]comparedOwnership, 0, len(ids)),
 	}
 	for _, id := range ids {
-		car, err := a.carStore(ctx, &id, "compare_ownership")
+		car, err := a.carReadStore(ctx, &id, "compare_ownership")
 		if err != nil {
 			return nil, compareOwnershipResult{}, err
 		}

@@ -96,6 +96,10 @@ func importTool(name, title, description string, readOnly, destructive, idempote
 	}
 }
 
+func (a *adapter) importStore(ctx context.Context, carID *domain.CarID, tool string) (mcpImportWriteStore, error) {
+	return a.carStore(ctx, carID, tool)
+}
+
 func (a *adapter) registerImports(server *mcp.Server) {
 	mcp.AddTool(server, importTool("preview_import_expenses", "Preview expense import",
 		"Validate, deduplicate and total a list of expenses without writing them. Returns a durable expiring importId and per-row statuses (ready, possible, duplicate, invalid). Confirm the preview with the user before commit_import_expenses.",
@@ -113,7 +117,7 @@ func (a *adapter) registerImports(server *mcp.Server) {
 
 func (a *adapter) previewImportExpenses(ctx context.Context, _ *mcp.CallToolRequest, in previewImportInput) (*mcp.CallToolResult, store.MCPImportStatus, error) {
 	const tool = "preview_import_expenses"
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.importStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, store.MCPImportStatus{}, mapImportError(tool, err)
 	}
@@ -134,7 +138,7 @@ func (a *adapter) commitImportExpenses(ctx context.Context, _ *mcp.CallToolReque
 	if err != nil {
 		return nil, importActionResult{}, err
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.importStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, importActionResult{}, mapImportError(tool, err)
 	}
@@ -164,7 +168,7 @@ func (a *adapter) rollbackImport(ctx context.Context, _ *mcp.CallToolRequest, in
 	if err != nil {
 		return nil, importActionResult{}, err
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.importStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, importActionResult{}, mapImportError(tool, err)
 	}

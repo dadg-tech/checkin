@@ -59,17 +59,17 @@ type updateInsurancePolicyInput struct {
 }
 
 func (a *adapter) registerPassportEdits(server *mcp.Server) {
-	addAction(server, a, "update_car_passport", "Update vehicle passport",
+	addAction(server, a, passportWritePort, "update_car_passport", "Update vehicle passport",
 		"Update only the supplied structured passport fields such as VIN, plate, engine, trim, color, production date or country. Empty strings clear optional fields. Show the car and proposed changes and get owner confirmation first. Never infer VIN or engine numbers.", updateCarPassport)
-	addAction(server, a, "set_ownership_details", "Set vehicle ownership details",
+	addAction(server, a, passportWritePort, "set_ownership_details", "Set vehicle ownership details",
 		"Replace the car's ownership details: purchase date, purchase price, initial odometer and received date. Omitted fields and numbers are cleared, so read get_car_passport first and send every value to keep. Show the car and details and get owner confirmation first.", setOwnershipDetails)
-	addAction(server, a, "add_insurance_policy", "Add insurance policy",
+	addAction(server, a, passportWritePort, "add_insurance_policy", "Add insurance policy",
 		"Create an insurance policy (osago, kasko or other) for the car and return its ID. Confirm the car, company, policy number, dates and premium with the owner first. Retrying the same key and data returns the same ID with created=false.", addInsurancePolicy)
-	addAction(server, a, "update_insurance_policy", "Update insurance policy",
+	addAction(server, a, passportWritePort, "update_insurance_policy", "Update insurance policy",
 		"Change only supplied fields of an existing insurance policy on an active car. Confirm the car, policy ID and changes with the owner first. Set clearPremium to true to clear the premium.", updateInsurancePolicy)
 }
 
-func updateCarPassport(ctx context.Context, car garageCarStore, in updateCarPassportInput, key string) (int64, bool, error) {
+func updateCarPassport(ctx context.Context, car mcpPassportWriteStore, in updateCarPassportInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}
@@ -79,7 +79,7 @@ func updateCarPassport(ctx context.Context, car garageCarStore, in updateCarPass
 	}, key)
 }
 
-func setOwnershipDetails(ctx context.Context, car garageCarStore, in setOwnershipDetailsInput, key string) (int64, bool, error) {
+func setOwnershipDetails(ctx context.Context, car mcpPassportWriteStore, in setOwnershipDetailsInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}
@@ -89,7 +89,7 @@ func setOwnershipDetails(ctx context.Context, car garageCarStore, in setOwnershi
 	}, key)
 }
 
-func addInsurancePolicy(ctx context.Context, car garageCarStore, in addInsurancePolicyInput, key string) (int64, bool, error) {
+func addInsurancePolicy(ctx context.Context, car mcpPassportWriteStore, in addInsurancePolicyInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}
@@ -99,7 +99,7 @@ func addInsurancePolicy(ctx context.Context, car garageCarStore, in addInsurance
 	}, key)
 }
 
-func updateInsurancePolicy(ctx context.Context, car garageCarStore, in updateInsurancePolicyInput, key string) (int64, bool, error) {
+func updateInsurancePolicy(ctx context.Context, car mcpPassportWriteStore, in updateInsurancePolicyInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}

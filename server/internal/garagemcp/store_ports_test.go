@@ -39,6 +39,9 @@ func TestGarageCarReadPortExcludesMutations(t *testing.T) {
 		"Tires":             true,
 		"Warranties":        true,
 	}
+	if readType.NumMethod() != len(allowedReadMethods) {
+		t.Errorf("read port has %d methods, allowlist has %d", readType.NumMethod(), len(allowedReadMethods))
+	}
 	for i := 0; i < readType.NumMethod(); i++ {
 		name := readType.Method(i).Name
 		if !allowedReadMethods[name] {
@@ -47,5 +50,22 @@ func TestGarageCarReadPortExcludesMutations(t *testing.T) {
 	}
 	if got := reflect.TypeOf(readCar).In(1); got != readType {
 		t.Fatalf("readCar car parameter = %v, want %v", got, readType)
+	}
+}
+
+func TestGarageCarWritePortMethodLimits(t *testing.T) {
+	t.Parallel()
+	for _, port := range []reflect.Type{
+		reflect.TypeFor[mcpCarWriteStore](),
+		reflect.TypeFor[mcpExpenseWriteStore](),
+		reflect.TypeFor[mcpPassportWriteStore](),
+		reflect.TypeFor[mcpRecordsWriteStore](),
+		reflect.TypeFor[mcpManagementWriteStore](),
+		reflect.TypeFor[mcpImportWriteStore](),
+		reflect.TypeFor[mcpAttachmentWriteStore](),
+	} {
+		if count := port.NumMethod(); count > 25 {
+			t.Errorf("%s has %d methods, want at most 25", port.Name(), count)
+		}
 	}
 }

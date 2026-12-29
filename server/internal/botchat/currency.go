@@ -10,7 +10,9 @@ import (
 
 const expenseInApp = "Откройте расходы этой машины в приложении и укажите сумму и валюту."
 
-func rubleInputError(ctx context.Context, car botchatCar) error {
+func rubleInputError(ctx context.Context, car interface {
+	Currency(context.Context) (string, error)
+}) error {
 	currency, err := car.Currency(ctx)
 	if err != nil {
 		return err

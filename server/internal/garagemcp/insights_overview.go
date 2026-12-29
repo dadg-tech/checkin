@@ -44,7 +44,7 @@ func (a *adapter) garageOverview(ctx context.Context, _ *mcp.CallToolRequest, in
 	out.HasMore = batch.HasMore
 	out.Items = make([]carBrief, 0, len(batch.Items))
 	for _, c := range batch.Items {
-		car, err := a.carStore(ctx, &c.ID, "get_garage_overview")
+		car, err := a.carReadStore(ctx, &c.ID, "get_garage_overview")
 		if err != nil {
 			return nil, readPage[carBrief]{}, err
 		}
