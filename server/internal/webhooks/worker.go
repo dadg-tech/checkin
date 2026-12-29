@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"checkin/server/internal/outbound"
 	"checkin/server/internal/store"
 )
 
@@ -48,7 +49,7 @@ type Worker struct {
 
 func NewWorker(db *store.Store, cipher *Cipher, client *http.Client) *Worker {
 	if client == nil {
-		client = NewSafeClient(nil)
+		client = outbound.NewSafeClient(nil)
 	}
 	return &Worker{store: db, cipher: cipher, client: client, now: time.Now}
 }

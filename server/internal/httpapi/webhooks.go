@@ -5,6 +5,7 @@ import (
 
 	"checkin/server/internal/auth"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/outbound"
 	"checkin/server/internal/store"
 	"checkin/server/internal/webhooks"
 )
@@ -50,7 +51,7 @@ func (a *webhooksAPI) create(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	parsed, err := webhooks.ValidateURL(input.URL)
+	parsed, err := outbound.ValidatePublicHTTPSURL(input.URL)
 	if err != nil {
 		sendError(w, http.StatusBadRequest, "validation_error", "Укажите публичный HTTPS-адрес для уведомлений.", "url")
 		return
@@ -89,7 +90,7 @@ func (a *webhooksAPI) update(w http.ResponseWriter, r *http.Request) {
 	}
 	patch := store.WebhookPatch{Events: input.Events, Enabled: input.Enabled}
 	if input.URL != nil {
-		parsed, err := webhooks.ValidateURL(*input.URL)
+		parsed, err := outbound.ValidatePublicHTTPSURL(*input.URL)
 		if err != nil {
 			sendError(w, http.StatusBadRequest, "validation_error", "Укажите публичный HTTPS-адрес для уведомлений.", "url")
 			return

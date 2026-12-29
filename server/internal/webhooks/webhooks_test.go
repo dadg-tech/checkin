@@ -1,13 +1,11 @@
 package webhooks
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
-	"net/netip"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -59,6 +57,12 @@ func TestSignerSealOpenAndHMAC(t *testing.T) {
 	if _, err := ParseKey("not-base64"); !errors.Is(err, ErrInvalidKey) {
 		t.Fatalf("invalid key = %v", err)
 	}
+	if _, err := cipher.Seal(""); err == nil {
+		t.Fatal("empty secret accepted")
+	}
+	if _, err := (*Cipher)(nil).Open(""); !errors.Is(err, ErrCiphertextInvalid) {
+		t.Fatalf("empty blob = %v", err)
+	}
 	body := []byte("{\"event\":\"fuel_checkout.completed\"}")
 	signature := Sign(secret, body)
 	if !strings.HasPrefix(signature, "sha256=") || len(signature) != len("sha256=")+64 {
@@ -74,64 +78,16 @@ func TestSignerSealOpenAndHMAC(t *testing.T) {
 
 func TestSSRFBlockedAddressesAndURLs(t *testing.T) {
 	t.Parallel()
-	blocked := []string{
-		"127.0.0.1", "127.0.0.2", "10.0.0.1", "172.16.0.1", "172.31.255.255", "192.168.1.1",
-		"169.254.169.254", "100.100.100.200", "192.0.0.192", "0.0.0.0", "0.1.2.3",
-		"224.0.0.1", "255.255.255.255", "::1", "::", "fc00::1", "fd00:ec2::254", "fe80::1",
-		"2001:db8::1", "::ffff:127.0.0.1", "::ffff:169.254.169.254",
+	worker := NewWorker(nil, nil, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://127.0.0.1/hook", nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, raw := range blocked {
-		if addr, err := netip.ParseAddr(raw); err != nil || !IsBlockedAddr(addr) {
-			t.Errorf("address %s not blocked (err=%v)", raw, err)
-		}
+	if _, err := worker.client.Do(req); !errors.Is(err, ErrBlockedAddress) {
+		t.Fatalf("default webhook client dial = %v, want ErrBlockedAddress", err)
 	}
-	for _, raw := range []string{"8.8.8.8", "93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"} {
-		if addr, err := netip.ParseAddr(raw); err != nil || IsBlockedAddr(addr) {
-			t.Errorf("public address %s blocked (err=%v)", raw, err)
-		}
-	}
-	for _, raw := range []string{
-		"http://hooks.example.com/hook",
-		"https://user:pass@hooks.example.com/hook",
-		"https://hooks.example.com/hook#fragment",
-		"https://localhost/hook",
-		"https://sub.localhost/hook",
-		"https://127.0.0.1/hook",
-		"https://169.254.169.254/latest/meta-data",
-		"https://[::1]/hook",
-		"https://hooks.example.com:99999/hook",
-		"https://hooks.example.com/hook\\evil",
-		"https://hooks.example.com/hook with space",
-		"",
-	} {
-		if parsed, err := ValidateURL(raw); err == nil {
-			t.Errorf("URL %q accepted: %v", raw, parsed)
-		}
-	}
-	for _, raw := range []string{"https://hooks.example.com/checkin?car=1", "https://93.184.216.34/hook"} {
-		if parsed, err := ValidateURL(raw); err != nil || parsed.Scheme != "https" {
-			t.Errorf("valid URL %q rejected: %v", raw, err)
-		}
-	}
-
-	client := NewSafeClient(func(context.Context, string) ([]netip.Addr, error) {
-		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
-	})
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "https://hooks.example.test/hook", strings.NewReader("x"))
-	if _, err := client.Do(req); !errors.Is(err, ErrBlockedAddress) {
-		t.Fatalf("dial to loopback resolver = %v, want ErrBlockedAddress", err)
-	}
-	mixed := NewSafeClient(func(context.Context, string) ([]netip.Addr, error) {
-		return []netip.Addr{netip.MustParseAddr("93.184.216.34"), netip.MustParseAddr("10.0.0.1")}, nil
-	})
-	req2, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "https://hooks.example.test/hook", strings.NewReader("x"))
-	if _, err := mixed.Do(req2); !errors.Is(err, ErrBlockedAddress) {
-		t.Fatalf("mixed resolver = %v, want ErrBlockedAddress", err)
-	}
-	safe := NewSafeClient(nil)
-	redirectReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://hooks.example.com/hook", nil)
-	if err := safe.CheckRedirect(redirectReq, nil); !errors.Is(err, ErrUnsafeRedirect) {
-		t.Fatalf("redirect = %v, want ErrUnsafeRedirect", err)
+	if err := worker.client.CheckRedirect(req, nil); !errors.Is(err, ErrUnsafeRedirect) {
+		t.Fatalf("default webhook client redirect = %v, want ErrUnsafeRedirect", err)
 	}
 }
 

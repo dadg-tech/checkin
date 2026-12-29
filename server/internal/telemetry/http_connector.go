@@ -8,9 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -33,13 +31,11 @@ type providerSnapshot struct {
 	ExternalID string   `json:"externalId"`
 }
 
-type hostResolver func(ctx context.Context, host string) ([]netip.Addr, error)
-
 type httpAdapter struct {
 	provider string
 	source   domain.TelemetrySource
 	client   *http.Client
-	resolver hostResolver
+	resolver outbound.Resolver
 	// allowInsecureTest is set only by package tests using local test servers.
 	// User-supplied credentials never enable HTTP or private destinations.
 	allowInsecureTest bool
@@ -47,101 +43,50 @@ type httpAdapter struct {
 
 func (a httpAdapter) Provider() string { return a.provider }
 
-func defaultResolver(ctx context.Context, host string) ([]netip.Addr, error) {
-	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-}
-
-func resolveHost(ctx context.Context, host string, resolver hostResolver) ([]netip.Addr, error) {
-	if addr, err := netip.ParseAddr(host); err == nil {
-		return []netip.Addr{addr}, nil
-	}
-	if resolver == nil {
-		resolver = defaultResolver
-	}
-	return resolver(ctx, host)
-}
-
-func isBlockedAddr(addr netip.Addr) bool {
-	addr = addr.Unmap()
-	if !addr.IsValid() || !addr.IsGlobalUnicast() || addr.IsPrivate() || addr.IsLoopback() ||
-		addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() || addr.IsUnspecified() || addr.IsMulticast() {
-		return true
-	}
-	if addr.Is4() {
-		a := addr.As4()
-		if a[0] == 100 && a[1] >= 64 && a[1] <= 127 { // 100.64.0.0/10 carrier-grade NAT
-			return true
-		}
-	}
-	return false
-}
-
 // validateBridgeURL requires an explicit HTTPS bridge endpoint that resolves
-// only to public addresses. Tests may opt into loopback HTTP through the
-// package-only allowInsecureTest flag, never through user credentials.
-func validateBridgeURL(ctx context.Context, raw string, allowTest bool, resolver hostResolver) (*url.URL, error) {
+// only to public addresses. Package tests can opt into local HTTP.
+func validateBridgeURL(ctx context.Context, raw string, allowTest bool, resolver outbound.Resolver) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, ErrProviderNotConfigured
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery {
+	var u *url.URL
+	var err error
+	if allowTest {
+		u, err = url.Parse(raw)
+		if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
+			return nil, fmt.Errorf("%w: invalid bridge URL", ErrUnsafeEndpoint)
+		}
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return nil, fmt.Errorf("%w: bridge URL requires HTTPS", ErrUnsafeEndpoint)
+		}
+	} else {
+		u, err = outbound.ValidatePublicHTTPSURL(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrUnsafeEndpoint, err)
+		}
+	}
+	if u.RawQuery != "" || u.ForceQuery {
 		return nil, fmt.Errorf("%w: invalid bridge URL", ErrUnsafeEndpoint)
 	}
-	scheme := strings.ToLower(u.Scheme)
-	if scheme != "https" && !(allowTest && scheme == "http") {
-		return nil, fmt.Errorf("%w: bridge URL requires HTTPS", ErrUnsafeEndpoint)
-	}
-	u.Scheme = scheme
 	if allowTest {
 		return u, nil
 	}
-	addrs, err := resolveHost(ctx, u.Hostname(), resolver)
+	addrs, err := outbound.ResolveHost(ctx, u.Hostname(), resolver)
 	if err != nil || len(addrs) == 0 {
 		return nil, fmt.Errorf("%w: bridge host could not be resolved", ErrUnsafeEndpoint)
 	}
 	for _, addr := range addrs {
-		if isBlockedAddr(addr) {
-			return nil, fmt.Errorf("%w: bridge host resolves to a non-public address", ErrUnsafeEndpoint)
+		if outbound.IsBlockedAddr(addr) {
+			return nil, fmt.Errorf("%w: %w", ErrUnsafeEndpoint, outbound.ErrBlockedAddress)
 		}
 	}
 	return u, nil
 }
 
-func newSafeHTTPClient(resolver hostResolver) *http.Client {
-	if resolver == nil {
-		resolver = defaultResolver
-	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
-		}
-		addrs, err := resolveHost(ctx, host, resolver)
-		if err != nil {
-			return nil, err
-		}
-		var lastErr error
-		for _, candidate := range addrs {
-			if isBlockedAddr(candidate) {
-				lastErr = ErrUnsafeEndpoint
-				continue
-			}
-			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(candidate.Unmap().String(), port))
-			if err == nil {
-				return conn, nil
-			}
-			lastErr = err
-		}
-		if lastErr != nil {
-			return nil, lastErr
-		}
-		return nil, ErrUnsafeEndpoint
-	}
-	return &http.Client{Timeout: 10 * time.Second, Transport: transport}
+// newSafeHTTPClient delegates client construction for DefaultRegistry.
+func newSafeHTTPClient(resolver outbound.Resolver) *http.Client {
+	return outbound.NewSafeClient(resolver)
 }
 
 // opaqueExternalID keeps decrypted device identifiers out of telemetry rows
@@ -187,7 +132,7 @@ func (a httpAdapter) Fetch(ctx context.Context, credentials Credentials) ([]doma
 	req.Header.Set("Accept", "application/json")
 	client := a.client
 	if client == nil {
-		client = newSafeHTTPClient(a.resolver)
+		client = outbound.NewSafeClient(a.resolver)
 	}
 	safe := outbound.WithoutRedirects(*client)
 	resp, err := safe.Do(req)

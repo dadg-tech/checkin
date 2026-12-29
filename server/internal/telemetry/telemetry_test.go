@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/outbound"
 	"checkin/server/internal/storetest"
 )
 
@@ -83,6 +84,12 @@ func TestCipherRoundTripAndFailures(t *testing.T) {
 	}
 	if _, err := nilCipher.Open(blob); !errors.Is(err, ErrKeyMissing) {
 		t.Fatalf("nil open error = %v", err)
+	}
+	if empty, err := nilCipher.Seal(Credentials{}); err != nil || empty != "" {
+		t.Fatalf("nil cipher seal empty = %q, %v", empty, err)
+	}
+	if empty, err := nilCipher.Open(" "); err != nil || empty == nil || len(empty) != 0 {
+		t.Fatalf("nil cipher open empty = %+v, %v", empty, err)
 	}
 }
 
@@ -186,6 +193,7 @@ func TestSSRFAndHTTPSValidation(t *testing.T) {
 		"https://localhost",
 		"https://user:pass@public.example",
 		"https://public.example?query=1",
+		"https://public.example?",
 		"https://public.example#fragment",
 	} {
 		creds := Credentials{"device_id": "d", "token": "t", "base_url": raw}
@@ -204,6 +212,28 @@ func TestSSRFAndHTTPSValidation(t *testing.T) {
 	events, err := adapter.Fetch(t.Context(), creds)
 	if err != nil || len(events) != 1 || calls.Load() != 1 {
 		t.Fatalf("public endpoint fetch = %+v, %v calls=%d", events, err, calls.Load())
+	}
+}
+
+func TestBridgeURLRejectsAnyBlockedDNSAnswer(t *testing.T) {
+	t.Parallel()
+	public := netip.MustParseAddr("93.184.216.34")
+	for _, raw := range []string{
+		"192.0.0.192", "240.0.0.1", "0.0.0.1", "100.64.0.1",
+		"169.254.169.254", "192.0.2.1", "2001:db8::1",
+	} {
+		t.Run(raw, func(t *testing.T) {
+			blocked := netip.MustParseAddr(raw)
+			for _, answers := range [][]netip.Addr{{blocked}, {blocked, public}, {public, blocked}} {
+				resolver := func(context.Context, string) ([]netip.Addr, error) {
+					return answers, nil
+				}
+				_, err := validateBridgeURL(t.Context(), "https://bridge.example.test", false, resolver)
+				if !errors.Is(err, ErrUnsafeEndpoint) || !errors.Is(err, outbound.ErrBlockedAddress) {
+					t.Fatalf("bridge with %v = %v, want ErrUnsafeEndpoint wrapping ErrBlockedAddress", answers, err)
+				}
+			}
+		})
 	}
 }
 
@@ -391,7 +421,7 @@ func TestDefaultRegistryUsesSSRFSafeClient(t *testing.T) {
 			t.Fatalf("%s default client is not the SSRF-safe transport: %#v", provider, client.Transport)
 		}
 		for _, target := range []string{"127.0.0.1:443", "[::1]:443", "10.0.0.5:443", "169.254.169.254:443"} {
-			if _, err := transport.DialContext(t.Context(), "tcp", target); !errors.Is(err, ErrUnsafeEndpoint) {
+			if _, err := transport.DialContext(t.Context(), "tcp", target); !errors.Is(err, outbound.ErrBlockedAddress) {
 				t.Fatalf("%s safe dialer allowed %s: %v", provider, target, err)
 			}
 		}
