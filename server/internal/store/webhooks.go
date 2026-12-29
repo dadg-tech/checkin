@@ -57,7 +57,7 @@ type WebhookDeliveryResult struct {
 func normalizeWebhookURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || len(raw) > 2048 || !strings.HasPrefix(strings.ToLower(raw), "https://") {
-		return "", &domain.ValidationError{Field: "url", Message: "Укажите HTTPS-адрес вебхука."}
+		return "", &domain.ValidationError{Field: "url", Message: "Укажите HTTPS-адрес для уведомлений."}
 	}
 	return raw, nil
 }

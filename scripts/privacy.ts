@@ -64,7 +64,7 @@ export function privateFile(path: string, data: Buffer): string | undefined {
     return archives.get(path) === digest(data) ? undefined : "unreviewed archive";
   }
   let text = data.toString("utf8");
-  if (["README.md", "CHANGELOG.md"].includes(path)) {
+  if (["README.md", "README.en.md", "CHANGELOG.md"].includes(path)) {
     // Only the two public Markdown destinations are approved for publication.
     text = text.replace(/\]\(https:\/\/drivein\.dadg\.ru\/(?:demo)?\)/g, "]()");
   }
@@ -75,7 +75,16 @@ const meta = import.meta as ImportMeta & { readonly main?: boolean };
 if (meta.main) {
   const paths = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
   for (const [i, path] of paths.entries()) {
-    const reason = lstatSync(path).isFile() ? privateFile(path, readFileSync(path)) : "non-regular file";
+    let stat: ReturnType<typeof lstatSync>;
+    try {
+      stat = lstatSync(path);
+    } catch (err) {
+      // Only an unstaged deletion in the working tree is absent. A tracked
+      // dangling symlink still yields stats from lstatSync and is rejected below.
+      if (typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT") continue;
+      throw err;
+    }
+    const reason = stat.isFile() ? privateFile(path, readFileSync(path)) : "non-regular file";
     if (reason) {
       console.error(`Privacy check failed: ${reason} in tracked file #${i + 1} (git ls-files order)`);
       process.exitCode = 1;

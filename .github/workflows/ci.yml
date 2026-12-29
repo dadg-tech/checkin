@@ -128,6 +128,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: node --test scripts/*.test.ts
+      - run: node scripts/plain-language-audit.ts
       - working-directory: web
         run: npm ci && npm run lint && npm run lint:arch && node scripts/i18n.ts --check && npm run lint:colors && npm run typecheck:scripts && npm run typecheck && npm run test:unit
       - working-directory: web

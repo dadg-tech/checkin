@@ -1,0 +1,22 @@
+[tools]
+go = "1.26"
+node = "24"
+
+[tasks.setup]
+run = "./scripts/contributor-setup.sh"
+
+[tasks.check]
+run = "./scripts/check.sh"
+
+[tasks.test]
+run = [
+  "cd server && go test ./...",
+  "cd web && npm run test:unit",
+  "node --test scripts/*.test.ts",
+]
+
+[tasks.dev-server]
+run = "cd server && ADDR=127.0.0.1:8080 DATA_DIR=\"$(mktemp -d)\" go run ./cmd/server serve"
+
+[tasks.dev-web]
+run = "cd web && VITE_API_TARGET=http://127.0.0.1:8080 npm run dev -- --host 127.0.0.1"

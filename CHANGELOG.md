@@ -19,6 +19,10 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 - Link directly to an estimate or forecast, review workshop questions with supporting evidence, and plan a year of expenses. Warranty suggestions require confirmation. Printed passports describe the source of supporting evidence.
 - Show verified Pro benefits and measure estimate review sessions in product analytics.
 - Add opt-in monthly reports with categories, largest expenses, mileage and fuel coverage, source links and report history. Telegram reports exclude private expense comments, disclose missing fuel volumes and require a fresh manual opt-in for existing accounts. Add personal recommendations for overdue work, stale mileage, seasonal preparation, warranty and insurance with owner-only done, snooze and dismiss actions and frequency-capped opt-in Telegram digests.
+- Deduplicate fiscal receipts by OFD QR data, add fines and transport tax, vehicle valuations and financing, and a cached FX rates table.
+- Add telemetry and OBD connectors with DTC symptom drafts, trip purpose and EV charging records, and tire mileage with tread tracking.
+- Expand multi-brand maintenance templates and parts comparison, workshop handoffs, symptom media, multi-brand benchmarks and incident cases.
+- Add family budget and settlement, annual wrapped snapshots, the small fleet tier, token expiry reminders, and upload normalization with media quotas.
 
 ### Changes
 
@@ -30,7 +34,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ### Upgrade notes
 
-- Back up the database and attachments before upgrading. Apply migrations 119, 120, 122, and 126 in order for SQLite or PostgreSQL. For split deployments, stop all application roles and run the migration job before restarting.
+- Back up the database and attachments before upgrading. Apply migrations 119, 120, 122, and 126–146 in order for SQLite or PostgreSQL. For split deployments, stop all application roles and run the migration job before restarting.
 - Migration 120 turns off legacy Telegram monthly reports. To resume delivery, enable monthly reports in Profile. Existing opt-outs remain off.
 
 ### Driver workflows
@@ -108,7 +112,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 - Select English and set regional dates, numbers, fuel economy, distances and volumes. [Contribute translations](docs/translations.md).
 - Choose a ledger from 19 supported currencies when setting up a car. Foreign purchases retain their amount and conversion rate. Mixed-currency portfolios show costs per car. API clients must handle nullable mixed totals and use the correct ledger for writes. See the [contract](shared/api-contract.md).
 - Import and export amounts with explicit currency headers. Old RUB files and existing car ledgers keep their original meaning. Bank imports and some specialized tools still require RUB.
-- Install the mobile app from Profile, connect [Home Assistant](integrations/home-assistant/README.md) or use [additional Compose templates](ops/templates/README.md).
+- Install the mobile app from Profile, connect [Home Assistant](integrations/home-assistant/README.md) or use [additional Compose templates](deploy/templates/README.md).
 
 Sync pending entries, make an encrypted backup and keep your existing volume before upgrading. Review the [product checks](docs/product-validation.md).
 

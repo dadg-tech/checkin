@@ -383,7 +383,7 @@ func (a *integrationsAPI) hookInboundEmail(w http.ResponseWriter, r *http.Reques
 	}
 	if !validInboundSecret(inboundBearerSecret(r.Header.Values("Authorization")), a.inboundEmailWebhookSecret) {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="checkin-inbound-email"`)
-		sendError(w, http.StatusUnauthorized, "unauthorized", "Недействительный ключ вебхука.", "")
+		sendError(w, http.StatusUnauthorized, "unauthorized", "Недействительный ключ приёма писем.", "")
 		return
 	}
 	var message inboundemail.Message

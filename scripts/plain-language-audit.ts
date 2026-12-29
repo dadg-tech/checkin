@@ -52,14 +52,15 @@ const RULES = [
   { id: "feature-flag-jargon", re: /флагом конфигурации/i, message: "Engineering jargon about feature flags in user text" },
 ];
 
-// Technical route/header/code lines that are never user-facing copy.
+// Protocol and wire-format lines that are never user-facing copy.
 const CODE_ONLY_EXCLUSIONS = [
-  /GET \/v\/\{token\}/,
-  /charset=utf-8/i,
+  /<\?xml version="1\.0" encoding="UTF-8"/,
+  /header = \["date", "category"/,
+  /header := \[\]string\{"date", "category"/,
+  /rows\.push\("date,category,amount_/,
+  /\[\]byte\("date,category,amount_/,
+  /case "(?:is_full_tank|missed_previous)"/,
   /filename\*=UTF-8''/i,
-  /writer\.Write\(\[\]string\{"date", "category"/,
-  /case "is_full_tank"/,
-  /case "missed_previous"/,
 ];
 
 const CSV_EXPORT_HELP_FILES = new Set([
@@ -94,8 +95,13 @@ const findings: Finding[] = [];
 for (const file of TARGET_FILES) {
   const rel = relative(ROOT, file);
   const lines = readFileSync(file, "utf8").split("\n");
+  let csvHeaderBlock = false;
   lines.forEach((line, index) => {
-    if (CODE_ONLY_EXCLUSIONS.some((re) => re.test(line))) return;
+    if (rel === "web/src/lib/journal-transfer.ts" && /header = \["date", "category"/.test(line)) csvHeaderBlock = true;
+    if (csvHeaderBlock || CODE_ONLY_EXCLUSIONS.some((re) => re.test(line))) {
+      if (csvHeaderBlock && /\]/.test(line)) csvHeaderBlock = false;
+      return;
+    }
     const chunks = extractUserStrings(file, line);
     if (!chunks.length) return;
     for (const chunk of chunks) {

@@ -646,7 +646,7 @@ When a RUB tax profile exists, the server adds an explicit estimated transport t
 
 Sandbox fuel checkout is server-only and has no web UI.
 
-Enabled only when `FUEL_CHECKOUT_SANDBOX=true` (or an injected sandbox adapter in tests); `features.fuelCheckout` advertises it. Until Benzuber confirms partner eligibility ([partner pilots](partner-pilots.md)), all routes below return `503 fuel_checkout_disabled` while disabled. Base path: `/api/v1/cars/{carId}/fuel-checkout`. Owner-only active car (`401` unauthenticated, `403` family editor, `404` foreign/archived).
+Enabled only when `FUEL_CHECKOUT_SANDBOX=true` (or an injected sandbox adapter in tests); `features.fuelCheckout` advertises it. Until Benzuber confirms partner eligibility ([partner pilots](../docs/partner-pilots.md)), all routes below return `503 fuel_checkout_disabled` while disabled. Base path: `/api/v1/cars/{carId}/fuel-checkout`. Owner-only active car (`401` unauthenticated, `403` family editor, `404` foreign/archived).
 
 - `POST /api/v1/cars/{carId}/fuel-checkout/init`: `FuelCheckoutInitRequest` (`stationName`, `fuelGrade`, positive `authorizedMinor`, `volumeMl` <= 1,000,000) + `Idempotency-Key`. Returns `201`/`200` `FuelCheckoutOrder` (`pending`/`authorized`/`dispensing`); replay with the same key and fields returns the existing order, a changed payload returns `400 validation_error` on `Idempotency-Key`.
 - `GET /api/v1/cars/{carId}/fuel-checkout/orders`: `200` `{ items: FuelCheckoutOrder[] }` newest first.
