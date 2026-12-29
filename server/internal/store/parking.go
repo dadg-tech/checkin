@@ -7,6 +7,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"checkin/server/internal/domain"
@@ -372,15 +374,21 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 }
 
 type DueParkingWarning struct {
-	ClaimToken string
-	Session    domain.ParkingSession
-	CarName    string
-	OwnerID    domain.UserID
-	UserID     domain.UserID
-	TelegramID int64
+	ClaimToken   string
+	Session      domain.ParkingSession
+	CarName      string
+	OwnerID      domain.UserID
+	UserID       domain.UserID
+	TelegramID   int64
+	TelegramSent bool
+	WebPushSent  bool
 }
 
-func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.Time, limit int) ([]DueParkingWarning, error) {
+func (w DueParkingWarning) deliveryKey() string {
+	return fmt.Sprintf("parking:%d:%s", w.Session.ID, *w.Session.ExpiresAt)
+}
+
+func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.Time, limit int, available ...domain.NotificationChannel) ([]DueParkingWarning, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -389,8 +397,12 @@ func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.
 		return nil, err
 	}
 	defer tx.Rollback()
+	telegram := len(available) == 0 || slices.Contains(available, domain.ChannelTelegram)
+	push := len(available) == 0 || slices.Contains(available, domain.ChannelWebPush)
+	lock := ""
 	dueExpr := `? >= unixepoch(p.expires_at) - p.warn_minutes * 60`
 	if s.IsPostgres() {
+		lock = " FOR UPDATE OF p SKIP LOCKED"
 		dueExpr = `? >= EXTRACT(EPOCH FROM p.expires_at::timestamptz)::BIGINT - p.warn_minutes * 60`
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT p.id FROM parking_sessions p JOIN cars c ON c.id = p.car_id
@@ -398,9 +410,9 @@ func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.
 		JOIN users u ON u.id = COALESCE(author.id, c.user_id)
 		WHERE p.ended_at IS NULL AND p.expires_at IS NOT NULL AND p.warn_sent_at IS NULL AND c.archived_at IS NULL
 			AND (p.warn_claim_token IS NULL OR p.warn_claimed_at <= ?)
-			AND `+telegramChannelReady+`
+			AND ((? AND `+telegramChannelReady+`) OR (? AND p.expires_at > ? AND `+webPushChannelReady+`))
 			AND `+dueExpr+`
-		ORDER BY p.expires_at, p.id LIMIT ?`, parkingTime(now.Add(-2*time.Minute)), now.Unix(), limit)
+		ORDER BY p.expires_at, p.id LIMIT ?`+lock, parkingTime(now.Add(-2*time.Minute)), telegram, push, parkingTime(now), now.Unix(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -427,10 +439,13 @@ func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.
 			return nil, err
 		}
 		err = tx.QueryRowContext(ctx, `SELECT c.name, c.user_id,
-			u.id, u.telegram_id
+			u.id, COALESCE(u.telegram_id,0),
+			EXISTS(SELECT 1 FROM reminder_outbox o WHERE o.car_id=c.id AND o.dedup_key=? AND o.state='sent'),
+			EXISTS(SELECT 1 FROM notification_channel_outbox o WHERE o.car_id=c.id AND o.dedup_key=? AND o.channel='web_push' AND o.state='sent')
 			FROM cars c LEFT JOIN users author ON author.id = ?
 			JOIN users u ON u.id = COALESCE(author.id, c.user_id)
-			WHERE c.id = ?`, parkingAuthorID(w.Session), w.Session.CarID).Scan(&w.CarName, &w.OwnerID, &w.UserID, &w.TelegramID)
+			WHERE c.id = ?`, w.deliveryKey(), w.deliveryKey(), parkingAuthorID(w.Session), w.Session.CarID).
+			Scan(&w.CarName, &w.OwnerID, &w.UserID, &w.TelegramID, &w.TelegramSent, &w.WebPushSent)
 		if err != nil {
 			return nil, err
 		}
@@ -450,6 +465,22 @@ func (s *ParkingRepo) ClaimedParkingWarning(ctx context.Context, id int64, claim
 	return scanParking(s.DB.QueryRowContext(ctx, `SELECT `+parkingColumns+` FROM parking_sessions
 		WHERE car_id = ? AND id = ? AND warn_claim_token = ? AND ended_at IS NULL
 			AND expires_at IS NOT NULL AND warn_sent_at IS NULL`, s.scope.CarID, id, claimToken))
+}
+
+func (s *ReminderJobRepo) RecordParkingDelivery(ctx context.Context, w DueParkingWarning, channel domain.NotificationChannel) error {
+	var insert string
+	switch channel {
+	case domain.ChannelTelegram:
+		insert = `INSERT INTO reminder_outbox(car_id,dedup_key,state,attempt) SELECT car_id,?, 'sent',?`
+	case domain.ChannelWebPush:
+		insert = `INSERT INTO notification_channel_outbox(car_id,dedup_key,state,attempt,channel) SELECT car_id,?, 'sent',?,'web_push'`
+	default:
+		return ErrNotFound
+	}
+	_, err := s.DB.ExecContext(ctx, insert+` FROM parking_sessions
+		WHERE id=? AND car_id=? AND warn_claim_token=? ON CONFLICT DO NOTHING`,
+		w.deliveryKey(), fmt.Sprintf("completed:%d", w.UserID), w.Session.ID, w.Session.CarID, w.ClaimToken)
+	return err
 }
 
 func (s *ReminderJobRepo) ConfirmParkingWarningSent(ctx context.Context, id int64, claimToken string, sentAt time.Time) error {

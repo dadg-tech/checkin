@@ -44,6 +44,7 @@ type ChannelMessage struct {
 	LinkURL string `json:"url,omitempty"`
 	Tag     string `json:"tag"`
 	Silent  bool   `json:"silent"`
+	ttl     time.Duration
 }
 
 type Channels struct {
@@ -341,7 +342,12 @@ func (c *Channels) sendPush(ctx context.Context, id domain.UserID, msg ChannelMe
 				return
 			}
 			delivery.Auth = auth
-			sendErr := c.push.Send(ctx, delivery, payload, msg.Silent)
+			var sendErr error
+			if msg.ttl > 0 {
+				sendErr = c.push.SendWithTTL(ctx, delivery, payload, msg.Silent, msg.ttl)
+			} else {
+				sendErr = c.push.Send(ctx, delivery, payload, msg.Silent)
+			}
 			saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer cancel()
 			saveErr := c.store.RecordWebPushResult(saveCtx, sub, now.UTC().Format(time.RFC3339Nano),

@@ -78,7 +78,7 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
         {durations.map(([minutes, label]) => <button type="button" key={minutes} aria-pressed={Number(duration) === minutes}
           onClick={() => setDuration(minutes ? String(minutes) : "")}>{label}</button>)}
       </div>
-      <small>{t("ParkingSheet.telegramReminder10MinutesBeforeExpiry")}</small>
+      <small>{t("ParkingSheet.timerReminder")}</small>
       <CityField city={city} onChange={setCity} />
       <div className="parking-fields-pair">
         <label>{t("ParkingSheet.zone")}<input name="zone" maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.currentTarget.value)} /></label>

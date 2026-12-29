@@ -16,7 +16,7 @@ type StorePort interface {
 	ActiveCarScopes(ctx context.Context) ([]domain.CarScope, error)
 	AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm store.CarPerm) (domain.CarScope, error)
 	CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error)
-	ClaimDueParkingWarnings(ctx context.Context, now time.Time, limit int) ([]store.DueParkingWarning, error)
+	ClaimDueParkingWarnings(ctx context.Context, now time.Time, limit int, available ...domain.NotificationChannel) ([]store.DueParkingWarning, error)
 	ClaimReminderJob(ctx context.Context, job store.ReminderJob, now time.Time) (store.ReminderJob, bool, error)
 	ConfirmParkingWarningSent(ctx context.Context, id int64, claimToken string, sentAt time.Time) error
 	DueReminderJobs(ctx context.Context, now time.Time) ([]store.ReminderJob, error)
@@ -25,6 +25,7 @@ type StorePort interface {
 	NextReminderRun(ctx context.Context, job store.ReminderJob, now, reportAt time.Time) (time.Time, error)
 	PruneAIDigestInsights(ctx context.Context, olderThanISO string) (int64, error)
 	DueTokenExpiryWarnings(ctx context.Context, now time.Time) ([]store.TokenExpiryWarning, error)
+	RecordParkingDelivery(ctx context.Context, w store.DueParkingWarning, channel domain.NotificationChannel) error
 	RecordTokenExpiryWarningSent(ctx context.Context, warning store.TokenExpiryWarning, now time.Time) error
 	RecordRetentionNotificationSent(ctx context.Context, userID domain.UserID, carID domain.CarID, kind, ref, target string, messageID int64, now time.Time)
 	ReleaseParkingWarning(ctx context.Context, id int64, claimToken string) error

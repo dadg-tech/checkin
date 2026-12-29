@@ -93,7 +93,7 @@ Channel writes require an authenticated writable account and the standard same-o
 
 The server generates and stores a VAPID key pair unless both `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` are configured. Set `WEB_PUSH_VAPID_SUBJECT` to a contact HTTPS URL or `mailto:` address. Email uses `SMTP_HOST`, `SMTP_FROM`, optional `SMTP_USER` and `SMTP_PASS`, `SMTP_PORT` (default `587`), and `SMTP_TLS_MODE` (`starttls` by default, `tls`, or `none` for an unauthenticated relay).
 
-Telegram delivery defaults to enabled for accounts with a Telegram chat. The other channels default to disabled. Scheduled reminders, recurring expenses, warranties, maintenance, insurance, mileage, and weather reminders use enabled and ready channels. Monthly and weekly reports, recommendations, missed fuel, parking, and token-expiry messages use Telegram.
+Telegram delivery defaults to enabled for accounts with a Telegram chat. The other channels default to disabled. Scheduled reminders, recurring expenses, warranties, maintenance, insurance, mileage, and weather reminders use enabled and ready channels. Parking timers use Telegram and Web Push. Monthly and weekly reports, recommendations, missed fuel, and token-expiry messages use Telegram.
 
 - `GET /api/v1/invites`: `200` `InviteStatus` (`quota`: `null` owner, `2` lifetime for a subscriber, `0` whitelist/guest/read-only) with an `invites` array of the account’s own `FriendInvite` records without codes or recipient data. `503 invites_unavailable` if bot links unavailable.
 - `POST /api/v1/invites`: requires `Idempotency-Key`. Returns `201` `IssuedInvite` (same status and link for a replay; `409 invite_revoked|invite_quota`; `503 invites_unavailable`).
@@ -451,6 +451,8 @@ Routes use the car prefix. The owner can manage any session. Family editors can 
 - `POST /parking/{id}/finish` ends the session and returns `200` with the resulting `ParkingSession`. Repeating the request preserves the original end time.
 
 Timestamps are UTC RFC3339. The trimmed note and zone are limited to 120 and 32 characters respectively. City codes are empty or `msk`, `spb`, `kzn`. Latitude and longitude must be supplied together and be within ±90° and ±180°. Duration and extension are 5–1440 minutes, warnings are 1–120 minutes before expiry (default 10), and the optional hourly rate is 1–10,000,000 kopecks. The parking deep link is `/?car={carId}&action=parking`.
+
+Parking warnings follow the session author's Telegram and Web Push preferences. If the session has no author, the car owner's preferences apply. Each channel records delivery separately for the current expiry. Retries skip successful channels. Web Push opens the parking deep link and expires with the timer. Its payload includes the car name and expiry time in Moscow time. It omits the spot note, coordinates, and photo.
 
 ## Maintenance, inspections, symptoms, issues, and service book
 

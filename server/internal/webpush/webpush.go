@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -195,6 +196,10 @@ func encrypt(sub domain.WebPushSubscription, payload []byte) ([]byte, error) {
 }
 
 func (s *Sender) Send(ctx context.Context, sub domain.WebPushSubscription, payload []byte, silent bool) error {
+	return s.SendWithTTL(ctx, sub, payload, silent, 24*time.Hour)
+}
+
+func (s *Sender) SendWithTTL(ctx context.Context, sub domain.WebPushSubscription, payload []byte, silent bool, ttl time.Duration) error {
 	endpoint, err := outbound.ValidatePublicHTTPSURL(sub.Endpoint)
 	if err != nil {
 		return ErrInvalid
@@ -214,7 +219,7 @@ func (s *Sender) Send(ctx context.Context, sub domain.WebPushSubscription, paylo
 	req.Header.Set("Authorization", authorization)
 	req.Header.Set("Content-Encoding", "aes128gcm")
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("TTL", "86400")
+	req.Header.Set("TTL", strconv.FormatInt(max(0, int64(ttl/time.Second)), 10))
 	if silent {
 		req.Header.Set("Urgency", "low")
 	}
