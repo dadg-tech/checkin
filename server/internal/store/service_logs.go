@@ -250,6 +250,9 @@ func (s workTx) SaveLog(ctx context.Context, log domain.ServiceLog, uses []domai
 			return result, err
 		}
 	}
+	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventServiceCompleted, log.ID); err != nil {
+		return result, err
+	}
 	result.Log = log
 	// A newly created payment has already recorded this reading.
 	if log.OdometerKm != nil && result.Expense == nil {

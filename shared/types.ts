@@ -2909,7 +2909,10 @@ export interface FuelCheckoutOrderListResponse {
   items: FuelCheckoutOrder[];
 }
 
-export type WebhookEvent = "fuel_checkout.completed" | "fuel_checkout.partial" | "fuel_checkout.cancelled" | "fuel_checkout.failed";
+export type WebhookEvent =
+  | "expense.created" | "expense.updated" | "expense.deleted"
+  | "service.completed" | "odometer.updated"
+  | "fuel_checkout.completed" | "fuel_checkout.partial" | "fuel_checkout.cancelled" | "fuel_checkout.failed";
 
 export interface WebhookInput {
   carId?: number;

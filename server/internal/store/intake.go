@@ -277,6 +277,9 @@ func insertIntakeLog(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarI
 	if err != nil {
 		return log, err
 	}
+	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventServiceCompleted, log.ID); err != nil {
+		return log, err
+	}
 	return log, inheritServiceZones(ctx, tx, pg, carID, log)
 }
 
@@ -413,6 +416,9 @@ func (s *carCore) undoTelegramIntakeTx(ctx context.Context, tx *sql.Tx, chatID, 
 	for _, id := range expenseIDs {
 		paths, err := attachmentPathsTx(ctx, tx, carID, "expense_id", id)
 		if err != nil {
+			return result, err
+		}
+		if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseDeleted, id); err != nil {
 			return result, err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM expenses WHERE car_id = ? AND id = ?", carID, id); err != nil {

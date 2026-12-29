@@ -54,7 +54,9 @@ func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
 
 	enabled := true
 	hook, err := db.CreateWebhook(ctx, car.scope.UserID, WebhookInput{
-		URL: "https://hooks.example.test/checkin", Events: append([]string(nil), domain.WebhookEvents...), Enabled: &enabled,
+		URL: "https://hooks.example.test/checkin", Enabled: &enabled,
+		Events: []string{domain.WebhookEventFuelCheckoutCompleted, domain.WebhookEventFuelCheckoutPartial,
+			domain.WebhookEventFuelCheckoutCancelled, domain.WebhookEventFuelCheckoutFailed},
 	}, "v1.encrypted")
 	if err != nil {
 		t.Fatal(err)

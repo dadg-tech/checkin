@@ -632,10 +632,20 @@ A terminal `completed` or `partial` order logs exactly one linked `fuel` expense
 
 Owner-scoped endpoints; each webhook belongs to the signed-in user and is never shared across accounts:
 
-- `POST /api/v1/webhooks`: accepts `WebhookInput` (`url` HTTPS, `events` from `fuel_checkout.completed`, `fuel_checkout.partial`, `fuel_checkout.cancelled`, `fuel_checkout.failed`, optional `carId` owned active car, optional `enabled` default true). Returns `201` `{ webhook, secret }`; the `whsec_` secret is shown once and never returned by any later route. Requires `WEBHOOK_SECRET_KEY` (base64 32-byte AES-256-GCM key); otherwise `503 webhooks_unavailable`.
+- `POST /api/v1/webhooks`: accepts `WebhookInput` (`url` HTTPS, `events` from `expense.created`, `expense.updated`, `expense.deleted`, `service.completed`, `odometer.updated`, `fuel_checkout.completed`, `fuel_checkout.partial`, `fuel_checkout.cancelled`, `fuel_checkout.failed`, optional `carId` owned active car, optional `enabled` default true). Returns `201` `{ webhook, secret }`; the `whsec_` secret is shown once and never returned by any later route. Requires `WEBHOOK_SECRET_KEY` (base64 32-byte AES-256-GCM key); otherwise `503 webhooks_unavailable`.
 - `GET /api/v1/webhooks`: `200` `{ items: Webhook[] }` without secrets.
 - `PATCH /api/v1/webhooks/{id}`: `WebhookPatch` (`url`, `events`, `enabled`), returns `200` `Webhook`.
 - `DELETE /api/v1/webhooks/{id}`: `204`; missing or foreign webhook `404`.
 - `GET /api/v1/webhooks/{id}/deliveries`: `200` `{ items: WebhookDelivery[] }` newest first (up to 100), with `status`, `attempts`, `nextAttemptAt`, `lastStatusCode`, `lastError`, `deliveredAt`, and the JSON event envelope `payload`.
+
+Each delivery contains `{ event, occurredAt, data }`. The occurrence time is a UTC timestamp. For the five journal events, only enabled matching webhooks of the active car owner receive changes, including owner-visible entries by family members. Omitting `carId` selects all owned cars. History and pending deliveries require current ownership of an active car. The store enqueues in the write transaction. Rollbacks and idempotent replays emit nothing.
+
+| Event | Fields in `data` |
+| --- | --- |
+| `expense.created`, `expense.updated`, `expense.deleted` | Expense `id`, `carId`, `date`, `category`, integer `amountMinor` in ledger `currency`, optional `liters` and `odometerKm`, `createdAt`, `updatedAt`. Deletion uses the last saved values. Restoring a deleted entry emits a creation. |
+| `service.completed` | Service log `id`, `carId`, completion `date`, `category` (log kind), `currency`, optional `amountMinor` and `odometerKm`, `createdAt`, `updatedAt`. Emitted on log creation or restoration. A new linked payment also emits one separate expense creation. |
+| `odometer.updated` | `carId`, current `odometerKm`, reading `date`, `updatedAt`. Only changes to the car's current reading or date qualify. Removing the last reading yields 0 and a null date. |
+
+Journal payloads exclude free text, merchant details, attachments, VIN, plate and author information. CSV, journal, bank, MCP and service history imports and bulk undo enqueue at most the first 25 changed records per transaction per matching endpoint, plus one final odometer change if applicable. Skips and bank links do not count. Later records still commit without individual notifications. See [self-host setup and signature verification](../docs/webhooks.md).
 
 URLs must be public HTTPS: userinfo, fragments, `localhost`, private/loopback/link-local/cloud-metadata IPs are rejected at creation and every resolved IP is re-checked at dial time, so DNS rebinding cannot reach internal networks. Redirects are never followed. Delivery POSTs carry `X-Checkin-Signature: sha256=<hex>` (HMAC-SHA256 of the exact body with the decrypted webhook secret), `X-Checkin-Event` and `X-Checkin-Delivery`. The outbox worker retries non-2xx/network failures with bounded exponential backoff (30s base, max 1h) up to 5 attempts, then marks the delivery `failed`.

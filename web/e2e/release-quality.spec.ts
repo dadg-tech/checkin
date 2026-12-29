@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, openCompactMore, openExpense, test } from "./garage.ts";
+import { expect, getActiveCar, openCompactMore, openExpense, openProfile, test } from "./garage.ts";
 
 test("mobile garage accessibility, initial payload and foreign expense", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -25,3 +25,70 @@ test("mobile garage accessibility, initial payload and foreign expense", async (
   await form.getByLabel("RUB / USD").press("Enter");
   await expect(form.locator("#rec-amount")).toHaveValue(/116[.,]88/);
 });
+
+for (const theme of ["light", "dark"]) {
+  test("webhook settings and one-time secret in " + theme, async ({ page }) => {
+    await page.route("https://telegram.org/**", route => route.abort());
+    await page.addInitScript(pref => localStorage.setItem("checkin_theme_pref", pref), theme);
+    await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: theme === "light" ? 718802 : 718803 } })).toBeOK();
+    const { car } = await getActiveCar(page.request);
+    await page.goto("/");
+    const profile = await openProfile(page, "mcp");
+    const toggle = profile.getByRole("button", { name: "Вебхуки" });
+    await toggle.click();
+    const panel = profile.getByRole("region", { name: "Вебхуки" });
+    const url = "https://example.org/" + "endpoint".repeat(12);
+    await panel.getByLabel("HTTPS-адрес").fill(url);
+    await panel.getByRole("combobox").selectOption(String(car.id));
+    await expect(panel.getByRole("checkbox")).toHaveCount(5);
+    await panel.getByRole("checkbox", { name: /expense.created/ }).check();
+    const create = panel.getByRole("button", { name: "Создать вебхук" });
+    await create.click();
+    await expect(panel.getByRole("alert")).toContainText("WEBHOOK_SECRET_KEY");
+
+    // The local server has no key. Simulate an enabled operator without sending external requests.
+    const input = { url, carId: car.id, events: ["expense.created"] };
+    const webhook = { ...input, id: 11, enabled: true };
+    let deleted = false;
+    await page.route("**/api/v1/webhooks**", async route => {
+      const req = route.request();
+      if (req.url().endsWith("/deliveries")) {
+        await route.fulfill({ json: { items: [{ id: 1, eventType: "expense.created", status: "failed",
+          lastError: "HTTP 502", createdAt: "2026-01-02T01:00:00Z" }] } });
+      } else if (req.method() === "POST") {
+        expect(req.postDataJSON()).toEqual(input);
+        await route.fulfill({ status: 201, json: { webhook, secret: "test-signing-value".repeat(4) } });
+      } else if (req.method() === "PATCH") {
+        webhook.enabled = req.postDataJSON().enabled;
+        await route.fulfill({ json: webhook });
+      } else if (req.method() === "DELETE") {
+        deleted = true;
+        await route.fulfill({ status: 204 });
+      } else {
+        await route.fulfill({ json: { items: deleted ? [] : [webhook] } });
+      }
+    });
+    await create.click();
+    const secret = panel.getByLabel("Секрет для подписи", { exact: true });
+    await expect(secret).toHaveValue("test-signing-value".repeat(4));
+    await panel.getByRole("button", { name: /Копировать.*Секрет для подписи/ }).click();
+    await expect(panel.getByRole("status").filter({ hasText: /Скопировано|вручную/ })).toBeVisible();
+    await expect(panel.getByText(url)).toBeVisible();
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await panel.getByRole("button", { name: "Секрет сохранён" }).click();
+    await toggle.click();
+    await toggle.click();
+    await expect(panel.getByText(url)).toBeVisible();
+    await expect(secret).toHaveCount(0);
+    await panel.getByRole("button", { name: "Отключить" }).click();
+    await panel.getByRole("button", { name: "Включить" }).click();
+    await panel.getByRole("button", { name: "Последние отправки" }).click();
+    await expect(panel.getByText("Ошибка доставки")).toBeVisible();
+    await expect(panel.getByText("HTTP 502")).toBeVisible();
+    await panel.getByRole("button", { name: "Удалить" }).click();
+    expect(deleted).toBe(false);
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await panel.getByRole("button", { name: "Подтвердить удаление" }).click();
+    await expect(panel.getByText("Вебхуков пока нет.")).toBeVisible();
+  });
+}

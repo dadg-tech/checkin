@@ -3,6 +3,11 @@ package domain
 import "encoding/json"
 
 const (
+	WebhookEventExpenseCreated        = "expense.created"
+	WebhookEventExpenseUpdated        = "expense.updated"
+	WebhookEventExpenseDeleted        = "expense.deleted"
+	WebhookEventServiceCompleted      = "service.completed"
+	WebhookEventOdometerUpdated       = "odometer.updated"
 	WebhookEventFuelCheckoutCompleted = "fuel_checkout.completed"
 	WebhookEventFuelCheckoutPartial   = "fuel_checkout.partial"
 	WebhookEventFuelCheckoutCancelled = "fuel_checkout.cancelled"
@@ -10,6 +15,11 @@ const (
 )
 
 var WebhookEvents = []string{
+	WebhookEventExpenseCreated,
+	WebhookEventExpenseUpdated,
+	WebhookEventExpenseDeleted,
+	WebhookEventServiceCompleted,
+	WebhookEventOdometerUpdated,
 	WebhookEventFuelCheckoutCompleted,
 	WebhookEventFuelCheckoutPartial,
 	WebhookEventFuelCheckoutCancelled,

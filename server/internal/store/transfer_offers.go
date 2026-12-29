@@ -617,6 +617,7 @@ func (src historyVehicle) copyOfferLogs(ctx context.Context, tx *sql.Tx, pg bool
 		amount = "amount_kopecks"
 	}
 	ids := make(map[int64]int64, len(rows))
+	ctx = withImportWebhooks(ctx)
 	for _, row := range rows {
 		var newID int64
 		err := tx.QueryRowContext(ctx, `
@@ -626,6 +627,9 @@ func (src historyVehicle) copyOfferLogs(ctx context.Context, tx *sql.Tx, pg bool
 			FROM service_logs WHERE car_id = ? AND id = ? RETURNING id`,
 			dest, src.redact(row.title), items[row.item], src.id, row.id).Scan(&newID)
 		if err != nil {
+			return nil, err
+		}
+		if err := enqueueRecordWebhook(ctx, tx, dest, domain.WebhookEventServiceCompleted, newID); err != nil {
 			return nil, err
 		}
 		ids[row.id] = newID

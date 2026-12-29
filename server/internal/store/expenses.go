@@ -441,6 +441,11 @@ func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (do
 			return domain.Expense{}, err
 		}
 	}
+	if !sameTripAssignment(original.TripID, e.TripID) || !domain.SameExpenseFields(original, e) {
+		if err := enqueueRecordWebhook(ctx, tx, s.scope.CarID, domain.WebhookEventExpenseUpdated, id); err != nil {
+			return domain.Expense{}, err
+		}
+	}
 	if changes := diffAuditFields(expenseAuditFields(original), expenseAuditFields(e)); len(changes) > 0 {
 		if err := s.recordAuditTx(ctx, tx, RecordTypeExpense, id, "update", changes, e.UpdatedAt); err != nil {
 			return domain.Expense{}, err
@@ -500,6 +505,9 @@ func (s *carCore) deleteExpenseTx(ctx context.Context, tx *sql.Tx, id int64) ([]
 		return nil, err
 	}
 
+	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseDeleted, id); err != nil {
+		return nil, err
+	}
 	var km *int64
 	err = tx.QueryRowContext(ctx, "DELETE FROM expenses WHERE car_id = ? AND id = ? RETURNING odometer_km", carID, id).Scan(&km)
 	if errors.Is(err, sql.ErrNoRows) {

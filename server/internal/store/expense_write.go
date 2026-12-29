@@ -208,6 +208,9 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	if err != nil {
 		return domain.Expense{}, err
 	}
+	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseCreated, e.ID); err != nil {
+		return domain.Expense{}, err
+	}
 	e.CreatedBy = loadActor(ctx, tx)
 	if err = replaceExpenseLinks(ctx, tx, carID, e.ID, e.Links, e.CreatedAt); err != nil {
 		return domain.Expense{}, err
