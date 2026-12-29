@@ -14,7 +14,7 @@ test("workshop checklist keeps every flagged line and separates private evidence
   }], today);
   const findings = workshopFindings(review);
   assert.deepEqual(findings.map(({ kind, line }) => [kind, line]), [
-    ["total", undefined], ["recent", 2], ["warranty", 2], ["duplicate", 3],
+    ["total", 5], ["recent", 2], ["warranty", 2], ["duplicate", 3],
     ["recent", 3], ["warranty", 3], ["calculation", 4],
   ]);
   assert.match(findings[2]!.evidence, /37448/u);

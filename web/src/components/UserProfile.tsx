@@ -20,6 +20,7 @@ import "./UserProfile.css";
 
 const loadBillingSection = () => import("./BillingSection.tsx").then(m => ({ default: m.BillingSection }));
 const loadRegionalSettings = () => import("./RegionalSettings.tsx").then(m => ({ default: m.RegionalSettings }));
+const WebhookSection = lazy(() => import("./WebhookSection.tsx"));
 const AutomationAccessSection = lazy(() =>
   import("./AutomationAccessSection.tsx").then((m) => ({ default: m.AutomationAccessSection })),
 );
@@ -371,6 +372,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                     readOnly={readOnly || !activeCar.writesAllowed}
                   />
                 )}
+                {show("mcp") && <WebhookSection key={user.id} userId={user.id} cars={cars} isOnline={isOnline} readOnly={readOnly} />}
                 {show("mcp") && <McpAccessSection readOnly={readOnly} />}
               </Suspense>
             )}

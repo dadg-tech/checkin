@@ -56,7 +56,7 @@ func (s *ExpenseRepo) CreateReceiptExpenses(ctx context.Context, key string, dig
 
 	ids := make([]int64, len(expenses))
 	items := make([]domain.Expense, len(expenses))
-	ctx = WithRetentionFlow(ctx, key)
+	ctx = withImportWebhooks(WithRetentionFlow(ctx, key))
 	batch := expenseBatch{tx: tx, car: s.owner}
 	for i, expense := range expenses {
 		saved, _, err := batch.create(ctx, expense, "")

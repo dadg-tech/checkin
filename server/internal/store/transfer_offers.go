@@ -333,7 +333,8 @@ func (s *SharingRepo) TransferOfferPreview(ctx context.Context, token string) (T
 		Scope: offer.scope, Status: "active", CreatedAt: offer.createdAt,
 		ExpiresAt: offerTime(offer.expiresAt), TransparencyIndex: transparency,
 	}
-	if offer.scope.IncludeAmounts {
+	// Work amounts are copied only together with the service history.
+	if offer.scope.IncludeAmounts && offer.scope.IncludeServiceHistory {
 		var total int64
 		if err = tx.QueryRowContext(ctx, `
 			SELECT COALESCE(SUM(sl.amount_kopecks), 0) FROM service_logs sl
@@ -617,6 +618,7 @@ func (src historyVehicle) copyOfferLogs(ctx context.Context, tx *sql.Tx, pg bool
 		amount = "amount_kopecks"
 	}
 	ids := make(map[int64]int64, len(rows))
+	ctx = withImportWebhooks(ctx)
 	for _, row := range rows {
 		var newID int64
 		err := tx.QueryRowContext(ctx, `
@@ -626,6 +628,9 @@ func (src historyVehicle) copyOfferLogs(ctx context.Context, tx *sql.Tx, pg bool
 			FROM service_logs WHERE car_id = ? AND id = ? RETURNING id`,
 			dest, src.redact(row.title), items[row.item], src.id, row.id).Scan(&newID)
 		if err != nil {
+			return nil, err
+		}
+		if err := enqueueRecordWebhook(ctx, tx, dest, domain.WebhookEventServiceCompleted, newID); err != nil {
 			return nil, err
 		}
 		ids[row.id] = newID

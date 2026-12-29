@@ -1,4 +1,6 @@
-/* Local parser for Russian record drafts. No state or network access. */
+import { isValidIsoDate } from "../lib/date.ts";
+import { computeFuelAmountKopecks } from "../lib/money.ts";
+import { toMetric } from "../lib/regional.ts";
 
 export type ComposeKind = "fuel" | "wash" | "parking" | "insurance" | "service" | "expense" |
   "note" | "odometer" | "issue" | "work" | "reminder" | "park" | "trip";
@@ -6,6 +8,8 @@ export type ComposeKind = "fuel" | "wash" | "parking" | "insurance" | "service" 
 interface ComposeDraft {
   kind: ComposeKind;
   amount?: number;
+  date?: string;
+  odometerKm?: number;
   km?: number;
   minutes?: number;
   liters?: number;
@@ -14,7 +18,7 @@ interface ComposeDraft {
   station?: string;
 }
 
-type Measure = "liters" | "km" | "hours" | "minutes" | "money" | "other";
+type Measure = "liters" | "km" | "mi" | "hours" | "minutes" | "money" | "other";
 interface TimePart { start: number; end: number; unit?: Measure; value: number }
 interface Quantity extends TimePart { before: string; after: string; rest: string }
 
@@ -34,19 +38,22 @@ const scales = new Map([['тысяча', 1e3], ['тысячу', 1e3], ['тыся
   ['миллион', 1e6], ['миллиона', 1e6], ['миллионов', 1e6], ['млн', 1e6]]);
 
 const units: [Measure, RegExp][] = [
-  ['liters', unit('литр(?:а|ов)?|л\\.?')],
-  ['km', unit('километр(?:а|ов)?|км\\.?')],
-  ['hours', unit('час(?:а|ов)?|ч\\.?')],
-  ['minutes', unit('минут(?:а|у)?|мин\\.?')],
-  ['money', unit('₽|руб(?:ль|ля|лей|\\.)?|р\\.?')],
-  ['other', unit('коп(?:ейка|ейки|еек|\\.)?|месяц(?:а|ев)?|день|дня|дней|недел(?:я|ю|и|ь)|год(?:а)?|лет|сут(?:ки|ок)|штук[аи]?|шт\\.?|колес[ао]?|процент(?:а|ов)?|%|\\$|€|доллар(?:а|ов)?|евро')]
+  ['liters', unit('lit(?:er|re)s?|l|литр(?:а|ов)?|л\\.?')],
+  ['mi', unit('mi|miles?|миль|мили|миля')],
+  ['km', unit('km|kilomet(?:er|re)s?|километр(?:а|ов)?|км\\.?')],
+  ['hours', unit('h|hrs?|hours?|час(?:а|ов)?|ч\\.?')],
+  ['minutes', unit('mins?|minutes?|минут(?:а|у)?|мин\\.?')],
+  ['money', unit('rub|rubles?|₽|руб(?:ль|ля|лей|\\.)?|р\\.?')],
+  ['other', unit('days?|years?|weeks?|months?|коп(?:ейка|ейки|еек|\\.)?|месяц(?:а|ев)?|день|дня|дней|недел(?:я|ю|и|ь)|год(?:а)?|лет|сут(?:ки|ок)|штук[аи]?|шт\\.?|колес[ао]?|процент(?:а|ов)?|%|\\$|€|доллар(?:а|ов)?|евро')]
 ];
-const amountCue = /(?:^|[^\p{L}\p{N}])(?:за|на|сумма|заплатил[аи]?|потратил[аи]?|обошл[ао]сь|стоимость|стоит|стоил[аои]?)\s*[:=]?\s*$/u;
-const budgetCue = /(?:^|[^\p{L}\p{N}])(?:с\s+)?бюджет(?:ом)?(?:\s+в)?\s*[:=—-]?\s*$/u;
-const intervalCue = /(?:^|[^\p{L}\p{N}])(?:через|каждые|интервал)\s*[:=]?\s*$/u;
-const shorthand = leading('мойка|автомойка|парковка|стоянка|страховка|страхование|осаго|каско|сервис|то|ремонт|расход(?:ы)?|трата');
-const rateCue = /(?:^|[^\p{L}\p{N}])(?:по|цена|тариф)(?:\s+за\s+(?:литр|час|минуту))?\s*[:=]?\s*$/u;
-const rateUnit = /^\s*(?:\/\s*|за\s+(?:(?:1|один|одну)\s+)?)(?:литр|л|час|ч|минуту|мин)(?![\p{L}\p{N}])/u;
+const amountCue = /(?:^|[^\p{L}\p{N}])(?:paid|total|spent|cost|for|за|на|сумма|заплатил[аи]?|потратил[аи]?|обошл[ао]сь|стоимость|стоит|стоил[аои]?)\s*[:=]?\s*$/u;
+const budgetCue = /(?:^|[^\p{L}\p{N}])(?:(?:с\s+)?бюджет(?:ом)?|budget)(?:\s+в)?\s*[:=—-]?\s*$/u;
+const intervalCue = /(?:^|[^\p{L}\p{N}])(?:in|every|через|каждые|интервал)\s*[:=]?\s*$/u;
+const mileageCue = /(?:^|[^\p{L}\p{N}])(?:(?:на\s+)?(?:пробег[еа]?|одометр[еа]?)|(?:at\s+)?(?:odometer(?:\s+reading)?|odo|mileage))\s*[:=]?\s*$/u;
+const atCue = /(?:^|\s)(?:на|at)\s+$/u;
+const partCue = /(?:^|\s)(?:арт\.?|артикул|номер|код|part(?:\s+(?:number|no\.?))?|sku|tel|тел\.?)\s*[:#№-]?\s*$|[#№]\s*$/u;
+const rateCue = /(?:^|[^\p{L}\p{N}])(?:по|цена|тариф|price|rate|@)(?:\s+за\s+(?:литр|час|минуту))?\s*[:=]?\s*$/u;
+const rateUnit = /^\s*(?:\/\s*|per\s+|за\s+(?:(?:1|один|одну)\s+)?)(?:lit(?:er|re)|l|hour|hr|minute|min|литр|л|час|ч|минуту|мин)(?![\p{L}\p{N}])/u;
 
 function numbers(text: string) {
   const tokens = Array.from(text.matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3}(?!\d))+(?:[.,]\d+)?|\d+(?:[.,]\d+)?|[\p{L}]+|[^\s]/gu));
@@ -98,8 +105,8 @@ function numbers(text: string) {
     const unitLength = measure ? after.match(measure[1])![0].length : 0;
     const rest = after.slice(unitLength);
     // A range, bound, clock time, or fraction is not a single field value.
-    const ambiguous = /(?:\d\s*[-–—/:]|[-+−]|(?:^|\s)(?:от|до|или|между)\s*)$/u.test(before) ||
-      /^\s*(?:[-–—/:]\s*\d|(?:или|до)\s+(?:\d|[\p{L}]))/u.test(rest);
+    const ambiguous = /(?:\d\s*[-–—/:]|[-+−]|(?:^|\s)(?:from|to|or|between|от|до|или|между)\s*)$/u.test(before) ||
+      /^\s*(?:[-–—/:]\s*\d|(?:or|to|или|до)\s+(?:\d|[\p{L}]))/u.test(rest);
     if (Number.isFinite(value) && !ambiguous && !/\p{L}$/u.test(before) &&
         (measure || !/^\p{L}/u.test(after))) {
       result.push({ value, start, end: end + unitLength, before, after, rest, unit: measure?.[0] });
@@ -109,24 +116,24 @@ function numbers(text: string) {
   return result;
 }
 
-function unique(values: Quantity[]) {
-  const first = values[0]?.value;
-  return values.every(n => n.value === first) ? first : undefined;
+function unique(values: Quantity[], read = (n: Quantity) => n.value) {
+  const first = values[0] && read(values[0]);
+  return values.every(n => read(n) === first) ? first : undefined;
 }
-const fuelWords = word('азс|заправк[аиуе]|заправил(?:ся|ась|ись|а|и)?|заправлен[ао]?|бензин(?:а|ом)?|дизел(?:ь|я|ем)|дт|топливо');
-const washWords = word('автомойк[аиуе]|мойк[аиуе]|помыл[аи]?|вымыл[аи]?');
-const parkStart = word('припарковал(?:ся|ась|ись)|запарковал(?:ся|ась|ись)|поставил[аи]?\\s+(?:машину|авто)|начал[аи]?\\s+парковку');
-const parkingWords = word('парковк[аиуе]|стоянк[аиуе]');
-const paymentWords = word('платеж|оплат[аиу]|оплатил[аи]?|заплатил[аи]?|списали|стоимость');
-const insuranceWords = word('осаго|каско|страховк[аиуе]|страхов[а-я]+\\s+полис|застраховал[аи]?');
-const workWords = word('поменял[аи]?|заменил[аи]?|заменить|замена|починил[аи]?|отремонтировал[аи]?|устранил[аи]?|ремонт|сервис|обслуживание|техобслуживание|шиномонтаж');
-const completedWork = word('поменял[аи]?|заменил[аи]?|починил[аи]?|отремонтировал[аи]?|устранил[аи]?');
+const fuelWords = word('fuel|refuel(?:ed|led)?|fill[- ]?up|filled up|gas(?:oline)?|petrol|diesel|азс|заправк[аиуе]|заправил(?:ся|ась|ись|а|и)?|заправлен[ао]?|бензин(?:а|ом)?|дизел(?:ь|я|ем)|дт|топливо');
+const washWords = word('(?:car ?)?wash|washed|автомойк[аиуе]|мойк[аиуе]|помыл[аи]?|вымыл[аи]?');
+const parkStart = word('parked|припарковал(?:ся|ась|ись)|запарковал(?:ся|ась|ись)|поставил[аи]?\\s+(?:машину|авто)|начал[аи]?\\s+парковку');
+const parkingWords = word('parking|парковк[аиуе]|стоянк[аиуе]');
+const paymentWords = word('paid|payment|платеж|оплат[аиу]|оплатил[аи]?|заплатил[аи]?|списали|стоимость');
+const insuranceWords = word('insurance|страхование|осаго|каско|страховк[аиуе]|страхов[а-я]+\\s+полис|застраховал[аи]?');
+const workWords = word('заменить|замена|service|maintenance|repair|oil change|ремонт|сервис|обслуживание|техобслуживание|шиномонтаж');
+const completedWork = word('work|changed|replaced|repaired|fixed|поменял[аи]?|заменил[аи]?|починил[аи]?|отремонтировал[аи]?|устранил[аи]?');
 const maintenance = /^ТО(?:[-–]\d+)?(?![\p{L}\p{N}])/u;
-const issueWords = word('стук(?:и)?|скрип(?:ит|ят|ы)?|вибраци[яию]|шум(?:ит)?|теч[еь]т?|загорел[ао]сь|не\\s+заводится|тянет\\s+(?:вправо|влево)|неисправност[ьи]');
-const expenseWords = word('расход[ы]?|трата|покупк[аи]|купил[аи]?|потратил[аи]?|заплатил[аи]?|оплатил[аи]?|списали');
-const trip = leading('(?:(?:начать|начали|новая|создай)\\s+)?поездк[ау]|поехал[аи]?|ед(?:ем|у)|отправил(?:ся|ась|ись)');
-const reminder = leading('напомни(?:те)?(?:\\s+мне)?|(?:(?:поставь|создай|добавь)\\s+)?напоминание');
-const odometer = leading('(?:(?:запиши|обнови|зафиксируй|укажи)\\s+)?(?:текущий\\s+)?(?:пробег|(?:на\\s+)?одометр(?:е)?)');
+const issueWords = word('issue|problem|noise|squeak|leak|стук(?:и)?|скрип(?:ит|ят|ы)?|вибраци[яию]|шум(?:ит)?|теч[еь]т?|загорел[ао]сь|не\\s+заводится|тянет\\s+(?:вправо|влево)|неисправност[ьи]');
+const expenseWords = word('fine|штраф[аы]?|expense|spent|paid|расход[ы]?|трата|покупк[аи]|купил[аи]?|потратил[аи]?|заплатил[аи]?|оплатил[аи]?|списали');
+const trip = leading('(?:start (?:a )?)?trip|(?:(?:начать|начали|новая|создай)\\s+)?поездк[ау]|поехал[аи]?|ед(?:ем|у)|отправил(?:ся|ась|ись)');
+const reminder = leading('remind me(?: to)?|reminder|напомни(?:те)?(?:\\s+мне)?|(?:(?:поставь|создай|добавь)\\s+)?напоминание');
+const odometer = leading('odometer(?: reading)?|mileage|odo|(?:(?:запиши|обнови|зафиксируй|укажи)\\s+)?(?:текущий\\s+)?(?:пробег|(?:на\\s+)?одометр(?:е)?)');
 
 const grade = /(?<![\p{L}\d])(?:аи[\s‑–-]*|(?:бензин|марка)\s+)(80|92|95|98|100)(?![\p{L}\d])|(?<![\p{L}\d])(80|92|95|98|100)(?:[‑–-](?:й|го|ый|м)|\s+бензин(?:а|ом)?)(?![\p{L}\d])/u;
 const stations: [string, RegExp][] = [
@@ -158,17 +165,56 @@ function duration(text: string, quantities: Quantity[]) {
   }
 }
 
-export function parseComposeDraft(text: string): ComposeDraft {
-  const original = text.trim();
+const months = [
+  "января|january", "февраля|february", "марта|march", "апреля|april", "мая|may", "июня|june",
+  "июля|july", "августа|august", "сентября|september", "октября|october", "ноября|november", "декабря|december",
+];
+const namedDate = new RegExp("(?<![\\p{L}\\d])([0-3]?\\d)\\s+(" + months.join("|") + ")(?:\\s+((?:19|20)\\d{2}))?" + boundary, "iu");
+const numericDate = /(?<![\p{L}\d.-])([0-3]?\d)([./-])(0?[1-9]|1[0-2])(?:\2(\d{4}))?(?![\p{L}\d.-])/u;
+const relativeDate = /(?<![\p{L}\d])(позавчера|вчера|сегодня|yesterday|today)(?![\p{L}\d])/iu;
+
+function entryDate(text: string, today: string) {
+  const relative = text.match(relativeDate);
+  if (relative) {
+    const days = /^позавчера$/iu.test(relative[0]) ? 2 : /^(вчера|yesterday)$/iu.test(relative[0]) ? 1 : 0;
+    const date = new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+    return { text: text.replace(relative[0], " ").trim(), date };
+  }
+  const named = text.match(namedDate);
+  const match = named ?? text.match(numericDate);
+  if (match && !named && match[2] === "." && !match[4]) {
+    const before = text.slice(0, match.index).toLowerCase();
+    const after = text.slice(match.index! + match[0].length).toLowerCase();
+    if (amountCue.test(before) || rateCue.test(before) || atCue.test(before) || rateUnit.test(after) || units.some(([, pattern]) => pattern.test(after))) {
+      return { text, date: today };
+    }
+  }
+  if (!match) return { text, date: today };
+  const month = named ? months.findIndex(pair => pair.split("|").includes(named[2]!.toLowerCase())) + 1 : Number(match[3]);
+  const year = named ? named[3] : match[4];
+  const suffix = "-" + String(month).padStart(2, "0") + "-" + match[1]!.padStart(2, "0");
+  let date = (year ?? today.slice(0, 4)) + suffix;
+  if (!year && date > today) date = String(Number(today.slice(0, 4)) - 1) + suffix;
+  // An explicit invalid or future date requires correction in review.
+  return { text: text.replace(match[0], " ").trim(), date: date <= today && isValidIsoDate(date) ? date : "" };
+}
+
+const plainAmount = (n: Quantity) => !n.unit && !/^\s*[-‑–]\p{L}/u.test(n.after) &&
+  (!clean(n.after) || /^\s*[,;]/u.test(n.after));
+const isRate = (n: Quantity) => rateCue.test(n.before) || rateUnit.test(n.rest);
+const isDistance = (n: Quantity) => n.unit === "km" || n.unit === "mi";
+function distance(n: Quantity, fallback: "km" | "mi") {
+  return Number(toMetric(String(n.value), n.unit === "mi" || n.unit === "km" ? n.unit : fallback));
+}
+
+export function parseComposeDraft(text: string, today: string, carMileage: number, unit: "km" | "mi" = "km"): ComposeDraft {
+  const entry = entryDate(text.trim(), today);
+  const original = entry.text;
   const normalized = original.toLowerCase().replace(/ё/g, 'е');
-  const quantities = numbers(normalized);
-  const plainAmount = (n: Quantity) => !n.unit && !/^\s*[-‑–]\p{L}/u.test(n.after) &&
-    (!clean(n.after) || /^[\s]*[,;]/u.test(n.after));
-  const isRate = (n: Quantity) => rateCue.test(n.before) || rateUnit.test(n.rest);
+  const phoneNumber = /(?:\+?\d[\s-]*)?\(\d{2,4}\)[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}/gu;
+  const quantities = numbers(normalized.replace(phoneNumber, phone => " ".repeat(phone.length)));
+  const kilometers = (n: Quantity) => distance(n, unit);
   const cash = quantities.filter(n => n.unit === 'money' && !isRate(n));
-  const short = normalized.match(shorthand);
-  const writtenAmount = quantities.filter(n => cash.includes(n) || (!isRate(n) && plainAmount(n) &&
-    (amountCue.test(n.before) || (short && /^[\s:=—–-]*$/u.test(n.before.slice(short[0].length)) && n.start >= short[0].length))));
   const start = normalized.match(parkStart);
   const parking = start || normalized.match(parkingWords);
   const time = parking ? duration(normalized, quantities) : undefined;
@@ -181,29 +227,30 @@ export function parseComposeDraft(text: string): ComposeDraft {
   };
   const title = (from: number, to?: number) => clean(original.slice(from, to));
 
+  if (leading('note|заметка').test(normalized)) return result;
   if (task) {
     result.kind = 'reminder';
     const after = normalized.slice(task[0].length);
-    const schedule = after.search(/(?<![\p{L}])(?:через|каждые|интервал|завтра|послезавтра|сегодня|когда)(?![\p{L}])/u);
-    const intervals = quantities.filter(n => n.unit === 'km' && intervalCue.test(n.before));
+    const schedule = after.search(/(?<![\p{L}])(?:in|every|tomorrow|today|через|каждые|интервал|завтра|послезавтра|сегодня|когда)(?![\p{L}])/u);
+    const intervals = quantities.filter(n => isDistance(n) && intervalCue.test(n.before));
     const taskTitle = title(task[0].length, schedule < 0 ? undefined : task[0].length + schedule);
     const interval = intervals.length === 1 ? intervals[0] : undefined;
     set('name', !taskTitle && interval && intervalCue.test(after.slice(0, interval.start - task[0].length))
       ? title(interval.end) : taskTitle);
-    set('km', unique(intervals));
+    set('km', unique(intervals, kilometers));
   } else if (journey) {
     result.kind = 'trip';
     const tail = normalized.slice(journey[0].length);
-    const destination = tail.match(/^[\s:—–-]*(?:(?:в|на)\s+)?/u)![0];
-    const detail = tail.search(/(?<![\p{L}])(?:с\s+бюджетом|бюджет(?:ом)?|завтра|послезавтра|сегодня|на\s+выходные)(?![\p{L}])/u);
+    const destination = tail.match(/^[\s:—–-]*(?:(?:to|в|на)\s+)?/u)![0];
+    const detail = tail.search(/(?<![\p{L}])(?:budget|today|tomorrow|с\s+бюджетом|бюджет(?:ом)?|завтра|послезавтра|сегодня|на\s+выходные)(?![\p{L}])/u);
     if (detail < 0 || detail >= destination.length) {
       set('name', title(journey[0].length + destination.length, detail < 0 ? undefined : journey[0].length + detail));
     }
     set('amount', unique(quantities.filter(n => budgetCue.test(n.before) && (!n.unit || n.unit === 'money') && !isRate(n))));
   } else if (meter) {
     result.kind = 'odometer';
-    set('km', unique(quantities.filter(n => (!n.unit || n.unit === 'km') &&
-      n.start >= meter[0].length && /^[\s:=—–-]*$/u.test(n.before.slice(meter[0].length)) && (n.unit || plainAmount(n)))));
+    set('km', unique(quantities.filter(n => (!n.unit || isDistance(n)) &&
+      n.start >= meter[0].length && /^[\s:=—–-]*$/u.test(n.before.slice(meter[0].length)) && (n.unit || plainAmount(n))), kilometers));
   } else if (parking && !paymentWords.test(normalized) && !cash.length && (start || time)) {
     result.kind = 'park';
     set('minutes', time?.minutes);
@@ -219,7 +266,7 @@ export function parseComposeDraft(text: string): ComposeDraft {
   } else if (fuelWords.test(normalized)) {
     result.kind = 'fuel';
     set('liters', unique(quantities.filter(n => n.unit === 'liters' && !quantities.some(rate =>
-      rate.unit === 'money' && rateUnit.test(rate.rest) && rate.end <= n.start &&
+      rateUnit.test(rate.rest) && rate.end <= n.start &&
       /^\s*за\s*$/u.test(normalized.slice(rate.end, n.start))
     ))));
     const fuels = new Set<string>();
@@ -237,10 +284,10 @@ export function parseComposeDraft(text: string): ComposeDraft {
     result.kind = 'parking';
   } else if (insuranceWords.test(normalized)) {
     result.kind = 'insurance';
+  } else if (completedWork.test(normalized)) {
+    result.kind = 'work';
   } else if (workWords.test(normalized) || maintenance.test(original)) {
-    result.kind = completedWork.test(normalized) ? 'work' : 'service';
-    const cost = writtenAmount[0];
-    set('name', title(0, cost ? cost.before.match(amountCue)?.index ?? cost.start : undefined));
+    result.kind = 'service';
   } else if (issueWords.test(normalized)) {
     result.kind = 'issue';
     set('name', title(0));
@@ -248,6 +295,60 @@ export function parseComposeDraft(text: string): ComposeDraft {
     result.kind = 'expense';
   }
 
-  if (['fuel', 'wash', 'parking', 'insurance', 'service', 'expense', 'work'].includes(result.kind)) set('amount', unique(writtenAmount));
+  if (!['fuel', 'wash', 'parking', 'insurance', 'service', 'expense', 'work'].includes(result.kind)) return result;
+
+  result.date = entry.date;
+  const { readings, prices, amount } = paymentFields(quantities, result, carMileage, kilometers);
+  set('odometerKm', unique(readings, kilometers));
+  set('amount', amount);
+  if (result.kind === 'service' || result.kind === 'work') {
+    const first = quantities.find(n => readings.includes(n) || prices.includes(n));
+    const end = first && (first.before.match(mileageCue)?.index ?? first.before.match(amountCue)?.index ??
+      first.before.match(atCue)?.index ?? first.start);
+    set('name', title(0, end));
+  }
   return result;
+}
+
+function paymentFields(quantities: Quantity[], draft: ComposeDraft, carMileage: number, kilometers: (n: Quantity) => number) {
+  const work = draft.kind === 'service' || draft.kind === 'work';
+  const nearMileage = (n: Quantity) => carMileage > 0 && Math.abs(kilometers(n) - carMileage) <= carMileage * 0.05;
+  const readings = quantities.filter(n => {
+    if (n.unit) return isDistance(n);
+    if (mileageCue.test(n.before)) return true;
+    if (!atCue.test(n.before)) return false;
+    const afterPayment = quantities.some(other => other.end < n.start && (!other.unit || other.unit === 'money'));
+    return nearMileage(n) || (work && (afterPayment || n.value >= 10000));
+  });
+
+  // Classify distances and rates before considering any unmarked amount.
+  const amounts = quantities.filter(n => !readings.includes(n) && (!n.unit || n.unit === 'money') && !partCue.test(n.before));
+  const rates = amounts.filter(n => isRate(n) || (draft.kind === 'fuel' && /(?:^|\s)at\s+$/u.test(n.before)));
+  const candidates = amounts.filter(n => !rates.includes(n) &&
+    !(draft.kind === 'fuel' && !n.unit && [80, 92, 95, 98, 100].includes(n.value)));
+  const explicit = candidates.filter(n => n.unit === 'money');
+  // A model year can follow a part or policy. Round values such as 2000 are prices.
+  const modelYear = (n: Quantity) => (work || draft.kind === 'insurance') &&
+    n.value >= 1990 && n.value <= 2099 && n.value % 50 !== 0;
+  // An unmarked number well below the known mileage cannot be a current reading.
+  const priceLimit = Math.max(draft.kind === 'insurance' ? 50000 : 10000, carMileage * 0.5);
+  const prices = explicit.length ? explicit : candidates.filter(n => {
+    if (nearMileage(n) || n.value >= 10_000_000) return false;
+    if (amountCue.test(n.before) && !atCue.test(n.before)) return true;
+    if (modelYear(n)) return false;
+    if (!work && /(?:^|\s)на\s+$/u.test(n.before) && n.value < 10000) return true;
+    if (draft.kind === 'work' && atCue.test(n.before)) return false;
+    if (candidates.length !== 1 || n.value >= priceLimit) return false;
+    if (draft.kind === 'fuel' && n.value <= 100 && !atCue.test(n.before)) return false;
+    return plainAmount(n) || readings.some(reading => reading.start > n.end);
+  });
+  let amount = unique(prices);
+  if (draft.kind === 'fuel' && draft.liters && !candidates.length && rates.length === 1) {
+    const rate = rates[0]!;
+    if (!/(?:hour|minute|час|минут)/u.test(rate.rest) && !nearMileage(rate) && rate.value < 10000) {
+      const total = computeFuelAmountKopecks(String(rate.value), String(draft.liters));
+      if (total !== null) amount = total / 100;
+    }
+  }
+  return { readings, prices, amount };
 }

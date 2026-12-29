@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, getActiveCar, openQuickActions, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
 
@@ -12,14 +13,52 @@ test("estimate lines and discussed questions recover in the originating tab", as
     return page.getByRole("dialog", { name: "Проверка сметы", exact: true });
   };
   let dialog = await open();
-  const text = "Фильтр 1400\nФильтр 1400\nИтого 2900";
+  const text = "  Фильтр 1400\n\nФильтр 1400\nИтого 2900  \n";
   await dialog.getByLabel("Строки сметы").fill(text);
-  await dialog.getByRole("button", { name: "Проверить смету", exact: true }).click();
+  const check = dialog.getByRole("button", { name: "Проверить смету", exact: true });
+  await check.click();
+  const verdict = dialog.getByRole("heading", { name: "Замечаний: 2" });
+  const findings = dialog.getByRole("region", { name: "Замечания по смете" }).getByRole("listitem");
+  await expect(verdict).toBeFocused();
+  await expect(findings.nth(0)).toContainText(/Строка 4.*2\s900.*2\s800/);
+  await expect(findings.nth(1)).toContainText("Строки 1 и 3");
+  await expect(dialog.getByLabel("Строки сметы")).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Добавить строки из файла" })).toBeHidden();
+  const sheetBody = dialog.locator(".sheet-body");
+  expect(await sheetBody.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  if (page.viewportSize()?.width === 390) {
+    await expect(verdict).toBeInViewport({ ratio: 1 });
+    await expect(findings.first()).toBeInViewport({ ratio: 1 });
+    const { violations } = await new AxeBuilder({ page }).include(".ownership").analyze();
+    expect(violations).toEqual([]);
+    await dialog.getByRole("button", { name: "Сравнить 2–3 сметы" }).click();
+    await expect(dialog.getByRole("textbox", { name: "СТО 1", exact: true })).toHaveValue(text);
+    await dialog.getByRole("textbox", { name: "СТО 2", exact: true }).fill("Фильтр 1250");
+    await dialog.getByRole("button", { name: "Добавить третью смету" }).click();
+    await dialog.getByRole("textbox", { name: "СТО 3", exact: true }).fill("Фильтр 1350");
+    await dialog.getByRole("button", { name: "Сравнить сметы", exact: true }).click();
+    await expect(dialog.getByRole("heading", { name: "Цены по позициям" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Одна смета", exact: true }).click();
+    await expect(verdict).toBeFocused();
+  }
+  await dialog.getByRole("button", { name: "Изменить смету", exact: true }).click();
+  await expect(dialog.getByLabel("Строки сметы")).toBeFocused();
+  await expect(dialog.getByLabel("Строки сметы")).toHaveValue(text);
+  await check.click();
   await dialog.getByRole("checkbox", { name: /Что объясняет разницу/ }).check();
   dialog = await open();
   await expect(dialog.getByLabel("Строки сметы")).toHaveValue(text);
   await expect(dialog.getByRole("checkbox", { name: /Что объясняет разницу/ })).toBeChecked();
   await expect(dialog.getByText(/Источник: введённые строки/)).toBeVisible();
+  if (page.viewportSize()?.width === 390) {
+    await page.evaluate(() => localStorage.setItem("checkin_theme_pref", "dark"));
+    dialog = await open();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await dialog.getByRole("button", { name: "Проверить смету", exact: true }).click();
+    await expect(dialog.getByRole("heading", { name: "Замечаний: 2" })).toBeInViewport({ ratio: 1 });
+    const { violations } = await new AxeBuilder({ page }).include(".ownership").analyze();
+    expect(violations).toEqual([]);
+  }
 });
 
 test("a cold account change removes the departed account's workshop drafts", async ({ page }) => {
@@ -80,12 +119,14 @@ test("согласованная смета из PDF сохраняется к �
   const questions = dialog.getByRole("region", { name: "Вопросы мастеру" });
   await expect(questions).toContainText("Что объясняет разницу");
   await expect(questions.getByRole("button", { name: "Скопировать вопросы" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Изменить смету", exact: true }).click();
   const corrected = (await lines.inputValue()).replace("3300", "3200");
   await lines.fill(corrected);
   await expect(dialog.getByText(/Сумма в смете выше/)).toHaveCount(0);
   await expect(questions).toHaveCount(0);
   await check.click();
   await expect(dialog.getByText("Суммы совпадают.")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Замечаний не найдено" })).toBeVisible();
   await expect(questions).toContainText("Сколько отдельно стоят работа и материалы");
   await expect(questions).not.toContainText("Что объясняет разницу");
   const target = dialog.getByLabel("Дело ТО или проблема");
@@ -137,4 +178,23 @@ test("estimate links open the selected garage once without writing an expense", 
   await page.goto("/?action=forecast");
   await expect(page.getByRole("dialog", { name: "Прогноз расходов", exact: true })).toBeVisible();
   expect(await expenses()).toEqual(before);
+});
+
+test("an unfinished check is not reported as a clean estimate", async ({ page }) => {
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 973300 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  let available = false;
+  await page.route(`**${path}/warranties`, route => available ? route.continue()
+    : route.fulfill({ status: 400, json: { error: { code: "validation_error", message: "Unavailable" } } }));
+  await page.goto("/?action=estimate");
+  const dialog = page.getByRole("dialog", { name: "Проверка сметы" });
+  await dialog.getByLabel("Строки сметы").fill("Фильтр 1400\nИтого 1400");
+  await dialog.getByRole("button", { name: "Проверить смету", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Проверка неполная" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Замечаний не найдено" })).toHaveCount(0);
+  available = true;
+  await dialog.getByRole("button", { name: "Повторить загрузку" }).click();
+  await expect(dialog.getByRole("heading", { name: "Замечаний не найдено" })).toBeVisible();
 });

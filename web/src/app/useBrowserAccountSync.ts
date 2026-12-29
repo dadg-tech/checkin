@@ -18,12 +18,12 @@ import {
 } from "../lib/offline-envelope.ts";
 import { clearOfflineQueueExceptUser, deleteOfflineQueueDatabase } from "../lib/offline-queue.ts";
 import { queryKeys } from "../lib/queries.ts";
-import { hasTransferOIDCResume } from "../lib/history-transfer-location.ts";
+import { hasTransferOIDCResume, type TransferLink } from "../lib/history-transfer-location.ts";
 
 interface UseBrowserAccountSyncOptions {
   sessionQuery: UseQueryResult<SessionResponse, Error>;
   loggedOutManually: boolean;
-  transferToken: string | null;
+  transfer: TransferLink | null;
   isOnline: boolean;
   clearTransfer: (clearLink: boolean) => void;
 }
@@ -31,14 +31,14 @@ interface UseBrowserAccountSyncOptions {
 export function useBrowserAccountSync({
   sessionQuery,
   loggedOutManually,
-  transferToken,
+  transfer,
   isOnline,
   clearTransfer,
 }: UseBrowserAccountSyncOptions) {
   const queryClient = useQueryClient();
   const [offlineEnvelope, setOfflineEnvelope] = useState<OfflineEnvelope | null>(() => loadOfflineEnvelope());
   const offlineSession = !sessionQuery.data && offlineEnvelope && !loggedOutManually &&
-    transferToken === null && (!isOnline || isConnectionError(sessionQuery.error))
+    transfer === null && (!isOnline || isConnectionError(sessionQuery.error))
     ? sessionFromOfflineEnvelope(offlineEnvelope)
     : undefined;
   const sessionData = sessionQuery.data ?? offlineSession;
@@ -58,7 +58,7 @@ export function useBrowserAccountSync({
     }
     const departed = previous.filter(account => account !== sessionAccount);
     for (const account of departed) clearBrowserAccount(account);
-    if (departed.length > 0) {
+    if (departed.length > 0 && !(browserAccount === undefined && hasTransferOIDCResume())) {
       // A link opened in a new page is independent of an earlier account's saved token.
       clearTransfer(browserAccount !== undefined);
     }

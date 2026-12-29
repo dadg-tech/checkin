@@ -14,6 +14,8 @@ import { hasFreshMileage, isPlanTask, serviceDay, taskLabels } from "./ServiceDa
 import { ServiceForm } from "./ServiceForm.tsx";
 
 export interface ServiceWorkDraft {
+  doneDate: string;
+  odometerKm: number | null;
   name: string;
   amountKopecks?: number | null;
   text?: string;
@@ -87,20 +89,20 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const paymentTerms = useMemo(() => availablePayments(paymentMap.data).filter(expense => expense.amountKopecks > 0)
     .map(expense => ({ expense, words: keywords(expense.comment) })), [paymentMap.data]);
   const candidates = writable ? paymentTerms.filter(({ expense }) => access.canChangeRecord(expense.createdBy)) : [];
-  const today = todayIso();
+  const doneDate = draft?.doneDate ?? todayIso();
   const activeTrip = trips.data?.items.find(trip => !trip.endDate);
   const draftTripId = draft?.tripId ?? (draft?.inTrip ? activeTrip?.id : undefined);
   const inTrip = !!activeTrip && (tripOverride ?? draftTripId) === activeTrip.id;
   const terms = keywords(workTitle);
   const amountKopecks = parseRublesToKopecks(amount);
-  const ranked = candidates.map(({ expense, words }) => ({ expense, score: paymentScore(expense, words, terms, amountKopecks, today) }))
+  const ranked = candidates.map(({ expense, words }) => ({ expense, score: paymentScore(expense, words, terms, amountKopecks, doneDate) }))
     .sort((a, b) => b.score - a.score || b.expense.date.localeCompare(a.expense.date) || b.expense.id - a.expense.id);
   const similar = ranked.filter(({ score }) => score > 0);
   const others = ranked.slice(similar.length);
   const draftTerms = useMemo(() => keywords(draft?.name ?? ""), [draft?.name]);
   const draftAmount = draft?.amountKopecks ?? 0;
   const initialPayment = draftAmount <= 0 ? "none"
-    : !paymentMap.data || candidates.some(({ expense, words }) => paymentScore(expense, words, draftTerms, draftAmount, today) > 0) ? "" : "new";
+    : !paymentMap.data || candidates.some(({ expense, words }) => paymentScore(expense, words, draftTerms, draftAmount, doneDate) > 0) ? "" : "new";
   const payment = retry?.payment ?? attachmentRetry?.payment ?? paymentOverride ?? initialPayment;
   const existing = payment === "existing" ? candidates.find(({ expense }) => expense.id === expenseId)?.expense : undefined;
   const formLocked = busy || !!retry || !!attachmentRetry || !writable;
@@ -160,7 +162,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
       return;
     }
     if (invalidTask || invalidPayment || !workTitle) return;
-    const body: WorkInput = { doneDate: today, odometerKm: car.odometerKm || null, comment: draft?.text ?? "" };
+    const body: WorkInput = { doneDate, odometerKm: draft ? draft.odometerKm : car.odometerKm || null, comment: draft?.text ?? "" };
     if (existing) body.expenseId = existing.id;
     if (creating) {
       body.amountKopecks = amountKopecks;

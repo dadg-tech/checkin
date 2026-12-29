@@ -61,6 +61,8 @@ type offerPreviewResponse struct {
 	TotalAmountKopecks *int64                   `json:"totalAmountKopecks"`
 }
 
+func offerToken(token string) string { return fmt.Sprintf(`{"token":%q}`, token) }
+
 func TestTransferOfferHTTPRejectsArbitraryOFDKey(t *testing.T) {
 	t.Parallel()
 	f := openGarage(t, t.TempDir(), devConfig(), "")
@@ -80,7 +82,7 @@ func TestTransferOfferHTTPRejectsArbitraryOFDKey(t *testing.T) {
 		INSERT INTO odometer_readings (car_id,odometer_km,recorded_date,source,expense_id,created_at)
 		VALUES (?,21000,'2024-04-10','expense',10,'2024-05-01')`, ownerCar.ID)
 	created := response[createdOfferResponse](t, request(api, "POST", car+"/transfer-offers", "", owner), http.StatusCreated)
-	preview := response[offerPreviewResponse](t, request(api, "GET", "/api/v1/transfer-offers/"+created.Token, "", nil), 200)
+	preview := response[offerPreviewResponse](t, request(api, "POST", "/api/v1/transfer-offers/preview", offerToken(created.Token), nil), 200)
 	if preview.TransparencyIndex.Total != 2 || preview.TransparencyIndex.Breakdown.VerifiedOFD != 0 ||
 		preview.TransparencyIndex.Breakdown.SelfReported != 2 || preview.TransparencyIndex.Score != 35 {
 		t.Fatalf("arbitrary OFD key transparency = %+v", preview.TransparencyIndex)
@@ -88,7 +90,7 @@ func TestTransferOfferHTTPRejectsArbitraryOFDKey(t *testing.T) {
 	if _, err := f.db.DB.ExecContext(t.Context(), `UPDATE expenses SET ofd_fiscal_key = '9960440300123456:12345:987654321' WHERE id = 10`); err != nil {
 		t.Fatal(err)
 	}
-	preview = response[offerPreviewResponse](t, request(api, "GET", "/api/v1/transfer-offers/"+created.Token, "", nil), 200)
+	preview = response[offerPreviewResponse](t, request(api, "POST", "/api/v1/transfer-offers/preview", offerToken(created.Token), nil), 200)
 	if preview.TransparencyIndex.Total != 2 || preview.TransparencyIndex.Breakdown.VerifiedOFD != 2 ||
 		preview.TransparencyIndex.Breakdown.SelfReported != 0 || preview.TransparencyIndex.Score != 100 {
 		t.Fatalf("valid OFD key transparency = %+v", preview.TransparencyIndex)
@@ -162,14 +164,14 @@ func TestTransferOfferHTTPFlow(t *testing.T) {
 	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/transfer-offers/%d", car, revoked.ID), "", stranger), http.StatusNotFound)
 	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/transfer-offers/%d", car, revoked.ID), "", owner), http.StatusNoContent)
 	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/transfer-offers/%d", car, revoked.ID), "", owner), http.StatusNotFound)
-	requireStatus(t, request(api, "GET", "/api/v1/transfer-offers/"+revoked.Token, "", nil), http.StatusNotFound)
+	requireStatus(t, request(api, "POST", "/api/v1/transfer-offers/preview", offerToken(revoked.Token), nil), http.StatusNotFound)
 	detailed := response[createdOfferResponse](t, request(api, "POST", car+"/transfer-offers",
 		`{"includeMaintenancePlan":true,"includeParts":true,"includeWarranties":true,"includeAmounts":true,"includeNotes":true}`, owner), http.StatusCreated)
 	if !detailed.IncludeServiceHistory || !detailed.IncludeMaintenancePlan || !detailed.IncludeParts ||
 		!detailed.IncludeWarranties || !detailed.IncludeAmounts || !detailed.IncludeNotes {
 		t.Fatalf("detailed flags = %+v", detailed)
 	}
-	previewResp := request(api, "GET", "/api/v1/transfer-offers/"+created.Token, "", nil)
+	previewResp := request(api, "POST", "/api/v1/transfer-offers/preview", offerToken(created.Token), nil)
 	requireStatus(t, previewResp, 200)
 	if !strings.Contains(previewResp.Header().Get("Cache-Control"), "no-store") ||
 		!strings.Contains(previewResp.Header().Get("Referrer-Policy"), "no-referrer") {
@@ -190,25 +192,31 @@ func TestTransferOfferHTTPFlow(t *testing.T) {
 			t.Fatalf("preview leaked %q: %s", private, previewBody)
 		}
 	}
-	detailedPreview := response[offerPreviewResponse](t, request(api, "GET", "/api/v1/transfer-offers/"+detailed.Token, "", nil), 200)
+	detailedPreview := response[offerPreviewResponse](t, request(api, "POST", "/api/v1/transfer-offers/preview", offerToken(detailed.Token), nil), 200)
 	if detailedPreview.TotalAmountKopecks == nil || *detailedPreview.TotalAmountKopecks != 120000 ||
 		!detailedPreview.Scope.IncludeAmounts || !detailedPreview.Scope.IncludeNotes {
 		t.Fatalf("detailed preview = %+v", detailedPreview)
 	}
 
-	acceptPath := "/api/v1/transfer-offers/" + created.Token + "/accept"
-	requireStatus(t, request(api, "POST", acceptPath, "", nil), http.StatusUnauthorized)
-	requireErrorCode(t, request(api, "POST", acceptPath, "", owner), http.StatusForbidden, "own_transfer", "")
+	const acceptPath = "/api/v1/transfer-offers/accept"
+	acceptBody := offerToken(created.Token)
+	requireStatus(t, request(api, "POST", acceptPath, acceptBody, nil), http.StatusUnauthorized)
+	requireErrorCode(t, request(api, "POST", acceptPath, acceptBody, owner), http.StatusForbidden, "own_transfer", "")
+	planOnly := response[createdOfferResponse](t, request(api, "POST", car+"/transfer-offers",
+		`{"includeServiceHistory":false,"includeMaintenancePlan":true,"includeAmounts":true}`, owner), http.StatusCreated)
+	if got := response[offerPreviewResponse](t, request(api, "POST", "/api/v1/transfer-offers/preview", offerToken(planOnly.Token), nil), 200); got.TotalAmountKopecks != nil {
+		t.Fatalf("plan-only preview exposed work total %d", *got.TotalAmountKopecks)
+	}
 	accepted := response[struct {
 		Car domain.CarOption `json:"car"`
-	}](t, request(api, "POST", acceptPath, "", buyer), http.StatusCreated)
+	}](t, request(api, "POST", acceptPath, acceptBody, buyer), http.StatusCreated)
 	if accepted.Car.ID == 0 || accepted.Car.AccessRole != "owner" || !accepted.Car.WritesAllowed ||
 		strings.Contains(accepted.Car.Name, "123") {
 		t.Fatalf("accepted car = %+v", accepted.Car)
 	}
 	replay := response[struct {
 		Car domain.CarOption `json:"car"`
-	}](t, request(api, "POST", acceptPath, "", buyer), http.StatusCreated)
+	}](t, request(api, "POST", acceptPath, acceptBody, buyer), http.StatusCreated)
 	if replay.Car.ID != accepted.Car.ID {
 		t.Fatalf("replay car = %+v, want %d", replay.Car, accepted.Car.ID)
 	}
@@ -216,8 +224,8 @@ func TestTransferOfferHTTPFlow(t *testing.T) {
 		t.Fatalf("first accept currency = %q, replay currency = %q", accepted.Car.Currency, replay.Car.Currency)
 	}
 	second := loginAs(t, api, 102)
-	requireErrorCode(t, request(api, "POST", acceptPath, "", second), http.StatusConflict, "transfer_offer_unavailable", "")
-	requireStatus(t, request(api, "GET", "/api/v1/transfer-offers/"+created.Token, "", nil), http.StatusNotFound)
+	requireErrorCode(t, request(api, "POST", acceptPath, acceptBody, second), http.StatusConflict, "transfer_offer_unavailable", "")
+	requireStatus(t, request(api, "POST", "/api/v1/transfer-offers/preview", offerToken(created.Token), nil), http.StatusNotFound)
 	if n := transferOfferQueryInt(t, f.db, `SELECT COUNT(*) FROM cars WHERE id = ? AND archived_at IS NOT NULL`, ownerCar.ID); n != 1 {
 		t.Fatal("seller car was not archived")
 	}

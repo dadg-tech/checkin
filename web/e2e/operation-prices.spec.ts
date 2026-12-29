@@ -210,6 +210,7 @@ test("десятая подтверждённая цена пары дисков
   await expect(first).not.toContainText(/67\s500|к средней цене/);
   await basis.selectOption("true");
   await expect(first).toContainText("+26% к средней цене");
+  await dialog.getByRole("button", { name: "Изменить смету", exact: true }).click();
   await input.fill(title + " 85000\nЗамена антифриза 15000\nИтого 100000");
   await check.click();
   await expect(first).toContainText("+26% к средней цене");

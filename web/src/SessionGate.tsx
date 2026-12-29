@@ -47,6 +47,8 @@ import {
 
 const loadHistoryTransfer = () =>
   import("./components/HistoryTransfer.tsx").then(m => ({ default: m.HistoryTransfer }));
+const loadTransferOffer = () =>
+  import("./components/TransferOfferPreview.tsx").then(m => ({ default: m.TransferOfferPreview }));
 const AuthScreen = lazy(() => import("./components/AuthScreen.tsx").then(m => ({ default: m.AuthScreen })));
 const AdminPanel = lazy(() => import("./components/AdminPanel.tsx"));
 
@@ -58,7 +60,7 @@ type MiniAppAuthState =
 
 export function SessionGate() {
   const queryClient = useQueryClient();
-  const { transferToken, clearTransfer } = useTransferLink();
+  const { transfer, clearTransfer } = useTransferLink();
   const {
     themePref,
     handleChangeTheme,
@@ -82,14 +84,14 @@ export function SessionGate() {
   } = useBrowserAccountSync({
     sessionQuery,
     loggedOutManually,
-    transferToken,
+    transfer,
     isOnline,
     clearTransfer,
   });
   useThemeEffect(themePref, tgReadyTick);
 
   const authenticated = sessionData?.authenticated;
-  useRobotsMeta(authenticated, transferToken);
+  useRobotsMeta(authenticated, transfer);
 
   function refreshAccess() {
     const userId = sessionQuery.data?.user?.id;
@@ -109,7 +111,7 @@ export function SessionGate() {
       .finally(() => setRefreshingAccess(false));
   }
 
-  const miniAppLoginMutation = useMiniAppLoginMutation(Boolean(transferToken));
+  const miniAppLoginMutation = useMiniAppLoginMutation(transfer?.kind === "history");
   const devLoginMutation = useDevLoginMutation();
   const { mutateAsync: miniAppLoginAsync } = miniAppLoginMutation;
   const sessionUser = sessionData?.authenticated ? sessionData.user : null;
@@ -141,7 +143,7 @@ export function SessionGate() {
   );
   const garage = useQuery({
     ...garageScreen,
-    enabled: Boolean(user && transferToken === null),
+    enabled: Boolean(user && transfer === null),
   });
   const notice = user && accessNotice?.userId === user.id ? accessNotice : undefined;
   // External checkout is web-only. Mini App users can always verify existing membership.
@@ -221,18 +223,20 @@ export function SessionGate() {
       },
     });
   }
-  if (transferToken !== null) {
+  if (transfer !== null) {
+    const ownership = transfer.kind === "ownership";
     return (
       <LazyPanel
-        load={loadHistoryTransfer}
+        load={ownership ? loadTransferOffer : loadHistoryTransfer}
         loading={<SessionLoadingView />}
-        errorMessage={t("HistoryTransfer.couldNotLoadHistoryTransfer")}
+        errorMessage={ownership ? t("OwnershipTransfer.loadError") : t("HistoryTransfer.couldNotLoadHistoryTransfer")}
         closeLabel={user ? t("HistoryTransfer.goToGarage") : t("HistoryTransfer.close")}
         onClose={() => clearTransfer(true)}
         componentProps={{
-          token: transferToken,
+          token: transfer.token,
           session: sessionData,
-          verified: Boolean(user || (sessionData.transferPending && (!needsSignedLaunch || verifiedLaunch))),
+          verified: Boolean(user || (!ownership && sessionData.transferPending && (!needsSignedLaunch || verifiedLaunch))),
+          isOnline,
           inMiniApp,
           busy: miniAppAuth.status === "authenticating" || devLoginMutation.isPending,
           error: authError,

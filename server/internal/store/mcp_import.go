@@ -822,6 +822,7 @@ func (s *carCore) commitImportTx(ctx context.Context, tx *sql.Tx, importID int64
 		id      *int64
 		saved   *domain.Expense
 	}
+	ctx = withImportWebhooks(ctx)
 	batch := expenseBatch{tx: tx, car: s.owner}
 	evaluate := func(e domain.Expense, rowKey string) (importCommitOutcome, error) {
 		if err := domain.ValidateExpense(e); err != nil {
@@ -1019,6 +1020,7 @@ func (s *carCore) rollbackImportTx(ctx context.Context, tx *sql.Tx, importID int
 	if len(blocked) != 0 {
 		return &domain.ValidationError{Field: "importId", Message: "cannot roll back import rows " + strings.Join(blocked, ", ") + ": revert edits or detach links and attachments first"}
 	}
+	ctx = withImportWebhooks(ctx)
 	for _, row := range createdRows {
 		if err := s.archiveRecordTx(ctx, tx, RecordTypeExpense, row.expenseID.Int64); err != nil {
 			return err

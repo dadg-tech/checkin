@@ -224,7 +224,7 @@ export function ServiceBookLinks({
         <div className="service-book-transfer">
           <button type="button" className="service-book-disclosure" aria-expanded={transferOpen}
             onClick={() => setTransferOpen(!transferOpen)}>
-            {transferActive ? t("ServiceBookLinks.transferAwaitingConfirmation") : t("ServiceBookLinks.transferHistoryToTheBuyer")}
+            {t(transferActive ? "ServiceBookLinks.transferAwaitingConfirmation" : "ServiceBookLinks.transferHistoryToTheBuyer")}
             <Icon name="next" size={16} />
           </button>
           {transferOpen && (

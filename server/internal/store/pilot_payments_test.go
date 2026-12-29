@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -92,9 +93,15 @@ func TestPilotSplitPaymentsOnLinkedIssue(t *testing.T) {
 	if date := migrationValue[string](t, db, "SELECT COALESCE(last_done_date,'') FROM maintenance_items WHERE id=?", item); date != "" {
 		t.Fatalf("maintenance changed after rollback: %s", date)
 	}
+	journal := subscribeJournal(t, db, owner, nil)
 	saved, err := confirm(lines)
 	if err != nil || len(saved.Payments) != 3 || !slices.Contains(saved.Payments, prepaid) || !slices.Contains(saved.Payments, paid) {
 		t.Fatalf("missing linked payments: %+v %v", saved, err)
+	}
+	events := journal("expense.created", "service.completed")
+	var completed struct{ Data recordWebhookData }
+	if err := json.Unmarshal(events[1].Payload, &completed); err != nil || completed.Data.Amount == nil || int64(*completed.Data.Amount) != report.Amount {
+		t.Fatalf("split visit event = %s, %v", events[1].Payload, err)
 	}
 	if replay, err := confirm(lines); err != nil || replay.LogID != saved.LogID || !slices.Equal(saved.Payments, replay.Payments) {
 		t.Fatalf("replayed visit: %+v %v", replay, err)

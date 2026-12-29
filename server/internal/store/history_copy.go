@@ -175,6 +175,7 @@ func (src historyVehicle) copyLogs(ctx context.Context, tx *sql.Tx, pg bool, des
 		return nil, err
 	}
 	ids := make(map[int64]int64)
+	ctx = withImportWebhooks(ctx)
 	for _, row := range rows {
 		id, title, item := row.id, row.title, row.item
 		var newID int64
@@ -185,6 +186,9 @@ func (src historyVehicle) copyLogs(ctx context.Context, tx *sql.Tx, pg bool, des
 			FROM service_logs WHERE car_id = ? AND id = ? RETURNING id`,
 			dest, src.redact(title), items[item], src.id, id).Scan(&newID)
 		if err != nil {
+			return nil, err
+		}
+		if err := enqueueRecordWebhook(ctx, tx, dest, domain.WebhookEventServiceCompleted, newID); err != nil {
 			return nil, err
 		}
 		ids[id] = newID
