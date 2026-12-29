@@ -96,7 +96,7 @@ function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category
     category: [t("Journal.noOperationsInThisCategory"), t("Journal.chooseADifferentCategoryOrResetTheFilters")],
     search: [t("Journal.nothingFound"), t("Journal.changeYourSearchOrResetTheFilters")],
   }[type];
-  return <div className="mobile-empty"><strong>{copy[0]}</strong>{(type !== "first" || !readOnly) && <p>{copy[1]}</p>}</div>;
+  return <div className="mobile-empty" role="status"><strong>{copy[0]}</strong>{(type !== "first" || !readOnly) && <p>{copy[1]}</p>}</div>;
 }
 
 export default function Journal() {
@@ -306,7 +306,7 @@ export default function Journal() {
           {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => setCategory(key)}>{moneyCategories[key].label}</button>)}
         </div>}
       </div>
-      <section className="auto-section mobile-journal-results" aria-label={t("Journal.listOfOperations")}>
+      <section className="auto-section mobile-journal-results" aria-label={t("Journal.listOfOperations")} aria-busy={incomplete}>
         <div className="mobile-journal-summary" role="status" aria-atomic="true">
           <span data-journal-count="">{incomplete ? (queryError ? "—" : t("Journal.loadingOperations")) : moneyOperationCount(count)}</span>
           <span><span className={compact ? "sr-only" : undefined}>{t("Journal.total")}</span> <b data-journal-total="">{incomplete ? "—" : total}</b></span>
