@@ -244,7 +244,7 @@ textarea:focus-visible {
   .history-visit {
     animation: disclosure-in var(--duration-state) var(--ease-out);
   }
-  @keyframes disclosure-in { from { opacity: 0; transform: translateY(-4px); } }
+  @keyframes disclosure-in { from { opacity: 0; } }
   summary > svg:last-child, summary::before, summary::after,
   [aria-expanded] > .chevron,
   :is(.history-row, .overview-row, .retrofit-toggle)[aria-expanded] > svg:last-child {
