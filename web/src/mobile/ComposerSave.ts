@@ -6,6 +6,7 @@ import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import type { ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
+import { forgetExpenseRecovery, rememberExpenseRecovery } from "../lib/expense-recovery.ts";
 import { t } from "../lib/i18n.ts";
 import { formatOdometerKm, parseLitersToMilliLiters, parseRublesToKopecks } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
@@ -20,7 +21,7 @@ export const expenseKinds: Partial<Record<ComposeKind, ExpenseCategory>> = {
   fuel: "fuel", wash: "wash", parking: "parking", insurance: "insurance", service: "service", expense: "other",
 };
 
-export type ReviewField = "date" | "odometerKm" | "name" | "km" | "minutes" | "amount" | "liters" | "fuel" | "station" | "text";
+export type ReviewField = "date" | "odometerKm" | "name" | "km" | "minutes" | "amount" | "liters" | "fuel" | "station" | "tank" | "text";
 export type ReviewFields = Partial<Record<ReviewField, string>>;
 
 interface SaveInput {
@@ -65,7 +66,7 @@ export function composeAmount(value: string | undefined, optional = false) {
 }
 
 export function useComposerSave() {
-  const { api, key, carId, currency } = useCarScope();
+  const { api, key, userId, carId, currency } = useCarScope();
   const { car, expenses } = useMobile();
   const queue = useOfflineQueue();
   const queryClient = useQueryClient();
@@ -130,10 +131,15 @@ export function useComposerSave() {
       if (Array.from(comment).length > 500) {
         throw new ComposerSaveError(t("ComposerSave.anExpenseCommentCanContainUpTo500"));
       }
+      const tank = values.tank ?? "unknown";
       const body: CreateExpenseRequest = {
         category, ledgerCurrency: attempt.currency, date, amountKopecks, comment, odometerKm: attempt.input.odometerKm,
         liters: milliliters !== null ? milliliters / 1000 : undefined,
         source: file ? "photo" : source, tripId,
+        ...(category === "fuel" && {
+          isFullTank: tank === "full",
+          ...(tank === "unknown" && { tankStatus: "unknown" as const }),
+        }),
       };
       const result = await saveExpense.save({
         mode: "add",
@@ -147,7 +153,11 @@ export function useComposerSave() {
         skipAnomalyCheck: Boolean(replay),
         tankVolumeLiters: car.fuelStats.tankVolumeLiters,
         recentExpenses: input.recentExpenses,
+        beforeCreate: file ? () => rememberExpenseRecovery(userId, carId, { idempotencyKey: attempt.key }) : undefined,
       });
+      if (file && (result.kind === "saved" || result.kind === "rejected")) {
+        forgetExpenseRecovery(userId, carId, attempt.key);
+      }
       switch (result.kind) {
         case "needsConfirmation":
           return { kind: "needsConfirmation", warnings: result.warnings, signature: result.signature };

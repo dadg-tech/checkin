@@ -206,11 +206,7 @@ test("после потери ответа простая запись уход�
   await expect(form).toBeHidden();
   await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
   expect(await drafts(page)).toEqual([]);
-  await page.locator(".offline-banner").getByRole("button", { name: "Очередь" }).click();
-  const queue = page.getByRole("dialog", { name: "Очередь отправки" });
-  const sendNow = queue.getByRole("button", { name: "Отправить сейчас" });
-  if (await sendNow.isVisible().catch(() => false)) await sendNow.click();
-  await expect.poll(() => keys.length).toBe(2);
+  await expect.poll(() => keys.length, { timeout: 10_000 }).toBe(2);
   await expect.poll(() => statuses.length).toBe(1);
   expect(statuses).toEqual([200]);
   expect(keys[0]).toBeTruthy();
@@ -218,8 +214,6 @@ test("после потери ответа простая запись уход�
   expect(bodies[1]).toEqual(bodies[0]);
   expect(await drafts(page)).toEqual([]);
   await expect.poll(records).toMatchObject([{ amountKopecks: 79025, category: "wash" }]);
-  await queue.getByRole("button", { name: "Закрыть" }).click();
-  await expect(queue).toBeHidden();
   await add();
   await expect(offer).toHaveCount(0);
   await expect(form.getByRole("button", { name: /Вернуть черновик/ })).toHaveCount(0);

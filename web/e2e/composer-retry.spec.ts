@@ -105,6 +105,85 @@ test("review and save a backdated oil change with one payment and one mileage re
   expect(readings.items.filter(item => item.odometerKm === 84000)).toHaveLength(1);
 });
 
+test("a quick expense with a receipt can be confirmed after a lost response and reload", async ({ page }) => {
+  const path = await setup(page, 797211000);
+  const { attach, choose, review, save, retry } = await openComposer(page);
+  await attach();
+  await choose("wash");
+  await review.getByLabel("Сумма, ₽").fill("547");
+  const attempts = await forwardPosts(page, path + "/expenses", true);
+  await save.click();
+  await expect(review.getByRole("status")).toContainText(disconnected);
+  await expect(retry).toBeVisible();
+  expect((await attempts.jsonValue()).statuses).toEqual([201]);
+  await page.reload();
+
+  const toast = page.locator(".toast-pill");
+  await toast.getByRole("button", { name: "Проверить расход" }).click();
+  await expect(toast.getByRole("button", { name: "Изменить" })).toBeVisible();
+  const list = await read<ExpenseListResponse>(page, path + "/expenses");
+  expect(list.items).toHaveLength(1);
+  expect(list.items[0]).toMatchObject({ amountKopecks: 54700, attachmentCount: 1 });
+  await page.reload();
+  await expect(page.locator(".auto-mileage")).toContainText(/84\s312/);
+  await expect(toast.getByRole("button", { name: "Проверить расход" })).toHaveCount(0);
+});
+
+test.describe("offline quick entry", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("an expense with a 500-character Unicode comment saves offline and syncs", async ({ page, context }) => {
+    const path = await setup(page, 797212000);
+    const { choose, review, comment, save } = await openComposer(page);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await choose("wash");
+    await review.getByLabel("Сумма, ₽").fill("537");
+    const text = "а".repeat(498) + "🚗🧾";
+    await comment.fill(text);
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await expect(page.locator(".app-canvas")).toHaveAttribute("data-has-offline", "true");
+    await save.click();
+    await expect(review).toBeHidden();
+    await expect(page.locator(".offline-banner").getByRole("button", { name: "Очередь", exact: true })).toBeVisible();
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(async () => (await read<ExpenseListResponse>(page, path + "/expenses")).items.map(item => item.comment))
+      .toEqual([text]);
+  });
+});
+
+test("a partial fill in quick entry is counted between the two full tanks", async ({ page }) => {
+  const path = await setup(page, 797213000);
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00Z"));
+  const addFullFill = async (date: string, odometerKm: number, liters: number) => {
+    await expect(await page.request.post(path + "/expenses", {
+      data: { category: "fuel", date, odometerKm, liters, amountKopecks: liters * 6000, isFullTank: true },
+    })).toBeOK();
+  };
+  await addFullFill("2026-12-11", mileage, 45);
+  const { review, choose, save } = await openComposer(page);
+  await choose("fuel");
+  await review.getByLabel("Сумма, ₽").fill("900");
+  await review.getByLabel("Объём, л").fill("15");
+  await review.getByLabel("Пробег, км").fill("84562");
+  await review.getByLabel("Дата").fill("2026-12-12");
+  const tank = review.getByLabel("Бак после заправки");
+  await expect(tank).toHaveValue("unknown");
+  await tank.selectOption("partial");
+  await save.click();
+  await expect(review).toBeHidden();
+  const { items } = await read<ExpenseListResponse>(page, path + "/expenses?month=2026-12");
+  expect(items.find(item => item.liters === 15)).toMatchObject({ isFullTank: false, odometerKm: 84562 });
+
+  await addFullFill("2026-12-13", 84812, 35);
+  const history = await read<{ consumption: { litersPer100Km: number | null }[] }>(
+    page, path + "/analytics/fuel?month=2026-12",
+  );
+  expect(history.consumption.filter(point => point.litersPer100Km !== null).map(point => point.litersPer100Km)).toEqual([10]);
+});
+
 test("расход с чеком повторяется с исходной поездкой и датой после потери ответа", async ({ page }) => {
   const path = await setup(page, 797210000);
   const start = async (name: string): Promise<Trip> => {

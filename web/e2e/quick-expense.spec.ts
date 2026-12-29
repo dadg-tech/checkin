@@ -123,6 +123,39 @@ test("после потери ответа повторяется только �
   await expect(edit).toBeVisible();
 });
 
+test("a separate receipt upload can be retried after reload", async ({ page }) => {
+  const path = await openGarage(page, 742305000);
+  let failUpload = true;
+  await page.route("**" + path + "/attachments", async route => {
+    if (failUpload && route.request().method() === "POST") await route.abort();
+    else await route.continue();
+  });
+
+  const receipt = fileURLToPath(new URL("../../server/internal/receipts/testdata/qr_receipt.jpg", import.meta.url));
+  const form = await openExpense(page);
+  await openCompactMore(page);
+  await page.getByLabel("Выбрать файл", { exact: true }).setInputFiles(receipt);
+  await expect(form.getByText("Сумма из чека", { exact: true })).toBeVisible();
+  await expenseSave(page).click();
+  const toast = page.locator(".toast-pill");
+  await expect(toast).toContainText("Чек не прикрепился");
+
+  failUpload = false;
+  await page.reload();
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
+  const fileChooser = page.waitForEvent("filechooser");
+  await toast.getByRole("button", { name: "Выбрать чек", exact: true }).click();
+  await (await fileChooser).setFiles(receipt);
+  await expect(toast.getByRole("button", { name: "Изменить" })).toBeVisible();
+
+  const records = await page.request.get(`${path}/expenses?month=2026-12`);
+  await expect(records).toBeOK();
+  expect((await records.json()).items).toMatchObject([{ amountKopecks: 123456, attachmentCount: 1 }]);
+  await page.reload();
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
+  await expect(toast.getByRole("button", { name: "Выбрать чек", exact: true })).toHaveCount(0);
+});
+
 test("операции сохраняют поиск, фильтры и позицию при навигации", async ({ page }) => {
   const path = await openGarage(page, 742307000);
   for (let i = 0; i < 20; i++) {

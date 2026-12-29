@@ -254,6 +254,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     if (!review) return "";
     const { kind, draft } = review;
     if (field === "date") return draft.date ?? date;
+    if (field === "tank") return "unknown";
     if (field === "text") return expenseKinds[kind] || kind === "note" || kind === "issue" || kind !== draft.kind ? text.trim() : "";
     if (field === "name" && (kind === "work" || kind === "reminder")) return draft.name || text.trim();
     if (field === "km" && kind === "trip") return carMileage ? String(carMileage) : "";
@@ -316,7 +317,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     let odometerKm: number | undefined;
     if (!replay) {
       const data = new FormData(event.currentTarget);
-      for (const field of ["name", "minutes", "amount", "liters", "fuel", "station", "text"] as const) {
+      for (const field of ["name", "minutes", "amount", "liters", "fuel", "station", "tank", "text"] as const) {
         const value = data.get(field);
         if (typeof value === "string") values[field] = value.trim();
       }
@@ -496,6 +497,13 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           {reviewKind === "fuel" && <>
             {numberField("liters", t("Composer.volumeL"), { min: 0.001, max: 9999.999, step: "0.001" })}
             {line("fuel", t("Composer.fuel"))}{line("station", t("Composer.station"))}
+            <label>{t("Composer.tankAfterRefueling")}
+              <select name="tank" value={fieldValue("tank")} disabled={!editing} onChange={event => updateField("tank", event.target.value)}>
+                <option value="unknown">{t("ExpenseRow.tankUnknown")}</option>
+                <option value="full">{t("ExpenseSheet.fullTank")}</option>
+                <option value="partial">{t("CsvPreview.partialTank")}</option>
+              </select>
+            </label>
           </>}
           {tripEligible && <>
             <label>{t("Composer.date")}<input type="date" name="date" required max={date} readOnly={!editing}

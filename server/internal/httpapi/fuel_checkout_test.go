@@ -221,13 +221,24 @@ func TestFuelCheckoutHTTPInitListReconcileAndIsolation(t *testing.T) {
 	requireErrorCode(t, request(api, "POST", reconcilePath, `{"status":"completed","settledMinor":1000,"volumeMl":1000}`, alice),
 		http.StatusConflict, "fuel_checkout_conflict", "")
 
+	const partialInit = `{"stationName":"Partial","fuelGrade":"АИ-98","authorizedMinor":200000,"volumeMl":40000}`
+	const changedPartialInit = `{"stationName":"Partial","fuelGrade":"АИ-98","authorizedMinor":200000,"volumeMl":41000}`
 	partialOrder := response[pilot.FuelCheckoutOrder](t, request(api, "POST", path+"/init",
-		`{"stationName":"Partial","fuelGrade":"АИ-98","authorizedMinor":200000,"volumeMl":40000}`, alice, "Idempotency-Key", "fc-2"), http.StatusCreated)
+		partialInit, alice, "Idempotency-Key", "fc-2"), http.StatusCreated)
+	requireErrorCode(t, request(api, "POST", path+"/init", changedPartialInit, alice, "Idempotency-Key", "fc-2"),
+		http.StatusBadRequest, "validation_error", "Idempotency-Key")
 	partial := response[pilot.FuelCheckoutOrder](t, request(api, "POST", fmt.Sprintf("%s/orders/%d/reconcile", path, partialOrder.ID),
 		`{"status":"partial","settledMinor":100000,"volumeMl":20000}`, alice), http.StatusOK)
 	if partial.Status != pilot.FuelCheckoutStatusPartial || partial.LinkedExpenseID == nil || partial.SettledMinor != 100000 || partial.VolumeML != 20000 {
 		t.Fatalf("partial = %+v", partial)
 	}
+	partialReplay := response[pilot.FuelCheckoutOrder](t, request(api, "POST", path+"/init",
+		partialInit, alice, "Idempotency-Key", "fc-2"), http.StatusOK)
+	if partialReplay.ID != partial.ID || partialReplay.VolumeML != 20000 {
+		t.Fatalf("partial init replay = %+v, want settled order %+v", partialReplay, partial)
+	}
+	requireErrorCode(t, request(api, "POST", path+"/init", changedPartialInit, alice, "Idempotency-Key", "fc-2"),
+		http.StatusBadRequest, "validation_error", "Idempotency-Key")
 	cancelledOrder := response[pilot.FuelCheckoutOrder](t, request(api, "POST", path+"/init",
 		`{"stationName":"Cancelled","fuelGrade":"АИ-95","authorizedMinor":200000,"volumeMl":40000}`, alice, "Idempotency-Key", "fc-3"), http.StatusCreated)
 	cancelled := response[pilot.FuelCheckoutOrder](t, request(api, "POST", fmt.Sprintf("%s/orders/%d/reconcile", path, cancelledOrder.ID),

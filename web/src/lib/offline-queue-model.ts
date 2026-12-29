@@ -101,7 +101,7 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
   if (raw.isFullTank !== undefined && typeof raw.isFullTank !== "boolean") return null;
   if (raw.tankStatus !== undefined && (raw.tankStatus !== "unknown" || raw.category !== "fuel" || raw.isFullTank === true)) return null;
   if (raw.missedPrevious !== undefined && typeof raw.missedPrevious !== "boolean") return null;
-  if (raw.comment !== undefined && (typeof raw.comment !== "string" || raw.comment.length > 500)) return null;
+  if (raw.comment !== undefined && (typeof raw.comment !== "string" || Array.from(raw.comment).length > 500)) return null;
   if (raw.source !== undefined && (typeof raw.source !== "string" || !ENTRY_SOURCES.has(raw.source))) return null;
   if (raw.ofdFiscalKey !== undefined && (typeof raw.ofdFiscalKey !== "string" || raw.ofdFiscalKey.length > 120)) return null;
   if (raw.inboundDraftId !== undefined && !isPosInt(raw.inboundDraftId)) return null;

@@ -191,6 +191,47 @@ test("расход можно отнести к прошлой поездке, �
   await expect(page.getByRole("dialog").getByRole("button", { name: /^Поездка ·/ })).toHaveCount(0);
 });
 
+test.describe("mobile parking payment date", () => {
+  test.use({ timezoneId: "Asia/Kamchatka" });
+
+  test("an active parking expense uses the device's date across midnight and retry", async ({ page }) => {
+    const path = await start(page, 749545000);
+    await page.clock.setFixedTime(new Date("2026-12-11T15:30:00Z"));
+    const sessionResponse = await page.request.post(path + "/parking", {
+      data: { spotNote: "У вокзала", durationMinutes: 60 },
+    });
+    await expect(sessionResponse).toBeOK();
+    const { id } = await sessionResponse.json();
+    await page.reload();
+    await page.locator(".road-parking").filter({ hasText: "У вокзала" }).click();
+    const parking = page.getByRole("dialog", { name: "Парковка", exact: true });
+    await parking.locator('[name="cost"]').fill("275");
+    const attempts: { date: string; key: string | undefined }[] = [];
+    const endpoint = "**/parking/" + id + "/expense";
+    await page.route(endpoint, async route => {
+      const request = route.request();
+      attempts.push({ date: request.postDataJSON().date, key: request.headers()["idempotency-key"] });
+      if (attempts.length === 1) await route.abort();
+      else await route.continue();
+    });
+
+    const save = parking.getByRole("button", { name: "Завершить и записать расход" });
+    await save.click();
+    await expect(parking.getByRole("alert")).toContainText("Нет связи с сервером");
+    await page.clock.setFixedTime(new Date("2026-12-12T15:30:00Z"));
+    const payment = page.waitForResponse(endpoint);
+    await save.click();
+    const response = await payment;
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).expense.date).toBe("2026-12-12");
+    expect(attempts).toEqual([
+      { date: "2026-12-12", key: expect.any(String) },
+      { date: "2026-12-12", key: attempts[0]?.key },
+    ]);
+    await expect(parking).toBeHidden();
+  });
+});
+
 test("после перезагрузки оплата прошлой парковки не завершает новую", async ({ page }) => {
   const path = await start(page, 749540000);
   const begin = async (spotNote: string) => {

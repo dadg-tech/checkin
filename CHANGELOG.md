@@ -8,6 +8,9 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 - Pass signing and encryption keys and media quotas explicitly to the components that use them.
 - Centralize SSRF protection for outbound HTTP requests and encryption of stored secrets in the shared outbound and secretbox packages.
 - Use migration 00147 to support two-phase fuel checkout reservations on SQLite and PostgreSQL. Retrying init resumes unfinished orders, and concurrent identical requests replay the finalized order.
+- Choose the tank state in quick fuel entries, record mobile parking expenses on the device's date, and queue expense comments with emoji using the online character limit.
+- Check the result of an interrupted quick expense with a receipt after reload. If a separate receipt upload failed, select the file again to attach it to the existing expense.
+- Use migration 00149 on SQLite and PostgreSQL to keep the requested fuel checkout volume available for retry validation after settlement.
 
 ## 0.9.0
 

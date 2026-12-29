@@ -42,7 +42,7 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
   const [error, setError] = useState("");
   const errorId = useId();
   const costInput = useRef<HTMLInputElement>(null);
-  const attempt = useRef<{ signature: string; key: string } | null>(null);
+  const attempt = useRef<{ signature: string; key: string; date: string } | null>(null);
   const recordedRef = useRef(false);
   const hasExpense = active?.expenseId != null || Boolean(expenseRecorded);
   const tripId = activeTrip && selectedTrip === activeTrip.id ? activeTrip.id : 0;
@@ -62,9 +62,12 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
     const submitter = event.nativeEvent.submitter;
     const finish = session.endedAt === null && !(submitter instanceof HTMLButtonElement && submitter.value === "expense-only");
     const signature = `${amountKopecks}:${finish}:${tripId}`;
-    if (attempt.current?.signature !== signature) attempt.current = { signature, key: generateIdempotencyKey() };
-    const date = session.endedAt ? todayIso(new Date(session.endedAt)) : undefined;
-    mutation.mutate({ kind: "expense", id: session.id, body: { amountKopecks, finish, tripId, date }, key: attempt.current.key },
+    if (attempt.current?.signature !== signature) {
+      const date = session.endedAt ? todayIso(new Date(session.endedAt)) : todayIso();
+      attempt.current = { signature, key: generateIdempotencyKey(), date };
+    }
+    const { date, key } = attempt.current;
+    mutation.mutate({ kind: "expense", id: session.id, body: { amountKopecks, finish, tripId, date }, key },
       { onSuccess: () => { recordedRef.current = true; onSaved(amountKopecks, finish); } });
   }
   return <form className="home-form" id="parking-end" onSubmit={submit} noValidate>

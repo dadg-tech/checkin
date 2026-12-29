@@ -26,7 +26,8 @@ export function ExpenseForm({
   const { readOnly } = useGarageAccess();
   const { expenseSheet, setExpenseSheet, expenseBack } = sheets;
   const {
-    receiptPicker, pausedExpense, setPausedExpense, handleOpenAddExpense, handleOpenEditExpense,
+    receiptPicker, recoveryPicker, uploadRecoveredReceipt, pausedExpense, setPausedExpense,
+    handleOpenAddExpense, handleOpenEditExpense,
     handleExpenseSaved, handleExpenseDeleted, showToast,
   } = expenses;
   return (
@@ -36,6 +37,12 @@ export function ExpenseForm({
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
           if (file) handleOpenAddExpense("fuel", false, undefined, file, "full");
+        }} />}
+      {!readOnly && <input hidden ref={recoveryPicker} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) uploadRecoveredReceipt(file);
         }} />}
       <ExpenseSheet
         onVisit={expense => openMaintenanceSheet({ kind: "ownership", section: "visit", expense })}

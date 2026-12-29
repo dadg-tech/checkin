@@ -30,4 +30,14 @@ func TestExpenseAndWorkOrderFileSavedOnce(t *testing.T) {
 	if first.ID != second.ID || first.AttachmentCount != 1 || second.AttachmentCount != 1 || countAttachmentFiles(t, dir) != 1 {
 		t.Fatalf("unexpected payment or file on replay: %+v, %+v", first, second)
 	}
+	statusURL := url + "/creation/status"
+	status := request(api, "GET", statusURL, "", cookie, "Idempotency-Key", "visit")
+	recovered := response[domain.Expense](t, status, http.StatusOK)
+	if recovered.ID != first.ID || recovered.AttachmentCount != 1 || status.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected recovery result: %+v", recovered)
+	}
+	requireStatus(t, request(api, "GET", statusURL, "", cookie, "Idempotency-Key", "unknown"), http.StatusNotFound)
+	requireStatus(t, request(api, "GET", statusURL, "", cookie), http.StatusBadRequest)
+	other := loginAs(t, api, 9881)
+	requireStatus(t, request(api, "GET", statusURL, "", other, "Idempotency-Key", "visit"), http.StatusNotFound)
 }

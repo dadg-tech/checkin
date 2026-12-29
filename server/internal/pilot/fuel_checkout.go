@@ -35,22 +35,23 @@ var (
 // FuelCheckoutOrder is one provider fuel order bound to a car and owner.
 // IdempotencyKey is local only; the provider identity is (Provider, ExternalOrderID).
 type FuelCheckoutOrder struct {
-	ID              int64  `json:"id"`
-	CarID           int64  `json:"carId"`
-	UserID          int64  `json:"-"`
-	Provider        string `json:"provider"`
-	ExternalOrderID string `json:"externalOrderId"`
-	IdempotencyKey  string `json:"-"`
-	Status          string `json:"status"`
-	AuthorizedMinor int64  `json:"authorizedMinor"`
-	SettledMinor    int64  `json:"settledMinor"`
-	VolumeML        int64  `json:"volumeMl"`
-	FuelGrade       string `json:"fuelGrade"`
-	StationName     string `json:"stationName"`
-	OFDFiscalKey    string `json:"ofdFiscalKey,omitempty"`
-	LinkedExpenseID *int64 `json:"linkedExpenseId,omitempty"`
-	CreatedAt       string `json:"createdAt"`
-	UpdatedAt       string `json:"updatedAt"`
+	ID                int64  `json:"id"`
+	CarID             int64  `json:"carId"`
+	UserID            int64  `json:"-"`
+	Provider          string `json:"provider"`
+	ExternalOrderID   string `json:"externalOrderId"`
+	IdempotencyKey    string `json:"-"`
+	Status            string `json:"status"`
+	AuthorizedMinor   int64  `json:"authorizedMinor"`
+	SettledMinor      int64  `json:"settledMinor"`
+	VolumeML          int64  `json:"volumeMl"`
+	RequestedVolumeML *int64 `json:"-"`
+	FuelGrade         string `json:"fuelGrade"`
+	StationName       string `json:"stationName"`
+	OFDFiscalKey      string `json:"ofdFiscalKey,omitempty"`
+	LinkedExpenseID   *int64 `json:"linkedExpenseId,omitempty"`
+	CreatedAt         string `json:"createdAt"`
+	UpdatedAt         string `json:"updatedAt"`
 }
 
 // FuelCheckoutInit starts a provider checkout session and places a payment hold.

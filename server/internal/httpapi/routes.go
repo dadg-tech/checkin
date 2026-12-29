@@ -379,6 +379,7 @@ func registerCarRoutes(a *API, mux *http.ServeMux, publicURL string, pilotEnable
 	registerCar("/expenses/csv/import", route{"POST", a.importExpensesCSV})
 	registerCar("/expenses/csv/preview", route{"POST", a.previewExpensesCSV})
 	registerCar("/expenses/csv/confirm", route{"POST", a.confirmExpensesCSV})
+	registerCar("/expenses/creation/status", route{"GET", a.expenseByKey})
 	registerCar("/expenses/{id}", route{"GET", a.expense}, route{"PATCH", a.updateExpense}, route{"DELETE", a.deleteExpense})
 	registerCar("/summary", route{"GET", a.summary})
 	registerCar("/monthly-report", route{"GET", a.monthlyReport})

@@ -114,6 +114,14 @@ test("queued inbound edits keep the draft ID and unknown tank status", () => {
   assert.deepEqual(restored.payload, operation.payload);
 });
 
+test("queued expense comments use the same character limit as online saves", () => {
+  const comment = "а".repeat(498) + "🚗🧾";
+  const payload = { kind: "fuel" as const, body: { ...fuelBody, comment } };
+  assert.deepEqual(parseOfflineOperation(baseOperation({ payload })).payload, payload);
+  const longer = baseOperation({ payload: { ...payload, body: { ...payload.body, comment: comment + "а" } } });
+  assert.equal(safeParseOfflineOperation(longer).success, false);
+});
+
 test("queued expenses retain the scanned receipt fiscal key", () => {
   const key = "9960440300123456:12345:987654321";
   const restored = parseOfflineOperation(JSON.parse(JSON.stringify(baseOperation({

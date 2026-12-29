@@ -2,6 +2,7 @@ import { budgetSnapshotPrefix, clearBudgetSnapshotsForUser } from "./forecast-ac
 import { CHEAT_SHEET_CACHE_PREFIX, clearOfflineCheatSheetsForUser } from "./cheat-sheet-cache.ts";
 import { clearDeferredParking } from "./deferred-parking.ts";
 import { expenseDraftKeyPrefix, expenseDraftPreferencePrefix, setDraftConsent } from "./expense-drafts.ts";
+import { clearExpenseRecoveries, expenseRecoveryPrefix } from "./expense-recovery.ts";
 import { forgetRememberedCar, rememberedCarPrefix } from "./garage-link.ts";
 import { SAVED_PLACES_STORAGE_PREFIX, clearSavedPlacesForUser } from "./saved-places.ts";
 import { clearWorkshopDrafts, workshopDraftPrefix } from "./visit-draft.ts";
@@ -13,6 +14,7 @@ const accountDataPrefixes = [
   budgetSnapshotPrefix,
   expenseDraftKeyPrefix,
   expenseDraftPreferencePrefix,
+  expenseRecoveryPrefix,
   rememberedCarPrefix,
   CHEAT_SHEET_CACHE_PREFIX,
   SAVED_PLACES_STORAGE_PREFIX,
@@ -111,6 +113,7 @@ export function clearBrowserAccount(userId: number) {
   }
   clearBudgetSnapshotsForUser(userId);
   setDraftConsent(userId, false);
+  clearExpenseRecoveries(userId);
   forgetRememberedCar(userId);
   clearDeferredParking(userId);
   clearOfflineCheatSheetsForUser(userId);

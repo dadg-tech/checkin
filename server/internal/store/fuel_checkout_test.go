@@ -160,6 +160,40 @@ func TestFuelCheckoutReservationsMigrationUpDown(t *testing.T) {
 	}
 }
 
+func TestFuelCheckoutRequestedVolumeMigrationUpDown(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, provider := migrationDB(t, 149)
+	if _, err := provider.DownTo(ctx, 148); err != nil {
+		t.Fatal(err)
+	}
+	car := migrationCar(t, db, 97107)
+	const insert = `INSERT INTO fuel_checkout_orders
+		(car_id, user_id, provider, external_order_id, idempotency_key, status, volume_ml, created_at, updated_at)
+		VALUES (?, ?, 'sandbox', ?, ?, ?, ?, '2026-12-28', '2026-12-28') RETURNING id`
+	active := migrationValue[int64](t, db, insert, car.scope.CarID, car.scope.UserID, "active", "active", "dispensing", 40000)
+	settled := migrationValue[int64](t, db, insert, car.scope.CarID, car.scope.UserID, "settled", "settled", "partial", 20000)
+
+	if _, err := provider.UpTo(ctx, 149); err != nil {
+		t.Fatal(err)
+	}
+	const requested = `SELECT COALESCE(requested_volume_ml, 0) FROM fuel_checkout_orders WHERE id = ?`
+	if got := migrationValue[int64](t, db, requested, active); got != 40000 {
+		t.Fatalf("active requested volume = %d, want 40000", got)
+	}
+	if got := migrationValue[int64](t, db, requested, settled); got != 0 {
+		t.Fatalf("legacy settled order was assigned a requested volume: %d", got)
+	}
+
+	if _, err := provider.DownTo(ctx, 148); err != nil {
+		t.Fatal(err)
+	}
+	if got := migrationValue[int64](t, db, `SELECT volume_ml FROM fuel_checkout_orders WHERE id = ?`, settled); got != 20000 {
+		t.Fatalf("settled volume after rollback = %d, want 20000", got)
+	}
+	assertMigrationForeignKeys(t, db)
+}
+
 func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

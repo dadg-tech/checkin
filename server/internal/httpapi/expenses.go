@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"checkin/server/internal/app/expenses"
@@ -153,6 +154,30 @@ func (a *financeAPI) expense(w http.ResponseWriter, r *http.Request) {
 	expense, err := carRequest(r).finance.ExpenseByID(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, expenseJSON(expense))
+}
+
+func (a *financeAPI) expenseByKey(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	key := r.Header.Get("Idempotency-Key")
+	if strings.TrimSpace(key) == "" {
+		sendError(w, http.StatusBadRequest, "validation_error", "Укажите ключ записи.", "Idempotency-Key")
+		return
+	}
+	if err := domain.ValidateIdempotencyKey(key); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	scope := carRequest(r)
+	expense, err := scope.finance.ExpenseByKey(r.Context(), key)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	if expense.CreatedBy == nil || expense.CreatedBy.ID != scope.ActorID {
+		handleError(w, r, store.ErrNotFound)
 		return
 	}
 	sendJSON(w, http.StatusOK, expenseJSON(expense))
