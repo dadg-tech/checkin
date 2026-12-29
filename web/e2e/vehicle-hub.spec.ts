@@ -123,7 +123,8 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
   await expect(page.getByText(/Серверная защита приватности/)).toBeVisible();
   await expect(page.getByText("U5Y••••••••••3456")).toBeVisible();
   await expect(page.getByRole("region", { name: "Паспорт машины" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Передать историю покупателю" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Передать автомобиль", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Скопировать выбранные записи истории" })).toBeVisible();
 
   await page.getByRole("button", { name: "Поделиться ссылкой на досье" }).click();
   const dossierUrl = await page.getByRole("textbox", { name: "Ссылка на досье" }).inputValue();

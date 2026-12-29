@@ -1,5 +1,11 @@
 const transferKey = "checkin:pending-transfer";
 const oidcResumePrefix = "oidc:";
+export const ownershipTransferFragment = "ownership-transfer";
+
+export interface TransferLink {
+  kind: "history" | "ownership";
+  token: string;
+}
 
 function storedTransfer(): string | null {
   if (new URLSearchParams(window.location.search).get("transfer") !== "1") return null;
@@ -15,11 +21,19 @@ export function hasTransferOIDCResume(): boolean {
 }
 
 // Only the originating tab can resume the one-time link after OIDC.
-export function transferFromLocation(): string | null {
-  const fragment = new URLSearchParams(window.location.hash.slice(1)).get("transfer");
-  if (fragment !== null) return fragment;
+export function transferFromLocation(): TransferLink | null {
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const ownershipToken = fragment.get(ownershipTransferFragment);
+  if (ownershipToken !== null) return { kind: "ownership", token: ownershipToken };
+  const historyToken = fragment.get("transfer");
+  if (historyToken !== null) return { kind: "history", token: historyToken };
   const saved = storedTransfer();
-  return saved?.startsWith(oidcResumePrefix) ? saved.slice(oidcResumePrefix.length) : saved;
+  if (saved === null) return null;
+  const resumed = saved.startsWith(oidcResumePrefix) ? saved.slice(oidcResumePrefix.length) : saved;
+  const ownershipPrefix = ownershipTransferFragment + ":";
+  return resumed.startsWith(ownershipPrefix)
+    ? { kind: "ownership", token: resumed.slice(ownershipPrefix.length) }
+    : { kind: "history", token: resumed };
 }
 
 export function clearPendingTransfer() {
@@ -30,6 +44,7 @@ export function clearPendingTransfer() {
   }
 }
 
-export function storeTransferOIDCResume(token: string): void {
-  sessionStorage.setItem(transferKey, oidcResumePrefix + token);
+export function storeTransferOIDCResume(token: string, kind: TransferLink["kind"] = "history"): void {
+  const prefix = kind === "ownership" ? ownershipTransferFragment + ":" : "";
+  sessionStorage.setItem(transferKey, oidcResumePrefix + prefix + token);
 }
