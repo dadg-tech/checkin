@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { InstalledPart, Supply, WorkOrderLine } from "@shared/types";
-import { retainVisitDecisions, stockForWork, supplementWorks, visitWorksFromText } from "./visit-works.ts";
+import { approvedEstimateBaseline, retainVisitDecisions, stockForWork, supplementWorks, visitWorksFromText } from "./visit-works.ts";
 
 const item = { id: 10, title: "Замена масла" };
 const issue = { id: 15, title: "Скрип тормозов" };
@@ -17,6 +17,22 @@ test("a revision retains decisions on unchanged, identifiable estimate lines", (
     { line: 3, title: "Belt", status: "deferred" },
   ]);
   assert.deepEqual(retainVisitDecisions(draft, "Filter 1400\nBelt 2000\nBelt 2000"), [draft.decisions[0]]);
+});
+
+test("сравнение использует только согласованные позиции, а без решений оставляет смету целиком", () => {
+  const quote = "Диагностика 2000\nАмортизаторы 4000\nИтого 6000";
+  assert.equal(approvedEstimateBaseline(quote, []), quote);
+  assert.equal(approvedEstimateBaseline(quote, [
+    { line: 1, title: "Диагностика", status: "approved" },
+    { line: 2, title: "Амортизаторы", status: "deferred" },
+  ]), "Диагностика 2000");
+  assert.equal(approvedEstimateBaseline(quote, [
+    { line: 1, title: "Диагностика", status: "deferred" },
+    { line: 2, title: "Амортизаторы", status: "deferred" },
+  ]), "");
+  assert.equal(approvedEstimateBaseline("Filter 1400; Belt 2000\nLabour 800", [
+    { line: 2, title: "Belt", status: "approved" },
+  ]), "Belt 2000");
 });
 
 test("Для работ из бота оставляем исходные записи и однозначно сопоставленные дополнения", () => {

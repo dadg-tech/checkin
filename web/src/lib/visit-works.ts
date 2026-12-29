@@ -1,4 +1,4 @@
-import type { AgreedEstimate, CarIssue, InstalledPart, MaintenanceItem, ServiceMapLog, Supply, VisitRevision, WorkOrderLine } from "@shared/types";
+import type { AgreedEstimate, CarIssue, InstalledPart, MaintenanceItem, ServiceMapLog, Supply, VisitDecision, VisitRevision, WorkOrderLine } from "@shared/types";
 import { estimateInputLines } from "./estimate.ts";
 import { discOperation, suggestOperation } from "./operations.ts";
 import { partPositionKey } from "./parts.ts";
@@ -33,6 +33,15 @@ export function retainVisitDecisions(previous: VisitRevision, text: string): Vis
     const line = positions[previousPositions.indexOf(decision.line)];
     return line === undefined ? [] : [{ ...decision, line }];
   });
+}
+
+// With line decisions present, compare only approved work. Keeping the raw
+// line text preserves parsed quantities and prices; totals are dropped so the
+// comparison recomputes the approved subtotal instead of using the full quote.
+export function approvedEstimateBaseline(text: string, decisions: readonly VisitDecision[] = []): string {
+  if (!decisions.length) return text;
+  const approved = new Set(decisions.filter(decision => decision.status === "approved").map(decision => decision.line));
+  return estimateInputLines(text).filter((_, index) => approved.has(index + 1)).map(line => line.trim()).join("\n");
 }
 
 // Keep only actual charges in the service book. Discounts and printed totals

@@ -7,6 +7,17 @@ test("a workshop visit resumes and records one payment after a lost response", a
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
+  await expect(await page.request.post(path + "/symptoms", {
+    multipart: { note: "Скрип на холодную" },
+    headers: { "Idempotency-Key": "service-visit-symptom" },
+  })).toBeOK();
+  await expect(await page.request.post(path + "/maintenance", {
+    data: {
+      kind: "service", title: "Замена масла", dueDate: "2027-01-15",
+      notes: "личная заметка", expectedAmountKopecks: 500000,
+    },
+  })).toBeOK();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   const open = async () => {
     await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
@@ -27,8 +38,23 @@ test("a workshop visit resumes and records one payment after a lost response", a
     await expect(comparison.getByText("Проверьте количество и цену в строках 2.")).toBeVisible();
     await expect(comparison.getByText("Итог наряда совпадает со сметой")).toHaveCount(0);
   }
+  await dialog.getByRole("checkbox", { name: /Скрип на холодную/ }).check();
+  await dialog.getByRole("checkbox", { name: /Замена масла/ }).check();
   await dialog.getByLabel("Симптомы и причина визита").fill("Стук на неровностях");
   await dialog.getByLabel("Вопросы для СТО").fill("Что входит в гарантию?");
+  await dialog.getByRole("button", { name: "Бриф для СТО", exact: true }).click();
+  const briefField = dialog.getByLabel("Текст брифа");
+  await expect(briefField).toBeVisible();
+  const briefText = await briefField.inputValue();
+  expect(briefText).toContain("Скрип на холодную");
+  expect(briefText).toContain("Стук на неровностях");
+  expect(briefText).toContain("Замена масла");
+  expect(briefText).toContain("Что входит в гарантию?");
+  expect(briefText).not.toContain("личная заметка");
+  expect(briefText).not.toContain("₽");
+  await dialog.getByRole("button", { name: "Скопировать бриф" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(briefText);
+  await expect(dialog.getByText("Бриф скопирован — можно вставить в WhatsApp или Telegram")).toBeVisible();
   await dialog.getByLabel("Позиции сметы").fill("Диагностика 1800");
   await dialog.getByRole("button", { name: "Сохранить эту версию и подготовить новую" }).click();
   await dialog.getByLabel("Позиции сметы").fill("Диагностика 2000\nАмортизаторы 4000\nИтого 6000");
@@ -37,7 +63,11 @@ test("a workshop visit resumes and records one payment after a lost response", a
   await dialog.getByLabel("Позиции сметы").fill("Диагностика 2100\nАмортизаторы 4000\nВтулки 500\nИтого 6600");
   await expect(dialog.getByRole("combobox", { name: "Диагностика", exact: true })).toHaveValue("");
   await expect(dialog.getByRole("combobox", { name: "Амортизаторы", exact: true })).toHaveValue("deferred");
+  await dialog.getByRole("combobox", { name: "Диагностика", exact: true }).selectOption("approved");
   await dialog.getByLabel("Строки наряда").fill("Диагностика 2000\nИтого 2000");
+  await expect(dialog.getByRole("region", { name: "Отложенные работы" })).toContainText("Амортизаторы");
+  await expect(comparison.getByText("Амортизаторы")).toHaveCount(0);
+  await expect(comparison.getByText("Только в смете")).toHaveCount(0);
   await dialog.getByLabel("Сумма платежа, ₽", { exact: true }).fill("2000");
   await dialog.getByLabel("Срок гарантии, месяцев").fill("6");
   await dialog.getByRole("button", { name: "Предложить работы из заказ-наряда" }).click();
@@ -47,6 +77,8 @@ test("a workshop visit resumes and records one payment after a lost response", a
   await page.reload();
   dialog = await open();
   await expect(dialog.getByLabel("Симптомы и причина визита")).toHaveValue("Стук на неровностях");
+  await expect(dialog.getByRole("checkbox", { name: /Скрип на холодную/ })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: /Замена масла/ })).toBeChecked();
   await expect(dialog.getByRole("combobox", { name: "Амортизаторы", exact: true })).toHaveValue("deferred");
   await expect(dialog.getByLabel("Название работы")).toHaveValue("Диагностика");
   await page.route("**" + path + "/work-orders", async route => {

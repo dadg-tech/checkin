@@ -9,6 +9,19 @@ test("renders the car and only populated sections", () => {
   }), "Volvo V60 · D4");
 });
 
+test("formats questions, planned tasks and warranties with redaction", () => {
+  const brief = buildMasterBrief({
+    carName: "Volvo V60", symptoms: [], recurrences: [], parts: [],
+    questions: "Что входит в работы?\nЗвонить +7 (999) 123-45-67",
+    tasks: [{ title: "Замена масла 5 000 ₽", dueDate: "2027-01-15", dueOdometerKm: 125000 }],
+    warranties: [{ title: "Стойка", endDate: "2027-06-01", endKm: 130000 }],
+  });
+  assert.match(brief, /Вопросы для СТО:\n• Что входит в работы\?\n• Звонить …/);
+  assert.match(brief, /Запланированные работы:\n• Замена масла … · срок до 15 янв 2027 · до 125/);
+  assert.match(brief, /Активные гарантии:\n• Стойка · гарантия до 1 июн 2027 · до 130/);
+  assert.doesNotMatch(brief, /999|5 000/);
+});
+
 test("formats workshop details, caps symptoms and deduplicates recurring work", () => {
   const match: RecurrenceMatch = {
     logId: 5, title: "Замена стойки", doneDate: "2026-03-14", daysAgo: 100, odometerKm: null,

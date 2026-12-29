@@ -11,6 +11,9 @@ export interface MasterBriefInput {
   plate?: string;
   odometerKm?: number | null;
   symptoms: { note: string; date: string; odometerKm: number | null }[];
+  questions?: string;
+  tasks?: { title: string; dueDate?: string | null; dueOdometerKm?: number | null }[];
+  warranties?: { title: string; endDate: string; endKm?: number | null }[];
   recurrences: { symptomNote: string; matches: RecurrenceMatch[] }[];
   parts: Pick<PartCandidate, "name" | "manufacturer" | "sku" | "zone" | "side" | "axle">[];
   stoUrl?: string;
@@ -57,6 +60,31 @@ export function buildMasterBrief(input: MasterBriefInput): string {
   if (symptoms.length) {
     sections.push([t("master-brief.concernsSymptoms"), ...symptoms.map(({ note, date, odometerKm }) =>
       `• ${line(note)} · ${formatDateRu(date, 0)}${odometerKm == null ? "" : ` · ${formatOdometerKm(odometerKm)}`}`,
+    )].join("\n"));
+  }
+
+  const questions = (input.questions ?? "").split(/\r?\n/u).map(question => line(question)).filter(Boolean).slice(0, 8);
+  if (questions.length) {
+    sections.push([t("master-brief.questionsForTheWorkshop"), ...questions.map(note => `• ${note}`)].join("\n"));
+  }
+
+  const tasks = (input.tasks ?? []).filter(({ title }) => title.trim()).slice(0, 8);
+  if (tasks.length) {
+    sections.push([t("master-brief.plannedTasks"), ...tasks.map(({ title, dueDate, dueOdometerKm }) =>
+      "• " + [line(title),
+        dueDate && t("master-brief.dueDateFormatDateRu", { formatDateRu: formatDateRu(dueDate, 0) }),
+        dueOdometerKm == null ? "" : t("master-brief.upToFormatOdometerKm", { formatOdometerKm: formatOdometerKm(dueOdometerKm) }),
+      ].filter(Boolean).join(" · "),
+    )].join("\n"));
+  }
+
+  const warranties = (input.warranties ?? []).filter(({ title }) => title.trim()).slice(0, 8);
+  if (warranties.length) {
+    sections.push([t("master-brief.activeWarranties"), ...warranties.map(({ title, endDate, endKm }) =>
+      "• " + [line(title),
+        t("master-brief.warrantyUntilFormatDateRu", { formatDateRu: formatDateRu(endDate, 0) }),
+        endKm == null ? "" : t("master-brief.upToFormatOdometerKm", { formatOdometerKm: formatOdometerKm(endKm) }),
+      ].filter(Boolean).join(" · "),
     )].join("\n"));
   }
 
