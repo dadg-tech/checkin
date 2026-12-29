@@ -916,5 +916,302 @@
     "gearbox": "",
     "market": "США",
     "url": "https://vpic.nhtsa.dot.gov/mid/home/displayfile/8f31c0b8-4af7-467d-bb40-bd4150cc18da"
+  },
+  {
+    "chassis": "E60",
+    "model": "520i",
+    "engine": "M54",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/austria/article/detail/T0034969DE/pressemappe:-die-neue-bmw-5er-limousine?language=de"
+  },
+  {
+    "chassis": "E60",
+    "model": "525i",
+    "engine": "M54",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/austria/article/detail/T0034969DE/pressemappe:-die-neue-bmw-5er-limousine?language=de"
+  },
+  {
+    "chassis": "E60",
+    "model": "530i",
+    "engine": "M54",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/austria/article/detail/T0034969DE/pressemappe:-die-neue-bmw-5er-limousine?language=de"
+  },
+  {
+    "chassis": "E60",
+    "model": "530d",
+    "engine": "M57",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/austria/article/detail/T0034969DE/pressemappe:-die-neue-bmw-5er-limousine?language=de"
+  },
+  {
+    "chassis": "E70",
+    "model": "X5 xDrive30d",
+    "engine": "N57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/united-kingdom/article/detail/T0080219EN_GB/the-new-bmw-x5"
+  },
+  {
+    "chassis": "E70",
+    "model": "X5 xDrive35i",
+    "engine": "N55",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/united-kingdom/article/detail/T0080219EN_GB/the-new-bmw-x5"
+  },
+  {
+    "chassis": "E70",
+    "model": "X5 xDrive40d",
+    "engine": "N57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/united-kingdom/article/detail/T0080219EN_GB/the-new-bmw-x5"
+  },
+  {
+    "chassis": "E70",
+    "model": "X5 xDrive50i",
+    "engine": "N63",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/united-kingdom/article/detail/T0080219EN_GB/the-new-bmw-x5"
+  },
+  {
+    "chassis": "E84",
+    "model": "X1 sDrive18d",
+    "engine": "N47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0023075EN/the-bmw-x1?language=en"
+  },
+  {
+    "chassis": "E84",
+    "model": "X1 sDrive20d",
+    "engine": "N47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0023075EN/the-bmw-x1?language=en"
+  },
+  {
+    "chassis": "E84",
+    "model": "X1 xDrive20d",
+    "engine": "N47",
+    "drive": "Полный",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0023075EN/the-bmw-x1?language=en"
+  },
+  {
+    "chassis": "E84",
+    "model": "X1 xDrive28i",
+    "engine": "N52",
+    "drive": "Полный",
+    "gearbox": "6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0023075EN/the-bmw-x1?language=en"
+  },
+  {
+    "chassis": "E90",
+    "model": "320i",
+    "engine": "N46",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0101574EN/the-success-story-of-a-global-trendsetter:-five-generations-of-the-bmw-3-series?language=en"
+  },
+  {
+    "chassis": "E90",
+    "model": "320d",
+    "engine": "M47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0101574EN/the-success-story-of-a-global-trendsetter:-five-generations-of-the-bmw-3-series?language=en"
+  },
+  {
+    "chassis": "E90",
+    "model": "325i",
+    "engine": "N52",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0101574EN/the-success-story-of-a-global-trendsetter:-five-generations-of-the-bmw-3-series?language=en"
+  },
+  {
+    "chassis": "E90",
+    "model": "330i",
+    "engine": "N52",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 6-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0101574EN/the-success-story-of-a-global-trendsetter:-five-generations-of-the-bmw-3-series?language=en"
+  },
+  {
+    "chassis": "F10",
+    "model": "520d",
+    "engine": "N47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0076602EN"
+  },
+  {
+    "chassis": "F10",
+    "model": "528i",
+    "engine": "N53",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0076602EN"
+  },
+  {
+    "chassis": "F10",
+    "model": "530d",
+    "engine": "N57",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0076602EN"
+  },
+  {
+    "chassis": "F10",
+    "model": "535i",
+    "engine": "N55",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0076602EN"
+  },
+  {
+    "chassis": "F15",
+    "model": "X5 sDrive25d",
+    "engine": "N47",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0142129EN/the-new-bmw-x5?language=en"
+  },
+  {
+    "chassis": "F15",
+    "model": "X5 xDrive30d",
+    "engine": "N57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0142129EN/the-new-bmw-x5?language=en"
+  },
+  {
+    "chassis": "F15",
+    "model": "X5 xDrive35i",
+    "engine": "N55",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0142129EN/the-new-bmw-x5?language=en"
+  },
+  {
+    "chassis": "F15",
+    "model": "X5 xDrive40d",
+    "engine": "N57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0142129EN/the-new-bmw-x5?language=en"
+  },
+  {
+    "chassis": "F20",
+    "model": "116d",
+    "engine": "N47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0117940EN"
+  },
+  {
+    "chassis": "F20",
+    "model": "118d",
+    "engine": "N47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0117940EN"
+  },
+  {
+    "chassis": "F20",
+    "model": "118i",
+    "engine": "N13",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0117940EN"
+  },
+  {
+    "chassis": "F20",
+    "model": "120d",
+    "engine": "N47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0117940EN"
+  },
+  {
+    "chassis": "F25",
+    "model": "X3 xDrive20d",
+    "engine": "N47",
+    "drive": "Полный",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0082076EN/the-new-bmw-x3?language=en"
+  },
+  {
+    "chassis": "F25",
+    "model": "X3 xDrive28i",
+    "engine": "N52",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://www.press.bmwgroup.com/usa/article/detail/T0082511EN_US/the-new-bmw-x3-north-america?language=en_US"
+  },
+  {
+    "chassis": "F25",
+    "model": "X3 xDrive35i",
+    "engine": "N55",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0082076EN/the-new-bmw-x3?language=en"
+  },
+  {
+    "chassis": "F30",
+    "model": "320d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0214827EN/the-new-bmw-3-series-sedan-the-new-bmw-3-series-touring?language=en"
+  },
+  {
+    "chassis": "F30",
+    "model": "328i",
+    "engine": "N20",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0122586EN/the-new-bmw-3-series-sedan?language=en"
   }
 ]

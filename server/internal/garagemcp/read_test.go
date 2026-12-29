@@ -2,6 +2,8 @@ package garagemcp
 
 import (
 	"encoding/json"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -83,6 +85,8 @@ func TestMCPReadTools(t *testing.T) {
 	}{
 		{"list_cars", args{}, []string{`"name":"Test car"`}},
 		{"search_bmw", args{"query": "g28 320li"}, []string{`"engine":"B48"`, `"market":"Китай"`}},
+		{"search_bmw", args{"query": "e60 530d"}, []string{`"engine":"M57"`, `"market":"ECE"`}},
+		{"search_bmw", args{"query": "f15 xdrive30d"}, []string{`"engine":"N57"`, `"gearbox":"8-ст. АКПП"`}},
 		{"get_car", args{}, []string{`"spec":"1.5T"`, `"odometerKm":50500`}},
 		{"get_summary", args{"month": "2024-05"}, []string{`"totalKopecks":"9007199255224993"`, `"entryCount":3`, `"totalLiters":80`}},
 		{"get_expenses", args{"category": "fuel", "limit": 1}, []string{`"hasMore":true`, `"amountKopecks":"244000"`, `"litersMl":40000`}},
@@ -189,5 +193,13 @@ func TestMCPReadEmptyHistoryAndLargeTotals(t *testing.T) {
 	}
 	if got := read("get_summary"); strings.Count(got, `"totalKopecks":"18000000000000000000"`) != 2 {
 		t.Fatalf("expected exact total and category total above int64: %s", got)
+	}
+}
+
+func TestMCPBMWCatalogMatchesGenerator(t *testing.T) {
+	t.Parallel()
+	script := filepath.Join("..", "..", "..", "scripts", "bmw-mcp-catalog.ts")
+	if out, err := exec.CommandContext(t.Context(), "node", script, "--check").CombinedOutput(); err != nil {
+		t.Fatalf("bmw catalog check: %v\n%s", err, out)
 	}
 }
