@@ -15,6 +15,10 @@ const minPitch = 0.04;
 const maxPitch = 1.52;
 const cameraStiffness = 210;
 const cameraDamping = 27;
+const coastFriction = 4.4;
+const coastEpsilon = 0.02;
+const coastMaxYaw = 12;
+const coastMaxPitch = 6;
 const transparencyStiffness = 180;
 const transparencyDamping = 25;
 const maxSubStep = 1 / 120;
@@ -60,6 +64,37 @@ function stepAxis(axis: SpringAxis, dt: number, stiffness: number, damping: numb
     return false;
   }
   return true;
+}
+
+type CoastAxis = { value: number; velocity: number };
+
+export function stepCoast(
+  yaw: CoastAxis,
+  pitch: CoastAxis,
+  dt: number,
+  friction = coastFriction,
+  minPitchValue = minPitch,
+  maxPitchValue = maxPitch,
+): boolean {
+  let remaining = Math.max(0, Math.min(dt, 0.05));
+  if (remaining <= 0) return false;
+  while (remaining > 0) {
+    const step = Math.min(remaining, maxSubStep);
+    const decay = Math.exp(-friction * step);
+    yaw.value += yaw.velocity * step;
+    yaw.velocity *= decay;
+    pitch.value += pitch.velocity * step;
+    pitch.velocity *= decay;
+    if (pitch.value < minPitchValue) {
+      pitch.value = minPitchValue;
+      pitch.velocity = 0;
+    } else if (pitch.value > maxPitchValue) {
+      pitch.value = maxPitchValue;
+      pitch.velocity = 0;
+    }
+    remaining -= step;
+  }
+  return Math.abs(yaw.velocity) > coastEpsilon || Math.abs(pitch.velocity) > coastEpsilon;
 }
 
 function shortestAngle(delta: number): number {
@@ -225,6 +260,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
 
   let frame = 0;
   let lastFrameTime: number | null = null;
+  let coasting = false;
   let rendered = false;
   let currentZone: ServiceZone = "engine";
   let lastAppliedZone: ServiceZone | null = null;
@@ -331,6 +367,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
 
   function stepSprings(now: number): boolean {
     if (reduced.matches) {
+      coasting = false;
       yawSpring.value = yawSpring.target;
       yawSpring.velocity = 0;
       yawSpring.active = false;
@@ -346,16 +383,27 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
 
     if (lastFrameTime === null) {
       lastFrameTime = now;
-      return yawSpring.active || pitchSpring.active || transparencySpring.active;
+      return yawSpring.active || pitchSpring.active || transparencySpring.active || coasting;
     }
     const dt = Math.max(0.001, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
+    let coastMoving = false;
+    if (coasting) {
+      coastMoving = stepCoast(yawSpring, pitchSpring, dt);
+      yawSpring.target = yawSpring.value;
+      pitchSpring.target = pitchSpring.value;
+      if (!coastMoving) {
+        coasting = false;
+        yawSpring.velocity = 0;
+        pitchSpring.velocity = 0;
+      }
+    }
     const yawMoving = stepAxis(yawSpring, dt, cameraStiffness, cameraDamping, 0.0015);
     const pitchMoving = stepAxis(pitchSpring, dt, cameraStiffness, cameraDamping, 0.0015);
     pitchSpring.value = Math.max(minPitch, Math.min(maxPitch, pitchSpring.value));
     const transMoving = stepAxis(transparencySpring, dt, transparencyStiffness, transparencyDamping, 0.002);
     transparencySpring.value = Math.max(0, Math.min(1, transparencySpring.value));
-    if (!yawMoving && !pitchMoving && !transMoving) {
+    if (!yawMoving && !pitchMoving && !transMoving && !coastMoving) {
       lastFrameTime = null;
       return false;
     }
@@ -612,6 +660,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     },
     enter(fromView: StageEntrySource, selected: ServiceZone, amount: number) {
       cancelBackgroundCompile();
+      coasting = false;
       currentZone = selected;
       const targetTransparency = Math.max(0, Math.min(1, amount / 100));
       lastFrameTime = null;
@@ -659,6 +708,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     },
     rotate(dx: number, dy: number) {
       cancelBackgroundCompile();
+      coasting = false;
       yawSpring.active = false;
       yawSpring.velocity = 0;
       yawSpring.value -= dx;
@@ -669,8 +719,31 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
       pitchSpring.target = pitchSpring.value;
       redraw();
     },
+    coast(vx: number, vy: number) {
+      if (reduced.matches || !Number.isFinite(vx) || !Number.isFinite(vy)) return;
+      cancelBackgroundCompile();
+      const yawVelocity = Math.max(-coastMaxYaw, Math.min(coastMaxYaw, vx));
+      const pitchVelocity = Math.max(-coastMaxPitch, Math.min(coastMaxPitch, vy));
+      yawSpring.active = false;
+      yawSpring.velocity = yawVelocity;
+      yawSpring.target = yawSpring.value;
+      pitchSpring.active = false;
+      pitchSpring.velocity = pitchVelocity;
+      pitchSpring.target = pitchSpring.value;
+      coasting = Math.abs(yawVelocity) > coastEpsilon || Math.abs(pitchVelocity) > coastEpsilon;
+      if (!coasting) {
+        yawSpring.velocity = 0;
+        pitchSpring.velocity = 0;
+        return;
+      }
+      lastFrameTime = null;
+      redraw();
+    },
     reset() {
       cancelBackgroundCompile();
+      coasting = false;
+      yawSpring.velocity = 0;
+      pitchSpring.velocity = 0;
       const delta = shortestAngle(yawSpring.value - initialYaw);
       if (Math.abs(delta) < 0.001 && Math.abs(pitchSpring.value - initialPitch) < 0.001) {
         yawSpring.active = false;
@@ -696,6 +769,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     },
     pause() {
       cancelBackgroundCompile();
+      coasting = false;
       clearContextLostTimer();
       if (!paused) pausedAt = performance.now();
       paused = true;

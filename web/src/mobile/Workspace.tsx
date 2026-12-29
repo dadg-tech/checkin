@@ -201,7 +201,7 @@ interface WorkspaceProps {
   tabRefs: TabRefs;
   renderProfile: (onClose: () => void, section?: ProfileSection) => ReactNode;
   cars: CarOption[];
-  onSelectCar: (id: number) => void;
+  onSelectCar: (id: number, focusSwitcher?: boolean, direction?: -1 | 1) => void;
   focusAfterSelection: "tab" | "switcher" | null;
   onOpenPortfolio?: () => void;
   botUsername?: string;
@@ -256,7 +256,7 @@ export default function Workspace(props: WorkspaceProps) {
     previous.current = { index, page, nested, inTools, hasPencil };
     const node = panel.current;
     if ((from.page === page && from.inTools === inTools) || !node || prefersReducedMotion() ||
-        document.documentElement.matches("[data-page-vt], [data-vehicle-transition], [data-garage-vt]")) return;
+        document.documentElement.matches("[data-page-vt], [data-vehicle-transition], [data-garage-vt], [data-car-switch]")) return;
     const work = node.closest<HTMLElement>(".work");
     function finishDock(event: AnimationEvent) {
       if (work && (event.animationName === "dock-surface" || event.animationName === "dock-return")) {

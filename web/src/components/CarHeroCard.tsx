@@ -37,7 +37,7 @@ const bmwModes: DisplayMode[] = [
 ];
 const standardModes: DisplayMode[] = [
   { id: "overview", label: t("CarHeroCard.overview") },
-  { id: "list", label: t("CarHeroCard.parts") },
+  { id: "diagram", label: t("CarHeroCard.map") },
 ];
 
 interface CarHeroCardProps {
@@ -86,12 +86,12 @@ export function CarHeroCard({
   const bmwVisuals = bmw && Boolean(isBmw || showBmwVisuals);
   const hasService = Boolean(service) && !home;
   const view: GarageView = hasService
-    ? bmwVisuals ? mode : mode === "overview" ? "overview" : "list"
+    ? bmwVisuals ? mode : mode === "overview" ? "overview" : mode === "xray" ? "list" : mode
     : "overview";
   const activeMode = hasService ? (pendingMode ?? view) : "overview";
   const displayModes = bmwVisuals ? bmwModes : standardModes;
   const activePillIndex = Math.max(0, displayModes.findIndex((entry) =>
-    entry.id === activeMode || (bmwVisuals && activeMode === "list" && entry.id === "diagram")));
+    entry.id === activeMode || (activeMode === "list" && entry.id === "diagram")));
   const heroModel = buildVehicleHeroReadModel({ maintenance, issues, today: todayIso() });
   const health = heroModel.health;
   const nextEvent = heroModel.nextEvent;
@@ -186,7 +186,7 @@ export function CarHeroCard({
   }
 
   async function switchMode(next: GarageView) {
-    if (home || !service || (!bmwVisuals && (next === "xray" || next === "diagram")) || next === targetViewRef.current) return;
+    if (home || !service || (!bmwVisuals && next === "xray") || next === targetViewRef.current) return;
     targetViewRef.current = next;
     const token = ++switchToken.current;
     // A queued update may still run after skipTransition().
@@ -204,7 +204,7 @@ export function CarHeroCard({
       return;
     }
     if (service) {
-      switchMode(bmwVisuals ? "diagram" : "list");
+      switchMode("diagram");
       mapButton.current?.focus({ preventScroll: true });
     } else {
       carAction();
@@ -218,7 +218,7 @@ export function CarHeroCard({
     }
     if (!service) return;
     onSelect(zone);
-    void switchMode(bmwVisuals ? "diagram" : "list");
+    void switchMode("diagram");
   }
 
   function nextEventMeta(event: NonNullable<VehicleHeroEvent>) {
@@ -286,8 +286,8 @@ export function CarHeroCard({
           >
             <span className="garage-mode-pill" aria-hidden="true" />
             {displayModes.map((entry) => {
-              const active = entry.id === activeMode || (bmwVisuals && activeMode === "list" && entry.id === "diagram");
-              const mapEntry = entry.id === (bmwVisuals ? "diagram" : "list");
+              const active = entry.id === activeMode || (activeMode === "list" && entry.id === "diagram");
+              const mapEntry = entry.id === "diagram";
               return (
                 <button
                   key={entry.id}

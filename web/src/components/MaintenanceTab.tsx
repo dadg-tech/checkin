@@ -46,7 +46,7 @@ export interface MaintenanceTabProps {
   onPostpone: (item: MaintenanceItem) => void;
   onAddIssue: () => void;
   onOpenInspections: () => void;
-  onOpenSymptoms: () => void;
+  onOpenSymptoms: (zone?: ServiceZone, startAdding?: boolean) => void;
   onOpenIssue: (issue: CarIssue) => void;
   onResolve: (issue: CarIssue) => void;
   onOpenServiceLog: (log: ServiceLog) => void;

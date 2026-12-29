@@ -135,6 +135,8 @@ export function MaintenanceSheets({
             bmw={bmw}
             carName={carName}
             carOdometerKm={car?.odometerKm ?? 0}
+            initialZone={maintenanceSheet.initialZone}
+            startAdding={maintenanceSheet.startAdding}
             isOffline={!isOnline}
             onNotify={(message) => showToast({ message })}
             onClose={handleCloseSheets}

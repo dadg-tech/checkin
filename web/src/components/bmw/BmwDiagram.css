@@ -37,6 +37,11 @@
   filter: drop-shadow(0 8px 9px color-mix(in srgb, var(--n-1000) 25%, transparent)) drop-shadow(0 2px 2px color-mix(in srgb, var(--n-1000) 21%, transparent));
 }
 
+.bmw-car.generic-car {
+  width: var(--size);
+  height: var(--size);
+}
+
 .bmw-overhead {
   width: var(--size);
   height: var(--size);

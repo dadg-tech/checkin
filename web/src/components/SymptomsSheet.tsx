@@ -23,6 +23,8 @@ export function SymptomsSheet({
   bmw,
   carName,
   carOdometerKm,
+  initialZone,
+  startAdding = false,
   isOffline,
   onNotify,
   onClose,
@@ -30,6 +32,8 @@ export function SymptomsSheet({
   bmw?: boolean;
   carName: string;
   carOdometerKm: number;
+  initialZone?: ServiceZone;
+  startAdding?: boolean;
   isOffline: boolean;
   onNotify?: (message: string) => void;
   onClose: () => void;
@@ -38,7 +42,7 @@ export function SymptomsSheet({
   const { manageCar, readOnly } = useGarageAccess();
   const queue = useOfflineQueue();
   const query = useSymptomsQuery();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(() => Boolean(startAdding));
   const [confirm, setConfirm] = useState<number | null>(null);
   const remove = useDeleteSymptomMutation();
   const items = query.data?.items;
@@ -57,9 +61,10 @@ export function SymptomsSheet({
       bmw={bmw}
       carName={carName}
       carOdometerKm={carOdometerKm}
+      initialZone={initialZone}
       isOffline={isOffline}
       onNotify={onNotify}
-      onClose={() => setAdding(false)}
+      onClose={() => startAdding ? onClose() : setAdding(false)}
     />
   );
 
@@ -205,6 +210,7 @@ function AddSymptom({
   bmw,
   carName,
   carOdometerKm,
+  initialZone,
   isOffline,
   onNotify,
   onClose,
@@ -214,6 +220,7 @@ function AddSymptom({
   bmw?: boolean;
   carName: string;
   carOdometerKm: number;
+  initialZone?: ServiceZone;
   isOffline: boolean;
   onNotify?: (message: string) => void;
   onClose: () => void;
@@ -222,7 +229,7 @@ function AddSymptom({
   const queue = useOfflineQueue();
   const { api, carId } = useCarScope();
   const [note, setNote] = useState("");
-  const [zones, setZones] = useState<ServiceZone[]>([]);
+  const [zones, setZones] = useState<ServiceZone[]>(() => initialZone ? [initialZone] : []);
   const [file, setFile] = useState<File>();
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -369,7 +376,7 @@ function AddSymptom({
           </>
         )}
       </fieldset>
-      {(bmw || draft.data) && <OptionalZones isBmw={Boolean(bmw)} zones={zones} onChange={setZones} disabled={busyNow} />}
+      {(bmw || draft.data || zones.length > 0 || Boolean(initialZone)) && <OptionalZones isBmw={Boolean(bmw)} zones={zones} onChange={setZones} disabled={busyNow} />}
       <RecurrenceNotice matches={matches} live />
     </MaintenanceFormSheet>
   );

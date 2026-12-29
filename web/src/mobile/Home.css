@@ -176,6 +176,14 @@
 [data-platform] .car-actions .auto-row > .ic:first-child { color: var(--brand); }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .auto-photo:active { scale: .94; transition: scale .35s var(--ease-out); }
+  [data-platform] .auto-photo {
+    transition: scale 380ms var(--ease-out), box-shadow 380ms var(--ease-out);
+  }
+  [data-platform] .auto-photo[data-pressing] {
+    scale: .94;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--sky) 28%, transparent),
+      0 0 18px color-mix(in srgb, var(--sky) 24%, transparent);
+  }
 }
 [data-layout="compact"] .home-dashboard .auto-head {
   --showroom-label: var(--ink-2);
@@ -428,14 +436,6 @@
 }
 [data-platform] .auto-highlights .home-telemetry .home-telemetry-meta { margin-inline-start: 0; }
 [data-platform] .events-panel .panel-grab { touch-action: none; }
-[data-platform] .home-vehicle-viewer .viewer-tabs-row { flex-wrap: wrap; gap: var(--space-2); }
-[data-platform] .home-vehicle-viewer .viewer-tabs { margin-left: 0; max-width: 100%; }
-[data-platform] .home-viewer-hint {
-  margin-inline-start: auto;
-  font-size: var(--fs-13);
-  font-weight: var(--weight-medium);
-  color: var(--ink-2);
-}
 [data-platform] .home-viewer-info-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 [data-platform] .home-viewer-details {
   margin: 3px 0 0;
@@ -443,40 +443,30 @@
   line-height: 1.35;
   color: var(--ink-2);
 }
-[data-platform] .home-viewer-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  vertical-align: baseline;
-}
-[data-platform] .home-viewer-status > .ic { flex: none; }
-[data-platform] .home-viewer-details[data-status="urgent"] .home-viewer-status {
-  color: var(--danger);
-  font-weight: var(--weight-semibold);
-}
-[data-platform] .home-viewer-details[data-status="soon"] .home-viewer-status {
-  color: var(--warning);
-  font-weight: var(--weight-semibold);
-}
 [data-platform] .home-viewer-info-copy .btn-ghost { margin-top: var(--space-2); }
 [data-platform] .home-viewer-info-copy .home-telemetry-readings { margin-top: var(--space-1); }
-[data-platform] .home-vehicle-viewer .map-node {
-  min-width: var(--tap-size);
-  min-height: var(--tap-size);
-  justify-content: center;
-  border-radius: var(--radius-sm);
-}
-[data-platform] .home-viewer-actions { display: flex; gap: var(--space-1); margin-block: -3px; }
+[data-platform] .home-vehicle-viewer .viewer-sheet { touch-action: pan-y; }
+[data-platform] .home-vehicle-viewer .viewer-info { margin-top: 0; }
+[data-platform] .home-viewer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 [data-platform] .home-viewer-actions button {
-  display: grid;
-  place-items: center;
-  width: var(--tap-size);
-  height: var(--tap-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 0 var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-1);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
+[data-platform] .home-viewer-actions button span { min-width: 0; }
 [data-platform] .home-viewer-actions button:active { background: var(--surface-3); }
 .app-viewport[data-platform] .panel-viewer.home-vehicle-viewer.panel-phone-full {
   position: absolute;
@@ -492,7 +482,6 @@
   touch-action: pan-x pan-down pinch-zoom;
   user-select: none;
 }
-[data-platform] .home-vehicle-viewer .viewer-car { max-height: 94%; object-fit: contain; }
 [data-platform] .home-vehicle-viewer.panel-phone-full .panel-head { padding-top: max(16px, var(--safe-top)); }
 
 [data-layout="wide"] .view .home-dashboard {
@@ -550,10 +539,6 @@
   color: var(--ink-1);
 }
 [data-layout="wide"] .home-vehicle-viewer .panel-body { display: grid; gap: 12px; }
-[data-layout="wide"] .home-vehicle-viewer .viewer-tabs-row { margin-bottom: 0; }
-[data-layout="wide"] .home-vehicle-viewer .viewer-tabs button { min-height: var(--tap-size); }
-[data-layout="wide"] .home-vehicle-viewer .viewer-stage { height: clamp(240px, 53dvh, 490px); }
-[data-layout="wide"] .home-vehicle-viewer .viewer-info { margin-top: 0; }
 
 [data-platform] .home-stale-mileage::before {
   content: "";
@@ -648,32 +633,18 @@
     background: var(--surface-3);
     border-color: var(--line-strong);
   }
-  [data-platform] .home-vehicle-viewer .map-node:not(.on):hover span { border-color: var(--line-strong); }
   .garage-order button:not(:disabled):hover { background: var(--surface-2); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .car-position i { transition: transform var(--duration-state) var(--ease-out), opacity var(--duration-state) var(--ease-out); }
   [data-platform] .home-viewer-actions button,
-  [data-platform] .home-attention .home-attention-row,
-  [data-platform] .home-vehicle-viewer .map-node i {
+  [data-platform] .home-attention .home-attention-row {
     transition: background-color var(--duration-press) var(--ease-out), border-color var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-out);
   }
-  [data-platform] .home-vehicle-viewer .map-node:hover i { transform: scale(1.06); }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  [data-platform] .home-vehicle-viewer .map-node :is(i, span) {
-    background: var(--surface-sheet);
-    border-color: var(--line-strong);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  [data-platform] .home-vehicle-viewer .map-node.on i {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: transparent;
-  }
   [data-platform] .garage-bar :is(.events-trigger, .avatar) {
     background: var(--surface-sheet);
     border-color: var(--line-strong);
@@ -687,6 +658,22 @@
     animation-timing-function: var(--ease-out);
   }
   html[data-vehicle-transition]::view-transition { pointer-events: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-car-switch]::view-transition { pointer-events: none; }
+  html[data-car-switch]::view-transition-group(root) {
+    animation-duration: .3s;
+    animation-timing-function: var(--ease-out);
+  }
+  html[data-car-switch="next"]::view-transition-old(root) { animation-name: car-switch-out-next; }
+  html[data-car-switch="next"]::view-transition-new(root) { animation-name: car-switch-in-next; }
+  html[data-car-switch="prev"]::view-transition-old(root) { animation-name: car-switch-out-prev; }
+  html[data-car-switch="prev"]::view-transition-new(root) { animation-name: car-switch-in-prev; }
+  @keyframes car-switch-out-next { to { opacity: 0; transform: translateX(-7%); } }
+  @keyframes car-switch-in-next { from { opacity: 0; transform: translateX(7%); } }
+  @keyframes car-switch-out-prev { to { opacity: 0; transform: translateX(7%); } }
+  @keyframes car-switch-in-prev { from { opacity: 0; transform: translateX(-7%); } }
 }
 
 [data-platform] .pending-drafts-list { display: flex; flex-direction: column; }

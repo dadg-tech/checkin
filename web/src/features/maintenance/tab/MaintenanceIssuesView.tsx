@@ -104,7 +104,7 @@ export function MaintenanceIssuesView({
                 ))}
               </ol>
               <div className="maintenance-actions maintenance-visit-actions">
-                <button type="button" className="maintenance-action" onClick={onOpenSymptoms}>{t("MaintenanceTab.symptoms")}</button>
+                <button type="button" className="maintenance-action" onClick={() => onOpenSymptoms()}>{t("MaintenanceTab.symptoms")}</button>
                 {pilotBoard && (activeService.length > 0 || hasServicePartner) ? (
                   <button type="button" className="maintenance-action" onClick={onOrganize}>
                     {activeService.length > 0 ? t("MaintenanceTab.requests") : t("MaintenanceTab.bookService")}
@@ -127,7 +127,7 @@ export function MaintenanceIssuesView({
               </span>
               <span className="chevron"><ChevronRightIcon /></span>
             </button>
-            <button type="button" className="ios-row maintenance-row-main" onClick={onOpenSymptoms}>
+            <button type="button" className="ios-row maintenance-row-main" onClick={() => onOpenSymptoms()}>
               <span className="row-glyph"><Icon name="waveform" /></span>
               <span className="maintenance-row-text">
                 <span className="maintenance-row-title">{t("MaintenanceTab.symptomLog")}</span>

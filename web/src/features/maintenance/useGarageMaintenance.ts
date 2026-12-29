@@ -1,6 +1,6 @@
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useMemo, useState } from "react";
-import type { CarIssue, CarResponse, InspectionTemplateInput, MaintenanceItem, MaintenanceKind } from "@shared/types";
+import type { CarIssue, CarResponse, InspectionTemplateInput, MaintenanceItem, MaintenanceKind, ServiceZone } from "@shared/types";
 import type { WorkTarget } from "../../components/CompleteWorkSheet.tsx";
 import type { OwnershipAction } from "../../components/ownership/OwnershipEntry.tsx";
 import { isConnectionError } from "../../lib/api.ts";
@@ -23,7 +23,7 @@ export type MaintenanceSheetState =
   | { kind: "pilot"; source?: { kind: "maintenance" | "issue"; id: number } }
   | { kind: "guide"; section?: "engine" | "transmission" }
   | { kind: "inspections"; draft?: InspectionTemplateInput }
-  | { kind: "symptoms" }
+  | { kind: "symptoms"; initialZone?: ServiceZone; startAdding?: boolean }
   | { kind: "trips" }
   | { kind: "work"; target: WorkTarget; idempotencyKey: string }
   | { kind: "postpone"; item: MaintenanceItem };

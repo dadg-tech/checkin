@@ -1,5 +1,6 @@
 import { ModuleFeaturesContext } from "../../lib/module-features.ts";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SessionAccess, User } from "@shared/types";
 import { createCarScope } from "../../lib/car-scope.ts";
@@ -14,6 +15,7 @@ import { loadOfflineEnvelope, saveOfflineSessionEnvelope } from "../../lib/offli
 import { refreshJournal, useCarsQuery } from "../../lib/queries.ts";
 import { consumeLoginGoal } from "../../lib/login-goals.ts";
 import { getTelegramWebApp } from "../../lib/telegram.ts";
+import { prefersReducedMotion } from "../../lib/motion.ts";
 
 interface GarageSelectionOptions {
   user: User;
@@ -35,6 +37,7 @@ export function useGarageSelection({ user, access, startParam, tgReadyTick }: Ga
   });
   const cars = carsQuery.data?.cars ?? offlineEnvelope?.cars ?? [];
   const launchHandledRef = useRef(false);
+  const switchToken = useRef(0);
   useEffect(() => {
     if (!carsQuery.data) return;
     saveOfflineSessionEnvelope({ user, access, features, cars: carsQuery.data.cars });
@@ -81,10 +84,28 @@ export function useGarageSelection({ user, access, startParam, tgReadyTick }: Ga
     }
   }, [user.id, selectedCar]);
 
-  function selectCar(id: number, focusSwitcher = false) {
-    setGarageURL(id);
-    setLaunchLink(null);
-    setSelection({ id, focusSwitcher });
+  function selectCar(id: number, focusSwitcher = false, direction?: -1 | 1) {
+    const token = ++switchToken.current;
+    const apply = () => {
+      setGarageURL(id);
+      setLaunchLink(null);
+      setSelection({ id, focusSwitcher });
+    };
+    const root = document.documentElement;
+    if (direction && document.startViewTransition && !prefersReducedMotion()) {
+      root.dataset.carSwitch = direction > 0 ? "next" : "prev";
+      const transition = document.startViewTransition(() => {
+        if (token !== switchToken.current) return;
+        flushSync(apply);
+      });
+      void transition.ready.catch(() => {});
+      void transition.finished.catch(() => {}).finally(() => {
+        if (switchToken.current === token) delete root.dataset.carSwitch;
+      });
+      return;
+    }
+    delete root.dataset.carSwitch;
+    apply();
   }
 
   const showLinkError = carsQuery.data !== undefined && !linkAvailable;
