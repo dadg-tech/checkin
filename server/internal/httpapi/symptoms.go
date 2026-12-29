@@ -36,11 +36,6 @@ type symptomMediaStore interface {
 	MechanicBriefPrivateNotes(ctx context.Context) ([]domain.SymptomPrivateNote, error)
 }
 
-func symptomMediaRepo(r *http.Request) (symptomMediaStore, bool) {
-	repo, ok := any(carRequest(r).garage).(symptomMediaStore)
-	return repo, ok
-}
-
 type symptomResponse struct {
 	domain.Symptom
 	FileURL string `json:"fileUrl,omitempty"`
@@ -380,11 +375,7 @@ func (a *garageAPI) updateSymptom(w http.ResponseWriter, r *http.Request) {
 			apply.DrivingConditions = conditions
 		}
 	}
-	repo, ok := symptomMediaRepo(r)
-	if !ok {
-		internalError(w, r, errors.New("symptom repository is unavailable"))
-		return
-	}
+	repo := a.forSymptomMedia(scope.CarScope)
 	saved, err := repo.UpdateSymptom(r.Context(), id, apply)
 	if err != nil {
 		handleError(w, r, err)
@@ -398,23 +389,13 @@ func (a *garageAPI) deleteSymptom(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var paths []string
-	if repo, ok := symptomMediaRepo(r); ok {
-		var err error
-		paths, err = repo.DeleteSymptomMedia(r.Context(), id)
-		if err != nil {
-			handleError(w, r, err)
-			return
-		}
-	} else {
-		file, err := carRequest(r).garage.DeleteSymptom(r.Context(), id)
-		if err != nil {
-			handleError(w, r, err)
-			return
-		}
-		paths = []string{file}
+	scope := carRequest(r).CarScope
+	paths, err := a.forSymptomMedia(scope).DeleteSymptomMedia(r.Context(), id)
+	if err != nil {
+		handleError(w, r, err)
+		return
 	}
-	a.media.removeFiles(carRequest(r).CarScope, paths)
+	a.media.removeFiles(scope, paths)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -491,11 +472,7 @@ func (a *garageAPI) symptomAttachments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	repo, ok := symptomMediaRepo(r)
-	if !ok {
-		internalError(w, r, errors.New("symptom repository is unavailable"))
-		return
-	}
+	repo := a.forSymptomMedia(carRequest(r).CarScope)
 	items, err := repo.SymptomAttachments(r.Context(), symptomID)
 	if err != nil {
 		handleError(w, r, err)
@@ -583,12 +560,7 @@ func (a *garageAPI) uploadSymptomAttachment(w http.ResponseWriter, r *http.Reque
 	}
 	att.SizeBytes = size
 	att.FileDigest = hash.Sum(nil)
-	repo, ok := symptomMediaRepo(r)
-	if !ok {
-		a.media.removeFiles(scope.CarScope, []string{att.FilePath})
-		internalError(w, r, errors.New("symptom repository is unavailable"))
-		return
-	}
+	repo := a.forSymptomMedia(scope.CarScope)
 	saved, err := repo.CreateSymptomAttachment(r.Context(), att)
 	if err != nil {
 		a.media.removeFiles(scope.CarScope, []string{att.FilePath})
@@ -607,11 +579,7 @@ func (a *garageAPI) deleteSymptomAttachment(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	repo, ok := symptomMediaRepo(r)
-	if !ok {
-		internalError(w, r, errors.New("symptom repository is unavailable"))
-		return
-	}
+	repo := a.forSymptomMedia(carRequest(r).CarScope)
 	filePath, err := repo.DeleteSymptomAttachment(r.Context(), symptomID, attID)
 	if err != nil {
 		handleError(w, r, err)
@@ -631,11 +599,7 @@ func (a *garageAPI) symptomAttachmentFile(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	repo, ok := symptomMediaRepo(r)
-	if !ok {
-		internalError(w, r, errors.New("symptom repository is unavailable"))
-		return
-	}
+	repo := a.forSymptomMedia(carRequest(r).CarScope)
 	item, err := repo.SymptomAttachment(r.Context(), symptomID, attID)
 	if err != nil {
 		handleError(w, r, err)
@@ -760,11 +724,7 @@ func (a *garageAPI) mechanicBrief(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	repo, ok := symptomMediaRepo(r)
-	if !ok {
-		internalError(w, r, errors.New("symptom repository is unavailable"))
-		return
-	}
+	repo := a.forSymptomMedia(scope.CarScope)
 	attachments, err := repo.SymptomAttachmentsForCar(r.Context())
 	if err != nil {
 		handleError(w, r, err)

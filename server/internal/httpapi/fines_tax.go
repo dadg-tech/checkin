@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -21,11 +20,6 @@ type finesTaxStore interface {
 	SaveTaxProfile(ctx context.Context, input domain.TaxProfileInput) (domain.TaxProfile, error)
 }
 
-func finesTaxRepo(r *http.Request) (finesTaxStore, bool) {
-	repo, ok := any(carRequest(r).maintenance).(finesTaxStore)
-	return repo, ok
-}
-
 func fineID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("fineId"), 10, 64)
 	if err != nil || id <= 0 {
@@ -35,12 +29,8 @@ func fineID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-func (a *API) fines(w http.ResponseWriter, r *http.Request) {
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+func (a *maintenanceAPI) fines(w http.ResponseWriter, r *http.Request) {
+	repo := a.forFines(carRequest(r).CarScope)
 	items, err := repo.Fines(r.Context(), domain.Today())
 	if err != nil {
 		handleError(w, r, err)
@@ -51,12 +41,8 @@ func (a *API) fines(w http.ResponseWriter, r *http.Request) {
 	}{Items: items})
 }
 
-func (a *API) createFine(w http.ResponseWriter, r *http.Request) {
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+func (a *maintenanceAPI) createFine(w http.ResponseWriter, r *http.Request) {
+	repo := a.forFines(carRequest(r).CarScope)
 	var input domain.FineInput
 	if !decodeJSON(w, r, &input) {
 		return
@@ -69,12 +55,8 @@ func (a *API) createFine(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusCreated, fine)
 }
 
-func (a *API) updateFine(w http.ResponseWriter, r *http.Request) {
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+func (a *maintenanceAPI) updateFine(w http.ResponseWriter, r *http.Request) {
+	repo := a.forFines(carRequest(r).CarScope)
 	id, ok := fineID(w, r)
 	if !ok {
 		return
@@ -91,12 +73,8 @@ func (a *API) updateFine(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, fine)
 }
 
-func (a *API) deleteFine(w http.ResponseWriter, r *http.Request) {
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+func (a *maintenanceAPI) deleteFine(w http.ResponseWriter, r *http.Request) {
+	repo := a.forFines(carRequest(r).CarScope)
 	id, ok := fineID(w, r)
 	if !ok {
 		return
@@ -108,12 +86,8 @@ func (a *API) deleteFine(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) payFine(w http.ResponseWriter, r *http.Request) {
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+func (a *maintenanceAPI) payFine(w http.ResponseWriter, r *http.Request) {
+	repo := a.forFines(carRequest(r).CarScope)
 	id, ok := fineID(w, r)
 	if !ok {
 		return
@@ -129,7 +103,7 @@ func (a *API) payFine(w http.ResponseWriter, r *http.Request) {
 	}{Fine: fine, Expense: expense})
 }
 
-func (a *API) syncFines(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) syncFines(w http.ResponseWriter, r *http.Request) {
 	provider := a.fineProvider
 	if provider == nil {
 		provider = fines.Default()
@@ -159,11 +133,7 @@ func (a *API) syncFines(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusBadGateway, "fines_provider_unavailable", "Сервис штрафов временно недоступен.", "")
 		return
 	}
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+	repo := a.forFines(carRequest(r).CarScope)
 	inputs := make([]domain.FineInput, 0, len(external))
 	for _, record := range external {
 		inputs = append(inputs, domain.FineInput{
@@ -181,12 +151,8 @@ func (a *API) syncFines(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, response)
 }
 
-func (a *API) getTaxProfile(w http.ResponseWriter, r *http.Request) {
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+func (a *maintenanceAPI) getTaxProfile(w http.ResponseWriter, r *http.Request) {
+	repo := a.forFines(carRequest(r).CarScope)
 	profile, found, err := repo.TaxProfile(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -201,12 +167,8 @@ func (a *API) getTaxProfile(w http.ResponseWriter, r *http.Request) {
 	}{Profile: value})
 }
 
-func (a *API) saveTaxProfile(w http.ResponseWriter, r *http.Request) {
-	repo, ok := finesTaxRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("fines repository is unavailable"))
-		return
-	}
+func (a *maintenanceAPI) saveTaxProfile(w http.ResponseWriter, r *http.Request) {
+	repo := a.forFines(carRequest(r).CarScope)
 	var input domain.TaxProfileInput
 	if !decodeJSON(w, r, &input) {
 		return

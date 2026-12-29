@@ -88,7 +88,6 @@ type Config struct {
 type API struct {
 	billingStore billingStore
 	dadgPay      *DADGPay
-	fineProvider fines.Provider
 	*accessGate
 	*opsAPI
 	*sharingAPI
@@ -195,7 +194,6 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	a := &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,
-		fineProvider: fineProvider,
 		accessGate:   accessGateService,
 		aiAPI: &aiAPI{
 			aiAccess:   aiAccessService,
@@ -211,24 +209,31 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			metrics:   metrics,
 		},
 		maintenanceAPI: &maintenanceAPI{
-			carPresenter: presenter,
-			fileInput:    fileInputService,
-			aiAccess:     aiAccessService,
-			store:        db,
-			reminders:    config.Reminders,
+			carPresenter:     presenter,
+			fileInput:        fileInputService,
+			aiAccess:         aiAccessService,
+			store:            db,
+			reminders:        config.Reminders,
+			fineProvider:     fineProvider,
+			forFines:         func(scope domain.CarScope) finesTaxStore { return db.ForCar(scope) },
+			forPartsCompare:  func(scope domain.CarScope) partsCompareStore { return db.ForCar(scope) },
+			forTemplateApply: func(scope domain.CarScope) maintenanceTemplateApplyStore { return db.ForCar(scope) },
+			forTireTracking:  func(scope domain.CarScope) tireTrackingStore { return db.ForCar(scope) },
 		},
 		handoffAPI: &handoffAPI{
 			forCar: func(scope domain.CarScope) handoffRepo { return db.ForCar(scope) },
 		},
 		garageAPI: &garageAPI{
-			carPresenter: presenter,
-			fileInput:    fileInputService,
-			aiAccess:     aiAccessService,
-			accessGate:   accessGateService,
-			store:        db,
-			auth:         authService,
-			coversDir:    coversDir,
-			manifest:     manifest,
+			carPresenter:           presenter,
+			fileInput:              fileInputService,
+			aiAccess:               aiAccessService,
+			accessGate:             accessGateService,
+			store:                  db,
+			auth:                   authService,
+			coversDir:              coversDir,
+			manifest:               manifest,
+			forSymptomMedia:        func(scope domain.CarScope) symptomMediaStore { return db.ForCar(scope) },
+			forValuationsFinancing: func(scope domain.CarScope) valuationsFinancingRepo { return db.ForCar(scope) },
 		},
 		fleetAPI: &fleetAPI{
 			store: db,
@@ -264,9 +269,13 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			invitations:    config.Invitations,
 			billingEnabled: config.DADGPay != nil,
 		},
-		fx:        &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
-		telemetry: newTelemetryService(telemetryKey, telemetryRegistry),
-		webhooks:  &webhooksAPI{store: db, auth: authService, cipher: webhookCipher},
+		fx: &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
+		telemetry: newTelemetryService(
+			telemetryKey, telemetryRegistry,
+			func(scope domain.CarScope) telemetryConnectorStore { return db.ForCar(scope) },
+			func(scope domain.CarScope) telemetryDraftStore { return db.ForCar(scope) },
+		),
+		webhooks: &webhooksAPI{store: db, auth: authService, cipher: webhookCipher},
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})

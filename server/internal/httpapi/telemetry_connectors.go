@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -20,19 +19,21 @@ type telemetryConnectorStore interface {
 	RecordTelemetryConnectorSync(ctx context.Context, id int64, syncedAt *string, lastError string) (domain.TelemetryConnector, error)
 }
 
-func telemetryConnectorRepo(r *http.Request) (telemetryConnectorStore, bool) {
-	repo, ok := any(carRequest(r).garage).(telemetryConnectorStore)
-	return repo, ok
-}
-
 // telemetryService owns credential encryption and provider adapters for HTTP
 // handlers. A missing or malformed key disables secret storage gracefully.
 type telemetryService struct {
-	cipher   *telemetry.Cipher
-	registry *telemetry.Registry
+	cipher        *telemetry.Cipher
+	registry      *telemetry.Registry
+	forConnectors func(domain.CarScope) telemetryConnectorStore
+	forDrafts     func(domain.CarScope) telemetryDraftStore
 }
 
-func newTelemetryService(keySpec string, registry *telemetry.Registry) *telemetryService {
+func newTelemetryService(
+	keySpec string,
+	registry *telemetry.Registry,
+	forConnectors func(domain.CarScope) telemetryConnectorStore,
+	forDrafts func(domain.CarScope) telemetryDraftStore,
+) *telemetryService {
 	cipher, err := telemetry.ParseKey(keySpec)
 	if err != nil {
 		slog.Warn("telemetry credentials key is invalid; connector secrets disabled", "error", err)
@@ -41,15 +42,16 @@ func newTelemetryService(keySpec string, registry *telemetry.Registry) *telemetr
 	if registry == nil {
 		registry = telemetry.DefaultRegistry()
 	}
-	return &telemetryService{cipher: cipher, registry: registry}
+	return &telemetryService{
+		cipher:        cipher,
+		registry:      registry,
+		forConnectors: forConnectors,
+		forDrafts:     forDrafts,
+	}
 }
 
 func (a *API) listTelemetryConnectors(w http.ResponseWriter, r *http.Request) {
-	repo, ok := telemetryConnectorRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("telemetry repository is unavailable"))
-		return
-	}
+	repo := a.telemetry.forConnectors(carRequest(r).CarScope)
 	items, err := repo.TelemetryConnectors(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -59,11 +61,7 @@ func (a *API) listTelemetryConnectors(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) createTelemetryConnector(w http.ResponseWriter, r *http.Request) {
-	repo, ok := telemetryConnectorRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("telemetry repository is unavailable"))
-		return
-	}
+	repo := a.telemetry.forConnectors(carRequest(r).CarScope)
 	var input domain.TelemetryConnectorInput
 	if !decodeJSON(w, r, &input) {
 		return
@@ -86,11 +84,7 @@ func (a *API) createTelemetryConnector(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) deleteTelemetryConnector(w http.ResponseWriter, r *http.Request) {
-	repo, ok := telemetryConnectorRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("telemetry repository is unavailable"))
-		return
-	}
+	repo := a.telemetry.forConnectors(carRequest(r).CarScope)
 	id, ok := pathID(r)
 	if !ok {
 		handleError(w, r, store.ErrNotFound)
@@ -104,11 +98,7 @@ func (a *API) deleteTelemetryConnector(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) syncTelemetryConnector(w http.ResponseWriter, r *http.Request) {
-	repo, ok := telemetryConnectorRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("telemetry repository is unavailable"))
-		return
-	}
+	repo := a.telemetry.forConnectors(carRequest(r).CarScope)
 	id, ok := pathID(r)
 	if !ok {
 		handleError(w, r, store.ErrNotFound)

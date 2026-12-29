@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -21,14 +20,6 @@ type valuationsFinancingRepo interface {
 	DeleteFinancing(context.Context) error
 }
 
-func valuationsFinancingRepoFor(r *http.Request) (valuationsFinancingRepo, error) {
-	repo, ok := carRequest(r).garage.(valuationsFinancingRepo)
-	if !ok {
-		return nil, errors.New("valuations and financing repository is unavailable")
-	}
-	return repo, nil
-}
-
 func financingResponseFor(fin *domain.Financing) (domain.FinancingResponse, error) {
 	if fin == nil {
 		return domain.FinancingResponse{}, nil
@@ -42,11 +33,7 @@ func financingResponseFor(fin *domain.Financing) (domain.FinancingResponse, erro
 
 func (a *garageAPI) valuations(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	repo, err := valuationsFinancingRepoFor(r)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
+	repo := a.forValuationsFinancing(carRequest(r).CarScope)
 	response, err := repo.CarValuations(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -56,11 +43,7 @@ func (a *garageAPI) valuations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *garageAPI) createValuation(w http.ResponseWriter, r *http.Request) {
-	repo, err := valuationsFinancingRepoFor(r)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
+	repo := a.forValuationsFinancing(carRequest(r).CarScope)
 	var input domain.ValuationInput
 	if !decodeJSON(w, r, &input) {
 		return
@@ -79,11 +62,7 @@ func (a *garageAPI) deleteValuation(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, store.ErrNotFound)
 		return
 	}
-	repo, err := valuationsFinancingRepoFor(r)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
+	repo := a.forValuationsFinancing(carRequest(r).CarScope)
 	if err := repo.DeleteValuation(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
@@ -93,11 +72,7 @@ func (a *garageAPI) deleteValuation(w http.ResponseWriter, r *http.Request) {
 
 func (a *garageAPI) financing(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	repo, err := valuationsFinancingRepoFor(r)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
+	repo := a.forValuationsFinancing(carRequest(r).CarScope)
 	fin, err := repo.Financing(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -112,11 +87,7 @@ func (a *garageAPI) financing(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *garageAPI) saveFinancing(w http.ResponseWriter, r *http.Request) {
-	repo, err := valuationsFinancingRepoFor(r)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
+	repo := a.forValuationsFinancing(carRequest(r).CarScope)
 	var input domain.FinancingInput
 	if !decodeJSON(w, r, &input) {
 		return
@@ -135,11 +106,7 @@ func (a *garageAPI) saveFinancing(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *garageAPI) deleteFinancing(w http.ResponseWriter, r *http.Request) {
-	repo, err := valuationsFinancingRepoFor(r)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
+	repo := a.forValuationsFinancing(carRequest(r).CarScope)
 	if err := repo.DeleteFinancing(r.Context()); err != nil {
 		handleError(w, r, err)
 		return
@@ -148,11 +115,7 @@ func (a *garageAPI) deleteFinancing(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *garageAPI) simulateFinancing(w http.ResponseWriter, r *http.Request) {
-	repo, err := valuationsFinancingRepoFor(r)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
+	repo := a.forValuationsFinancing(carRequest(r).CarScope)
 	fin, err := repo.Financing(r.Context())
 	if err != nil {
 		handleError(w, r, err)

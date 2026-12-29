@@ -60,6 +60,41 @@ func TestHTTPAPIModulesDoNotHoldGodStores(t *testing.T) {
 	}
 }
 
+func TestHTTPAPINoRuntimePortTypeAssertions(t *testing.T) {
+	t.Parallel()
+	files := token.NewFileSet()
+	paths, err := filepath.Glob("../httpapi/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(files, path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			assertion, ok := node.(*ast.TypeAssertExpr)
+			if !ok {
+				return true
+			}
+			for expression := range ast.Preorder(assertion.X) {
+				call, ok := expression.(*ast.CallExpr)
+				if !ok {
+					continue
+				}
+				if name, ok := ast.Unparen(call.Fun).(*ast.Ident); ok && name.Name == "carRequest" {
+					t.Errorf("%s: inject a car-scoped port instead of asserting a type on carRequest", files.Position(assertion.Pos()))
+					break
+				}
+			}
+			return true
+		})
+	}
+}
+
 func importAliases(file *ast.File, targetPath string) map[string]bool {
 	aliases := make(map[string]bool)
 	for _, imp := range file.Imports {
