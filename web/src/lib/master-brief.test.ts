@@ -31,17 +31,19 @@ test("redacts supported currency amounts and email addresses while preserving te
     "R$ 1.250,50", "1 250 zł", "د.إ 250", "250 د.إ.", "CA$ 120", "AU$120", "MX$250",
     "CN¥250", "250 Br", "Fr. 250", "250 грн.", "₸250", "₾250", "֏250", "₺250", "₹250",
     "₹1,25,000", "1,25,000 INR", "د.إ ٢٥٠",
+    "₹1,23,45,67,89,01,23,456", "€1.234.567.890.123.456.789",
+    "1 234 567 890 123 456 789 €", "₹1234567890123456789",
     ...currencies.map(currency => `250 ${currency}`),
   ];
   const brief = buildMasterBrief({
     carName: "Volvo V60", symptoms: [], recurrences: [], parts: [],
     tasks: [{ title: "Pads, last quote $250" }, { title: "Service €180 / 12 000\n₽" }],
-    questions: `Prices: ${prices.join(" / ")}\nEmail master@shop.example or name+tag@domain.tld?\nCheck ${specs}\nSame line: ₹1,25,000 120 000 км | €250 30 км | €250 120 000 км | 12 500 ₽ 120 000 км | €1 250 120 000 км\nБюджет €250 миллионов\nПробег 250 миль`,
+    questions: `Prices: ${prices.join(" / ")}\nEmail master@shop.example or name+tag@domain.tld?\nCheck ${specs}\nSame line: ₹1,25,000 120 000 км | €250 30 км | €250 120 000 км | 12 500 ₽ 120 000 км | €1 250 120 000 км | €1 234 567 890 123 456 789 120 000 км\nБюджет €250 миллионов\nПробег 250 миль`,
   });
   assert.ok(brief.includes(`• Prices: ${prices.map(() => "…").join(" / ")}`));
   assert.match(brief, /• Email … or …\?/);
   assert.match(brief, /• Pads, last quote …\n• Service … \/ …/);
-  assert.ok(brief.includes("• Same line: … 120 000 км | … 30 км | … 120 000 км | … 120 000 км | … 120 000 км"));
+  assert.ok(brief.includes("• Same line: … 120 000 км | … 30 км | … 120 000 км | … 120 000 км | … 120 000 км | … 120 000 км"));
   assert.ok(brief.includes("• Бюджет … миллионов"));
   assert.ok(brief.includes("• Пробег 250 миль"));
   assert.ok(brief.includes(specs));
