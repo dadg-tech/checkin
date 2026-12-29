@@ -134,6 +134,9 @@ export function Documents({ onNote, records, policies, documents, passportPendin
           <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date">{info.text}</span>
         </button>;
       })}</div>
+      <button className="auto-row" type="button" data-documents-inbox="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "list" }); }}>
+        <Glyph name="doc" /><span>{t("Documents.inbox")}</span><Glyph name="chevron-right" className="sm" />
+      </button>
     </section>
     {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={closeList} className="mobile-documents-sheet">
       <div ref={list} className="mobile-documents-list">

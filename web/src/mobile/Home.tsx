@@ -19,6 +19,7 @@ import { useMobile } from "./context.ts";
 import { resolveHomeEmptyState } from "./empty-states.ts";
 import { useLongPress } from "./useLongPress.ts";
 import { Documents, type DocumentsRequest } from "./Documents.tsx";
+import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { GarageOrder } from "./GarageOrder.tsx";
@@ -250,6 +251,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         {activeCars.map(option => <i key={option.id} data-current={option.id === carId || undefined} />)}
       </div>}
     </header>
+    <PendingDraftsQueue />
     {homeState.status === "offline" ? <section className="auto-start home-data-status" data-status="offline"><div className="home-data-status-copy"><Glyph name="info" className="sm" /><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></div></section>
       : homeState.status === "error" ? <section className="auto-start home-data-status" data-status="error"><div className="home-data-status-copy"><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
       : homeState.status === "loading" && <section className="auto-start home-data-status" data-status="loading"><div className="home-data-status-copy"><Glyph name="clock" className="sm" /><p role="status">{t("Home.loadingRecords")}</p></div></section>}

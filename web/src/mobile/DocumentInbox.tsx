@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AttachmentSection } from "../components/AttachmentSection.tsx";
 import type { CarNote, MobileRecords } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
-import { loadExpenseDrafts, observeExpenseDrafts } from "../lib/expense-drafts.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { useEstimatesQuery, useServiceMapQuery, useWarrantiesQuery } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
+import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { Glyph } from "./ui.tsx";
 
 type Review = { key: string; title: string; detail: string; open: () => void };
@@ -26,8 +26,6 @@ export default function DocumentInbox({ records, close, onNote }: {
   const warranties = useWarrantiesQuery();
   const estimates = useEstimatesQuery();
   const map = useServiceMapQuery();
-  const [drafts, setDrafts] = useState(() => loadExpenseDrafts(scope));
-  useEffect(() => observeExpenseDrafts(() => setDrafts(loadExpenseDrafts(scope))), [scope]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [limit, setLimit] = useState(5);
   const [history, setHistory] = useState(false);
@@ -75,7 +73,7 @@ export default function DocumentInbox({ records, close, onNote }: {
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
   const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading;
   const empty = !loading && failures.length === 0 && page.length === 0 &&
-    (history || (due.length === 0 && !(canReview && drafts.length > 0)));
+    (history || due.length === 0);
   function button(item: Review, titleId?: string) {
     return <button key={item.key} type="button" className="r-row" onClick={() => { close(); item.open(); }}>
       <span className="op-ico tint-teal"><Glyph name="doc" /></span>
@@ -86,6 +84,7 @@ export default function DocumentInbox({ records, close, onNote }: {
   const disclosureId = (id: string) => "document-inbox-warranty-" + id;
   return <section className="mobile-inbox" aria-label={t("DocumentInbox.title")}>
     <h3>{t("DocumentInbox.title")}</h3>
+    {!history && <PendingDraftsQueue embedded onBeforeEdit={close} />}
     <div className="r-list mobile-flat-list">
       {inbox.isLoading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
       {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
@@ -102,8 +101,6 @@ export default function DocumentInbox({ records, close, onNote }: {
           </>}
         </div>
       </div>)}
-      {!history && canReview && drafts.length > 0 && button({ key: "drafts", title: t("DocumentInbox.drafts") + " · " + drafts.length,
-        detail: t("DocumentInbox.thisDevice"), open: () => mobile.openExpense() })}
       {page.map((row, index) => {
         const titleId = "document-inbox-row-" + index;
         return <div key={row.key} className="mobile-inbox-item">

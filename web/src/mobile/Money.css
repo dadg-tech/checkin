@@ -519,3 +519,13 @@
     background: var(--surface-3);
   }
 }
+
+[data-layout="wide"] .view .money-overview .pending-drafts { grid-column: 1 / -1; }
+
+[data-platform] .pending-drafts-list { display: flex; flex-direction: column; }
+[data-platform] .pending-draft + .pending-draft { border-top: 1px solid var(--line); }
+[data-platform] .pending-draft .r-row { padding-bottom: 4px; }
+[data-platform] .pending-draft-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 4px 10px; }
+[data-platform] .pending-draft-actions .btn-ghost { flex: 1; min-width: 84px; }
+[data-platform] .pending-drafts-feedback { padding: 0 4px var(--space-2); font-size: var(--fs-12); color: var(--ink-2); }
+

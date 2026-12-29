@@ -12,6 +12,7 @@ import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
 import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { type MobileWorkspace, useMobile } from "./context.ts";
 import {
   buildEmptyExpenseTemplates,
@@ -269,6 +270,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
       : moneyMonth(month, "heading")}
       onSwipe={compact ? changePeriod : undefined} />
     <div className="money-overview">
+      <PendingDraftsQueue />
       <div className="money-overview-summary">
         {!compact && picker}
         <div className="money-overview-total" ref={totalBlock}>
