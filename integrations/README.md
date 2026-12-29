@@ -22,7 +22,7 @@ Expenses and fuel entries appear in transactions, mileage in odometer history, a
 2. Copy **Настройка для команды iOS** (contains server URL and token separated by a space).
 3. Tap **Добавить команду iOS**. If Safari downloads [the shortcut file](../web/public/checkin-fuel.shortcut), open it from Files.
 4. Paste the copied setup string on import and allow the shortcut to connect to your server on first run.
-5. After fueling, enter liters, amount in rubles, and odometer in km. Review the numbers and choose **До полного бака** or **Частичная заправка**. The shortcut displays the server response.
+5. After fueling, enter liters, amount in the car’s ledger currency, and odometer in km. Review the numbers and choose **До полного бака** or **Частичная заправка**. The shortcut displays the server response.
 
 You can add the shortcut to the Home Screen or trigger it via a [personal automation in Shortcuts](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios) (arriving at a gas station, disconnecting CarPlay, or Bluetooth connection). Entry and confirmation remain manual.
 
@@ -33,13 +33,13 @@ Never share a configured shortcut or token string. Issue a separate token for an
 ## Send bank purchase notifications
 
 1. Select **Банковские уведомления** and create a notice token.
-2. Copy the iOS configuration (server URL and token separated by a space) and add [checkin-notice.cherri](checkin-notice.cherri) to Shortcuts after building it.
-3. Paste the notification text from an SMS or push. Only a parsed purchase becomes a pending draft in the electronic receipts inbox; codes, card numbers, balances, transfers and statements are ignored or rejected by parsing and never stored. Confirm or hide the draft in the profile like an email receipt.
+2. Copy the iOS configuration (server URL and token separated by a space) and download [checkin-notice.shortcut](../web/public/checkin-notice.shortcut) or add [checkin-notice.cherri](checkin-notice.cherri) to Shortcuts after building it.
+3. Pass the notification text from an SMS or push via Shortcut Input, or launch the shortcut manually and paste it. Only a parsed purchase becomes a pending draft in the electronic receipts inbox; codes, card numbers, balances, transfers and statements are ignored or rejected by parsing and never stored. Confirm or hide the draft in the profile like an email receipt.
 
-## Show the widget summary
+## Show a quick summary
 
-1. Select **Виджет** and create a widget token.
-2. Copy the iOS configuration and add [checkin-widget.cherri](checkin-widget.cherri) to Shortcuts after building it.
+1. Select **Сводка по авто** and create a summary token.
+2. Copy the iOS configuration and download [«Сводка по авто»](../web/public/checkin-widget.shortcut) or add [checkin-widget.cherri](checkin-widget.cherri) to Shortcuts after building it.
 3. The shortcut fetches car name, latest odometer, current month spend, and the next due maintenance or recurring payment. It is read-only and omits VIN, plate, contacts, comments and private notes.
 
 ## Record fill-ups from Home Assistant

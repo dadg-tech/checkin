@@ -2,7 +2,7 @@
 #include 'actions/web'
 #include 'actions/math'
 
-#define name Чек-ин • Виджет
+#define name Чек-ин • Сводка по авто
 #define color blue
 #define glyph car
 #define version 18
@@ -12,7 +12,7 @@ const setup = text(connection)
 const settings = trimWhitespace(setup)
 const valid = matchText('^https://[A-Za-z0-9.-]+(:[0-9]+)?/api/v1/hooks/widget-summary cka_[a-f0-9]{64}$', settings)
 if !valid {
-    show("Проверьте настройки iOS в профиле Чек-ина. Нужны адрес HTTPS и токен виджета через пробел.")
+    show("Проверьте настройки iOS в профиле Чек-ина. Нужны адрес HTTPS и токен сводки по авто через пробел.")
     stop()
 }
 const fields = splitText(settings, " ")
@@ -29,14 +29,17 @@ if reason {
 const carName = getValue(summary, "carName")
 const odometer = getValue(summary, "odometerKm")
 const month = getValue(summary, "month")
-const spendKopecks = number(getValue(summary, "monthSpendKopecks"))
-const spend = round(spendKopecks / 100, "Hundredths")
+const spendRaw = getValue(summary, "monthSpendKopecks")
+const spendKopecks = number(spendRaw)
+const spendValue = spendKopecks / 100
+const spend = round(spendValue, 'Hundredths')
 const currency = getValue(summary, "currency")
 @text = "{carName}\nПробег: {odometer} км\nРасходы за {month}: {spend} {currency}"
 const nextDue = getValue(summary, "nextDue")
 if nextDue {
     const due = getDictionary(nextDue)
-    const kind = getValue(due, "kind")
+    const kindValue = getValue(due, "kind")
+    const kind = text("{kindValue}")
     const title = getValue(due, "title")
     const date = getValue(due, "date")
     const km = getValue(due, "odometerKm")
@@ -53,7 +56,9 @@ if nextDue {
         @text = "{@text} · {km} км"
     }
     if amountKopecks {
-        const amount = round(number(amountKopecks) / 100, "Hundredths")
+        const amountNumber = number(amountKopecks)
+        const amountValue = amountNumber / 100
+        const amount = round(amountValue, 'Hundredths')
         @text = "{@text} · {amount} {currency}"
     }
 }

@@ -90,6 +90,7 @@ function ClientSetup({ url: serverLink, client, onChange }: { url: string; clien
           : giga ? t("McpAccessSection.inGigaAgentOpenConnectorsCustomConnectorPasteThe")
           : t("McpAccessSection.inGrokBotSettingsEnterTheAddressBelow")}</p>
         <CopyField label={t("McpAccessSection.garageAddress")} value={serverLink} onFeedback={setNotice} />
+        <p>{t("McpAccessSection.codexCliPassportEditsRequireBothPassportAndEditPassport")}</p>
         {client === "Grok Bot" && (
           <a className="automation-download" href="/checkin-grok-bot.zip" download onClick={openLink}>
             {t("McpAccessSection.downloadGrokBotPluginZip")}

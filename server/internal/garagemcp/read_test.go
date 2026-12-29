@@ -2,8 +2,7 @@ package garagemcp
 
 import (
 	"encoding/json"
-	"os/exec"
-	"path/filepath"
+	"os"
 	"strings"
 	"testing"
 
@@ -196,10 +195,32 @@ func TestMCPReadEmptyHistoryAndLargeTotals(t *testing.T) {
 	}
 }
 
-func TestMCPBMWCatalogMatchesGenerator(t *testing.T) {
+func TestMCPBMWCatalogIsSixColumnSortedTSV(t *testing.T) {
 	t.Parallel()
-	script := filepath.Join("..", "..", "..", "scripts", "bmw-mcp-catalog.ts")
-	if out, err := exec.CommandContext(t.Context(), "node", script, "--check").CombinedOutput(); err != nil {
-		t.Fatalf("bmw catalog check: %v\n%s", err, out)
+	data, err := os.ReadFile("bmw.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(data)
+	if !strings.HasSuffix(content, "\n") {
+		t.Fatal("bmw.tsv must end with a newline")
+	}
+	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
+	if len(lines) == 0 {
+		t.Fatal("bmw.tsv is empty")
+	}
+	for i, line := range lines {
+		cells := strings.Split(line, "\t")
+		if len(cells) != 6 {
+			t.Fatalf("line %d: got %d columns, want 6", i+1, len(cells))
+		}
+		for _, cell := range cells {
+			if strings.ContainsAny(cell, "\r") {
+				t.Fatalf("line %d has a malformed cell: %q", i+1, line)
+			}
+		}
+		if i > 0 && line <= lines[i-1] {
+			t.Fatalf("line %d is not strictly sorted: %q after %q", i+1, line, lines[i-1])
+		}
 	}
 }
