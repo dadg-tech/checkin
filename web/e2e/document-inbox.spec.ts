@@ -216,7 +216,7 @@ for (const role of ["viewer", "fuel_only", "editor"] as const) {
     expect((await loaded).status()).toBe(200);
     const inbox = page.getByRole("region", { name: "Входящие документы" });
     await expect(inbox).toBeVisible();
-    await expect(inbox.getByRole("status")).toHaveCount(0);
+    await expect(inbox.getByRole("status")).toHaveText("Все документы проверены.");
     await expect(inbox.getByRole("button", { name: "Часть записей не загрузилась. Повторить" })).toHaveCount(0);
     expect(inboundRequests).toBe(0);
   });
