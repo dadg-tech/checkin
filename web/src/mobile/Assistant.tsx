@@ -205,7 +205,7 @@ function Chat() {
   return <>
     <header className="ask-head">
       {!wide && <MobileAvatar />}
-      {wide ? carPicker : <h1>{carPicker}</h1>}
+      {wide ? <><h1 className="sr-only">{t("Assistant.assistantChat")}</h1>{carPicker}</> : <h1>{carPicker}</h1>}
       <div>
         <button type="button" data-chat-new aria-label={newChatTitle} title={wide ? newChatTitle : undefined} onClick={() => switchThread()}>
           <Glyph name="compose" />
@@ -223,7 +223,7 @@ function Chat() {
         <Glyph name="sparkles" /><h2>{t("Assistant.welcome")}</h2>
         <p>{t("Assistant.forExampleWhenWereTheSparkPlugsChanged")}</p>
       </div>}
-      <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={wide && current.length ? 0 : undefined}
+      <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={current.length ? 0 : undefined}
         aria-label={t("Assistant.assistantChat")} onScroll={wide ? ({ currentTarget }) => {
           following.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 32;
         } : undefined}>
@@ -258,7 +258,7 @@ function Chat() {
             {turn.explanation && <div className="bubble bot">
               <strong>{t("Assistant.aiResponse")}</strong>{"\n"}{turn.explanation.answer}{"\n"}
               <span className="own-note">{t("Assistant.verifyTheRecommendationsAgainstYourRecordsAndWith")}</span>
-              {!!turn.explanation.actions?.length && <div className="bubble-chips" aria-label={t("Assistant.draftsFromTheAIResponse")}>
+              {!!turn.explanation.actions?.length && <div className="bubble-chips" role="group" aria-label={t("Assistant.draftsFromTheAIResponse")}>
                 {turn.explanation.actions.map((draft, index) => <button type="button" className="bubble-chip" key={index}
                   onClick={() => { setAction(draft); setCopyStatus(""); }}>{draft.label}</button>)}
               </div>}
@@ -271,7 +271,7 @@ function Chat() {
         })}
       </div>
     </div>
-    <div className="ask-ideas" aria-label={t("Assistant.quickQuestions")}>
+    <div className="ask-ideas" role="group" aria-label={t("Assistant.quickQuestions")}>
       {starters.map(([icon, russian, english]) => {
         const prompt = t(russian, english);
         return <button type="button" key={icon} data-prompt={prompt} disabled={busy}
@@ -333,7 +333,7 @@ function Chat() {
     </MobileSheet>}
     {action && draftText && <MobileSheet title={`${t("Assistant.draft")} ${draftLabels[action.kind]}`} onClose={() => setAction(undefined)}>
       <div className="ownership own-stack">
-        <p style={{ whiteSpace: "pre-wrap" }}>{draftText}</p>
+        <p className="assistant-draft" style={{ whiteSpace: "pre-wrap" }}>{draftText}</p>
         <div className="own-actions"><button type="button" onClick={async () => {
           const copied = await copyText(draftText).catch(() => false);
           setCopyStatus(copied ? t("Assistant.draftCopied") : t("Assistant.selectAndCopyTheTextManually"));

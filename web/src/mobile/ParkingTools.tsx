@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useState, type SubmitEvent } from "react";
 import type { ParkingCityCode, ParkingSession, StartParkingRequest } from "@shared/types";
 import { useMobile } from "./context.ts";
 import { CityField, GeoButton, PhotoButton, durations, type Car, type Coordinates, type ParkingMutation } from "../features/parking/ParkingControls.tsx";
@@ -27,7 +27,7 @@ export function MobileParkingClock({ session }: { session: ParkingSession }) {
   return <strong className="road-time" data-parking-clock="" data-urgent={urgent ? "" : undefined} aria-live="off">{label}</strong>;
 }
 
-function StartOptions({ duration, setDuration, setNote, disabled, point, setPoint, file, setFile, city, setCity, zone, setZone, rate, setRate }: {
+function StartOptions({ duration, setDuration, setNote, disabled, point, setPoint, file, setFile, city, setCity, zone, setZone, rate, setRate, rateInvalid, rateErrorId }: {
   duration: string;
   setDuration: (minutes: string) => void;
   setNote: (update: (note: string) => string) => void;
@@ -42,10 +42,15 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
   setZone: (zone: string) => void;
   rate: string;
   setRate: (rate: string) => void;
+  rateInvalid: boolean;
+  rateErrorId?: string;
 }) {
   const [preview, setPreview] = useState("");
   useEffect(() => {
-    if (!file) return;
+    if (!file) {
+      setPreview("");
+      return;
+    }
     const url = URL.createObjectURL(file);
     setPreview(url);
     return () => URL.revokeObjectURL(url);
@@ -78,7 +83,8 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
       <div className="parking-fields-pair">
         <label>{t("ParkingSheet.zone")}<input name="zone" maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.currentTarget.value)} /></label>
         <label>{ledgerLabel(t("ParkingSheet.rateH"))}
-          <input name="rate" inputMode="decimal" value={rate} onChange={event => setRate(event.currentTarget.value)} />
+          <input name="rate" inputMode="decimal" value={rate} aria-invalid={rateInvalid || undefined} aria-describedby={rateErrorId}
+            onChange={event => setRate(event.currentTarget.value)} />
         </label>
       </div>
       <div className="parking-actions" role="group" aria-label={ledgerLabel(t("ParkingSheet.hourlyRatesInRubles"))}>
@@ -105,7 +111,12 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
   const [zone, setZone] = useState("");
   const [rate, setRate] = useState("");
   const [error, setError] = useState("");
+  const errorId = useId();
   const disabled = !writable || mutation.isPending;
+  const updateRate = (value: string) => {
+    setRate(value);
+    if (error) setError("");
+  };
   function applySavedParking(place: (typeof savedParking)[number]) {
     setPoint({ latitude: place.latitude, longitude: place.longitude });
     setNote(place.name);
@@ -143,10 +154,11 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
         <input className="input" name="minutes" type="number" inputMode="numeric" min={5} max={1440} placeholder={t("ParkingTools.noTimer")}
           value={duration} onChange={event => setDuration(event.currentTarget.value)} />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && <p id={errorId} role="alert">{error}</p>}
       <button className="btn-primary" type="submit">{mutation.isPending ? t("ParkingSheet.saving") : t("ParkingTools.iParked")}</button>
       <StartOptions duration={duration} setDuration={setDuration} setNote={setNote} disabled={disabled} point={point} setPoint={setPoint}
-        file={file} setFile={setFile} city={city} setCity={setCity} zone={zone} setZone={setZone} rate={rate} setRate={setRate} />
+        file={file} setFile={setFile} city={city} setCity={setCity} zone={zone} setZone={setZone} rate={rate} setRate={updateRate}
+        rateInvalid={!!error} rateErrorId={error ? errorId : undefined} />
     </fieldset>
   </form>;
 }

@@ -204,7 +204,7 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
     <div className="settings-groups">
       {groups.map(([name, rows]) => <section key={name} className="settings-group">
         <h2>{name}</h2>
-        <div className="r-list mobile-flat-list">{rows.map(row => <button type="button" key={row.id} data-report={row.id} className="r-row" onClick={() => setSection(row)}>
+        <div className="r-list mobile-flat-list">{rows.map(row => <button type="button" key={row.id} data-report={row.id} className="r-row" aria-haspopup="dialog" onClick={() => setSection(row)}>
           <span className="op-ico tint-fuel"><Glyph name={row.icon} /></span>
           <span className="r-main"><span className="r-title">{row.title}</span></span>
           {row.right && <span className="r-val soft">{row.right}</span>}

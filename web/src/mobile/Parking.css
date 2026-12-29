@@ -54,6 +54,15 @@
   justify-self: start;
 }
 
-[data-layout="wide"] .mobile-parking-content #parking-end > .road-time {
+[data-platform] .mobile-parking-sheet #parking-end > .road-time {
   font-size: var(--fs-32);
+  line-height: 1.1;
+  letter-spacing: -.03em;
+}
+[data-platform] .mobile-parking-sheet #parking-end > .road-time[data-urgent] {
+  color: var(--warning);
+}
+[data-platform] .mobile-parking-content .parking-actions button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
