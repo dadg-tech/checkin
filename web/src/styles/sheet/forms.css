@@ -867,3 +867,68 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Photo -> Draft shared-element lift and receipt preview. */
+.receipt-preview-thumb {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  width: 72px;
+  height: 56px;
+  margin: 0 14px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  box-shadow: var(--elev-1);
+  overflow: hidden;
+  transition: border-color var(--duration-state) var(--ease-out);
+}
+
+.receipt-preview-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.receipt-preview-thumb[data-reading="true"] {
+  border-color: var(--brand);
+}
+
+.shared-lift-chip {
+  z-index: var(--layer-toast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--elev-2);
+  font-family: var(--font);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+[data-field-lifted="true"] {
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+  box-shadow: var(--focus-ring);
+  transition: border-color var(--duration-state) var(--ease-out),
+    background-color var(--duration-state) var(--ease-out),
+    box-shadow var(--duration-state) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-preview-thumb,
+  [data-field-lifted="true"] {
+    transition: none;
+  }
+
+  .shared-lift-chip {
+    display: none;
+  }
+}
