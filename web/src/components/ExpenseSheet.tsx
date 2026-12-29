@@ -65,7 +65,8 @@ import {
   type ExpenseSheetState,
   type PausedExpense,
 } from "../features/expenses/sheet/expenseSheetHelpers.ts";
-import { captureAnchor, consumeAnchor, flyTokensToTargets, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
+import { captureAnchor } from "../lib/motion/sharedElement.ts";
+import type { ReceiptLiftHandle } from "../lib/motion/fieldLift.ts";
 import {
   ExpenseCommentField,
   ExpenseDateField,
@@ -218,15 +219,12 @@ export function ExpenseSheet({
   const submitting = useRef(false);
   const pendingReceiptLift = useRef<AppliedReceiptField[] | null>(null);
   const receiptLitersBaseline = useRef("");
-  const receiptLiftFrame = useRef<number | null>(null);
-  const receiptLiftHandle = useRef<SharedElementHandle | null>(null);
+  const receiptLiftHandle = useRef<ReceiptLiftHandle | null>(null);
+  const receiptLiftGeneration = useRef(0);
 
   function cancelReceiptLift() {
+    receiptLiftGeneration.current += 1;
     pendingReceiptLift.current = null;
-    if (receiptLiftFrame.current !== null) {
-      cancelAnimationFrame(receiptLiftFrame.current);
-      receiptLiftFrame.current = null;
-    }
     receiptLiftHandle.current?.cancel();
     receiptLiftHandle.current = null;
   }
@@ -434,24 +432,14 @@ export function ExpenseSheet({
     pendingReceiptLift.current = null;
     cancelReceiptLift();
     if (!applied?.length) return;
-    const source = document.getElementById(formId)?.querySelector<HTMLElement>("[data-receipt-source]");
-    if (!source) return;
-    const anchor = captureAnchor("expense-receipt-lift", source);
     const ids = mobileEntry ? mobileFieldIds : fieldIds;
-    const labels: Record<AppliedReceiptField, string> = {
-      amount: t("ExpenseSheet.amount"),
-      date: t("ExpenseSheet.expenseDate"),
-      liters: t("ExpenseSheet.volume"),
-    };
-    receiptLiftFrame.current = requestAnimationFrame(() => {
-      receiptLiftFrame.current = null;
-      const from = consumeAnchor("expense-receipt-lift") ?? anchor;
-      const items = applied.flatMap((field, index) => {
-        const target = document.getElementById(ids[field]);
-        return target ? [{ from, to: target, label: labels[field], delayMs: index * 45 }] : [];
-      });
-      if (items.length) receiptLiftHandle.current = flyTokensToTargets(items, { durationMs: 300 });
-    });
+    const generation = receiptLiftGeneration.current;
+    const isActive = () => generation === receiptLiftGeneration.current;
+    void import("../lib/motion/fieldLift.ts").then(({ scheduleReceiptLift }) => {
+      if (!isActive()) return;
+      receiptLiftHandle.current = scheduleReceiptLift({ formId, applied, targetIds: ids }, isActive,
+        (handle) => { receiptLiftHandle.current = handle; });
+    }).catch(() => undefined);
   }, [open, splitReceipt, bankMatches.length, draft.amountInput, draft.date, draft.litersInput]);
 
   useEffect(() => () => {

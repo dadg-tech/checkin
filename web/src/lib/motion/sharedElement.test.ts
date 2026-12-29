@@ -6,10 +6,10 @@ import {
   clearAnchor,
   computeFlipTransform,
   consumeAnchor,
-  flyTokensToTargets,
   morphFromRect,
   type RectSnapshot,
 } from "./sharedElement.ts";
+import { flyTokensToTargets } from "./fieldLift.ts";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
