@@ -59,7 +59,7 @@ interface Props { source: ComposeSource; initialKind?: ComposeKind | null; onClo
 type Draft = ReturnType<typeof parseComposeDraft>;
 type WorkSheetComponent = typeof import("./Service.tsx")["ServiceWorkSheet"];
 type WorkData = NonNullable<Parameters<WorkSheetComponent>[0]["draft"]>;
-type WorkSheet = { Component: WorkSheetComponent; draft: WorkData; selectServiceHistory: () => void };
+type WorkSheet = { Component: WorkSheetComponent; draft: WorkData };
 const acceptedFiles = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 const quickKinds = ["fuel", "wash", "parking", "service", "insurance"] as const;
 const repeatKinds = [...quickKinds, "expense"] as const;
@@ -331,8 +331,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       }
       if (kind === "work") {
         const amountKopecks = composeAmount(values.amount, true);
-        const { ServiceWorkSheet, selectServiceHistory } = await import("./Service.tsx");
-        setWorkSheet({ Component: ServiceWorkSheet, selectServiceHistory, draft: {
+        const { ServiceWorkSheet } = await import("./Service.tsx");
+        setWorkSheet({ Component: ServiceWorkSheet, draft: {
           name: values.name ?? "", amountKopecks, doneDate: entryDate, odometerKm: odometerKm ?? null,
           text: values.text ?? "", file, inTrip: checked, tripId: tripMembership,
         } });
@@ -354,7 +354,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       anomalyConfirmed.current = null;
       onClose();
       if (result.destination === "service" && mobile.page === "service") {
-        void import("./Service.tsx").then(({ selectServicePlan }) => selectServicePlan());
+        mobile.selectServiceTab("plan");
       } else if (result.destination && mobile.page !== result.destination) mobile.navigate(result.destination);
       if (result.message) {
         mobile.notify(result.message);
@@ -389,7 +389,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   if (!entered) return <Dictation onText={recognized} onError={recognitionError} onCancel={cancelVoice} />;
   if (workSheet) return <workSheet.Component draft={workSheet.draft} onClose={() => setWorkSheet(null)} onSaved={(feedback) => {
     onClose();
-    if (mobile.page === "service") workSheet.selectServiceHistory();
+    if (mobile.page === "service") mobile.selectServiceTab("history");
     mobile.notify(feedback);
   }} />;
 

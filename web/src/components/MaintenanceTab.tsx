@@ -1,5 +1,5 @@
-import { MobileContext } from "../mobile/context.ts";
-import { useContext, useEffect, useRef } from "react";
+import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
+import { useEffect, useRef } from "react";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
@@ -61,7 +61,7 @@ export interface MaintenanceTabProps {
 }
 
 export function MaintenanceTab(props: MaintenanceTabProps) {
-  const compact = useContext(MobileContext)?.platform === "mobile";
+  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const [view, setView] = useTabFilter("maintenanceView", "plan");
   const { readOnly } = useGarageAccess();
   const issuesButton = useRef<HTMLButtonElement>(null);

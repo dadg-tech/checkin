@@ -1,5 +1,5 @@
-import { createContext, useContext, type RefObject } from "react";
-import type { CarOption, CarResponse, ExpenseCategory, ExpenseTemplate, ServiceZone, User } from "@shared/types";
+import { createContext, createElement, useContext, type ReactNode, type RefObject } from "react";
+import type { ExpenseCategory, ExpenseTemplate, ServiceZone } from "@shared/types";
 import type { GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
 import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
@@ -7,38 +7,33 @@ import type { GarageSheetsState } from "../features/garage/useGarageSheets.ts";
 import type { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
 import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
 import type { ChecklistAction } from "../lib/onboarding.ts";
-import type { ThemePreference } from "../lib/theme.ts";
+import {
+  WorkspaceSessionContext,
+  useWorkspaceSession,
+  type WorkspaceComposeSource,
+  type WorkspaceSession,
+} from "../lib/workspace-session.ts";
 import type { ComposeKind } from "./draft.ts";
 
 export type MobilePage = "garage" | "service" | "assistant" | "expenses" | "journal" | "more" | "road" | "market" | "profile";
-export type ComposeSource = "text" | "voice" | "camera" | "file";
+export type ComposeSource = WorkspaceComposeSource;
 export type ToolsPage = "overview" | "expenses" | "journal" | "maintenance";
+export type ServiceTab = "plan" | "history" | "diag";
 
-export interface MobileWorkspace {
-  platform: "mobile" | "desktop" | "mac";
+export interface ServiceTabRequest {
+  tab: ServiceTab;
+  seq: number;
+}
+
+export interface WorkspaceNavigation {
   page: MobilePage;
   profileRef: (button: HTMLButtonElement | null) => void;
   journalMemory: { period?: string; query?: string };
   journalRevision: number;
   journalOrigin?: MobilePage;
-  car: CarResponse;
-  selectedCar: CarOption;
-  user: User;
-  isOnline: boolean;
-  inMiniApp: boolean;
-  readOnly: boolean;
-  manageCar: boolean;
-  isArchived: boolean;
-  themePref: ThemePreference;
-  onChangeTheme: (theme: ThemePreference) => void;
   scrollRef: RefObject<HTMLElement | null>;
-  journal: ReturnType<typeof useExpenseJournal>;
-  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense">;
-  maintenance: ReturnType<typeof useGarageMaintenance>;
-  forms: MaintenanceForms;
-  sheets: GarageSheetsState;
-  goalActivation: Omit<GoalActivationProps, "onAction" | "compact">;
-  runOnboardingAction: (action: ChecklistAction | "manual" | "passport" | "tires") => void;
+  serviceTabRequest: ServiceTabRequest | null;
+  selectServiceTab: (tab: ServiceTab) => void;
   navigate: (page: MobilePage) => void;
   back: () => void;
   openHistory: () => void;
@@ -63,10 +58,58 @@ export interface MobileWorkspace {
   notify: (message: string) => void;
 }
 
-export const MobileContext = createContext<MobileWorkspace | null>(null);
+export interface WorkspaceFeatures {
+  journal: ReturnType<typeof useExpenseJournal>;
+  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense">;
+  maintenance: ReturnType<typeof useGarageMaintenance>;
+  forms: MaintenanceForms;
+  sheets: GarageSheetsState;
+  goalActivation: Omit<GoalActivationProps, "onAction" | "compact">;
+  runOnboardingAction: (action: ChecklistAction | "manual" | "passport" | "tires") => void;
+}
 
-export function useMobile() {
-  const mobile = useContext(MobileContext);
-  if (!mobile) throw new Error("Mobile workspace is required");
-  return mobile;
+export type MobileWorkspace = WorkspaceSession & WorkspaceNavigation & WorkspaceFeatures;
+
+export const WorkspaceNavigationContext = createContext<WorkspaceNavigation | null>(null);
+export const WorkspaceFeaturesContext = createContext<WorkspaceFeatures | null>(null);
+
+export function WorkspaceProvider({
+  session,
+  navigation,
+  features,
+  children,
+}: {
+  session: WorkspaceSession | null;
+  navigation: WorkspaceNavigation | null;
+  features: WorkspaceFeatures | null;
+  children: ReactNode;
+}) {
+  return createElement(
+    WorkspaceSessionContext.Provider,
+    { value: session },
+    createElement(
+      WorkspaceNavigationContext.Provider,
+      { value: navigation },
+      createElement(WorkspaceFeaturesContext.Provider, { value: features }, children),
+    ),
+  );
+}
+
+export function useWorkspaceNavigationContext(): WorkspaceNavigation {
+  const navigation = useContext(WorkspaceNavigationContext);
+  if (!navigation) throw new Error("Workspace navigation is required");
+  return navigation;
+}
+
+export function useWorkspaceFeatures(): WorkspaceFeatures {
+  const features = useContext(WorkspaceFeaturesContext);
+  if (!features) throw new Error("Workspace features are required");
+  return features;
+}
+
+export function useMobile(): MobileWorkspace {
+  const session = useWorkspaceSession();
+  const navigation = useWorkspaceNavigationContext();
+  const features = useWorkspaceFeatures();
+  return { ...session, ...navigation, ...features };
 }

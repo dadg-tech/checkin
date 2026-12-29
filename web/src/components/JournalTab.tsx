@@ -2,8 +2,8 @@ import { t } from "../lib/i18n.ts";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
 import type { SummarySnapshot } from "../lib/queries.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
-import { MobileContext } from "../mobile/context.ts";
-import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { Expense, ExpenseCategory, ServiceLog } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -233,7 +233,7 @@ export function JournalTab({
   onAddExpense,
   onRetry,
 }: JournalTabProps) {
-  const compact = useContext(MobileContext)?.platform === "mobile";
+  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const [searchInput, setSearchInput] = useTabFilter("search", "");
   const term = searchInput.trim();
   const [debouncedQuery, setDebouncedQuery] = useState(term);
