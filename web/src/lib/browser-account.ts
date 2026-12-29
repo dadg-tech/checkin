@@ -5,6 +5,7 @@ import { expenseDraftKeyPrefix, expenseDraftPreferencePrefix, setDraftConsent } 
 import { forgetRememberedCar, rememberedCarPrefix } from "./garage-link.ts";
 import { SAVED_PLACES_STORAGE_PREFIX, clearSavedPlacesForUser } from "./saved-places.ts";
 import { clearWorkshopDrafts, workshopDraftPrefix } from "./visit-draft.ts";
+import { VOICE_CONSENT_PREFIX, clearVoiceConsentForUser } from "./voice.ts";
 
 export const browserAccountKey = "checkin:browser-account";
 const accountStores = ["localStorage", "sessionStorage"] as const;
@@ -16,6 +17,7 @@ const accountDataPrefixes = [
   CHEAT_SHEET_CACHE_PREFIX,
   SAVED_PLACES_STORAGE_PREFIX,
   workshopDraftPrefix,
+  VOICE_CONSENT_PREFIX,
 ];
 
 export type InboundUndoEntry = {
@@ -114,6 +116,7 @@ export function clearBrowserAccount(userId: number) {
   clearOfflineCheatSheetsForUser(userId);
   clearSavedPlacesForUser(userId);
   clearWorkshopDrafts(userId);
+  clearVoiceConsentForUser(userId);
 }
 
 export function clearLegacyBrowserAccounts(activeId: number | null) {

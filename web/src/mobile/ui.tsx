@@ -3,7 +3,8 @@ import { DraggableSheet } from "../components/DraggableSheet.tsx";
 import { SheetPresence } from "../components/SheetHost.ts";
 import { t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
-import { MobileContext, useMobile } from "./context.ts";
+import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
+import { useMobile } from "./context.ts";
 import { Glyph } from "./Glyph.tsx";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 
@@ -71,7 +72,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
   registered?: boolean;
   busy?: boolean;
 }) {
-  const compact = useContext(MobileContext)?.platform === "mobile";
+  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const save = compact && submitAction && cloneElement(submitAction, {
     className: "panel-save",
     children: <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,

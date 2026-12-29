@@ -2,7 +2,6 @@ import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { SheetHost } from "../components/SheetHost.ts";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
@@ -12,7 +11,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { resolveOnboardingRole } from "../lib/onboarding.ts";
-import { useAttachmentsQuery, useExpenseQuery, useServiceMapQuery } from "../lib/queries.ts";
+import { useAttachmentsQuery, useExpenseQuery, useMobileRecordsQuery, useServiceMapQuery } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { useMobile } from "./context.ts";
 import {
@@ -70,19 +69,6 @@ type OpenSheet =
   | { kind: "plan"; preset: ServicePlanPreset }
   | { kind: "history"; log: ServiceMapLog }
   | null;
-const serviceResult = "checkin:mobile-service-result";
-
-function showResult(tab: Tab) {
-  window.dispatchEvent(new CustomEvent<Tab>(serviceResult, { detail: tab }));
-}
-
-export function selectServiceHistory() {
-  showResult("history");
-}
-
-export function selectServicePlan() {
-  showResult("plan");
-}
 
 function Status({ pending, error, offline, retry, empty, icon = "history" }: {
   pending: boolean;
@@ -209,13 +195,13 @@ function WorkDetail({ log, onClose }: { log: ServiceMapLog; onClose: () => void 
 
 const telemetryNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
 function Diagnostics() {
-  const { api, key } = useCarScope();
+  const { api } = useCarScope();
   const access = useGarageAccess();
   const { forms, isOnline, maintenance } = useMobile();
   const [tools, setTools] = useState(false);
   const [note, setNote] = useState<CarNote>();
   const telemetry = useLatestTelemetry();
-  const records = useQuery({ queryKey: key(["mobile-records"]), queryFn: ({ signal }) => api.getMobileRecords(signal) });
+  const records = useMobileRecordsQuery();
   const issues = maintenance.issuesQuery.data?.items ?? [];
   const remarks = records.data?.notes.filter(note => note.kind === "issue") ?? [];
   const reading = telemetry.data;
@@ -287,7 +273,7 @@ export default function Service() {
   const { manageCar, editor, readOnly, canAssignMaintenance, canChangeRecord } = useGarageAccess();
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
-  const { car, maintenance, forms, scrollRef, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
+  const { car, maintenance, forms, scrollRef, serviceTabRequest, selectServiceTab, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
   const [sheet, setSheet] = useState<OpenSheet>(null);
@@ -309,14 +295,13 @@ export default function Service() {
     .map(task => ({ task, ...taskLabels(task, currency, freshMileage) }))
     .sort((a, b) => Number(b.warn) - Number(a.warn));
 
+  const lastServiceTabSeq = useRef(serviceTabRequest?.seq ?? 0);
   useEffect(() => {
-    function onResult(event: Event) {
-      setTab((event as CustomEvent<Tab>).detail);
-      if (scrollRef.current) scrollRef.current.scrollTop = 0;
-    }
-    window.addEventListener(serviceResult, onResult);
-    return () => window.removeEventListener(serviceResult, onResult);
-  }, [scrollRef]);
+    if (!serviceTabRequest || serviceTabRequest.seq === lastServiceTabSeq.current) return;
+    lastServiceTabSeq.current = serviceTabRequest.seq;
+    setTab(serviceTabRequest.tab);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [scrollRef, serviceTabRequest]);
 
   function select(index: number) {
     const selected = tabs[index];
@@ -330,7 +315,7 @@ export default function Service() {
   function close() { setSheet(null); }
   function saved(message: string, result: Tab) {
     close();
-    showResult(result);
+    selectServiceTab(result);
     if (platform !== "mobile" && result !== tab) {
       requestAnimationFrame(() => tabButtons.current[tabs.findIndex(([key]) => key === result)]?.focus({ preventScroll: true }));
     }
@@ -510,7 +495,7 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
 }
 
 export function ServiceMenu({ onClose, opener = "[data-service-pencil]" }: { opener?: string; onClose: () => void }) {
-  const { notify, goalActivation } = useMobile();
+  const { notify, goalActivation, selectServiceTab } = useMobile();
   const { readOnly } = useGarageAccess();
   const [action, setAction] = useState<"plan" | "work" | "tools">();
   const host = useContext(SheetHost);
@@ -520,7 +505,7 @@ export function ServiceMenu({ onClose, opener = "[data-service-pencil]" }: { ope
   }
   function saved(message: string) {
     close();
-    showResult(action === "plan" ? "plan" : "history");
+    selectServiceTab(action === "plan" ? "plan" : "history");
     notify(message);
   }
   if (readOnly) return null;

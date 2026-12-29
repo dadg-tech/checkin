@@ -1,6 +1,6 @@
 import { language, t } from "../../lib/i18n.ts";
-import { MobileContext } from "../../mobile/context.ts";
-import { useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { useOptionalWorkspaceSession } from "../../lib/workspace-session.ts";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { CarResponse, InspectionTemplateInput } from "@shared/types";
 import { useCarPassportQuery } from "../../lib/queries.ts";
 import {
@@ -104,7 +104,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
   const query = search ?? (page === "models" ? hint.search : "");
   const [limit, setLimit] = useState(24);
   const [picked, setPicked] = useState<Issue[]>([]);
-  const compact = useContext(MobileContext)?.platform === "mobile";
+  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const [unit, setUnit] = useState(section);
   const [selectedYear, setSelectedYear] = useState<number>();
   const year = selectedYear ?? (row === hint.selected ? hint.year : undefined);

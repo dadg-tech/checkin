@@ -5,6 +5,7 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { daysBetweenIsoDates, isValidIsoDate, todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
+import { queryKeys } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
 import { currentOsago } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
@@ -45,8 +46,8 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
     onSuccess: async (_, next) => {
       const filters = kind === "license" ? {
         queryKey: ["account", userId, "car"],
-        predicate: ({ queryKey }: { queryKey: readonly unknown[] }) => queryKey.length === 5 && queryKey[4] === "mobile-records",
-      } : { queryKey: key(["mobile-records"]), exact: true };
+        predicate: ({ queryKey }: { queryKey: readonly unknown[] }) => queryKey.length === 5 && queryKey[4] === queryKeys.mobileRecords[0],
+      } : { queryKey: key(queryKeys.mobileRecords), exact: true };
       await client.cancelQueries(filters);
       client.setQueriesData<MobileRecords>(filters, current => current && ({ ...current, [kind === "license" ? "licenseExpiry" : "osagoExpiry"]: next }));
       void client.invalidateQueries(filters);
@@ -97,7 +98,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   const mark = useMutation({
     mutationFn: (keys: string[]) => api.markEventsRead(keys),
     onSuccess: async (_, keys) => {
-      const queryKey = key(["mobile-records"]);
+      const queryKey = key(queryKeys.mobileRecords);
       await client.cancelQueries({ queryKey });
       client.setQueryData<MobileRecords>(queryKey, current => current && ({
         ...current, readEvents: [...new Set([...current.readEvents, ...keys])],

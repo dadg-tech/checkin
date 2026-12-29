@@ -24,7 +24,15 @@ import { MotionProvider } from "../lib/motion/MotionProvider.tsx";
 import type { PwaInstallState } from "../lib/pwa.ts";
 import type { TabId } from "../lib/tab-memory.ts";
 import type { ThemePreference } from "../lib/theme.ts";
-import { MobileContext, type ComposeSource, type MobileWorkspace } from "../mobile/context.ts";
+import {
+  WorkspaceProvider,
+  type ComposeSource,
+  type ServiceTab,
+  type ServiceTabRequest,
+  type WorkspaceFeatures,
+  type WorkspaceNavigation,
+} from "../mobile/context.ts";
+import type { WorkspaceSession } from "../lib/workspace-session.ts";
 import type { ComposeKind } from "../mobile/draft.ts";
 import MobileShell from "../mobile/Workspace.tsx";
 import { useMileageForecastRefresh } from "../lib/queries/car.ts";
@@ -172,11 +180,18 @@ export function CarWorkspace({
     ? () => maintenanceForms.openMaintenanceSheet({ kind: "ownership", section: "estimate" })
     : undefined;
 
-  const mobile: MobileWorkspace | null = car ? {
-    platform, page, car, selectedCar, user, isOnline, inMiniApp, readOnly, manageCar, isArchived, profileRef,
-    themePref, onChangeTheme, scrollRef, journal, expenses: expenseForms, maintenance, forms: maintenanceForms, sheets,
-    goalActivation,
-    runOnboardingAction: actions.handleOnboardingAction,
+  const [serviceTabRequest, setServiceTabRequest] = useState<ServiceTabRequest | null>(null);
+  const selectServiceTab = useCallback((tab: ServiceTab) => {
+    setServiceTabRequest((prev) => ({ tab, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
+
+  const workspaceSession: WorkspaceSession | null = car ? {
+    platform, car, selectedCar, user, isOnline, inMiniApp, readOnly, manageCar, isArchived,
+    themePref, onChangeTheme, openComposer,
+  } : null;
+
+  const workspaceNavigation: WorkspaceNavigation | null = car ? {
+    page, profileRef, scrollRef, serviceTabRequest, selectServiceTab,
     journalMemory: navigation.journalMemory,
     journalRevision: navigation.journalRevision,
     journalOrigin: navigation.journalOrigin,
@@ -197,6 +212,14 @@ export function CarWorkspace({
     openSearch: () => setSearchOpen(true), notify,
   } : null;
 
+  const workspaceFeatures: WorkspaceFeatures | null = car ? {
+    journal, expenses: expenseForms, maintenance, forms: maintenanceForms, sheets,
+    goalActivation,
+    runOnboardingAction: actions.handleOnboardingAction,
+  } : null;
+
+  const hasWorkspace = Boolean(workspaceSession && workspaceNavigation && workspaceFeatures);
+
   const hasConnectionIssue = !isOnline || details.connectionIssue || journal.connectionIssue || maintenance.connectionIssue;
   const vehicleBack = platform === "mobile" && primaryTab === "overview" && navigation.vehicleFirst ? back : undefined;
   const tools = car && navigation.showTools ? (
@@ -215,7 +238,7 @@ export function CarWorkspace({
         <div className="app-stage" hidden={serviceBookOpen} style={serviceBookOpen ? { display: "none" } : undefined}>
           <SheetHost.Provider value={sheetHost}>
             <WorkspaceSheetNotice feedback={feedback} sheetOpen={anySheetOpen}>
-              <MobileContext.Provider value={mobile}>
+              <WorkspaceProvider session={workspaceSession} navigation={workspaceNavigation} features={workspaceFeatures}>
                 <div className="app-viewport" ref={setViewport} data-recess={anySheetOpen} data-platform={platform}
                   data-layout={platform === "mobile" ? "compact" : "wide"} data-route={navigation.showTools ? "tools" : navigation.routeName}>
                   <div className="app-canvas" data-has-offline={hasConnectionIssue} inert={anySheetOpen}>
@@ -224,7 +247,7 @@ export function CarWorkspace({
                     {!isArchived && <AccessBanner />}
                     <GarageUpdateNotice deferred={inMiniApp || anySheetOpen || hasConnectionIssue || serviceBookOpen || sessionDrafts[0].size > 0} />
                     <WorkspaceToast feedback={feedback} sheetOpen={anySheetOpen} />
-                    {mobile ? (
+                    {hasWorkspace ? (
                       <Suspense fallback={loadingShell}>
                         <MobileShell sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
                           cars={cars} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
@@ -244,7 +267,7 @@ export function CarWorkspace({
                     )}
                   </div>
                   {searchOpen && <CommandSearch close={() => setSearchOpen(false)} />}
-                  <WorkspaceSheets parkingOpen={parkingOpen && Boolean(mobile)} closeParking={closeParking}
+                  <WorkspaceSheets parkingOpen={parkingOpen && hasWorkspace} closeParking={closeParking}
                     garage={{
                       sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,
                       handleOnboardingAction: actions.handleOnboardingAction, goalActivation, selectedCar, multipleCars: activeCars.length > 1,
@@ -252,7 +275,7 @@ export function CarWorkspace({
                       themePref, installState, onChangeTheme,
                     }} />
                 </div>
-              </MobileContext.Provider>
+              </WorkspaceProvider>
             </WorkspaceSheetNotice>
           </SheetHost.Provider>
         </div>

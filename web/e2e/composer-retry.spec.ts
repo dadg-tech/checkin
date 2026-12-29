@@ -246,6 +246,9 @@ test("быстрые категории и повтор используют т�
   await expect(review.getByRole("spinbutton")).toHaveValue("855.75");
   await expect(comment).toHaveValue("Полировка");
   await save.click();
+  const confirmDuplicate = review.getByRole("button", { name: "Всё верно, сохранить" });
+  await expect(confirmDuplicate).toBeVisible();
+  await confirmDuplicate.click();
   await expect(review).toBeHidden();
   const latest = (await read<ExpenseListResponse>(page, path + "/expenses")).items;
   expect(latest).toMatchObject([

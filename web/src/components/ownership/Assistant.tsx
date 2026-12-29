@@ -2,7 +2,6 @@ import { t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useRef, useState } from "react";
 import type { AssistantActionDraft, AssistantTurn } from "@shared/types";
-import { useQuery } from "@tanstack/react-query";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { garageAnswer, type GarageAnswer } from "../../lib/assistant.ts";
 import { useAssistantStarters } from "../../lib/assistant-starters.ts";
@@ -11,6 +10,7 @@ import { todayIso } from "../../lib/date.ts";
 import { zoneNames } from "../../lib/service-map.ts";
 import { copyText } from "../../lib/host-bridge.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { useAssistantStatusQuery } from "../../lib/queries.ts";
 
 interface Props {
   estimate?: string;
@@ -30,13 +30,8 @@ export interface AssistantReview {
 }
 
 export function useAssistantProvider() {
-  const { api, key } = useCarScope();
   const { manageCar } = useGarageAccess();
-  const status = useQuery({
-    queryKey: key(["assistant-status"]),
-    queryFn: ({ signal }) => api.getAssistant(signal),
-    enabled: manageCar, retry: false, staleTime: 60_000,
-  });
+  const status = useAssistantStatusQuery(manageCar);
   return manageCar && status.data?.available && status.data.provider;
 }
 

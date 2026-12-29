@@ -2,8 +2,8 @@ import { distanceFactor, regional } from "../lib/regional.ts";
 import { t } from "../lib/i18n.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
-import { MobileContext } from "../mobile/context.ts";
-import { useContext, useEffect, useState } from "react";
+import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
+import { useEffect, useState } from "react";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import type { CarResponse, Expense, ExpenseCategory, ExpenseSummaryPeriod, FuelCompletion, MaintenanceItem, MonthlySummaryResponse } from "@shared/types";
@@ -208,7 +208,7 @@ export function ExpensesTab({
   const wrapped = periodSummary && period !== "all"
     ? buildWrapped(carName, period, periodSummary)
     : null;
-  const compact = useContext(MobileContext)?.platform === "mobile";
+  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const [mode, setMode] = useTabFilter("costMode", "cash");
   const { api: carApi, carId, currency } = useCarScope();
   const { canChangeRecord } = useGarageAccess();

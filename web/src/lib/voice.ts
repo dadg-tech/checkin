@@ -384,10 +384,18 @@ export function formatVoiceDuration(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-const VOICE_CONSENT_PREFIX = "checkin.voice.consent.";
+export const VOICE_CONSENT_PREFIX = "checkin.voice.consent.";
 
-function consentStorageKey(consentKey: string): string {
-  return `${VOICE_CONSENT_PREFIX}${consentKey}`;
+function voiceConsentUserPrefix(userId: number): string {
+  return `${VOICE_CONSENT_PREFIX}${userId}:`;
+}
+
+function consentStorageKey(userId: number, consentKey: string): string {
+  return `${voiceConsentUserPrefix(userId)}${consentKey}`;
+}
+
+function isValidConsentUser(userId: number | null | undefined): userId is number {
+  return typeof userId === "number" && Number.isSafeInteger(userId) && userId > 0;
 }
 
 function defaultConsentStorage(): Storage | null {
@@ -400,27 +408,47 @@ function defaultConsentStorage(): Storage | null {
 }
 
 export function hasVoiceConsent(
+  userId: number | null | undefined,
   consentKey: string | null | undefined,
   storage: Pick<Storage, "getItem"> | null = defaultConsentStorage(),
 ): boolean {
-  if (!consentKey) return false;
+  if (!isValidConsentUser(userId) || !consentKey) return false;
   try {
-    return storage?.getItem(consentStorageKey(consentKey)) === "1";
+    return storage?.getItem(consentStorageKey(userId, consentKey)) === "1";
   } catch {
     return false;
   }
 }
 
 export function rememberVoiceConsent(
+  userId: number | null | undefined,
   consentKey: string | null | undefined,
   storage: Pick<Storage, "setItem"> | null = defaultConsentStorage(),
 ): boolean {
-  if (!consentKey) return false;
+  if (!isValidConsentUser(userId) || !consentKey) return false;
   try {
     if (!storage) return false;
-    storage.setItem(consentStorageKey(consentKey), "1");
+    storage.setItem(consentStorageKey(userId, consentKey), "1");
     return true;
   } catch {
     return false;
+  }
+}
+
+export function clearVoiceConsentForUser(
+  userId: number,
+  storage: Pick<Storage, "length" | "key" | "removeItem"> | null = defaultConsentStorage(),
+): void {
+  if (!isValidConsentUser(userId) || !storage) return;
+  const prefix = voiceConsentUserPrefix(userId);
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // Ignore storage access errors in restricted environments.
   }
 }
