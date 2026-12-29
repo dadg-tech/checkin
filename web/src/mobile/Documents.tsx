@@ -35,6 +35,8 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
   const { api, key, userId } = useCarScope();
   const { notify } = useMobile();
   const id = useId();
+  const hintId = id + "-hint";
+  const errorId = id + "-error";
   const [value, setValue] = useState(date ?? "");
   const client = useQueryClient();
   const mutation = useMutation({
@@ -61,9 +63,12 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
     submitAction={canEdit && <button type="submit" className="btn-primary" form={id} disabled={mutation.isPending}>{t("Documents.save")}</button>}>
     {canEdit ? <form id={id} className="mobile-document-date" onSubmit={event => { event.preventDefault(); if (isValidIsoDate(value)) void save(value); }}>
       <label htmlFor={id + "-expiry"}>{t("Documents.expiryDate")}</label>
-      <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value} onChange={event => setValue(event.target.value)} disabled={mutation.isPending} required aria-describedby={id + "-hint"} />
-      <p id={id + "-hint"}>{t("Documents.onlyTheExpiryDateIsSavedNoNumber")}</p>
-      {mutation.isError && <p role="alert">{t("Documents.couldnTSaveExpiry")}</p>}
+      <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value}
+        onChange={event => setValue(event.target.value)} disabled={mutation.isPending} required
+        aria-invalid={mutation.isError || undefined}
+        aria-describedby={mutation.isError ? hintId + " " + errorId : hintId} />
+      <p id={hintId}>{t("Documents.onlyTheExpiryDateIsSavedNoNumber")}</p>
+      {mutation.isError && <p id={errorId} className="mobile-document-error" role="alert">{t("Documents.couldnTSaveExpiry")}</p>}
     </form> : <p>{expiry(date, true).text}</p>}
   </MobileSheet>;
 }
@@ -132,7 +137,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
     </section>
     {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={closeList} className="mobile-documents-sheet">
       <div ref={list} className="mobile-documents-list">
-        {records && <Suspense fallback={<p role="status">{t("Events.loading")}</p>}>
+        {records && <Suspense fallback={<p className="mobile-empty" role="status">{t("Events.loading")}</p>}>
           <DocumentInbox records={records} onNote={onNote} close={() => setPanel(null)} />
         </Suspense>}
         <section><h3>{t("Documents.driver")}</h3><div className="r-list mobile-flat-list">{dateRow("license")}</div></section>

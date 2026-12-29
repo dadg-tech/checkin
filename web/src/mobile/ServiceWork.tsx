@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type SubmitEvent } from "react";
+import { useId, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CreateServiceLogResponse, Expense, MaintenanceItem, WorkInput } from "@shared/types";
 import { availablePayments } from "../components/WorkPaymentField.tsx";
 import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
@@ -81,6 +81,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const [retry, setRetry] = useState<WorkSubmission>();
   const [attachmentRetry, setAttachmentRetry] = useState<{ result: CreateServiceLogResponse; payment: Payment }>();
   const submitting = useRef(false);
+  const amountErrorId = useId();
 
   const plan = fixedTask ? [] : (maintenance.maintenanceQuery.data?.items ?? [])
     .filter(task => isPlanTask(task) && access.canChangeRecord(task.createdBy));
@@ -185,7 +186,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
     submitLabel={attachmentRetry ? t("ServiceWork.retryUpload") : retry ? t("ServiceWork.retrySaving")
       : fixedTask ? t("ServiceWork.recordCompletion") : t("ServiceWork.saveWork")}>
     {!fixedTask && (plan.length > 0 || invalidTask) && <label className="mobile-service-field">{t("ServiceWork.taskFromPlan")}
-      <select className="input" name="taskIndex" value={taskId ?? ""} disabled={formLocked}
+      <select className="input" name="taskIndex" value={taskId ?? ""} disabled={formLocked} aria-invalid={invalidTask || undefined}
         onChange={event => setTaskId(Number(event.target.value) || undefined)}>
         <option value="">{t("ServiceWork.noTask")}</option>
         {invalidTask && <option value={taskId} disabled>{t("ServiceWork.taskUnavailable")}</option>}
@@ -236,8 +237,9 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
     {creating && <label className="mobile-service-field">{t("ServiceWork.costValue", { value: currency === "RUB" ? "₽" : currency })}
       <input className="input" name="amount" value={amount} inputMode="decimal" placeholder={t("ServiceWork.000")}
         required={!formLocked} readOnly={formLocked} aria-invalid={!!amount && amountKopecks === null}
+        aria-describedby={!!amount && amountKopecks === null ? amountErrorId : undefined}
         onChange={event => setAmount(event.target.value)} />
-      {!!amount && amountKopecks === null && <span role="status">
+      {!!amount && amountKopecks === null && <span id={amountErrorId} className="mobile-service-error" role="status">
         {t("ServiceWork.enterAnAmountAboveZeroWithAtMost")}
       </span>}
     </label>}
@@ -254,7 +256,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
     {draft?.file && <p className="mobile-service-hint">{t("ServiceWork.attachment")}: {draft.file.name}</p>}
     {!writable && <p className="mobile-service-hint" role="status">{t("ServiceWork.yourAccessDoesNotAllowChangesToThis")}</p>}
     {writable && !isOnline && <p className="mobile-service-hint" role="status">{t("ServiceWork.connectToTheInternetToRecordWork")}</p>}
-    {error && <p className="mobile-service-hint" role="alert">{error}</p>}
+    {error && <p className="mobile-service-hint mobile-service-error" role="alert">{error}</p>}
     {attachmentRetry && <button type="button" className="btn-ghost" disabled={busy}
       onClick={() => onSaved(workSaved(attachmentRetry.payment))}>{t("ServiceWork.finishWithoutTheAttachment")}</button>}
     {fixedTask && writable && (onEdit || onPostpone) && <div className="service-task-tools">
