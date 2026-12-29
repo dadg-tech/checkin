@@ -70,6 +70,7 @@ interface CarWorkspaceProps extends WorkspaceSessionProps {
   launchLink: GarageDeepLink | null;
   showLinkError: boolean;
   focusAfterSelection: "switcher" | "tab" | null;
+  carDirection?: number;
   onSelectCar: (id: number, focusSwitcher?: boolean, direction?: -1 | 1) => void;
   onOpenPortfolio: () => void;
   tab: TabId;
@@ -79,7 +80,7 @@ interface CarWorkspaceProps extends WorkspaceSessionProps {
 export function CarWorkspace({
   user, access, botUsername, cars, inMiniApp, tgReadyTick, isOnline, themePref, onChangeTheme, onRetryConnection,
   renderProfile, canInvite, installState, selectedCar, activeCars, launchLink, showLinkError, focusAfterSelection,
-  onSelectCar, onOpenPortfolio, tab, setTab, profileRef, sessionDrafts,
+  carDirection, onSelectCar, onOpenPortfolio, tab, setTab, profileRef, sessionDrafts,
 }: CarWorkspaceProps) {
   const { readOnly, manageCar } = useGarageAccess();
   const { api: carApi } = useCarScope();
@@ -280,7 +281,7 @@ export function CarWorkspace({
                     {hasWorkspace ? (
                       <Suspense fallback={loadingShell}>
                         <MobileShell sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
-                          cars={cars} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
+                          cars={cars} carDirection={carDirection} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
                           focusAfterSelection={focusAfterSelection} onOpenPortfolio={activeCars.length > 1 ? onOpenPortfolio : undefined}
                           onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tools={tools} toolsHaveHeader={journal.showHistory || !!vehicleBack}
                           garageOpen={garageOpen} closeGarage={() => setGarageOpen(false)} source={source} composeKind={composeKind} closeComposer={closeComposer} />

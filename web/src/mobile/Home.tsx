@@ -20,7 +20,7 @@ import { resolveHomeEmptyState } from "./empty-states.ts";
 import { useLongPress } from "./useLongPress.ts";
 import { Documents, type DocumentsRequest } from "./Documents.tsx";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
-import { flushSync } from "react-dom";
+import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { GarageOrder } from "./GarageOrder.tsx";
 import { Events } from "./Events.tsx";
@@ -85,10 +85,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const [showTelemetry, setShowTelemetry] = useState(false);
   const [editing, setEditing] = useState(false);
   const [carActions, setCarActions] = useState(false);
-  const holdCar = useLongPress(() => {
-    setCarActions(true);
-    selectionHaptic();
-  });
+  const holdCar = useLongPress(() => setCarActions(true));
   const [documentRequest, setDocumentRequest] = useState<DocumentsRequest | null>(null);
   const [note, setNote] = useState<CarNote | null>(null);
   const [refuel, setRefuel] = useState<Expense | null>(null);
@@ -195,14 +192,9 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const lastFuelPrice = lastFuel && <AnimatedNumber value={liters > 0 ? Math.round(lastFuel.amountKopecks * volumeFactor / liters) : lastFuel.amountKopecks}
     format={value => formatKopecks(value, { currency: lastFuel.ledgerCurrency ?? currency, alwaysShowKopecks: liters > 0 })} />;
 
-  function showMap() {
-    const open = () => mobile.openVehicleView("diagram", null);
-    if (mobile.platform !== "mobile" || prefersReducedMotion() || !document.startViewTransition) return open();
-    const root = document.documentElement;
-    root.dataset.vehicleTransition = "";
-    const transition = document.startViewTransition(() => flushSync(open));
-    void transition.ready.catch(() => {});
-    void transition.finished.finally(() => delete root.dataset.vehicleTransition);
+  function showMap(photo: HTMLButtonElement) {
+    if (mobile.platform === "mobile" && !prefersReducedMotion()) captureAnchor("vehicle-stage", photo);
+    mobile.openVehicleView("diagram", null);
   }
 
   function closeRefuel(restoreFocus: boolean) {
@@ -249,7 +241,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         {hasMileage && monthKm > 0 && <span className="mileage-month">+{formatOdometerKm(monthKm)} {t("Home.thisMonth")}</span>}
         {hasMileage && staleMileage && <span className="home-stale-mileage">{t("Home.mileageIsOutOfDate")}</span>}
       </button>
-      <button className="auto-photo" type="button" {...holdCar} onClick={showMap}
+      <button className="auto-photo" type="button" {...holdCar} onClick={event => showMap(event.currentTarget)}
         aria-description={t("Home.holdForActions")}
         aria-label={t("CarHeroCard.openCarParts") + " · " + name}>
         {cover ? <img src={cover} draggable={false} data-custom={car.coverSource === "custom" || car.photoUrl ? "" : undefined} alt="" /> : <Glyph name="car" />}
@@ -304,7 +296,10 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
           <strong>{formatOdometerKm(oilTarget)}</strong><small>{t("Home.odometerAtService")}</small></button>}
         {spending !== 0 && <button type="button" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}><span><Glyph name="chart" className="daily-spending" /> {t("Home.perDay")}</span><strong><AnimatedNumber value={Math.round(spending / days)} format={value => formatKopecks(value, { currency })} /></strong><small>{t("Home.thisMonth2")}</small></button>}
         {emptyMonth && <button type="button" className="home-empty-month" onClick={() => mobile.openJournal()}><span><Glyph name="receipt" /> {t("Home.noEntriesThisMonth")}</span><small>{t("Home.operationsJournal")}</small></button>}
-        {lastFuel && <button ref={refuelOpener} className="last-refuel" type="button" aria-haspopup="dialog" onClick={() => setRefuel(lastFuel)}>
+        {lastFuel && <button ref={refuelOpener} className="last-refuel" type="button" aria-haspopup="dialog" onClick={event => {
+          if (mobile.platform === "mobile") captureAnchor("expense-detail", event.currentTarget);
+          setRefuel(lastFuel);
+        }}>
           <span><Glyph name="fuel" /> {t("Home.lastRefuel")}</span><strong>{lastFuelPrice}{liters > 0 && "/" + volumeUnit()}</strong><small>{[moneyDay(lastFuel.date, today, lastFuel.datePrecision), liters > 0 && formatLiters(liters), lastFuel.comment].filter(Boolean).join(" · ")}</small></button>}
         {!isArchived && sample && <button className="home-telemetry" type="button" aria-haspopup="dialog" onClick={() => setShowTelemetry(true)}>
           <span><Glyph name="gauge" /> {t("Home.latestReading")}</span><HomeTelemetryReadings reading={sample} />

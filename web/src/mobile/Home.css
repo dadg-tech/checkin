@@ -175,12 +175,11 @@
 [data-platform] .car-actions .auto-row { font-size: var(--fs-17); font-weight: var(--fw-medium); }
 [data-platform] .car-actions .auto-row > .ic:first-child { color: var(--brand); }
 @media (prefers-reduced-motion: no-preference) {
-  [data-platform] .auto-photo:active { scale: .94; transition: scale .35s var(--ease-out); }
+  [data-layout="wide"] .auto-photo:active { scale: .94; transition: scale .35s var(--ease-out); }
   [data-platform] .auto-photo {
     transition: scale 380ms var(--ease-out), box-shadow 380ms var(--ease-out);
   }
   [data-platform] .auto-photo[data-pressing] {
-    scale: .94;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--sky) 28%, transparent),
       0 0 18px color-mix(in srgb, var(--sky) 24%, transparent);
   }
@@ -201,6 +200,8 @@
     var(--grouped-row);
   box-shadow: var(--glass-specular);
 }
+[data-layout="compact"] .home-dashboard .auto-head[data-returning] { overflow: visible; z-index: 1; }
+[data-layout="compact"] .auto-head[data-returning] .auto-photo { position: relative; z-index: 1; }
 [data-layout="compact"] .home-dashboard .auto-head[data-swipe] { padding-bottom: var(--space-6); }
 [data-layout="compact"] .auto-id { grid-column: 1 / -1; }
 [data-layout="compact"] .auto-photo { grid-row: 2; }
@@ -649,31 +650,6 @@
     background: var(--surface-sheet);
     border-color: var(--line-strong);
   }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html[data-vehicle-transition] :is(.auto-head, .mobile-tools .garage-stage) { view-transition-name: vehicle-card; }
-  html[data-vehicle-transition]::view-transition-group(vehicle-card) {
-    animation-duration: .34s;
-    animation-timing-function: var(--ease-out);
-  }
-  html[data-vehicle-transition]::view-transition { pointer-events: none; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html[data-car-switch]::view-transition { pointer-events: none; }
-  html[data-car-switch]::view-transition-group(root) {
-    animation-duration: .3s;
-    animation-timing-function: var(--ease-out);
-  }
-  html[data-car-switch="next"]::view-transition-old(root) { animation-name: car-switch-out-next; }
-  html[data-car-switch="next"]::view-transition-new(root) { animation-name: car-switch-in-next; }
-  html[data-car-switch="prev"]::view-transition-old(root) { animation-name: car-switch-out-prev; }
-  html[data-car-switch="prev"]::view-transition-new(root) { animation-name: car-switch-in-prev; }
-  @keyframes car-switch-out-next { to { opacity: 0; transform: translateX(-7%); } }
-  @keyframes car-switch-in-next { from { opacity: 0; transform: translateX(7%); } }
-  @keyframes car-switch-out-prev { to { opacity: 0; transform: translateX(7%); } }
-  @keyframes car-switch-in-prev { from { opacity: 0; transform: translateX(-7%); } }
 }
 
 [data-platform] .pending-drafts-list { display: flex; flex-direction: column; }

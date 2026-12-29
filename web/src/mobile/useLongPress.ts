@@ -1,10 +1,18 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
+import { selectionHaptic } from "../lib/telegram.ts";
 
-type PressTarget = { dataset: Record<string, string | undefined> };
+const holdMs = 400;
+
+type PressTarget = { dataset: DOMStringMap; style?: CSSStyleDeclaration };
 
 export function markPressing(target: PressTarget, pressing: boolean) {
-  if (pressing) target.dataset.pressing = "";
-  else delete target.dataset.pressing;
+  if (pressing) {
+    target.style?.setProperty("--hold-duration", holdMs + "ms");
+    target.dataset.pressing = "";
+  } else {
+    target.style?.removeProperty("--hold-duration");
+    delete target.dataset.pressing;
+  }
 }
 
 export function createPressFeedback() {
@@ -30,7 +38,8 @@ export function useLongPress(open: (target: HTMLElement) => void) {
   const moved = useRef(false);
   const release = useRef<AbortController | null>(null);
   function cancel() {
-    if (press.current) window.clearTimeout(press.current.timer);
+    if (!press.current) return;
+    window.clearTimeout(press.current.timer);
     press.current = null;
     pressed.current.clear();
   }
@@ -52,22 +61,29 @@ export function useLongPress(open: (target: HTMLElement) => void) {
       press.current = {
         id: event.pointerId, x: event.clientX, y: event.clientY,
         timer: window.setTimeout(() => {
-          press.current = null;
-          pressed.current.clear();
+          cancel();
+          selectionHaptic();
           held.current = true;
           if (touch) {
-            // Opening a sheet makes the pressed button inert. Don't tap the new backdrop on release.
+            // The sheet makes the opener inert. Some webviews retarget the release click to the sheet.
             const controller = new AbortController();
             release.current = controller;
             const options = { capture: true, passive: false, signal: controller.signal };
+            const reset = () => controller.abort();
             window.addEventListener("touchend", end => {
               if (end.cancelable) end.preventDefault();
-              controller.abort();
+            }, { ...options, once: true });
+            window.addEventListener("click", click => {
+              reset();
+              if (!click.detail) return;
+              click.preventDefault();
+              click.stopPropagation();
             }, options);
-            window.addEventListener("touchcancel", () => controller.abort(), options);
+            window.addEventListener("pointerdown", reset, options);
+            window.addEventListener("touchcancel", reset, options);
           }
           open(target);
-        }, 400),
+        }, holdMs),
       };
     },
     onPointerMove(event: PointerEvent<HTMLElement>) {

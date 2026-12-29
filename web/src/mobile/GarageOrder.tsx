@@ -39,7 +39,7 @@ export function GarageOrder({ blocks, editing, onEdit }: {
     rows: { id: Block; midY: number }[];
     dirty: boolean;
   } | null>(null);
-  const hold = useLongPress(() => { selectionHaptic(); onEdit(true); });
+  const hold = useLongPress(() => onEdit(true));
 
   function measureRows(): { id: Block; midY: number }[] {
     const container = listRef.current;

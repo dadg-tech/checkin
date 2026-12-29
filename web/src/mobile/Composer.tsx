@@ -161,7 +161,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     if (!entered || morphTried.current || !root.current) return;
     morphTried.current = true;
     const anchor = consumeAnchor("record-entry");
-    if (anchor) morph.current = morphFromRect(root.current, anchor, { durationMs: 280 });
+    if (anchor) morph.current = morphFromRect(root.current, anchor, { initialOpacity: .85 });
   }, [entered]);
 
   useEffect(() => () => {

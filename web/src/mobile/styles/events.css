@@ -20,7 +20,7 @@
   cursor: grab;
   -webkit-user-select: none;
   user-select: none;
-  translate: 0 var(--events-pull, 0px);
+  translate: 0 var(--pull-distance, 0px);
 }
 [data-platform] .events-trigger::after {
   content: '';

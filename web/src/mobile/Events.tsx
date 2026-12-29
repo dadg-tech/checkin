@@ -1,12 +1,12 @@
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords, ParkingSession, Trip } from "@shared/types";
 import { queryKeys, useWarrantiesQuery } from "../lib/queries.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { daysBetweenIsoDates, todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
-import { prefersReducedMotion } from "../lib/motion.ts";
+import { usePull } from "./usePull.ts";
 import { useMobile } from "./context.ts";
 import { currentOsago } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
@@ -14,101 +14,6 @@ import { Glyph, MobileSheet } from "./ui.tsx";
 interface EventRow { key: string; title: string; meta: string; icon: string; tint: string; open: () => void; when?: string }
 const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
 const numberFormat = new Intl.NumberFormat(locale);
-
-// Use both touch and mouse: passive touchstart preserves normal scrolling; only a
-// downward gesture from the very top consumes touchmove.
-function usePull(open: boolean, onOpen: () => void) {
-  const { scrollRef, sheets, platform } = useMobile();
-  const ref = useRef<HTMLButtonElement>(null);
-  const suppressClick = useRef(false);
-  useEffect(() => {
-    const button = ref.current;
-    const scroller = scrollRef.current;
-    if (platform !== "mobile" || !button || !scroller || open || sheets.anySheetOpen) return;
-    let drag: { x: number; y: number; id: number; touch: boolean; active: boolean } | null = null;
-    const canPull = () => scroller.scrollTop <= 1 && !button.closest("[inert]");
-    function reset() {
-      drag = null;
-      button?.removeAttribute("data-pulling");
-      button?.style.removeProperty("--events-pull");
-    }
-    function move(x: number, y: number, cancelable = true) {
-      if (!drag) return false;
-      const dx = x - drag.x;
-      const dy = y - drag.y;
-      if (!drag.active) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return false;
-        if (!drag.touch) suppressClick.current = true;
-        if (!cancelable || !canPull() || dy <= Math.abs(dx) * 1.25) { reset(); return false; }
-        drag.active = true;
-        button?.setAttribute("data-pulling", "");
-      }
-      if (!prefersReducedMotion()) {
-        button?.style.setProperty("--events-pull", Math.min(80, Math.max(0, dy * .8)) + "px");
-      }
-      return true;
-    }
-    function finish(x: number, y: number) {
-      const pulled = drag?.active && y - drag.y >= 64 && y - drag.y > Math.abs(x - drag.x) * 1.25 && canPull();
-      reset();
-      if (pulled) { button?.focus({ preventScroll: true }); onOpen(); }
-    }
-    function down(event: PointerEvent) {
-      if (!event.isPrimary || event.button !== 0) return;
-      suppressClick.current = false;
-      if (event.pointerType === "touch" || !canPull()) return;
-      drag = { x: event.clientX, y: event.clientY, id: event.pointerId, touch: false, active: false };
-      button?.setPointerCapture(event.pointerId);
-    }
-    function pointerMove(event: PointerEvent) { if (drag && !drag.touch && drag.id === event.pointerId) move(event.clientX, event.clientY); }
-    function pointerUp(event: PointerEvent) { if (drag && !drag.touch && drag.id === event.pointerId) finish(event.clientX, event.clientY); }
-    function touchStart(event: TouchEvent) {
-      if (event.touches.length !== 1) { reset(); return; }
-      const touch = event.touches[0];
-      if (!touch || !button || !canPull() || touch.clientX < 24 || touch.clientX > window.innerWidth - 24 || touch.clientY > button.getBoundingClientRect().bottom) {
-        reset();
-        return;
-      }
-      drag = { x: touch.clientX, y: touch.clientY, id: touch.identifier, touch: true, active: false };
-    }
-    function touchMove(event: TouchEvent) {
-      if (!drag?.touch) return;
-      const touch = event.touches[0];
-      if (!touch || event.touches.length !== 1 || touch.identifier !== drag.id) { reset(); return; }
-      if (move(touch.clientX, touch.clientY, event.cancelable)) event.preventDefault();
-    }
-    function touchEnd(event: TouchEvent) {
-      if (!drag?.touch) return;
-      const touch = Array.from(event.changedTouches).find(item => item.identifier === drag?.id);
-      if (!touch) {
-        if (!Array.from(event.touches).some(item => item.identifier === drag?.id)) reset();
-        return;
-      }
-      if (drag.active && event.cancelable) event.preventDefault();
-      finish(touch.clientX, touch.clientY);
-    }
-    button.addEventListener("pointerdown", down);
-    button.addEventListener("pointermove", pointerMove);
-    button.addEventListener("pointerup", pointerUp);
-    button.addEventListener("lostpointercapture", reset);
-    scroller.addEventListener("touchstart", touchStart, { passive: true });
-    scroller.addEventListener("touchmove", touchMove, { passive: false });
-    scroller.addEventListener("touchend", touchEnd, { passive: false });
-    scroller.addEventListener("touchcancel", reset);
-    return () => {
-      reset();
-      button.removeEventListener("pointerdown", down);
-      button.removeEventListener("pointermove", pointerMove);
-      button.removeEventListener("pointerup", pointerUp);
-      button.removeEventListener("lostpointercapture", reset);
-      scroller.removeEventListener("touchstart", touchStart);
-      scroller.removeEventListener("touchmove", touchMove);
-      scroller.removeEventListener("touchend", touchEnd);
-      scroller.removeEventListener("touchcancel", reset);
-    };
-  }, [open, onOpen, platform, scrollRef, sheets.anySheetOpen]);
-  return { ref, suppressClick };
-}
 
 function EventPanel({ events, unread, failed, pending, busy, error, canMark, close, mark, retry }: {
   events: EventRow[]; unread: Set<string>; failed: boolean; pending: boolean; busy: boolean; error: boolean; canMark: boolean;
@@ -146,7 +51,8 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
   }, [platform]);
   const [open, setOpen] = useState(false);
   const show = useCallback(() => setOpen(true), []);
-  const { ref, suppressClick } = usePull(open, show);
+  const ref = useRef<HTMLButtonElement>(null);
+  const suppressClick = usePull(ref, !open, show, "events");
   const today = todayIso();
   // Keys identify the particular due occurrence, not its status or presentation.
   const events: EventRow[] = [];
