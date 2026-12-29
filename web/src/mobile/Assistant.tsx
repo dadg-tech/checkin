@@ -84,12 +84,12 @@ function Chat() {
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (scroll && (!wide || following.current)) {
+    if (scroll && following.current) {
       scroll.scrollTop = scroll.scrollHeight;
       following.current = true;
       setIsFollowing(true);
     }
-  }, [current, wide]);
+  }, [current]);
 
   useLayoutEffect(() => {
     const input = inputRef.current;

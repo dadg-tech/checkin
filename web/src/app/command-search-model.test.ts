@@ -5,7 +5,7 @@ import {
   buildCommandSearchModel,
   moveSearchIndex,
   shouldLoadSearchCollections,
-  shouldQueryServer,
+  shouldRunServerSearch,
   type ActionSearchItem,
 } from "./command-search-model.ts";
 
@@ -110,10 +110,10 @@ test("empty query returns only quick actions and never record results", () => {
 });
 
 test("short queries stay local and below the server and collection thresholds", () => {
-  assert.equal(shouldQueryServer("a", true), false);
-  assert.equal(shouldQueryServer("ab", true), true);
-  assert.equal(shouldQueryServer("ab", false), false);
-  assert.equal(shouldQueryServer("  a  ", true), false);
+  assert.equal(shouldRunServerSearch("a", true), false);
+  assert.equal(shouldRunServerSearch("ab", true), true);
+  assert.equal(shouldRunServerSearch("ab", false), false);
+  assert.equal(shouldRunServerSearch("  a  ", true), false);
   assert.equal(shouldLoadSearchCollections("a"), false);
   assert.equal(shouldLoadSearchCollections(" ab "), true);
 
@@ -171,6 +171,29 @@ test("filters record fields such as sku, note text, and maintenance notes", () =
   };
   const maintenanceModel = buildCommandSearchModel(maintenanceWithNotes);
   assert.deepEqual(maintenanceModel.flat.map((item) => item.id), ["maintenance:9"]);
+});
+
+test("server-matched expenses and service logs are preserved verbatim", () => {
+  const log = {
+    ...serviceLog(13, "Плановое обслуживание"),
+    supplies: [{ supplyId: 1, name: "Масляный фильтр", location: "garage" as const, unit: "pcs" as const, quantity: 1 }],
+  };
+  const model = buildCommandSearchModel({
+    ...input,
+    expenses: [expense(11, "Свечи зажигания")],
+    serviceLogs: [log],
+    serverMatched: true,
+    query: "масляный фильтр",
+  });
+  assert.deepEqual(model.flat.map((item) => item.id), ["expense:11", "service-log:13"]);
+
+  const offlineModel = buildCommandSearchModel({
+    ...input,
+    expenses: [expense(11, "Свечи зажигания")],
+    serviceLogs: [log],
+    query: "масляный фильтр",
+  });
+  assert.deepEqual(offlineModel.flat.map((item) => item.id), ["service-log:13"]);
 });
 
 test("keyboard index mapping wraps through the flat result list", () => {

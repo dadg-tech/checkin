@@ -98,20 +98,13 @@ function PortfolioSparkline({
           const y = height - padY - h;
           const monthLabel = `${formatMonthRu(pt.month)}: ${money(pt.cashKopecks)}`;
           return (
-            <rect
+            <g
               key={pt.month}
-              x={x}
-              y={y}
-              width={barW}
-              height={h}
-              rx={1.5}
-              className="gp-spark-bar"
+              className="gp-spark-bar-group"
               role="button"
               tabIndex={0}
               aria-label={monthLabel}
               aria-pressed={pt.month === selectedMonth}
-              data-hovered={pt.month === hoveredMonth ? "" : undefined}
-              data-selected={pt.month === selectedMonth ? "" : undefined}
               onMouseEnter={() => onHoverMonth(pt.month)}
               onMouseLeave={() => onHoverMonth(null)}
               onFocus={() => onHoverMonth(pt.month)}
@@ -124,8 +117,19 @@ function PortfolioSparkline({
                 }
               }}
             >
+              <rect
+                x={x}
+                y={y}
+                width={barW}
+                height={h}
+                rx={1.5}
+                className="gp-spark-bar"
+                data-hovered={pt.month === hoveredMonth ? "" : undefined}
+                data-selected={pt.month === selectedMonth ? "" : undefined}
+              />
+              <rect x={x} y={padY} width={barW} height={innerH} className="gp-spark-hit" fill="transparent" />
               <title>{monthLabel}</title>
-            </rect>
+            </g>
           );
         })}
       </svg>

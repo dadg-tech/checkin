@@ -6,6 +6,7 @@ import { selectionHaptic } from "../lib/telegram.ts";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
 import { displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
 import { todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../lib/money.ts";
@@ -44,6 +45,7 @@ const timestamp = new Intl.DateTimeFormat(locale, { day: "numeric", month: "shor
 
 function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingSession; offline: boolean; canWrite: boolean; onOpen: () => void }) {
   const { notify } = useMobile();
+  const { canChangeRecord } = useGarageAccess();
   const mutation = useParkingMutation();
   const now = useParkingClock(!offline);
   const timed = Boolean(parking.expiresAt);
@@ -52,7 +54,7 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
   const parts = [Math.floor(value / 60) % 60, value % 60].map(part => String(part).padStart(2, "0"));
   if (value >= 3600) parts.unshift(String(Math.floor(value / 3600)));
   const pending = mutation.isPending;
-  const quick = canWrite && !offline;
+  const quick = canWrite && !offline && canChangeRecord(parking.createdBy);
   function extend() {
     if (pending) return;
     mutation.mutate(

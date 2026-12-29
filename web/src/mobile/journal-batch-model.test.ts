@@ -39,6 +39,7 @@ test("canInstantUndoDelete allows plain expenses and blocks irreversible ones", 
     links: [{ type: "payment", targetType: "service_log", targetId: 3 }],
   })), false);
   assert.equal(canInstantUndoDelete(expense({ refundOfExpenseId: 5 })), false);
+  assert.equal(canInstantUndoDelete(expense({ category: "parking" })), false);
 });
 
 test("batch selection includes only recorded expenses the actor may change", () => {
@@ -70,7 +71,7 @@ test("batch delete asks for confirmation when multiple items or attachments are 
   assert.equal(batchNeedsDeleteConfirmation([plain, expense({ id: 2 })]), true);
 });
 
-test("batchRecategorizeBody changes only category and preserves existing fields", () => {
+test("batchRecategorizeBody sends only the category and avoids stale unrelated fields", () => {
   const entry = expense({
     id: 4,
     category: "wash",
@@ -84,18 +85,27 @@ test("batchRecategorizeBody changes only category and preserves existing fields"
     tankStatus: "full",
   });
   const body = batchRecategorizeBody(entry, "parking", "RUB");
-  assert.equal(body.category, "parking");
-  assert.equal(body.ledgerCurrency, "USD");
-  assert.equal(body.subcategory, "detailing");
-  assert.equal(body.date, "2026-03-15");
-  assert.equal(body.amountKopecks, 123_456);
-  assert.equal(body.liters, null);
-  assert.equal(body.odometerKm, 90_123);
-  assert.equal(body.comment, "Мойка на трассе");
-  assert.equal(body.datePrecision, undefined);
-  assert.equal(body.source, "manual");
+  assert.deepEqual(body, { ledgerCurrency: "USD", category: "parking" });
+  assert.equal(body.subcategory, undefined);
+  assert.equal(body.amountKopecks, undefined);
+  assert.equal(body.comment, undefined);
 
   const fallbackCurrency = batchRecategorizeBody(expense({ ledgerCurrency: undefined }), "other", "RUB");
   assert.equal(fallbackCurrency.ledgerCurrency, "RUB");
-  assert.equal(fallbackCurrency.liters, 45);
+  assert.equal(fallbackCurrency.category, "other");
+});
+
+test("batchRecategorizeBody clears liters when moving a fuel expense to another category", () => {
+  const entry = expense({
+    id: 5,
+    category: "fuel",
+    liters: 62.5,
+    odometerKm: 85_123,
+    ledgerCurrency: "KZT",
+  });
+  const body = batchRecategorizeBody(entry, "service", "RUB");
+  assert.deepEqual(body, { ledgerCurrency: "KZT", category: "service", liters: null });
+
+  const toFuel = batchRecategorizeBody(expense({ category: "wash", liters: null }), "fuel", "RUB");
+  assert.equal(toFuel.liters, undefined);
 });

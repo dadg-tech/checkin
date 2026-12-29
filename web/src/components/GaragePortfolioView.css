@@ -573,10 +573,17 @@
   opacity: 1;
 }
 
-.gp-spark-bar:focus-visible {
+.gp-spark-bar-group:focus-visible {
   outline: none;
+}
+
+.gp-spark-bar-group:focus-visible .gp-spark-bar {
   stroke: var(--brand);
   stroke-width: 2;
+}
+
+.gp-spark-hit {
+  cursor: pointer;
 }
 
 .gp-spark-readout {

@@ -180,6 +180,11 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
 
 export function MoneyExpenseDetails({ expense, confirmDelete, mode = "sheet", onClose, onBack, onEdit, trip, onOpenTrip }: Props) {
   const [path, setPath] = useState<number[]>([]);
+  const [pathExpenseId, setPathExpenseId] = useState(expense.id);
+  if (pathExpenseId !== expense.id) {
+    setPathExpenseId(expense.id);
+    setPath([]);
+  }
   const [opener] = useState(() => document.activeElement instanceof HTMLElement ? document.activeElement : null);
   const id = path.at(-1) ?? null;
   const linked = useExpenseQuery(id);

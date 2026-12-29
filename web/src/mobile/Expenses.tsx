@@ -220,7 +220,7 @@ function AnalyticsTools({ onClose, onOpenOwnershipCost, month }: { onClose: () =
 
 export default function Expenses() {
   const {
-    selectedCar, car, journal, maintenance, forms, sheets,
+    selectedCar, car, journal, journalMemory, maintenance, forms, sheets,
     openJournal, openExpense, readOnly, manageCar, isArchived, isOnline, platform,
     openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
   } = useMobile();
@@ -243,10 +243,15 @@ export default function Expenses() {
   const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
   const openOdometer = useCallback(() => sheets.handleOpenCarSheet("odometer"), [sheets.handleOpenCarSheet]);
   const addExpense = useCallback(() => openExpense(), [openExpense]);
+  const openJournalMonth = useCallback((nextMonth: string) => {
+    journal.setMonth(nextMonth);
+    journalMemory.period = nextMonth;
+    openJournal();
+  }, [journal.setMonth, journalMemory, openJournal]);
   return <ExpenseOverview carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
     items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
     templates={journal.templatesQuery.data?.items}
-    setMonth={journal.setMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
+    setMonth={journal.setMonth} openJournalMonth={openJournalMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
     hasMileage={hasMileage} staleMileage={staleMileage} onOpenOdometer={openOdometer}
     onOpenExpense={openExpenseSource} onOpenMaintenanceItem={openMaintenanceSource}
     onAddExpense={role !== "guest" && !isArchived ? addExpense : undefined}
@@ -264,6 +269,7 @@ type OverviewProps = Pick<MobileWorkspace,
   month: string;
   overviewMonth: string;
   setMonth: (month: string) => void;
+  openJournalMonth: (month: string) => void;
   role: OnboardingRole;
   isArchived: boolean;
   isOnline: boolean;
@@ -278,7 +284,7 @@ type OverviewProps = Pick<MobileWorkspace,
 
 // Keep the report mounted without redrawing it when a sheet opens over it.
 const ExpenseOverview = memo(function ExpenseOverview({
-  carId, month, overviewMonth, items, templates, setMonth, role, isArchived, isOnline, compact,
+  carId, month, overviewMonth, items, templates, setMonth, openJournalMonth, role, isArchived, isOnline, compact,
   hasMileage, staleMileage, onOpenOdometer, onOpenExpense, onOpenMaintenanceItem, onAddExpense,
   openJournal, openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
 }: OverviewProps) {
@@ -485,7 +491,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
           <button type="button" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>
         </div>
         {hasChart && months ? <ExpenseTimeline key={month} points={months} month={month} currency={currency}
-          onOpenMonth={period => { setMonth(period); openJournal(); }} />
+          onOpenMonth={openJournalMonth} />
           : analytics.isError || analytics.isPaused ? <MoneyLoadError error={analytics.error} retry={() => void analytics.refetch()} />
           : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
           : <p className="mobile-empty" role="status">{loading}</p>}

@@ -17,8 +17,9 @@ import {
   buildCommandSearchModel,
   normalizeSearchQuery,
   SEARCH_DEBOUNCE_MS,
-  SEARCH_MIN_QUERY_LENGTH,
   SEARCH_SERVER_LIMIT,
+  shouldLoadSearchCollections,
+  shouldRunServerSearch,
   type ActionSearchItem,
   type CommandSearchModel,
 } from "./command-search-model.ts";
@@ -71,8 +72,8 @@ export function useUnifiedSearch({
   const term = normalizeSearchQuery(query);
   const debounced = useDebouncedValue(trimmed, SEARCH_DEBOUNCE_MS);
   const debouncedTerm = normalizeSearchQuery(debounced);
-  const collectionReady = debouncedTerm.length >= SEARCH_MIN_QUERY_LENGTH;
-  const serverEnabled = isOnline && collectionReady;
+  const collectionReady = shouldLoadSearchCollections(debounced);
+  const serverEnabled = shouldRunServerSearch(debounced, isOnline);
   const serverReady = serverEnabled && debouncedTerm === term;
   const searchQuery = useSearchQuery({ q: debounced, limit: SEARCH_SERVER_LIMIT }, serverEnabled);
   const records = useMobileRecordsQuery({ enabled: collectionReady, staleTime: 60_000 });
@@ -93,9 +94,9 @@ export function useUnifiedSearch({
       ?? queryClient.getQueryData<ServiceLogListResponse>(key(queryKeys.serviceLogs) as readonly unknown[])?.items
       ?? [];
 
-  const searching = isOnline
-    && term.length >= SEARCH_MIN_QUERY_LENGTH
+  const searching = shouldRunServerSearch(query, isOnline)
     && (!serverReady || searchQuery.isFetching || searchQuery.isPending);
+  const serverMatched = isOnline ? serverReady : cachedSearch !== undefined;
 
   const model = useMemo(() => buildCommandSearchModel({
     query,
@@ -105,7 +106,8 @@ export function useUnifiedSearch({
     maintenance,
     parts: parts.data?.items ?? [],
     notes: records.data?.notes ?? [],
-  }), [query, actions, expenses, serviceLogs, maintenance, parts.data?.items, records.data?.notes]);
+    serverMatched,
+  }), [query, actions, expenses, serviceLogs, maintenance, parts.data?.items, records.data?.notes, serverMatched]);
 
   return useMemo(() => ({
     ...model,

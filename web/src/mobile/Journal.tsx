@@ -400,6 +400,8 @@ export default function Journal() {
       if (linkedTrip != null || batchCategoryOpen || batchConfirmDelete || toolsVisible) return;
       if (hasOpenDialog(typeof document === "undefined" ? undefined : document)) return;
       if (!shouldCloseDetailOnEscape(event.key, false)) return;
+      event.preventDefault();
+      event.stopPropagation();
       setSelected(null);
       setConfirmDelete(false);
       setLinkedTrip(null);
@@ -660,7 +662,7 @@ export default function Journal() {
       {masterDetail && (selectedLinkedExpense
         ? linkedTrip != null
           ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
-          : <MoneyExpenseDetails mode="inline" expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {
+          : <MoneyExpenseDetails key={selectedLinkedExpense.id} mode="inline" expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {
             setTracked({ id: before.id, before });
             closeDetails(false);
           }} onOpenTrip={trip => setLinkedTrip(trip.id)} />
@@ -691,7 +693,7 @@ export default function Journal() {
       {!isOnline && <p className="batch-confirm-text" role="status">{t("MoneyExpenseDetails.anInternetConnectionIsNeededToDeleteAn")}</p>}
     </MobileSheet>}
     {!masterDetail && (linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
-      : selectedLinkedExpense && <MoneyExpenseDetails expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {
+      : selectedLinkedExpense && <MoneyExpenseDetails key={selectedLinkedExpense.id} expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {
         setTracked({ id: before.id, before });
         closeDetails(false);
       }} onOpenTrip={trip => setLinkedTrip(trip.id)} />)}

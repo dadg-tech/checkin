@@ -123,8 +123,8 @@ export function CommandSearch({ close }: { close: () => void }) {
     else if (result.kind === "expense") expenses.handleOpenEditExpense(result.expense);
     else if (result.kind === "serviceLog") sheets.handleOpenServiceLog(result.serviceLog);
     else if (result.kind === "maintenance") forms.openMaintenanceItem(result.item);
-    else if (result.kind === "part") forms.openMaintenanceSheet({ kind: "ownership", section: "parts" });
-    else navigate("garage");
+    else if (result.kind === "part") forms.openMaintenanceSheet({ kind: "ownership", section: "parts", focusPartId: result.part.id });
+    else sheets.handleOpenNote(result.note);
   }
 
   function resultTitle(result: UnifiedSearchResult) {

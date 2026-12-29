@@ -45,6 +45,8 @@ export interface CommandSearchInput {
   maintenance: MaintenanceItem[];
   parts: InstalledPart[];
   notes: CarNote[];
+  /** Expenses and service logs already matched by GET /search; keep them verbatim. */
+  serverMatched?: boolean;
 }
 
 export interface CommandSearchModel {
@@ -66,13 +68,15 @@ function matchesTerm(term: string, values: readonly (string | number | null | un
   return values.some((value) => normalizeSearchText(value).includes(term));
 }
 
-export function shouldQueryServer(query: string, isOnline: boolean): boolean {
-  return isOnline && normalizeSearchQuery(query).length >= SEARCH_MIN_QUERY_LENGTH;
-}
-
 export function shouldLoadSearchCollections(query: string): boolean {
   return normalizeSearchQuery(query).length >= SEARCH_MIN_QUERY_LENGTH;
 }
+
+export function shouldRunServerSearch(query: string, isOnline: boolean): boolean {
+  return isOnline && shouldLoadSearchCollections(query);
+}
+
+export const shouldQueryServer = shouldRunServerSearch;
 
 export function moveSearchIndex(current: number, delta: number, total: number): number {
   if (total <= 0) return 0;
@@ -96,6 +100,7 @@ export function expenseSearchText(expense: Expense): (string | number | null | u
     expense.date,
     amount,
     expense.amountKopecks,
+    expense.odometerKm,
     ...(expense.lineItems?.map((item) => item.name) ?? []),
   ];
 }
@@ -107,8 +112,10 @@ export function serviceLogSearchText(log: ServiceLog): (string | number | null |
     log.title,
     log.comment,
     log.doneDate,
+    log.odometerKm,
     log.amountKopecks == null ? null : log.amountKopecks / 100,
     log.amountKopecks,
+    ...(log.supplies?.map((supply) => supply.name) ?? []),
   ];
 }
 
@@ -171,23 +178,25 @@ export function buildCommandSearchModel(input: CommandSearchInput): CommandSearc
     action,
   })));
 
-  push("expenses", input.expenses
-    .filter((expense) => matchesTerm(term, expenseSearchText(expense)))
-    .map((expense) => ({
-      kind: "expense",
-      id: `expense:${expense.id}`,
-      section: "expenses",
-      expense,
-    })));
+  const expenses = input.serverMatched
+    ? input.expenses
+    : input.expenses.filter((expense) => matchesTerm(term, expenseSearchText(expense)));
+  push("expenses", expenses.map((expense) => ({
+    kind: "expense",
+    id: `expense:${expense.id}`,
+    section: "expenses",
+    expense,
+  })));
 
-  push("service", input.serviceLogs
-    .filter((log) => matchesTerm(term, serviceLogSearchText(log)))
-    .map((serviceLog) => ({
-      kind: "serviceLog",
-      id: `service-log:${serviceLog.id}`,
-      section: "service",
-      serviceLog,
-    })));
+  const serviceLogs = input.serverMatched
+    ? input.serviceLogs
+    : input.serviceLogs.filter((log) => matchesTerm(term, serviceLogSearchText(log)));
+  push("service", serviceLogs.map((serviceLog) => ({
+    kind: "serviceLog",
+    id: `service-log:${serviceLog.id}`,
+    section: "service",
+    serviceLog,
+  })));
 
   push("maintenance", input.maintenance
     .filter((item) => matchesTerm(term, maintenanceSearchText(item)))

@@ -72,7 +72,7 @@ export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpen
             {section === "forecast" && <SpendingPlan initial={action.forecast} />}
             {section === "workshops" && <MyWorkshops onBusy={setBusy} />}
             {section === "retrofits" && <RetrofitProjects carName={car.name} onBusy={setBusy} />}
-            {section === "parts" && <Parts zone={action.zone} car={car} onOpenServiceLog={onOpenServiceLog} onVisit={work => {
+            {section === "parts" && <Parts zone={action.zone} focusPartId={action.focusPartId} car={car} onOpenServiceLog={onOpenServiceLog} onVisit={work => {
               setInstallation(work);
               select("visit");
             }} />}

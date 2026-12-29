@@ -585,6 +585,8 @@ export default function Service() {
       if (event.defaultPrevented) return;
       if (hasOpenDialog(typeof document === "undefined" ? undefined : document)) return;
       if (!shouldCloseDetailOnEscape(event.key, false)) return;
+      event.preventDefault();
+      event.stopPropagation();
       setSheet(null);
     }
     document.addEventListener("keydown", closeOnEscape);

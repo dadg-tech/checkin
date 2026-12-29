@@ -194,8 +194,8 @@ function Installation({ warranties, onEdit, ...summary }: InstallationProps & {
 type View = "history" | "plan" | "new" | PartPosition;
 type PlanChange = { remove: string } | { add: PartCandidateInput };
 
-export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false }: {
-  car: CarResponse; zone?: ServiceZone; standalone?: boolean;
+export function Parts({ car, zone, focusPartId, onVisit, onOpenServiceLog, standalone = false }: {
+  car: CarResponse; zone?: ServiceZone; focusPartId?: string; standalone?: boolean;
   onVisit: (work: WorkOrderLine) => void; onOpenServiceLog: (log: ServiceMapLog) => void;
 }) {
   const { manageCar, editor: familyEditor } = useGarageAccess();
@@ -211,6 +211,7 @@ export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [notice, setNotice] = useState("");
   const container = useRef<HTMLDivElement>(null);
+  const focusApplied = useRef(false);
   const queryKey = key(queryKeys.partsPlan);
   const plan = usePartsPlanQuery(!familyEditor);
   const updatePlan = useMutation({
@@ -231,6 +232,17 @@ export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false
     if (sheet) sheet.scrollTop = 0;
     container.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
   }, [view, editor, updatePlan.isError]);
+
+  useLayoutEffect(() => {
+    if (focusApplied.current || !focusPartId || !parts.data) return;
+    const target = parts.data.items.find(part => part.id === focusPartId);
+    if (!target) return;
+    focusApplied.current = true;
+    setFilter(target.zone);
+    setSearch(target.sku || target.name);
+    setAttentionOnly(false);
+    setView("history");
+  }, [focusPartId, parts.data]);
 
   const query = [parts, map].find(q => q.isError);
   if (query && !editor) return <p className="own-error" role="alert">{getErrorMessage(query.error)} <button type="button" onClick={() => void query.refetch()}>{t("Parts.retry")}</button></p>;
@@ -316,7 +328,7 @@ export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false
         {warranties.isError && <p className="own-error" role="alert">{t("Parts.warrantiesUnavailable")} <button type="button" onClick={() => void warranties.refetch()}>{t("Parts.retry")}</button></p>}
         {!entries.length && <p className="own-note">{needle || attentionActive ? t("Parts.noMatches") : t("Parts.noInstallationsYetCreateANewPositionTo")}</p>}
         {entries.map(({ current, distanceKm, previous }) => (
-          <article className="own-card own-stack" key={current.id}>
+          <article className="own-card own-stack" key={current.id} data-part-id={current.id} data-focused={current.id === focusPartId ? "" : undefined}>
             <header>
               <p className="own-note">{zoneNames[current.zone]}</p>
               <h3>{partPositionLabel(current)}</h3>

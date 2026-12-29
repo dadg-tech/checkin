@@ -6,7 +6,7 @@ import type { Expense, ExpenseCategory, RecordAuthor, UpdateExpenseRequest } fro
  * and refunds would lose their counterpart.
  */
 export function canInstantUndoDelete(entry: Expense): boolean {
-  return entry.attachmentCount === 0 && !(entry.links?.length) && !entry.refundOfExpenseId;
+  return entry.category !== "parking" && entry.attachmentCount === 0 && !(entry.links?.length) && !entry.refundOfExpenseId;
 }
 
 type CanChangeRecord = (author?: RecordAuthor | null) => boolean;
@@ -43,25 +43,20 @@ export function batchNeedsDeleteConfirmation(entries: readonly Expense[]): boole
   return entries.length > 1 || entries.some(entry => entry.attachmentCount > 0);
 }
 
-/** A category-only edit that keeps every other stored field intact. */
+/**
+ * A category-only edit that leaves every other stored field untouched.
+ * The endpoint resets ledgerCurrency when it is omitted and keeps omitted
+ * fields as stored, so send only the currency needed to preserve it, the new
+ * category, and an explicit volume removal when leaving the fuel category.
+ */
 export function batchRecategorizeBody(
   entry: Expense,
   category: ExpenseCategory,
   currency: string,
 ): UpdateExpenseRequest {
   return {
-    category,
     ledgerCurrency: entry.ledgerCurrency ?? currency,
-    ...(entry.subcategory !== undefined ? { subcategory: entry.subcategory } : {}),
-    amountKopecks: entry.amountKopecks,
-    date: entry.date,
-    ...(entry.datePrecision ? { datePrecision: entry.datePrecision } : {}),
-    liters: entry.liters,
-    odometerKm: entry.odometerKm,
-    isFullTank: entry.isFullTank,
-    ...(entry.tankStatus ? { tankStatus: entry.tankStatus } : {}),
-    missedPrevious: entry.missedPrevious,
-    comment: entry.comment,
-    source: entry.source,
+    category,
+    ...(category !== "fuel" && entry.liters != null ? { liters: null } : {}),
   };
 }
