@@ -51,6 +51,24 @@ test("redacts supported currency amounts and email addresses while preserving te
   assert.doesNotMatch(brief, /master@shop\.example|name\+tag@domain\.tld|€180|12 000 ₽/);
 });
 
+test("redacts grouped prices without consuming adjacent model names or sentence punctuation", () => {
+  const cases = [
+    ["Quote 100 000 RUB", "Quote …"],
+    ["€1 250 320i", "… 320i"],
+    ["₹1,250,50", "…,50"],
+    ["250 Fr.Next", "….Next"],
+    ["250 руб.Следом", "….Следом"],
+    ["Fr.250", "…"],
+    ["250 р.Следом", "250 р.Следом"],
+  ];
+  for (const [input, expected] of cases) {
+    const brief = buildMasterBrief({
+      carName: "Volvo V60", symptoms: [], recurrences: [], parts: [], questions: input,
+    });
+    assert.equal(brief.split("\n").at(-1), `• ${expected}`, input);
+  }
+});
+
 test("formats workshop details, caps symptoms and deduplicates recurring work", () => {
   const match: RecurrenceMatch = {
     logId: 5, title: "Замена стойки", doneDate: "2026-03-14", daysAgo: 100, odometerKm: null,

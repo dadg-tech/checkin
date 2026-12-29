@@ -110,21 +110,20 @@ function scanGroupedForward(
   allowCommaDec: boolean,
 ): number | undefined {
   let pos = start;
-  let groups = 0;
-  let lastCount = 0;
+  let bestEnd: number | undefined;
   while (pos < value.length) {
     const sep = nextChar(value, pos);
     if (!sep || !isSep(sep.ch)) break;
     const digits = scanDigitsForward(value, sep.end);
     if (digits.count < minDigits || digits.count > 3) break;
-    groups++;
-    lastCount = digits.count;
     pos = digits.end;
+    if (digits.count === 3) {
+      const decEnd = matchDecimalForward(value, pos, allowDotDec, allowCommaDec);
+      if (decEnd !== undefined) bestEnd = decEnd;
+      else if (atRightBoundary(value, pos)) bestEnd = pos;
+    }
   }
-  if (groups === 0 || lastCount !== 3) return undefined;
-  const decEnd = matchDecimalForward(value, pos, allowDotDec, allowCommaDec);
-  if (decEnd !== undefined) return decEnd;
-  return atRightBoundary(value, pos) ? pos : undefined;
+  return bestEnd;
 }
 
 function matchAmountForward(value: string, start: number): number | undefined {
@@ -166,20 +165,17 @@ function scanGroupedBackward(
   minInteriorDigits: number,
 ): number | undefined {
   let pos = tailStart;
+  let bestStart: number | undefined;
   while (pos > limit) {
     const sep = prevChar(value, pos);
     if (!sep || sep.start < limit || !isSep(sep.ch)) break;
     const digits = scanDigitsBackward(value, limit, sep.start);
     if (digits.count === 0 || digits.count > 3) break;
-    const before = prevChar(value, digits.start);
-    const continues = before !== undefined && before.start >= limit && isSep(before.ch);
-    if (digits.count < minInteriorDigits && continues) {
-      return withOptionalSign(value, limit, digits.start);
-    }
+    bestStart = withOptionalSign(value, limit, digits.start) ?? bestStart;
+    if (digits.count < minInteriorDigits) break;
     pos = digits.start;
-    if (!continues) return withOptionalSign(value, limit, pos);
   }
-  return undefined;
+  return bestStart;
 }
 
 function matchGroupedIntegerBackward(
@@ -230,7 +226,12 @@ function redactSegmentPrices(segment: string): string {
     const cStart = match.index ?? 0;
     const cEnd = cStart + match[0].length;
     if (cStart < cursor) continue;
-    if (atRightBoundary(segment, cEnd)) {
+    // A sentence can start immediately after an optional dot. Only "р." requires it.
+    let suffixEnd = cEnd;
+    if (!atRightBoundary(segment, suffixEnd) && match[0].endsWith(".") && !/^р\.$/iu.test(match[0])) {
+      suffixEnd--;
+    }
+    if (atRightBoundary(segment, suffixEnd)) {
       let numEnd = cStart;
       while (numEnd > cursor) {
         const prev = prevChar(segment, numEnd);
@@ -240,7 +241,7 @@ function redactSegmentPrices(segment: string): string {
       const amtStart = matchAmountBackward(segment, cursor, numEnd);
       if (amtStart !== undefined) {
         out += `${segment.slice(cursor, amtStart)}…`;
-        cursor = cEnd;
+        cursor = suffixEnd;
         continue;
       }
     }
