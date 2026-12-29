@@ -12,6 +12,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ### Changes
 
+- Show estimate totals and prioritized findings immediately after checking, with the original quote available to edit.
 - The mobile garage keeps service map details clear of the tabs. The assistant input and navigation now transition together and respect reduced motion.
 - Home shows a single prompt when a car has no service plan. In Expenses, trends come before the monthly report, and a month without expenses takes one line.
 - Improved mobile text wrapping, keyboard navigation and touch targets in expense, parking, service and document views.

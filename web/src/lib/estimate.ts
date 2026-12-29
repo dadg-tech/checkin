@@ -38,6 +38,7 @@ export interface EstimateReview {
   rows: EstimateRow[];
   totalKopecks: number;
   quotedKopecks: number | null;
+  quotedLine?: number;
   quotedArithmeticLine?: number;
   skipped: number[];
   warning?: string;
@@ -245,6 +246,8 @@ export function checkEstimate(
     const label = normalizeLabel(row.name);
     if (total.test(label)) {
       result.quotedKopecks = ++totalCount === 1 ? row.amountKopecks : null;
+      if (totalCount === 1) result.quotedLine = line;
+      else delete result.quotedLine;
       if (hasArithmeticIssue(row)) result.quotedArithmeticLine ??= row.line;
       continue;
     }
@@ -379,7 +382,7 @@ export function workshopFindings(review: EstimateReview, report?: BmwClubReport)
   }
   if (review.quotedKopecks != null && review.totalKopecks !== review.quotedKopecks) {
     findings.push({
-      kind: "total",
+      kind: "total", line: review.quotedLine,
       question: t("estimate.whatExplainsTheDifferenceBetweenTheLineItems"),
       evidence: t("EstimateReview.totals", { quoted: money(review.quotedKopecks), parsed: money(review.totalKopecks) }),
     });
