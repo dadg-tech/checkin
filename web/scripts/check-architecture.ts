@@ -79,6 +79,31 @@ function collectSpecifiers(filename: string): Array<{ specifier: string; line: n
       if (node.callee.type === "Identifier" && node.callee.name === "require" &&
         !scope.getBinding("require") && argument?.type === "StringLiteral") {
         push(argument.value, node.loc?.start.line);
+        return;
+      }
+      if (
+        node.callee.type === "MemberExpression" &&
+        !node.callee.computed &&
+        node.callee.object.type === "MetaProperty" &&
+        node.callee.object.meta.name === "import" &&
+        node.callee.object.property.name === "meta" &&
+        node.callee.property.type === "Identifier" &&
+        node.callee.property.name === "glob" &&
+        argument
+      ) {
+        const patterns: string[] = [];
+        if (argument.type === "StringLiteral") {
+          patterns.push(argument.value);
+        } else if (argument.type === "ArrayExpression") {
+          for (const element of argument.elements) {
+            if (element?.type === "StringLiteral") patterns.push(element.value);
+          }
+        }
+        for (const rawPattern of patterns) {
+          const pattern = rawPattern.startsWith("!") ? rawPattern.slice(1) : rawPattern;
+          const staticPrefix = pattern.split(/[*?[{]/, 1)[0] ?? "";
+          if (staticPrefix) push(staticPrefix, node.loc?.start.line);
+        }
       }
     },
   });

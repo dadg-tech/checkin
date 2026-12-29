@@ -67,7 +67,7 @@ export type SaveResult =
   | { kind: "queued"; operation: OfflineOperation }
   | { kind: "needsConfirmation"; warnings: ExpenseAnomalyWarning[]; signature: string }
   | { kind: "offlineBlocked" }
-  | { kind: "retryable"; error: unknown }
+  | { kind: "retryable"; error: unknown; queueFailed?: boolean }
   | { kind: "rejected"; error: unknown };
 
 export function expenseAnomalySignature(
@@ -138,7 +138,7 @@ export async function executeSaveExpense(
           });
           return { kind: "queued", operation };
         } catch (error) {
-          return { kind: "retryable", error };
+          return { kind: "rejected", error };
         }
       }
       return { kind: "offlineBlocked" };
@@ -165,7 +165,7 @@ export async function executeSaveExpense(
           });
           return { kind: "queued", operation };
         } catch (queueError) {
-          return { kind: "retryable", error: queueError };
+          return { kind: "retryable", error: queueError, queueFailed: true };
         }
       }
       return { kind: retryable ? "retryable" : "rejected", error };

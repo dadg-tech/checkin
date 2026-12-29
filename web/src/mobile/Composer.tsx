@@ -338,12 +338,17 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         } });
         return;
       }
+      let recentExpenses = history.data?.items;
+      if (!pending && expenseKinds[kind] && mobile.isOnline && !recentExpenses && !history.isError) {
+        const latestHistory = await history.refetch();
+        recentExpenses = latestHistory.data?.items;
+      }
       const savePayload = replay?.input ?? { kind, values, file, tripId: tripMembership, date: entryDate, odometerKm,
         utcOffsetMinutes: -now.getTimezoneOffset(), source: voiceUsed ? "voice" : "manual", label: kindLabel(kind) };
       const result = await persistence.save({
         ...savePayload,
         confirmedAnomalySignature: anomalyConfirmed.current,
-        recentExpenses: history.data?.items,
+        recentExpenses,
       });
       if (result.kind === "needsConfirmation") {
         setAnomalyWarnings({ warnings: result.warnings, signature: result.signature });

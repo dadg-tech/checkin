@@ -647,13 +647,15 @@ export function ExpenseSheet({
           telegramHaptic("error");
           setCanRetry(true);
           setErrorText(
-            sheetState.mode === "add"
-              ? offlineNow
-                ? t("ExpenseSheet.offlineRetryWhenConnectedThisWillNotCreate")
-                : t("ExpenseSheet.serverUnavailableRetryWithoutCreatingADuplicate")
-              : offlineNow
-                ? t("ExpenseSheet.offlineSaveAgainWhenConnected")
-                : t("ExpenseSheet.serverUnavailableCheckTheConnectionAndRetry"),
+            result.queueFailed
+              ? getErrorMessage(result.error)
+              : sheetState.mode === "add"
+                ? offlineNow
+                  ? t("ExpenseSheet.offlineRetryWhenConnectedThisWillNotCreate")
+                  : t("ExpenseSheet.serverUnavailableRetryWithoutCreatingADuplicate")
+                : offlineNow
+                  ? t("ExpenseSheet.offlineSaveAgainWhenConnected")
+                  : t("ExpenseSheet.serverUnavailableCheckTheConnectionAndRetry"),
           );
           return;
         case "rejected":

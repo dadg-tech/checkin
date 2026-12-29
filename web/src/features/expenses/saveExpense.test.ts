@@ -138,6 +138,27 @@ test("executeSaveExpense queues offline adds when queueable and blocks when atta
     deps,
   );
   assert.equal(blocked.kind, "offlineBlocked");
+
+  const storageError = new Error("IndexedDB quota exceeded");
+  const offlineQueueFailed = await executeSaveExpense(
+    {
+      mode: "add",
+      body: makeBody(),
+      idempotencyKey: "offline-3",
+      carId: 7,
+      carName: "Test Car",
+    },
+    makeDeps({
+      isOnline: false,
+      enqueueExpense: async () => {
+        throw storageError;
+      },
+    }),
+  );
+  assert.equal(offlineQueueFailed.kind, "rejected");
+  if (offlineQueueFailed.kind === "rejected") {
+    assert.equal(offlineQueueFailed.error, storageError);
+  }
 });
 
 test("executeSaveExpense queues retryable network failures and returns rejected for 4xx", async () => {

@@ -156,7 +156,7 @@ export function useAssistantStarters(): AssistantStarter[] {
   const estimates = useEstimatesQuery();
   const summary = useSummaryQuery(currentMonthIso());
   const car = useCarQuery();
-  const records = useMobileRecordsQuery();
+  const records = useMobileRecordsQuery({ staleTime: 60_000 });
   const documents: AssistantStarterDocument[] = [];
   if (records.data?.licenseExpiry) documents.push({ key: "license", title: t("Documents.driverSLicense"), expiry: records.data.licenseExpiry });
   if (records.data?.osagoExpiry) documents.push({ key: "osago", title: t("Documents.osago"), expiry: records.data.osagoExpiry });

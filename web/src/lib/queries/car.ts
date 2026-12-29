@@ -66,12 +66,13 @@ export function useAssistantStatusQuery(enabled: boolean) {
   });
 }
 
-export function useMobileRecordsQuery(enabled = true) {
+export function useMobileRecordsQuery(options?: { enabled?: boolean; staleTime?: number }) {
   const { api: carApi, key } = useCarScope();
   return useQuery({
     queryKey: key(queryKeys.mobileRecords),
     queryFn: ({ signal }) => carApi.getMobileRecords(signal),
-    enabled,
+    enabled: options?.enabled ?? true,
+    ...(options?.staleTime !== undefined ? { staleTime: options.staleTime } : {}),
   });
 }
 
