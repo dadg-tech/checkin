@@ -37,9 +37,12 @@ type SMTP struct {
 }
 
 func Address(raw string) (string, error) {
+	if strings.IndexFunc(raw, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return "", ErrInvalid
+	}
 	raw = strings.TrimSpace(raw)
 	addr, err := mail.ParseAddress(raw)
-	if err != nil || addr.Address != raw || len(raw) > 254 || strings.ContainsAny(raw, "\r\n") {
+	if err != nil || addr.Address != raw || len(raw) > 254 {
 		return "", ErrInvalid
 	}
 	return addr.Address, nil
@@ -119,7 +122,8 @@ func (s *SMTP) Send(ctx context.Context, address, title, body string) error {
 	}
 	var message bytes.Buffer
 	fmt.Fprintf(&message, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n",
-		cfg.From, to, mime.BEncoding.Encode("UTF-8", strings.NewReplacer("\r", " ", "\n", " ").Replace(title)), time.Now().Format(time.RFC1123Z))
+		(&mail.Address{Address: cfg.From}).String(), (&mail.Address{Address: to}).String(),
+		mime.BEncoding.Encode("UTF-8", strings.NewReplacer("\r", " ", "\n", " ").Replace(title)), time.Now().Format(time.RFC1123Z))
 	encoded := quotedprintable.NewWriter(&message)
 	if _, err := io.WriteString(encoded, body); err != nil {
 		return ErrRejected

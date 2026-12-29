@@ -241,7 +241,11 @@ func (s *Service) RequestNotificationEmail(ctx context.Context, id domain.UserID
 	if err := s.garage.RequestNotificationEmail(ctx, id, address, hash, s.clock()); err != nil {
 		return err
 	}
-	if err := s.channels.email.Send(ctx, address, "Код подтверждения Check-in", "Ваш код: "+code+"\nСрок действия кода — 15 минут."); err != nil {
+	cfg, err := s.channels.store.NotificationConfig(ctx, id, s.clock())
+	if err != nil {
+		return err
+	}
+	if err := s.channels.email.Send(ctx, cfg.State.Email.Address, "Код подтверждения Check-in", "Ваш код: "+code+"\nСрок действия кода — 15 минут."); err != nil {
 		return errChannelRejected
 	}
 	return nil
