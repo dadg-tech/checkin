@@ -14,7 +14,7 @@ func quarantineIncidentFile(a *maintenanceAPI, r *http.Request, path string) {
 }
 
 func (a *maintenanceAPI) incidentCases(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).maintenance.IncidentCases(r.Context())
+	items, err := carRequest(r).policiesIncidents.IncidentCases(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -27,7 +27,7 @@ func (a *maintenanceAPI) incidentCase(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c, err := carRequest(r).maintenance.IncidentCase(r.Context(), id)
+	c, err := carRequest(r).policiesIncidents.IncidentCase(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -40,7 +40,7 @@ func (a *maintenanceAPI) createIncidentCase(w http.ResponseWriter, r *http.Reque
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	c, err := carRequest(r).maintenance.CreateIncidentCase(r.Context(), input)
+	c, err := carRequest(r).policiesIncidents.CreateIncidentCase(r.Context(), input)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -58,7 +58,7 @@ func (a *maintenanceAPI) updateIncidentCase(w http.ResponseWriter, r *http.Reque
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	c, err := carRequest(r).maintenance.UpdateIncidentCase(r.Context(), id, input)
+	c, err := carRequest(r).policiesIncidents.UpdateIncidentCase(r.Context(), id, input)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -71,7 +71,7 @@ func (a *maintenanceAPI) deleteIncidentCase(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	paths, err := carRequest(r).maintenance.DeleteIncidentCase(r.Context(), id)
+	paths, err := carRequest(r).policiesIncidents.DeleteIncidentCase(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -85,7 +85,7 @@ func (a *maintenanceAPI) incidentCaseFiles(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	files, err := carRequest(r).maintenance.IncidentCaseFiles(r.Context(), id)
+	files, err := carRequest(r).policiesIncidents.IncidentCaseFiles(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -118,7 +118,7 @@ func (a *maintenanceAPI) uploadIncidentCaseFile(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	file, err := carRequest(r).maintenance.AddIncidentCaseFile(r.Context(), id, domain.IncidentCaseFile{
+	file, err := carRequest(r).policiesIncidents.AddIncidentCaseFile(r.Context(), id, domain.IncidentCaseFile{
 		FilePath: staged.FilePath, OriginalName: staged.OriginalName,
 		MimeType: staged.ContentType, SizeBytes: staged.SizeBytes,
 	})
@@ -145,7 +145,7 @@ func (a *maintenanceAPI) incidentCaseFile(w http.ResponseWriter, r *http.Request
 		handleError(w, r, store.ErrNotFound)
 		return
 	}
-	file, err := carRequest(r).maintenance.IncidentCaseFile(r.Context(), id, fileID)
+	file, err := carRequest(r).policiesIncidents.IncidentCaseFile(r.Context(), id, fileID)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -170,7 +170,7 @@ func (a *maintenanceAPI) deleteIncidentCaseFile(w http.ResponseWriter, r *http.R
 		handleError(w, r, store.ErrNotFound)
 		return
 	}
-	path, err := carRequest(r).maintenance.DeleteIncidentCaseFile(r.Context(), id, fileID)
+	path, err := carRequest(r).policiesIncidents.DeleteIncidentCaseFile(r.Context(), id, fileID)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -184,7 +184,7 @@ func (a *maintenanceAPI) exportIncidentCase(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	dossier, err := carRequest(r).maintenance.IncidentDossier(r.Context(), id)
+	dossier, err := carRequest(r).policiesIncidents.IncidentDossier(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return

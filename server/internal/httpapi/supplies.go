@@ -8,7 +8,7 @@ import (
 )
 
 func (a *maintenanceAPI) supplies(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).maintenance.Supplies(r.Context())
+	items, err := carRequest(r).partsWarranty.Supplies(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -29,7 +29,7 @@ func (a *maintenanceAPI) createSupply(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "amountKopecks") {
 		return
 	}
-	item, created, err := carRequest(r).maintenance.CreateSupply(r.Context(), input, key)
+	item, created, err := carRequest(r).partsWarranty.CreateSupply(r.Context(), input, key)
 	if err != nil {
 		handleError(w, r, err)
 		return

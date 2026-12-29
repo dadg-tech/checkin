@@ -16,7 +16,7 @@ type tireTrackingStore interface {
 }
 
 func (a *maintenanceAPI) tires(w http.ResponseWriter, r *http.Request) {
-	tires, err := carRequest(r).maintenance.Tires(r.Context())
+	tires, err := carRequest(r).tires.Tires(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -51,7 +51,7 @@ func (a *maintenanceAPI) updateTireSet(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	if err := carRequest(r).maintenance.UpdateTireSet(r.Context(), season, details); err != nil {
+	if err := carRequest(r).tires.UpdateTireSet(r.Context(), season, details); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -75,7 +75,7 @@ func (a *maintenanceAPI) saveTireChangeover(w http.ResponseWriter, r *http.Reque
 		handleError(w, r, err)
 		return
 	}
-	if err := carRequest(r).maintenance.SaveTireChangeover(r.Context(), id, change); err != nil {
+	if err := carRequest(r).tires.SaveTireChangeover(r.Context(), id, change); err != nil {
 		handleError(w, r, err)
 		return
 	}

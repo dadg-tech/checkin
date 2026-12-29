@@ -581,12 +581,12 @@ func pickWidgetNextDue(items []domain.MaintenanceItem, templates []domain.Expens
 func (a *integrationsAPI) hookWidgetSummary(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	today := domain.Today()
-	car, items, err := carRequest(r).maintenance.Maintenance(ctx, today)
+	car, items, err := carRequest(r).maintenanceSchedule.Maintenance(ctx, today)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	templates, err := carRequest(r).maintenance.Templates(ctx)
+	templates, err := carRequest(r).templatesReminders.Templates(ctx)
 	if err != nil {
 		handleError(w, r, err)
 		return

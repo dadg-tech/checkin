@@ -7,7 +7,7 @@ import (
 )
 
 func (a *maintenanceAPI) warranties(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).maintenance.Warranties(r.Context(), domain.Today())
+	items, err := carRequest(r).partsWarranty.Warranties(r.Context(), domain.Today())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -20,7 +20,7 @@ func (a *maintenanceAPI) saveWarranty(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "startKm", "distanceKm") {
 		return
 	}
-	if err := carRequest(r).maintenance.SaveWarranty(r.Context(), r.PathValue("id"), input, domain.MaxClientToday()); err != nil {
+	if err := carRequest(r).partsWarranty.SaveWarranty(r.Context(), r.PathValue("id"), input, domain.MaxClientToday()); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -28,7 +28,7 @@ func (a *maintenanceAPI) saveWarranty(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *maintenanceAPI) deleteWarranty(w http.ResponseWriter, r *http.Request) {
-	if err := carRequest(r).maintenance.DeleteWarranty(r.Context(), r.PathValue("id")); err != nil {
+	if err := carRequest(r).partsWarranty.DeleteWarranty(r.Context(), r.PathValue("id")); err != nil {
 		handleError(w, r, err)
 		return
 	}

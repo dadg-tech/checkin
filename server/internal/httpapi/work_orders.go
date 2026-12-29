@@ -9,7 +9,7 @@ import (
 )
 
 func (a *maintenanceAPI) estimates(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).maintenance.Estimates(r.Context())
+	items, err := carRequest(r).workOrders.Estimates(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -26,7 +26,7 @@ func (a *maintenanceAPI) saveEstimate(w http.ResponseWriter, r *http.Request) {
 	if !ok || !decodeJSONReader(w, http.MaxBytesReader(w, r.Body, 128<<10), &input) {
 		return
 	}
-	item, created, err := carRequest(r).maintenance.SaveEstimate(r.Context(), input.SaveEstimateInput, key)
+	item, created, err := carRequest(r).workOrders.SaveEstimate(r.Context(), input.SaveEstimateInput, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -47,7 +47,7 @@ func (a *maintenanceAPI) commitWorkOrder(w http.ResponseWriter, r *http.Request)
 	if !ok || !decodeJSONReader(w, http.MaxBytesReader(w, r.Body, 512<<10), &input, "odometerKm", "estimateId") {
 		return
 	}
-	result, created, err := carRequest(r).maintenance.CommitWorkOrder(r.Context(), input.WorkOrderInput, key, domain.MaxClientToday())
+	result, created, err := carRequest(r).workOrders.CommitWorkOrder(r.Context(), input.WorkOrderInput, key, domain.MaxClientToday())
 	if errors.Is(err, store.ErrServicePaymentsChanged) {
 		sendError(w, http.StatusConflict, "service_payments_changed", "Платежи за этот день изменились. Проверьте совпадения ещё раз.", "newPayment")
 		return
@@ -67,7 +67,7 @@ func (a *maintenanceAPI) workOrder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	record, err := carRequest(r).maintenance.WorkOrder(r.Context(), id)
+	record, err := carRequest(r).workOrders.WorkOrder(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return

@@ -8,7 +8,7 @@ import (
 )
 
 func (a *maintenanceAPI) serviceMap(w http.ResponseWriter, r *http.Request) {
-	data, err := carRequest(r).maintenance.ServiceMap(r.Context())
+	data, err := carRequest(r).maintenanceSchedule.ServiceMap(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -32,7 +32,7 @@ func (a *maintenanceAPI) setServiceZones(w http.ResponseWriter, r *http.Request)
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if err := carRequest(r).maintenance.SetServiceZones(r.Context(), r.PathValue("target"), id, input.Zones); err != nil {
+	if err := carRequest(r).maintenanceSchedule.SetServiceZones(r.Context(), r.PathValue("target"), id, input.Zones); err != nil {
 		handleError(w, r, err)
 		return
 	}

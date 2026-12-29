@@ -66,7 +66,7 @@ func (a *financeAPI) monthlyReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *maintenanceAPI) recommendations(w http.ResponseWriter, r *http.Request) {
-	list, err := carRequest(r).maintenance.Recommendations(r.Context(), time.Now())
+	list, err := carRequest(r).maintenanceSchedule.Recommendations(r.Context(), time.Now())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -96,11 +96,11 @@ func (a *maintenanceAPI) actRecommendation(w http.ResponseWriter, r *http.Reques
 	}
 	now := time.Now()
 	scope := carRequest(r)
-	if err := scope.maintenance.ActRecommendation(r.Context(), key, input.Action, now); err != nil {
+	if err := scope.maintenanceSchedule.ActRecommendation(r.Context(), key, input.Action, now); err != nil {
 		handleError(w, r, err)
 		return
 	}
-	list, err := scope.maintenance.Recommendations(r.Context(), now)
+	list, err := scope.maintenanceSchedule.Recommendations(r.Context(), now)
 	if err != nil {
 		handleError(w, r, err)
 		return

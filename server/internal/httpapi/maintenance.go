@@ -50,7 +50,7 @@ func (p maintenancePatch) apply(item *domain.MaintenanceItem) {
 }
 
 func (a *maintenanceAPI) maintenance(w http.ResponseWriter, r *http.Request) {
-	repo := carRequest(r).maintenance
+	repo := carRequest(r).maintenanceSchedule
 	today := domain.Today()
 	car, items, err := repo.Maintenance(r.Context(), today)
 	if err != nil {
@@ -104,7 +104,7 @@ func (a *maintenanceAPI) createMaintenance(w http.ResponseWriter, r *http.Reques
 	applyValue(&kind, input.Kind)
 	item := domain.NewMaintenance(kind)
 	input.apply(&item)
-	repo := carRequest(r).maintenance
+	repo := carRequest(r).maintenanceSchedule
 	create := repo.CreateMaintenance
 	if input.Unscheduled {
 		create = repo.CreateUnscheduledMaintenance
@@ -126,7 +126,7 @@ func (a *maintenanceAPI) updateMaintenance(w http.ResponseWriter, r *http.Reques
 	if !decodeMaintenance(w, r, &input) {
 		return
 	}
-	repo := carRequest(r).maintenance
+	repo := carRequest(r).maintenanceSchedule
 	var item domain.MaintenanceItem
 	var err error
 	if input.AssignedUserID.Set && input == (maintenancePatch{AssignedUserID: input.AssignedUserID}) {
@@ -146,7 +146,7 @@ func (a *maintenanceAPI) deleteMaintenance(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if err := carRequest(r).maintenance.DeleteMaintenance(r.Context(), id); err != nil {
+	if err := carRequest(r).maintenanceSchedule.DeleteMaintenance(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -162,7 +162,7 @@ func (a *maintenanceAPI) postponeMaintenance(w http.ResponseWriter, r *http.Requ
 	if !decodeJSON(w, r, &input, "dueDate", "dueOdometerKm") {
 		return
 	}
-	item, err := carRequest(r).maintenance.PostponeMaintenance(r.Context(), id, input, domain.Today())
+	item, err := carRequest(r).maintenanceSchedule.PostponeMaintenance(r.Context(), id, input, domain.Today())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -209,7 +209,7 @@ func (a *maintenanceAPI) completeMaintenance(w http.ResponseWriter, r *http.Requ
 		}()
 	}
 
-	result, created, err := carRequest(r).maintenance.CompleteMaintenance(r.Context(), id, input, key, today, staged)
+	result, created, err := carRequest(r).maintenanceSchedule.CompleteMaintenance(r.Context(), id, input, key, today, staged)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -225,7 +225,7 @@ func (a *maintenanceAPI) completeMaintenance(w http.ResponseWriter, r *http.Requ
 }
 
 func (a *maintenanceAPI) serviceLogs(w http.ResponseWriter, r *http.Request) {
-	logs, err := carRequest(r).maintenance.ServiceLogs(r.Context())
+	logs, err := carRequest(r).maintenanceSchedule.ServiceLogs(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -234,7 +234,7 @@ func (a *maintenanceAPI) serviceLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *maintenanceAPI) serviceBook(w http.ResponseWriter, r *http.Request) {
-	book, err := carRequest(r).maintenance.ServiceBook(r.Context())
+	book, err := carRequest(r).maintenanceSchedule.ServiceBook(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -261,7 +261,7 @@ func (a *maintenanceAPI) createServiceLog(w http.ResponseWriter, r *http.Request
 	if !decodeJSON(w, r, &input, "odometerKm", "amountKopecks", "maintenanceItemId") {
 		return
 	}
-	result, created, err := carRequest(r).maintenance.CreateServiceLog(r.Context(), input, key)
+	result, created, err := carRequest(r).maintenanceSchedule.CreateServiceLog(r.Context(), input, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -274,7 +274,7 @@ func (a *maintenanceAPI) deleteServiceLog(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	paths, err := carRequest(r).maintenance.DeleteServiceLogWithAttachments(r.Context(), id)
+	paths, err := carRequest(r).maintenanceSchedule.DeleteServiceLogWithAttachments(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return

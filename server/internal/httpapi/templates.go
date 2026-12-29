@@ -84,7 +84,7 @@ func (p templatePatch) apply(t *domain.ExpenseTemplate) error {
 }
 
 func (a *maintenanceAPI) templates(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).maintenance.Templates(r.Context())
+	items, err := carRequest(r).templatesReminders.Templates(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -109,7 +109,7 @@ func (a *maintenanceAPI) createTemplate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if key != "" {
-		t, err := carRequest(r).maintenance.TemplateByKey(r.Context(), key)
+		t, err := carRequest(r).templatesReminders.TemplateByKey(r.Context(), key)
 		switch {
 		case err == nil:
 			sendJSON(w, http.StatusOK, templateJSON(r, t))
@@ -128,7 +128,7 @@ func (a *maintenanceAPI) createTemplate(w http.ResponseWriter, r *http.Request) 
 		handleError(w, r, err)
 		return
 	}
-	created, inserted, err := carRequest(r).maintenance.CreateTemplateWithKey(r.Context(), t, key)
+	created, inserted, err := carRequest(r).templatesReminders.CreateTemplateWithKey(r.Context(), t, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -149,7 +149,7 @@ func (a *maintenanceAPI) updateTemplate(w http.ResponseWriter, r *http.Request) 
 	if !decodeJSON(w, r, &input, "amountKopecks", "liters", "recurrenceDay", "recurrenceMonth") {
 		return
 	}
-	updated, err := carRequest(r).maintenance.UpdateTemplate(r.Context(), id, input.apply)
+	updated, err := carRequest(r).templatesReminders.UpdateTemplate(r.Context(), id, input.apply)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -162,7 +162,7 @@ func (a *maintenanceAPI) deleteTemplate(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if err := carRequest(r).maintenance.DeleteTemplate(r.Context(), id); err != nil {
+	if err := carRequest(r).templatesReminders.DeleteTemplate(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -213,7 +213,7 @@ func (a *maintenanceAPI) confirmRecurringTemplate(w http.ResponseWriter, r *http
 		}
 		selections = append(selections, *input.ExistingExpenseID)
 	}
-	expenseID, created, err := carRequest(r).maintenance.ConfirmRecurringTemplate(r.Context(), id, key, dueDate, "", time.Now(), selections...)
+	expenseID, created, err := carRequest(r).templatesReminders.ConfirmRecurringTemplate(r.Context(), id, key, dueDate, "", time.Now(), selections...)
 	var match *store.RecurringPaymentMatchError
 	if errors.As(err, &match) {
 		sendJSON(w, http.StatusConflict, struct {
@@ -248,7 +248,7 @@ func (a *maintenanceAPI) skipRecurringTemplate(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	t, err := carRequest(r).maintenance.SkipRecurringTemplate(r.Context(), id, dueDate, "", time.Now())
+	t, err := carRequest(r).templatesReminders.SkipRecurringTemplate(r.Context(), id, dueDate, "", time.Now())
 	if err != nil {
 		handleError(w, r, err)
 		return

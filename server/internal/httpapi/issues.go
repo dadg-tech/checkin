@@ -33,7 +33,7 @@ func (p issuePatch) apply(issue *domain.CarIssue) {
 }
 
 func (a *maintenanceAPI) issues(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).maintenance.Issues(r.Context(), r.URL.Query().Get("status"))
+	items, err := carRequest(r).issuesInspections.Issues(r.Context(), r.URL.Query().Get("status"))
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -51,7 +51,7 @@ func (a *maintenanceAPI) createIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	issue := domain.CarIssue{Severity: domain.SeverityMedium, ReportedDate: domain.Today()}
 	input.apply(&issue)
-	issue, err := carRequest(r).maintenance.CreateIssue(r.Context(), issue, input.Zones...)
+	issue, err := carRequest(r).issuesInspections.CreateIssue(r.Context(), issue, input.Zones...)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -68,7 +68,7 @@ func (a *maintenanceAPI) updateIssue(w http.ResponseWriter, r *http.Request) {
 	if !decodeIssue(w, r, &input) {
 		return
 	}
-	issue, err := carRequest(r).maintenance.UpdateIssue(r.Context(), id, input.apply)
+	issue, err := carRequest(r).issuesInspections.UpdateIssue(r.Context(), id, input.apply)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -81,7 +81,7 @@ func (a *maintenanceAPI) deleteIssue(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := carRequest(r).maintenance.DeleteIssue(r.Context(), id); err != nil {
+	if err := carRequest(r).issuesInspections.DeleteIssue(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -108,7 +108,7 @@ func (a *maintenanceAPI) resolveIssue(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "odometerKm", "amountKopecks", "maintenanceItemId", "intervalMonths", "intervalKm") {
 		return
 	}
-	result, created, err := carRequest(r).maintenance.ResolveIssue(r.Context(), id, domain.ResolveIssueInput{
+	result, created, err := carRequest(r).issuesInspections.ResolveIssue(r.Context(), id, domain.ResolveIssueInput{
 		WorkInput: input.WorkInput, MaintenanceItemID: input.MaintenanceItemID,
 		IntervalMonths: input.IntervalMonths.Value, IntervalKm: input.IntervalKm.Value,
 		IntervalMonthsSet: input.IntervalMonths.Set, IntervalKmSet: input.IntervalKm.Set,
