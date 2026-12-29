@@ -231,10 +231,9 @@
 [data-platform] .m-head { align-items: center; padding: 2px 2px 4px; }
 [data-platform] .m-head-main { min-width: 0; flex: 1; }
 [data-layout="compact"] .m-head:not(.has-back) .m-head-main { container: page-title / inline-size; }
-[data-layout="compact"][data-route="expenses"] .m-head { container: expense-header / inline-size; }
-@container expense-header (width < 10rem) {
-  .m-head > .m-actions { flex-direction: column; }
-}
+[data-layout="compact"][data-route="expenses"] .m-head { flex-wrap: wrap; row-gap: 0; }
+[data-layout="compact"][data-route="expenses"] .m-head-main { flex-basis: 7.5rem; }
+[data-layout="compact"][data-route="expenses"] .m-head > .m-actions { margin-inline-start: auto; }
 @container page-title (width < 12rem) {
   [data-layout="compact"] .m-head:not(.has-back) .m-title {
     font-size: var(--fs-20);
