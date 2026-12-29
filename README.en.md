@@ -62,7 +62,7 @@ The demo needs Docker Engine 28+ and Compose 2.24+. From the repository root, ru
 
 ## Prebuilt image
 
-The [Check-in image](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. In [docker-compose.yml](docker-compose.yml), replace the whole `build` block under `services.app` with `image: ghcr.io/dadg-tech/checkin:0.8.0`. Run `docker compose -f docker-compose.yml up --wait` and configure key or Telegram sign-in. Ports and the data volume stay the same as with a source build.
+The [Check-in image](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. In [docker-compose.yml](docker-compose.yml), replace the whole `build` block under `services.app` with `image: ghcr.io/dadg-tech/checkin:0.9.0`. Run `docker compose -f docker-compose.yml up --wait` and configure key or Telegram sign-in. Ports and the data volume stay the same as with a source build.
 
 ## Run from source
 

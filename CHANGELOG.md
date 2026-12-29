@@ -4,7 +4,20 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
-- Let household editors complete maintenance tasks assigned to them. Editing, postponing and deleting a task stay with its author. API key expiry warnings now show a placeholder for unnamed keys.
+## 0.9.0
+
+### Upgrade notes
+
+- Back up the database and attachments before upgrading. Combined deployments apply migrations 119, 120, 122, and 126–146 automatically at startup for SQLite or PostgreSQL. For split deployments, stop all application roles and run the migration job before restarting.
+- Breaking car-photo API change: `?download=1` now returns the stored cover image instead of the original upload. New photo uploads are re-encoded, stripped of metadata, and capped at 2048 px; API clients that need the original bytes must retain them before uploading.
+- Migration 120 turns off legacy Telegram monthly reports. To resume delivery, enable monthly reports in Profile. Existing opt-outs remain off.
+
+### Changes
+
+- Add a bilingual README (`README.md` and `README.en.md`) with refreshed `docs/demo.gif`, and standardize the DADG repository harness (`AGENTS.md`, `REVIEW.md`, `CODE_OF_CONDUCT.md`, `mise.toml`, `lefthook.yml`, `scripts/check.sh`, `.kb/card.md`).
+- Validate DADG ID settings in `scripts/install.sh`, including requiring `OWNER_TELEGRAM_ID` when DADG ID and Telegram are configured together.
+- Enforce the plain-language audit and documentation link checks in CI.
+- Let household editors complete maintenance tasks assigned to them. For household editors, editing, postponing and deleting a task stay with its author; car owners can still edit, postpone and delete tasks created by other members. API key expiry warnings now show a placeholder for unnamed keys.
 - Add a Russian translation of the local demo walkthrough (`docs/demo.ru.md`) linked both ways with `docs/demo.md` and `README.md`.
 - Remove BMW Club and club repair-shop screens from the app; `COMMUNITY_TELEGRAM_URL` now surfaces only as an optional Telegram channel link in sign-in, profile and settings when configured at deployment.
 - Fix saved places history truncation past 100 records, exclude records linked to other pins, allow dismissing uncertain matches, allow `fuel_only` members to save private pins, and align account-scoped empty-state copy.
@@ -23,19 +36,11 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 - Add telemetry and OBD connectors with DTC symptom drafts, trip purpose and EV charging records, and tire mileage with tread tracking.
 - Expand multi-brand maintenance templates and parts comparison, workshop handoffs, symptom media, multi-brand benchmarks and incident cases.
 - Add family budget and settlement, annual wrapped snapshots, the small fleet tier, token expiry reminders, and upload normalization with media quotas.
-
-### Changes
-
 - Buttons and icons now shrink together on press. Expandable sections fade in unless you prefer reduced motion. The Expenses heading stays on one line at double text size on narrow phones.
 - Show estimate totals and prioritized findings immediately after checking, with the original quote available to edit.
 - The mobile garage keeps service map details clear of the tabs. The assistant input and navigation now transition together and respect reduced motion.
 - Home shows a single prompt when a car has no service plan. In Expenses, trends come before the monthly report, and a month without expenses takes one line.
 - Improved mobile text wrapping, keyboard navigation and touch targets in expense, parking, service and document views.
-
-### Upgrade notes
-
-- Back up the database and attachments before upgrading. Apply migrations 119, 120, 122, and 126–146 in order for SQLite or PostgreSQL. For split deployments, stop all application roles and run the migration job before restarting.
-- Migration 120 turns off legacy Telegram monthly reports. To resume delivery, enable monthly reports in Profile. Existing opt-outs remain off.
 
 ### Driver workflows
 
