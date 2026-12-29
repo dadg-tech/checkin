@@ -9,6 +9,7 @@ import type {
   Trip,
   UpdateParkingRequest,
 } from "@shared/types";
+import { offerPush } from "../notification-channels.ts";
 import { ApiError, createCarApi } from "../api.ts";
 import { carKey, useCarScope } from "../car-scope.ts";
 import {
@@ -58,6 +59,7 @@ export function useParkingMutation() {
         if (previous?.active?.id === session.id) return { active: null };
         return previous;
       });
+      if (input.kind === "start" && session.expiresAt && !session.endedAt) offerPush(userId);
       if (input.kind === "expense") {
         void invalidateCarQueries(qc, key, [...expenseQueries, queryKeys.parking]);
         return;

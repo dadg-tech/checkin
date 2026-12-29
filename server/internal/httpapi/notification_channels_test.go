@@ -68,6 +68,10 @@ func TestNotificationRoutesScopeAndRedactChannelConfiguration(t *testing.T) {
 		strings.Contains(subscribe.Body.String(), "https://push.example/device") {
 		t.Fatal("subscription failed or returned credentials")
 	}
+	const deviceHash = "65c51f39012f23a72c48f0455dd52cee340784f60db778d07e1076f34a34964f"
+	if state.WebPush.Subscriptions[0].EndpointHash != deviceHash {
+		t.Fatal("device fingerprint does not match the subscription endpoint")
+	}
 	devicePath := fmt.Sprintf("%s/web-push/subscriptions/%d", path, state.WebPush.Subscriptions[0].ID)
 	other := response[domain.NotificationChannelsState](t, request(api, "DELETE", devicePath, "", second), http.StatusOK)
 	if len(other.WebPush.Subscriptions) != 0 {
@@ -98,6 +102,9 @@ func TestNotificationRoutesScopeAndRedactChannelConfiguration(t *testing.T) {
 	other = response[domain.NotificationChannelsState](t, request(api, "POST", renew, renewal, second), http.StatusOK)
 	if len(other.WebPush.Subscriptions) != 1 || other.WebPush.Subscriptions[0].DeviceLabel != "Browser" {
 		t.Fatal("renewal replaced the device identity")
+	}
+	if hash := other.WebPush.Subscriptions[0].EndpointHash; hash == "" || hash == deviceHash {
+		t.Fatal("renewal did not update the endpoint fingerprint")
 	}
 	requireStatus(t, request(api, "POST", renew, renewal, second), http.StatusNotFound)
 	requireStatus(t, request(api, "POST", unsubscribe, updatedEndpoint, first), http.StatusNoContent)

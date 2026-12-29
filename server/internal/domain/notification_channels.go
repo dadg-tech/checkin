@@ -30,6 +30,7 @@ type WebPushSubscription struct {
 }
 
 type WebPushDeviceView struct {
+	EndpointHash  string  `json:"endpointHash"`
 	ID            int64   `json:"id"`
 	DeviceLabel   string  `json:"deviceLabel"`
 	CreatedAt     string  `json:"createdAt"`

@@ -165,7 +165,8 @@ func (s *Service) ChannelState(ctx context.Context, id domain.UserID) (domain.No
 	}
 	for _, sub := range subs {
 		state.WebPush.Subscriptions = append(state.WebPush.Subscriptions, domain.WebPushDeviceView{
-			ID: sub.ID, DeviceLabel: sub.DeviceLabel, CreatedAt: sub.CreatedAt, LastSuccessAt: sub.LastSuccessAt,
+			EndpointHash: fmt.Sprintf("%x", sha256.Sum256([]byte(sub.Endpoint))),
+			ID:           sub.ID, DeviceLabel: sub.DeviceLabel, CreatedAt: sub.CreatedAt, LastSuccessAt: sub.LastSuccessAt,
 		})
 	}
 	if s.channels != nil {

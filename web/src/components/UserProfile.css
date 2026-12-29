@@ -484,3 +484,42 @@
     background: ButtonText;
   }
 }
+
+.notification-channel summary {
+  cursor: pointer;
+  font-size: var(--text-row);
+  list-style: none;
+}
+
+.notification-channel summary::-webkit-details-marker {
+  display: none;
+}
+
+.notification-channel summary span {
+  margin-inline-start: auto;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.notification-channel summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--ink-3);
+  border-bottom: 2px solid var(--ink-3);
+  transform: rotate(-45deg);
+}
+
+.notification-channel[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.push-device-label {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  font-size: var(--text-meta);
+  color: var(--ink-1);
+}

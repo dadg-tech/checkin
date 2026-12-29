@@ -23,6 +23,7 @@ import type {
   UpdateMaintenanceItemRequest,
   WarrantyInput,
 } from "@shared/types";
+import { offerPush } from "../notification-channels.ts";
 import { ApiError } from "../api.ts";
 import { useCarScope } from "../car-scope.ts";
 import {
@@ -225,9 +226,13 @@ export function useRemindersQuery(enabled: boolean) {
 }
 
 export function useCreateMaintenanceItemMutation() {
-  const { api: carApi } = useCarScope();
+  const { api: carApi, userId } = useCarScope();
   return useGarageMutation(
-    (body: CreateMaintenanceItemRequest) => carApi.createMaintenanceItem(body),
+    async (body: CreateMaintenanceItemRequest) => {
+      const item = await carApi.createMaintenanceItem(body);
+      if (item.dueDate || item.dueOdometerKm != null) offerPush(userId);
+      return item;
+    },
     [...maintenanceQueries, queryKeys.serviceMap],
   );
 }

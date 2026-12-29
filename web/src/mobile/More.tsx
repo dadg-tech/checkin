@@ -1,5 +1,5 @@
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CarOption } from "@shared/types";
 import type { ProfileSection } from "../components/UserProfile.tsx";
@@ -12,6 +12,7 @@ import { navigateToApp } from "../lib/host-bridge.ts";
 import { language, t } from "../lib/i18n.ts";
 import { ledgerLabel, formatOdometerKm } from "../lib/money.ts";
 import { useCalendarFeedQuery, useInboundEmailQuery } from "../lib/queries.ts";
+import { deliveryStatus, useNotificationChannels } from "../lib/notification-channels.ts";
 import { regional } from "../lib/regional.ts";
 import { buildPartsAppHref } from "../lib/shop-links.ts";
 import { useMobile } from "./context.ts";
@@ -105,6 +106,8 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
   const owner = !isArchived && selectedCar.accessRole === "owner";
   const mail = useInboundEmailQuery(car.id, owner && isOnline);
   const calendar = useCalendarFeedQuery(isOnline);
+  const { channels, loadError } = useNotificationChannels(user.id, isOnline);
+  const reminderStatusId = useId();
   const mcp = useQuery({
     queryKey: ["mobile-mcp-count", user.id],
     queryFn: async ({ signal }) => (await api.getMcpTokens(signal)).items.filter(item => Date.parse(item.expiresAt) > Date.now()).length,
@@ -117,7 +120,8 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
   const offline = t("More.offline");
   const groups: [string, Row[]][] = [
     [t("More.app"), [
-      { id: "reminders", icon: "bell", title: t("More.reminders") },
+      { id: "reminders", icon: "bell", title: t("More.reminders"),
+        right: !isOnline ? offline : loadError ? unavailable : channels ? deliveryStatus(channels) : undefined },
       { id: "language", icon: "globe", title: t("More.language"), right: language === "ru" ? "Русский" : "English" },
       { id: "region", icon: "sliders", title: t("More.currencyAndUnits"), right: ledgerLabel("₽") + " · " + (regional.distance === "mi" ? t("More.mi") : t("More.km")) },
     ]],
@@ -185,10 +189,12 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
     <div className="settings-groups">
       {groups.map(([name, rows]) => <section key={name} className="settings-group">
         <h2>{name}</h2>
-        <div className="r-list mobile-flat-list">{rows.map(row => <Fragment key={row.id}><button type="button" data-report={row.id} className="r-row" aria-haspopup="dialog" onClick={() => setSection(row)}>
+        <div className="r-list mobile-flat-list">{rows.map(row => <Fragment key={row.id}><button type="button" data-report={row.id} className="r-row" aria-haspopup="dialog"
+          aria-label={row.id === "reminders" ? row.title : undefined}
+          aria-describedby={row.id === "reminders" && row.right ? reminderStatusId : undefined} onClick={() => setSection(row)}>
           <span className="op-ico tint-fuel"><Glyph name={row.icon} /></span>
           <span className="r-main"><span className="r-title">{row.title}</span></span>
-          {row.right && <span className="r-val soft">{row.right}</span>}
+          {row.right && <span className="r-val soft" id={row.id === "reminders" ? reminderStatusId : undefined}>{row.right}</span>}
           <Glyph name="chevron-right" className="sm chev" />
         </button>
           {row.id === "telegram" && communityUrl && <TelegramLink href={communityUrl} className="r-row">

@@ -1,16 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import type { NotificationChannelsState, NtfyChannelRequest } from "@shared/types";
-import { ApiError, api, getErrorMessage } from "../lib/api.ts";
+import type { NtfyChannelRequest } from "@shared/types";
+import { api } from "../lib/api.ts";
 import { locale, t } from "../lib/i18n.ts";
-import {
-  detectWebPushSupport,
-  guessDeviceLabel,
-  subscribeBrowserPush,
-  unsubscribeBrowserPush,
-  type WebPushSupport,
-} from "../lib/web-push.ts";
+import { channelError, connectPushDevice, useNotificationChannels, usePushDevice } from "../lib/notification-channels.ts";
+import { unsubscribeBrowserPush } from "../lib/web-push.ts";
 
-const SUBSCRIPTION_INCOMPLETE = "subscription_incomplete";
 const dayFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
 
 function formatDay(value: string | null): string {
@@ -19,73 +13,25 @@ function formatDay(value: string | null): string {
   return Number.isNaN(date.getTime()) ? "" : dayFormat.format(date);
 }
 
-function channelError(error: unknown): string {
-  if (error instanceof ApiError) {
-    switch (error.code) {
-      case "subscription_limit":
-        return t("NotificationChannelsSection.subscriptionLimit");
-      case "verification_rate_limit":
-        return t("NotificationChannelsSection.verificationRateLimit");
-      case "invalid_verification_code":
-        return t("NotificationChannelsSection.invalidVerificationCode");
-      case "notification_channel_unavailable":
-        return t("NotificationChannelsSection.channelUnavailable");
-      case "notification_delivery_failed":
-        return t("NotificationChannelsSection.deliveryFailed");
-      default:
-        break;
-    }
-  }
-  if (error instanceof Error) {
-    if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
-      return t("NotificationChannelsSection.browserPermissionDenied");
-    }
-    if (error.message === SUBSCRIPTION_INCOMPLETE) {
-      return t("NotificationChannelsSection.subscriptionFailed");
-    }
-  }
-  return getErrorMessage(error);
-}
-
 interface Props {
+  userId: number;
   isOnline: boolean;
   readOnly: boolean;
 }
 
-export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
+export function NotificationChannelsSection({ userId, isOnline, readOnly }: Props) {
   const headingId = useId();
-  const [channels, setChannels] = useState<NotificationChannelsState | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { channels, setChannels, loading, loadError } = useNotificationChannels(userId, isOnline);
+  const { support, currentDevice, canConnect, refresh } = usePushDevice(userId, isOnline, channels?.webPush);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [support, setSupport] = useState<WebPushSupport>(() => detectWebPushSupport());
   const [ntfyServer, setNtfyServer] = useState("");
   const [ntfyTopic, setNtfyTopic] = useState("");
   const [ntfyToken, setNtfyToken] = useState("");
   const [ntfyClearToken, setNtfyClearToken] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
   const [emailCode, setEmailCode] = useState("");
-
-  useEffect(() => {
-    if (!isOnline) return;
-    let cancelled = false;
-    setLoading(true);
-    api.notificationChannels()
-      .then((next) => {
-        if (cancelled) return;
-        setChannels(next);
-        setError("");
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(channelError(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => { cancelled = true; };
-  }, [isOnline]);
 
   useEffect(() => {
     if (!channels) return;
@@ -122,18 +68,14 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
     const key = channels.webPush.vapidPublicKey;
     if (!key) return;
     void run("subscribe", async () => {
-      const subscription = await subscribeBrowserPush(key);
-      const json = subscription.toJSON();
-      const p256dh = json.keys?.p256dh;
-      const auth = json.keys?.auth;
-      if (!json.endpoint || !p256dh || !auth) throw new Error(SUBSCRIPTION_INCOMPLETE);
-      const updated = await api.saveWebPushSubscription({
-        endpoint: json.endpoint,
-        keys: { p256dh, auth },
-        deviceLabel: guessDeviceLabel(),
-      });
-      setChannels(updated);
-      setSupport(detectWebPushSupport());
+      try {
+        setChannels(await connectPushDevice(key));
+      } catch (err) {
+        if (Notification.permission !== "denied") throw err;
+        return;
+      } finally {
+        void refresh();
+      }
       setNotice(t("NotificationChannelsSection.deviceConnected"));
     });
   }
@@ -143,8 +85,9 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
     void run(`device-${id}`, async () => {
       const updated = await api.deleteWebPushSubscription(id);
       setChannels(updated);
-      if (updated.webPush.subscriptions.length === 0) {
-        await unsubscribeBrowserPush().catch(() => null);
+      if (id === currentDevice?.id) {
+        await unsubscribeBrowserPush(currentDevice.endpointHash).catch(() => null);
+        void refresh();
       }
       setNotice(t("NotificationChannelsSection.deviceRemoved"));
     });
@@ -233,8 +176,8 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
     });
   }
 
-  const webPushGap = support.needsIosInstall;
-  const switchDisabled = readOnly || !isOnline || busy !== "";
+  const denied = support?.permission === "denied";
+  const message = error || (loadError ? channelError(loadError) : "");
 
   return (
     <section className="profile-notifications" aria-labelledby={headingId}>
@@ -243,7 +186,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
       {readOnly && <p className="sheet-section-note">{t("NotificationChannelsSection.readOnly")}</p>}
       {!channels && loading && <p className="sheet-section-note" role="status">{t("App.loading")}</p>}
       {notice && <p className="sheet-section-note" role="status">{notice}</p>}
-      {error && <div className="sheet-error-box" role="alert">{error}</div>}
+      {message && <div className="sheet-error-box" role="alert">{message}</div>}
       {channels && (
         <>
           <div className="form-group">
@@ -255,7 +198,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                   className="form-cell profile-switch"
                   role="switch"
                   aria-checked={channels.telegram.enabled}
-                  aria-disabled={switchDisabled}
+                  aria-disabled={locked}
                   onClick={() => patchChannel("telegram", !channels.telegram.enabled)}
                 >
                   {t("NotificationChannelsSection.telegramToggle")}
@@ -274,10 +217,13 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                 <p className="sheet-section-note">{t("NotificationChannelsSection.webPushUnavailable")}</p>
               ) : (
                 <>
-                  {!support.supported && (
+                  {denied && (
+                    <p className="sheet-section-note" role="status">{t("NotificationChannelsSection.browserPermissionDenied")}</p>
+                  )}
+                  {support && !support.supported && !support.needsIosInstall && !denied && (
                     <p className="sheet-section-note">{t("NotificationChannelsSection.webPushUnsupported")}</p>
                   )}
-                  {support.needsIosInstall && (
+                  {support?.needsIosInstall && !denied && (
                     <p className="sheet-section-note">{t("NotificationChannelsSection.iosInstallHint")}</p>
                   )}
                   {channels.webPush.subscriptions.length > 0 && (
@@ -286,7 +232,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                       className="form-cell profile-switch"
                       role="switch"
                       aria-checked={channels.webPush.enabled}
-                      aria-disabled={switchDisabled}
+                      aria-disabled={locked}
                       onClick={() => patchChannel("webPush", !channels.webPush.enabled)}
                     >
                       {t("NotificationChannelsSection.webPushToggle")}
@@ -294,11 +240,11 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                     </button>
                   )}
                   <div className="mcp-token-row">
-                    {!webPushGap && support.supported && (
+                    {canConnect && (
                       <button
                         type="button"
                         className="odo-save-btn"
-                        disabled={readOnly || !isOnline || busy !== ""}
+                        disabled={locked}
                         onClick={connectDevice}
                       >
                         {busy === "subscribe"
@@ -310,7 +256,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                       <button
                         type="button"
                         className="btn-ghost"
-                        disabled={readOnly || !isOnline || busy !== ""}
+                        disabled={locked}
                         onClick={() => sendTest("webPush")}
                       >
                         {busy === "test-webPush" ? t("NotificationChannelsSection.sending") : t("NotificationChannelsSection.sendTest")}
@@ -327,6 +273,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                           <li key={device.id} className="mcp-token-row">
                             <div>
                               <strong dir="auto">{device.deviceLabel || t("NotificationChannelsSection.unnamedDevice")}</strong>
+                              {device.id === currentDevice?.id && <span className="push-device-label">{t("NotificationChannelsSection.thisDevice")}</span>}
                               <p className="sheet-section-note">
                                 {t("NotificationChannelsSection.connectedOn", { date: formatDay(device.createdAt) })}
                                 {" · "}
@@ -338,7 +285,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                             <button
                               type="button"
                               className="inline-danger-btn"
-                              disabled={readOnly || !isOnline || busy !== ""}
+                              disabled={locked}
                               onClick={() => removeDevice(device.id)}
                             >
                               {t("NotificationChannelsSection.removeDevice")}
@@ -353,9 +300,12 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
             </div>
           </div>
 
-          <div className="form-group">
+          <details className="form-group notification-channel">
+            <summary className="form-cell">
+              <strong>ntfy</strong>
+              <span>{channels.ntfy.available && channels.ntfy.enabled && channels.ntfy.topic ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}</span>
+            </summary>
             <div className="mcp-panel automation-panel">
-              <p><strong>ntfy</strong></p>
               <p className="sheet-section-note">{t("NotificationChannelsSection.ntfyDescription")}</p>
               {channels.ntfy.topic && (
                 <button
@@ -363,7 +313,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                   className="form-cell profile-switch"
                   role="switch"
                   aria-checked={channels.ntfy.enabled}
-                  aria-disabled={switchDisabled}
+                  aria-disabled={locked}
                   onClick={() => patchChannel("ntfy", !channels.ntfy.enabled)}
                 >
                   {t("NotificationChannelsSection.ntfyToggle")}
@@ -446,11 +396,14 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                 </div>
               </form>
             </div>
-          </div>
+          </details>
 
-          <div className="form-group">
+          <details className="form-group notification-channel">
+            <summary className="form-cell">
+              <strong>{t("NotificationChannelsSection.emailTitle")}</strong>
+              <span>{channels.email.available && channels.email.enabled && channels.email.verified && channels.email.address ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}</span>
+            </summary>
             <div className="mcp-panel automation-panel">
-              <p><strong>{t("NotificationChannelsSection.emailTitle")}</strong></p>
               {!channels.email.available ? (
                 <p className="sheet-section-note">{t("NotificationChannelsSection.emailUnavailable")}</p>
               ) : channels.email.verified && channels.email.address ? (
@@ -461,7 +414,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                     className="form-cell profile-switch"
                     role="switch"
                     aria-checked={channels.email.enabled}
-                    aria-disabled={switchDisabled}
+                    aria-disabled={locked}
                     onClick={() => patchChannel("email", !channels.email.enabled)}
                   >
                     {t("NotificationChannelsSection.emailToggle")}
@@ -471,7 +424,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                     <button
                       type="button"
                       className="btn-ghost"
-                      disabled={readOnly || !isOnline || busy !== ""}
+                      disabled={locked}
                       onClick={() => sendTest("email")}
                     >
                       {busy === "test-email" ? t("NotificationChannelsSection.sending") : t("NotificationChannelsSection.sendTest")}
@@ -479,7 +432,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                     <button
                       type="button"
                       className="inline-danger-btn"
-                      disabled={readOnly || !isOnline || busy !== ""}
+                      disabled={locked}
                       onClick={removeEmail}
                     >
                       {t("NotificationChannelsSection.removeEmail")}
@@ -537,7 +490,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                     <button
                       type="button"
                       className="inline-danger-btn"
-                      disabled={readOnly || !isOnline || busy !== ""}
+                      disabled={locked}
                       onClick={removeEmail}
                     >
                       {t("NotificationChannelsSection.removeEmail")}
@@ -546,7 +499,7 @@ export function NotificationChannelsSection({ isOnline, readOnly }: Props) {
                 </>
               )}
             </div>
-          </div>
+          </details>
         </>
       )}
     </section>
