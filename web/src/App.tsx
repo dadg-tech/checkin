@@ -35,7 +35,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
   const inheritedAccess = useGarageAccess();
   const { user, isOnline, onRetryConnection } = props;
   const {
-    carsQuery, cars, activeCars, selectedCar, scope, selectCar, focusAfterSelection, launchLink, showLinkError,
+    carsQuery, cars, activeCars, selectedCar, scope, selectCar, focusAfterSelection, carDirection, launchLink, showLinkError,
   } = useGarageSelection({ user, access: props.access, startParam, tgReadyTick: props.tgReadyTick });
   const [tab, setTab] = useState<TabId | null>(null);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
@@ -169,6 +169,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
           launchLink={launchLink}
           showLinkError={showLinkError}
           focusAfterSelection={focusAfterSelection}
+          carDirection={carDirection}
           onSelectCar={selectCar}
           onOpenPortfolio={() => setPortfolioOpen(true)}
           tab={tab ?? launchLink?.tab ?? "overview"}

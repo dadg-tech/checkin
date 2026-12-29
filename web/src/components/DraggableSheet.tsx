@@ -32,6 +32,7 @@ interface DraggableSheetProps {
     sub?: string;
     footerClassName: string;
     registered?: boolean;
+    sharedHeaderKey?: string;
   };
   title: string;
   leftAction?: ReactNode;
@@ -196,6 +197,7 @@ export function DraggableSheet({
   const compact = viewport?.dataset.layout === "compact";
   const swipe = open && swipeToDismiss && !dismissDisabled && !wide;
   const mobile = Boolean(mobilePanel);
+  const headerKey = mobilePanel?.sharedHeaderKey;
   const fromTop = mobilePanel?.className.includes("events-panel") ?? false;
 
   // Commit interrupted positions before reversing direction. An old exit must
@@ -205,7 +207,8 @@ export function DraggableSheet({
     if (!el) return;
     const opening = open && !wasOpen.current;
     wasOpen.current = open;
-    const morphAnchor = opening && sharedOriginKey ? consumeAnchor(sharedOriginKey) : null;
+    const originKey = headerKey ?? sharedOriginKey;
+    const morphAnchor = opening && originKey ? consumeAnchor(originKey) : null;
     drag.current = null;
     if (open) el.removeAttribute("data-medium");
     const scrim = scrimRef.current;
@@ -234,7 +237,11 @@ export function DraggableSheet({
       animation.current = null;
       el.style.transform = "";
       setRendered(true);
-      morphAnimation.current = morphFromRect(el, morphAnchor, { durationMs: 280 });
+      const header = headerKey && el.querySelector<HTMLElement>(".panel-head");
+      morphAnimation.current = morphFromRect(el, morphAnchor, {
+        initialOpacity: .85,
+        revealHeight: header ? header.offsetTop + header.offsetHeight : undefined,
+      });
       return stop;
     }
     if ((handoff.current && open) || prefersReducedMotion() || !el.animate ||
@@ -264,7 +271,7 @@ export function DraggableSheet({
       }
     });
     return stop;
-  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey]);
+  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey, headerKey]);
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (!swipe || !event.isPrimary || event.button !== 0 || (!mobile && isDesktopModal()) ||

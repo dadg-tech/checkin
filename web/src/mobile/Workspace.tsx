@@ -1,8 +1,12 @@
 import { useFeedbackVisible } from "../app/WorkspaceNotifications.tsx";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCarScope } from "../lib/car-scope.ts";
+import { usePull } from "./usePull.ts";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMotion, useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx";
 import { useGridPill } from "../lib/motion/useGridPill.ts";
+import { consumeAnchor, morphFromRect } from "../lib/motion/sharedElement.ts";
 import { spring } from "../lib/motion/presets.ts";
 import "./mobile.css";
 import "./wide.css";
@@ -35,6 +39,30 @@ const More = lazy(() => import("./More.tsx"));
 const CarPicker = lazy(() => import("./More.tsx").then(m => ({ default: m.CarPicker })));
 
 type TabRefs = RefObject<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>;
+
+function PullToRefresh() {
+  const { isOnline, notify } = useMobile();
+  const { key } = useCarScope();
+  const client = useQueryClient();
+  const indicator = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    setBusy(true);
+    selectionHaptic();
+    try {
+      await client.invalidateQueries({ queryKey: key([]) }, { cancelRefetch: false, throwOnError: true });
+    } catch {
+      notify(t("JournalTab.couldNotRefresh"));
+    } finally {
+      setBusy(false);
+    }
+  }, [client, key, notify]);
+  usePull(indicator, isOnline && !busy, refresh, "refresh");
+  return <div ref={indicator} className="pull-refresh" role="status" data-refreshing={busy || undefined}>
+    <Glyph name="refresh" />
+    {busy && <span className="sr-only">{t("InboundEmailSection.refreshing")}</span>}
+  </div>;
+}
 
 function Pencil({ disabled }: { disabled: boolean }) {
   const { page, user, expenses, isOnline, openComposer, openExpense } = useMobile();
@@ -94,7 +122,6 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
     const item = tabs.find(tab => target.id === "tab-" + tab.id);
     if (item) {
       target.focus({ preventScroll: true });
-      selectionHaptic();
       setQuick(item);
     }
   });
@@ -201,6 +228,7 @@ interface WorkspaceProps {
   tabRefs: TabRefs;
   renderProfile: (onClose: () => void, section?: ProfileSection) => ReactNode;
   cars: CarOption[];
+  carDirection?: number;
   onSelectCar: (id: number, focusSwitcher?: boolean, direction?: -1 | 1) => void;
   focusAfterSelection: "tab" | "switcher" | null;
   onOpenPortfolio?: () => void;
@@ -230,6 +258,27 @@ function Page({ renderProfile, botUsername, canInvite, onImportCsv, cars, onSele
   }
 }
 
+// Lazy tabs and the service map can still be showing a fallback on the first commit.
+function animateWhenReady(panel: HTMLElement, selector: string, animate: (target: HTMLElement) => { cancel(): void }) {
+  let animation: { cancel(): void } | undefined;
+  const current = panel.querySelector<HTMLElement>(selector);
+  if (current) {
+    const running = animate(current);
+    return () => running.cancel();
+  }
+  const observer = new MutationObserver(() => {
+    const target = panel.querySelector<HTMLElement>(selector);
+    if (!target) return;
+    observer.disconnect();
+    animation = animate(target);
+  });
+  observer.observe(panel, { childList: true, subtree: true });
+  return () => {
+    observer.disconnect();
+    animation?.cancel();
+  };
+}
+
 export default function Workspace(props: WorkspaceProps) {
   useWorkspaceMotion();
   const { page, scrollRef, back, navigate, maintenance, platform, readOnly, journalRevision } = useMobile();
@@ -241,7 +290,7 @@ export default function Workspace(props: WorkspaceProps) {
   const canSwipe = !wide && !tools && !sheetOpen && !source && !props.garageOpen && tab?.page === page;
   const swipe = useHorizontalSwipe(canSwipe, step => {
     const next = tabs[index + step];
-    if (!next) return;
+    if (!next) return false;
     selectionHaptic();
     navigate(next.page);
   }, true);
@@ -250,13 +299,24 @@ export default function Workspace(props: WorkspaceProps) {
   const nested = !!tools || tab?.page !== page;
   const inTools = !!tools;
   const hasPencil = !readOnly && (page === "garage" || page === "service" || page === "expenses" || page === "journal" || page === "road");
-  const previous = useRef({ index, page, nested, inTools, hasPencil });
+  const previous = useRef({ index, page, nested, inTools, hasPencil, carDirection: props.carDirection });
   const from = previous.current;
   useLayoutEffect(() => {
-    previous.current = { index, page, nested, inTools, hasPencil };
+    previous.current = { index, page, nested, inTools, hasPencil, carDirection: undefined };
     const node = panel.current;
-    if ((from.page === page && from.inTools === inTools) || !node || prefersReducedMotion() ||
-        document.documentElement.matches("[data-page-vt], [data-vehicle-transition], [data-garage-vt], [data-car-switch]")) return;
+    const carDirection = wide ? 0 : from.carDirection;
+    if ((!carDirection && from.page === page && from.inTools === inTools) || !node || prefersReducedMotion() ||
+        document.documentElement.matches("[data-page-vt], [data-garage-vt]")) return;
+    if (!wide && page === "garage" && from.inTools !== inTools) {
+      const origin = consumeAnchor(inTools ? "vehicle-stage" : "vehicle-photo");
+      if (origin) return animateWhenReady(node, inTools ? ".map-stage-viewport, .hero-cover.garage-stage" : ".auto-photo", target => {
+        const header = target.closest(".auto-head");
+        header?.setAttribute("data-returning", "");
+        const morph = morphFromRect(target, origin, { durationMs: 320, initialOpacity: .65 });
+        void morph.finished.then(() => header?.removeAttribute("data-returning"));
+        return morph;
+      });
+    }
     const work = node.closest<HTMLElement>(".work");
     function finishDock(event: AnimationEvent) {
       if (work && (event.animationName === "dock-surface" || event.animationName === "dock-return")) {
@@ -273,17 +333,18 @@ export default function Workspace(props: WorkspaceProps) {
     }
     const stack = !wide && (nested || from.nested);
     const pop = from.inTools && !inTools || from.nested && !nested;
-    const direction = Math.sign(index - from.index) || (pop ? -1 : 1);
+    const direction = carDirection || Math.sign(index - from.index) || (pop ? -1 : 1);
     // Compact tabs slide the whole page. `from` is read during render, so a
     // same-commit replay still knows which tab we left.
     const sibling = !wide && !stack;
     const slide = stack ? (pop ? "-32px" : "64px") : `calc(${direction} * clamp(36px, 12%, 60px))`;
-    const animation = node.animate([
-      { opacity: sibling ? .9 : stack ? .48 : 0, transform: wide ? "translateY(6px)" : `translateX(${slide})` },
+    const animate = () => node.animate([
+      { opacity: sibling ? .72 : stack ? .48 : 0, transform: wide ? "translateY(6px)" : `translateX(${slide})` },
       { opacity: 1, transform: "none" },
     ], { duration: sibling ? 250 : stack ? 310 : 220, easing: sibling ? "cubic-bezier(.22,1,.36,1)" : "cubic-bezier(.2,.8,.2,1)" });
+    const cancel = animateWhenReady(node, sibling ? ":scope > :not(.loading-shell, .garage-notice)" : ":scope > *", animate);
     return () => {
-      animation.cancel();
+      cancel();
       work?.removeEventListener("animationend", finishDock);
       work?.removeEventListener("animationcancel", finishDock);
       if (work) delete work.dataset.dockMotion;
@@ -318,6 +379,8 @@ export default function Workspace(props: WorkspaceProps) {
     {wide && <WorkspaceSidebar onOpenPortfolio={props.onOpenPortfolio}><Tabs tabRefs={tabRefs} /></WorkspaceSidebar>}
     <div className="work">
       {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)}>{pencil}</WorkspaceToolbar>}
+      {!wide && !tools && !sheetOpen && !source && !props.garageOpen &&
+        (page === "garage" || page === "journal" || page === "service") && <PullToRefresh key={page} />}
       <main className={(wide ? "view-scroll" : "mobile-scroll") + (tools ? " mobile-tools" : "")}
         id="garage-content" tabIndex={-1} ref={scrollRef}
         onScroll={wide ? undefined : event => {

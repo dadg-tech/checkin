@@ -112,7 +112,7 @@ function ExpenseDetail({ expense, confirmDelete, onClose, onBack, onEdit, backLa
     }
   }
 
-  return <MobileSheet title={title} sub={subtitle} footerClassName="stack" onClose={confirming ? cancelDelete : onClose} busy={busy} footer={
+  return <MobileSheet title={title} sub={subtitle} sharedHeaderKey="expense-detail" footerClassName="stack" onClose={confirming ? cancelDelete : onClose} busy={busy} footer={
     (writable || onBack) && <div className="money-operation-foot">
       {confirming ? <div className="money-operation-confirm" data-confirm-delete="">
         <strong>{t("MoneyExpenseDetails.deleteTheExpenseForAmount", { amount: amount })}</strong>

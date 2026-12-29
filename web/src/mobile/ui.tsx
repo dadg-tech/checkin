@@ -33,7 +33,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   sub?: ReactNode;
   onBack?: () => void;
   action?: ReactNode;
-  onSwipe?: (step: number) => void;
+  onSwipe?: (step: number) => void | false;
 }) {
   const { platform, openSearch } = useMobile();
   const swipe = useHorizontalSwipe(Boolean(onSwipe), step => onSwipe?.(step), true);
@@ -59,7 +59,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   );
 }
 
-export function MobileSheet({ title, sub, onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false, sharedOriginKey }: {
+export function MobileSheet({ title, sub, onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false, sharedOriginKey, sharedHeaderKey }: {
   title: string;
   sub?: string;
   onClose: () => void;
@@ -72,6 +72,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
   registered?: boolean;
   busy?: boolean;
   sharedOriginKey?: string;
+  sharedHeaderKey?: string;
 }) {
   const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const save = compact && submitAction && cloneElement(submitAction, {
@@ -95,7 +96,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
   }, [visible, busy]);
 
   return (
-    <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName, registered }}
+    <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName, registered, sharedHeaderKey }}
       dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onClose} leftAction={save || headerAction}
       bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
       rightAction={<button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>

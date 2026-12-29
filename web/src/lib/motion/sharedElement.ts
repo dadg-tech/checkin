@@ -24,6 +24,8 @@ export interface FlipTransform {
 
 export interface MorphOptions {
   durationMs?: number;
+  revealHeight?: number;
+  initialOpacity?: number;
 }
 
 type RectGeometry = Pick<RectSnapshot, "left" | "top" | "width" | "height">;
@@ -124,18 +126,19 @@ export function morphFromRect(
   }
 
   const toRect = target.getBoundingClientRect();
-  const flip = computeFlipTransform(from, toRect);
+  const height = options?.revealHeight ?? toRect.height;
+  const flip = computeFlipTransform(from, { left: toRect.left, top: toRect.top, width: toRect.width, height });
   if (!flip.valid) {
     clearInline(target);
     return { finished: Promise.resolve(), cancel: () => clearInline(target) };
   }
 
   const duration = clampTransitionDuration(options?.durationMs);
-  const frames: Keyframe[] = [
+  const frames: [Keyframe, Keyframe] = [
     {
       transform: `translate(${flip.dx}px, ${flip.dy}px) scale(${flip.sx}, ${flip.sy})`,
       transformOrigin: "top left",
-      opacity: 0,
+      opacity: options?.initialOpacity ?? 0,
       borderRadius: from.borderRadius || "0px",
     },
     {
@@ -145,6 +148,10 @@ export function morphFromRect(
       borderRadius: borderRadiusOf(target) || "0px",
     },
   ];
+  if (height < toRect.height) {
+    frames[0].clipPath = `inset(0 0 ${toRect.height - height}px 0)`;
+    frames[1].clipPath = "inset(0)";
+  }
   const animation = target.animate(frames, { duration, easing: EASING, fill: "forwards" });
   let settled = false;
   const settle = () => {

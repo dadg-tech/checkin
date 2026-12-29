@@ -16,6 +16,7 @@ import { AccountingGapBanner } from "../components/AccountingGapBanner.tsx";
 import { HomeReserve } from "./HomeReserve.tsx";
 import { hasFreshMileage } from "./ServiceData.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { type MobileWorkspace, useMobile } from "./context.ts";
 import {
@@ -69,7 +70,6 @@ function MoneyLoadError({ error, offline, retry }: { error: unknown; offline?: b
 
 const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePoint[]; month: string; currency: string }) {
   const [selected, setSelected] = useState(month);
-  // The chart is a local preview. Only the period picker changes journal filters.
   const [preview, setPreview] = useState<string | null>(null);
   const pointer = useRef<number | null>(null);
   const plotRect = useRef<DOMRect | null>(null);
@@ -113,6 +113,7 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
         style={{ "--money-baseline": `${max / range * 100}%` } as CSSProperties}
         onPointerDown={event => {
           if (!event.isPrimary) { cancelPreview(); return; }
+          if (event.pointerType === "touch" && event.currentTarget.closest("[data-swipe]")) return;
           if (event.button !== 0 || event.clientX < 24 || event.clientX > window.innerWidth - 24) return;
           pointer.current = event.pointerId;
           plotRect.current = event.currentTarget.getBoundingClientRect();
@@ -272,10 +273,11 @@ const ExpenseOverview = memo(function ExpenseOverview({
   const periods = [...new Set([overviewMonth, ...(query.data?.availableMonths ?? []), month])].sort().reverse();
   function changePeriod(step: number) {
     const next = periods[periods.indexOf(month) - step];
-    if (!next || query.isPlaceholderData) return;
+    if (!next || query.isPlaceholderData) return false;
     selectionHaptic();
     setMonth(next);
   }
+  const monthSwipe = useHorizontalSwipe(compact, changePeriod, true);
   const summary = query.data?.month === month ? query.data : undefined;
   useLayoutEffect(() => {
     if (!summary) return;
@@ -344,7 +346,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
       onSwipe={compact ? changePeriod : undefined} />
     <div className="money-overview">
       <PendingDraftsQueue />
-      <div className="money-overview-summary">
+      <div className="money-overview-summary" {...monthSwipe}>
         {!compact && picker}
         <div className="money-overview-total" ref={totalBlock}>
           {emptyState === "offline" ? <MoneyLoadError error={query.error} offline retry={() => void query.refetch()} />
@@ -457,7 +459,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
           <div><dt>{perVolume}</dt><dd>{volumeCost != null ? money(volumeCost, true) : "—"}</dd></div>
         </dl>}
       </section>}
-      {(hasHistory || analytics.isError || analytics.isPaused) && <section className="auto-section m-chart">
+      {(hasHistory || analytics.isError || analytics.isPaused) && <section className="auto-section m-chart" {...monthSwipe}>
         <div className="auto-section-title"><h2>{t("Expenses.trends")}</h2>
           <button type="button" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>
         </div>

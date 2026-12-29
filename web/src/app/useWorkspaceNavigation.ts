@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type RefObject } from "react
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
 import type { GarageSheetsState } from "../features/garage/useGarageSheets.ts";
 import { useTabScroll, type TabFilters, type TabId } from "../lib/tab-memory.ts";
+import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import type { MobilePage, MobileWorkspace, ToolsPage } from "../mobile/context.ts";
 import { mobilePage, routeForPage, scrollKey, workspaceTab, type MobileRoute } from "../mobile/navigation.ts";
@@ -51,12 +52,16 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
       if (normalizedTab === "maintenance") delete filters.maintenanceView;
     }
     const next = destination ?? { page: mobilePage(normalizedTab) };
+    if (routeOverride?.vehicleFirst && next.page === "garage" && !next.tools) {
+      const stage = scrollRef.current?.querySelector<HTMLElement>(".mobile-tool-content .garage-stage");
+      if (stage) captureAnchor("vehicle-photo", stage);
+    }
     setRouteOverride(next);
     prepareScroll(scrollKey(next), reset);
     setLinkedItemId(null);
     setLinkedExpenseId(null);
     setTab(normalizedTab);
-  }, [filters, journalMemory, prepareScroll, setLinkedExpenseId, setLinkedItemId, setTab, setHistoryOpen]);
+  }, [filters, journalMemory, prepareScroll, routeOverride, scrollRef, setLinkedExpenseId, setLinkedItemId, setTab, setHistoryOpen]);
 
   function navigate(next: MobilePage) {
     const destination = routeForPage(next, route);

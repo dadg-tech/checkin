@@ -15,7 +15,7 @@ import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { expensesOptions, useExpenseQuery, useSavedPlacesQuery, useSummaryQuery } from "../lib/queries.ts";
 import { loadSavedPlaces } from "../lib/saved-places.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
-import { consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
+import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
 import { useMobile } from "./context.ts";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount, isMoneyRefund } from "./MoneyData.ts";
@@ -447,6 +447,7 @@ export default function Journal() {
                     setTracked({ id: entry.id, before: entry });
                     expenses.handleOpenEditExpense(entry, opener);
                   } else {
+                    if (compact && !action) captureAnchor("expense-detail", opener);
                     operationOpener.current = opener;
                     setConfirmDelete(action === "delete");
                     setSelected(entry);
