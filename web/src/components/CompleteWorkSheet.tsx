@@ -47,7 +47,7 @@ export function CompleteWorkSheet({
   onClose,
   onSaved,
 }: CompleteWorkSheetProps) {
-  const { canChangeRecord, manageCar } = useGarageAccess();
+  const { canChangeRecord, canCompleteMaintenance, manageCar } = useGarageAccess();
   const { api, key } = useCarScope();
   const client = useQueryClient();
   const planRequests = useRef(new Map<string, string>());
@@ -88,7 +88,7 @@ export function CompleteWorkSheet({
   });
   const busy = isSubmitting || complete.isPending || resolve.isPending;
   const linkedItem = item ?? items.find((entry) => entry.id === Number(maintenanceItemId));
-  const blockedLink = linkedItem && !canChangeRecord(linkedItem.createdBy);
+  const blockedLink = item ? !canCompleteMaintenance(item) : linkedItem && !canChangeRecord(linkedItem.createdBy);
   const canUseSupplies = manageCar && linkedItem?.kind !== "document";
   const stock = useSuppliesQuery(canUseSupplies);
   const available = stock.data?.items ?? [];
