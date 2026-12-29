@@ -27,8 +27,15 @@ import type {
   FamilyAccess,
   IssuedInvite,
   McpTokenListResponse,
+  NotificationChannelsPatch,
+  NotificationChannelsState,
+  NotificationEmailConfirmRequest,
+  NotificationEmailVerifyRequest,
   NotificationSettings,
+  NtfyChannelRequest,
   OnboardingEventRequest,
+  WebPushSubscriptionRequest,
+  WebPushUnsubscribeRequest,
   HistoryTransferRequest,
   HistoryTransferPreview,
   TransferOfferAcceptResponse,
@@ -65,6 +72,58 @@ export const api = {
 
   updateNotifications(changes: Partial<NotificationSettings> & { cityCode?: string }): Promise<NotificationSettings> {
     return jsonRequest<NotificationSettings>("/api/v1/settings/notifications", "PATCH", changes);
+  },
+
+  notificationChannels(signal?: AbortSignal): Promise<NotificationChannelsState> {
+    return request<NotificationChannelsState>("/api/v1/notifications/channels", { signal });
+  },
+
+  updateNotificationChannels(patch: NotificationChannelsPatch): Promise<NotificationChannelsState> {
+    return jsonRequest<NotificationChannelsState>("/api/v1/notifications/channels", "PATCH", patch);
+  },
+
+  saveWebPushSubscription(payload: WebPushSubscriptionRequest): Promise<NotificationChannelsState> {
+    return jsonRequest<NotificationChannelsState>("/api/v1/notifications/channels/web-push/subscriptions", "POST", payload);
+  },
+
+  deleteWebPushSubscription(id: number): Promise<NotificationChannelsState> {
+    return request<NotificationChannelsState>(`/api/v1/notifications/channels/web-push/subscriptions/${id}`, { method: "DELETE" });
+  },
+
+  unsubscribeWebPushEndpoint(payload: WebPushUnsubscribeRequest): Promise<void> {
+    return jsonRequest<void>("/api/v1/notifications/channels/web-push/unsubscribe", "POST", payload);
+  },
+
+  testWebPush(): Promise<void> {
+    return request<void>("/api/v1/notifications/channels/web-push/test", { method: "POST" });
+  },
+
+  saveNtfyChannel(payload: NtfyChannelRequest): Promise<NotificationChannelsState> {
+    return jsonRequest<NotificationChannelsState>("/api/v1/notifications/channels/ntfy", "PUT", payload);
+  },
+
+  deleteNtfyChannel(): Promise<NotificationChannelsState> {
+    return request<NotificationChannelsState>("/api/v1/notifications/channels/ntfy", { method: "DELETE" });
+  },
+
+  testNtfyChannel(): Promise<void> {
+    return request<void>("/api/v1/notifications/channels/ntfy/test", { method: "POST" });
+  },
+
+  requestEmailVerification(payload: NotificationEmailVerifyRequest): Promise<NotificationChannelsState> {
+    return jsonRequest<NotificationChannelsState>("/api/v1/notifications/channels/email/verify-request", "POST", payload);
+  },
+
+  confirmEmailVerification(payload: NotificationEmailConfirmRequest): Promise<NotificationChannelsState> {
+    return jsonRequest<NotificationChannelsState>("/api/v1/notifications/channels/email/verify-confirm", "POST", payload);
+  },
+
+  deleteEmailChannel(): Promise<NotificationChannelsState> {
+    return request<NotificationChannelsState>("/api/v1/notifications/channels/email", { method: "DELETE" });
+  },
+
+  testEmailChannel(): Promise<void> {
+    return request<void>("/api/v1/notifications/channels/email/test", { method: "POST" });
   },
 
   getInviteStatus(signal: AbortSignal): Promise<InviteStatus> {
