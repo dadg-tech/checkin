@@ -75,16 +75,7 @@ func parseParkingNote(note string) (domain.StartParkingInput, error) {
 }
 
 func (s *chatSession) parkingRepo(ctx context.Context, id domain.CarID, perm store.CarPerm) (botchatParkingRepo, domain.CarScope, error) {
-	if perm == store.PermRecord && s.access != nil {
-		scope, err := s.store.AuthorizeCar(ctx, s.user.ID, id, store.PermRead)
-		if err != nil {
-			return nil, scope, err
-		}
-		if err := s.access.EnsureFresh(ctx, scope.UserID); err != nil {
-			return nil, scope, err
-		}
-	}
-	scope, err := s.store.AuthorizeCar(ctx, s.user.ID, id, perm)
+	scope, err := s.authorizeCar(ctx, s.user.ID, id, perm)
 	if err != nil {
 		return nil, scope, err
 	}
@@ -133,7 +124,7 @@ func (s *chatSession) parkingMessage(ctx context.Context, msg *models.Message, t
 	if err != nil {
 		return err
 	}
-	if p != nil && scope.Role == string(domain.RoleEditor) && (p.CreatedBy == nil || p.CreatedBy.ID != s.user.ID) {
+	if p != nil && !scope.CanMutateBy(p.CreatedBy) {
 		return store.ErrRecordForbidden
 	}
 	now := s.clock()
@@ -278,7 +269,7 @@ func (s *chatSession) showParking(ctx context.Context, repo interface {
 			mapURL := fmt.Sprintf("https://yandex.ru/maps/?pt=%g%%2C%g&amp;z=17", *p.Longitude, *p.Latitude)
 			msg.Text += "\n<a href=\"" + mapURL + "\">Яндекс Карты</a>"
 		}
-		if scope.WritesAllowed && (scope.Role != string(domain.RoleEditor) || p.CreatedBy != nil && p.CreatedBy.ID == s.user.ID) {
+		if scope.WritesAllowed && scope.CanMutateBy(p.CreatedBy) {
 			key := fmt.Sprintf("%d:%d", p.CarID, p.ID)
 			row := []InlineButton{
 				{Text: "30 мин", CallbackData: "pk_dur:" + key + ":30"},
@@ -378,7 +369,7 @@ func (s *chatSession) applyParkingCallback(ctx context.Context, repo botchatPark
 		if err != nil {
 			return err
 		}
-		if scope.Role == string(domain.RoleEditor) && (p.CreatedBy == nil || p.CreatedBy.ID != s.user.ID) {
+		if !scope.CanMutateBy(p.CreatedBy) {
 			return store.ErrRecordForbidden
 		}
 		var amount int64

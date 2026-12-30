@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"checkin/server/internal/ai"
@@ -123,4 +124,19 @@ func (a *aiAccess) requireDocumentAIClub(w http.ResponseWriter, r *http.Request,
 		return true
 	}
 	return false
+}
+
+func handleAIError(w http.ResponseWriter, err error, unavailableCode, unavailableMsg string) {
+	if sendAIQuotaError(w, err) {
+		return
+	}
+	switch {
+	case errors.Is(err, ai.ErrBusy):
+		sendError(w, http.StatusTooManyRequests, "ai_busy", "Сервис занят. Повторите позже.", "")
+	case errors.Is(err, ai.ErrRateLimited):
+		w.Header().Set("Retry-After", "60")
+		sendError(w, http.StatusTooManyRequests, "ai_rate_limit", "Слишком много запросов. Подождите минуту.", "")
+	default:
+		sendError(w, http.StatusBadGateway, unavailableCode, unavailableMsg, "")
+	}
 }

@@ -50,15 +50,15 @@ type studioPreviewCache struct {
 	previews map[string]studioPreviewEntry
 }
 
-func (a *garageAPI) registerStudioCover(registerCar func(string, ...route)) {
+func (a *garageAPI) registerStudioCover(registerCar func(string, ...carRoute)) {
 	cache := &studioPreviewCache{previews: make(map[string]studioPreviewEntry)}
-	registerCar("/photo/studio/status", route{"GET", a.studioCoverStatus})
-	registerCar("/photo/studio/preview", route{"POST", func(w http.ResponseWriter, r *http.Request) {
+	registerCar("/photo/studio/status", carRead("GET", a.studioCoverStatus))
+	registerCar("/photo/studio/preview", carManage("POST", func(w http.ResponseWriter, r *http.Request) {
 		a.studioCoverPreview(cache, w, r)
-	}})
-	registerCar("/photo/studio/apply", route{"POST", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	registerCar("/photo/studio/apply", carManage("POST", func(w http.ResponseWriter, r *http.Request) {
 		a.studioCoverApply(cache, w, r)
-	}})
+	}))
 }
 
 func (p *studioPreviewCache) storePreview(entry studioPreviewEntry) string {
@@ -145,8 +145,6 @@ func (a *garageAPI) studioCoverPreview(p *studioPreviewCache, w http.ResponseWri
 	case err == nil:
 	case r.Context().Err() != nil:
 		return
-	case sendAIQuotaError(w, err):
-		return
 	case errors.Is(err, ai.ErrRateLimited):
 		w.Header().Set("Retry-After", "60")
 		sendError(w, http.StatusTooManyRequests, "rate_limited", "Слишком много запросов на обработку фото. Попробуйте через минуту.", "")
@@ -155,7 +153,7 @@ func (a *garageAPI) studioCoverPreview(p *studioPreviewCache, w http.ResponseWri
 		sendError(w, http.StatusServiceUnavailable, "studio_ai_busy", "ИИ-обработка сейчас занята. Попробуйте через несколько секунд.", "")
 		return
 	default:
-		sendError(w, http.StatusBadGateway, "studio_ai_failed", "Не удалось обработать фото через ИИ. Текущая обложка сохранена — попробуйте ещё раз.", "")
+		handleAIError(w, err, "studio_ai_failed", "Не удалось обработать фото через ИИ. Текущая обложка сохранена — попробуйте ещё раз.")
 		return
 	}
 

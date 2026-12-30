@@ -49,7 +49,7 @@ func (a *financeAPI) readSavedEstimateDocument(w http.ResponseWriter, r *http.Re
 		handleError(w, r, err)
 		return "", nil, false
 	}
-	if scope.Role == string(domain.RoleEditor) && (expense.CreatedBy == nil || expense.CreatedBy.ID != scope.ActorID) {
+	if !scope.CanMutateBy(expense.CreatedBy) {
 		handleError(w, r, store.ErrRecordForbidden)
 		return "", nil, false
 	}

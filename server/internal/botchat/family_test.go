@@ -2,8 +2,10 @@ package botchat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -205,3 +207,42 @@ func TestBotFamilyMenuTracksSharedCars(t *testing.T) {
 type denyMember struct{}
 
 func (denyMember) Member(context.Context, int64) (bool, error) { return false, nil }
+
+type countingMemberChecker struct {
+	ownerCalls atomic.Int32
+	ownerTG    int64
+}
+
+func (c *countingMemberChecker) Member(_ context.Context, telegramID int64) (bool, error) {
+	if telegramID == c.ownerTG {
+		c.ownerCalls.Add(1)
+	}
+	return false, nil
+}
+
+func TestBotFamilyEditorAuthorizeRefreshesOwner(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	svc, garage, _, shared, guest := setupFamilyBot(t)
+	db, ownerID := garage.account, garage.scope.UserID
+	if err := db.SetWhitelist(ctx, ownerID, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SaveChannelMember(ctx, 777, true, "2026-12-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	checker := &countingMemberChecker{ownerTG: 777}
+	svc.SetAccess(access.NewGate(db, access.Config{
+		OwnerTelegramID: 1,
+		ChatID:          -10,
+		TTL:             15 * time.Minute,
+		Checker:         checker,
+		Now:             func() time.Time { return time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC) },
+	}))
+	if _, err := svc.authorizeCar(ctx, guest.ID, shared.ID, store.PermRecord); !errors.Is(err, domain.ErrAccessReadOnly) {
+		t.Fatalf("editor authorize error = %v, want READ_ONLY", err)
+	}
+	if checker.ownerCalls.Load() == 0 {
+		t.Fatal("owner subscription was not refreshed on family-editor write")
+	}
+}

@@ -243,12 +243,7 @@ func (s *chatSession) carWritable(ctx context.Context) bool {
 	if s.active.ID == 0 {
 		return s.user.Access.AllowsWrite()
 	}
-	if s.active.AccessRole == domain.RoleEditor {
-		if err := s.access.EnsureFresh(ctx, s.active.OwnerUserID); err != nil {
-			return false
-		}
-	}
-	_, err := s.store.AuthorizeCar(ctx, s.user.ID, s.active.ID, store.PermRecord)
+	_, err := s.authorizeCar(ctx, s.user.ID, s.active.ID, store.PermRecord)
 	return err == nil
 }
 

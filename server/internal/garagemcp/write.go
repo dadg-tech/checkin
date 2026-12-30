@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"checkin/server/internal/app/caraccess"
 	"checkin/server/internal/app/mileage"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
@@ -84,6 +85,20 @@ func toolPermission(tool string) store.CarPerm {
 	}
 }
 
+func (a *adapter) authorizeCar(ctx context.Context, userID domain.UserID, id domain.CarID, perm store.CarPerm) (domain.CarScope, error) {
+	refresh := a.refresh
+	if refreshed, ok := ctx.Value(refreshedOwnerKey{}).(map[domain.UserID]struct{}); ok && refresh != nil {
+		next := refresh
+		refresh = func(refreshCtx context.Context, ownerID domain.UserID) error {
+			if _, done := refreshed[ownerID]; done {
+				return nil
+			}
+			return next(refreshCtx, ownerID)
+		}
+	}
+	return caraccess.Authorize(ctx, a.store, refresh, userID, id, perm)
+}
+
 func (a *adapter) carReadStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarReadStore, error) {
 	return a.carStore(ctx, carID, tool)
 }
@@ -119,7 +134,7 @@ func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string
 	if !grant.Allows(id) {
 		return nil, errors.New("car not found")
 	}
-	scope, err := a.store.AuthorizeCar(ctx, userID, id, perm)
+	scope, err := a.authorizeCar(ctx, userID, id, perm)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && grant.TokenID != 0 && scope.UserID != userID) {
 		return nil, errors.New("car not found")
 	}

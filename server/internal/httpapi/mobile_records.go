@@ -17,14 +17,14 @@ type mobileRecordsRepo interface {
 	MarkCarEventsRead(context.Context, []string) error
 }
 
-func (a *garageAPI) registerMobileRecords(registerCar func(string, ...route)) {
-	registerCar("/mobile-records", route{"GET", a.mobileRecords})
-	registerCar("/mobile-records/inbox", route{"GET", a.documentInbox})
-	registerCar("/mobile-records/notes", route{"POST", a.createCarNote})
-	registerCar("/mobile-records/notes/{id}/file", route{"GET", a.carNoteFile})
-	registerCar("/mobile-records/expiry/license", route{"PUT", a.saveDocumentExpiry("license")})
-	registerCar("/mobile-records/expiry/osago", route{"PUT", a.saveDocumentExpiry("osago")})
-	registerCar("/mobile-records/events/read", route{"POST", a.markCarEventsRead})
+func (a *garageAPI) registerMobileRecords(registerCar func(string, ...carRoute)) {
+	registerCar("/mobile-records", carRead("GET", a.mobileRecords))
+	registerCar("/mobile-records/inbox", carRead("GET", a.documentInbox))
+	registerCar("/mobile-records/notes", carRecord("POST", a.createCarNote))
+	registerCar("/mobile-records/notes/{id}/file", carRead("GET", a.carNoteFile))
+	registerCar("/mobile-records/expiry/license", carRecord("PUT", a.saveDocumentExpiry("license")))
+	registerCar("/mobile-records/expiry/osago", carManage("PUT", a.saveDocumentExpiry("osago")))
+	registerCar("/mobile-records/events/read", carRecord("POST", a.markCarEventsRead))
 }
 
 func (a *garageAPI) mobileRecords(w http.ResponseWriter, r *http.Request) {

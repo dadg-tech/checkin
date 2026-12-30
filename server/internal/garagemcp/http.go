@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"checkin/server/internal/app/caraccess"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -49,14 +50,16 @@ func GenerateOAuthToken(resource string) (string, [sha256.Size]byte) {
 }
 
 type adapter struct {
-	store  garageStore
-	forCar func(domain.CarScope) garageCarStore
-	issuer string
+	store   garageStore
+	forCar  func(domain.CarScope) garageCarStore
+	issuer  string
+	refresh caraccess.Refresh
 }
 
 type authenticatedUserKey struct{}
 type tokenDigestKey struct{}
 type carGrantKey struct{}
+type refreshedOwnerKey struct{}
 
 func carGrant(ctx context.Context) store.MCPCarGrant {
 	grant, _ := ctx.Value(carGrantKey{}).(store.MCPCarGrant)
@@ -130,16 +133,25 @@ func SecureTransport(r *http.Request) bool {
 }
 
 func newAdapter(db *store.Store, issuer string) *adapter {
+	return newAdapterWithRefresh(db, issuer, nil)
+}
+
+func newAdapterWithRefresh(db *store.Store, issuer string, refresh caraccess.Refresh) *adapter {
 	return &adapter{
 		store: db,
 		forCar: func(scope domain.CarScope) garageCarStore {
 			return db.ForCar(scope)
 		},
-		issuer: issuer,
+		issuer:  issuer,
+		refresh: refresh,
 	}
 }
 
 func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Context, domain.UserID) error) http.Handler {
+	return NewHTTPHandlerWithRefresh(db, issuer, writable, nil)
+}
+
+func NewHTTPHandlerWithRefresh(db *store.Store, issuer string, writable func(context.Context, domain.UserID) error, refresh caraccess.Refresh) http.Handler {
 	if writable == nil {
 		writable = func(ctx context.Context, id domain.UserID) error {
 			user, err := db.User(ctx, id)
@@ -151,7 +163,7 @@ func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Contex
 	}
 	// Reuse immutable tool sets, never credentials or account data. The same
 	// registration controls both tools/list and direct tools/call requests.
-	a := newAdapter(db, issuer)
+	a := newAdapterWithRefresh(db, issuer, refresh)
 	var transports sync.Map
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("Origin")) != 0 {
@@ -207,7 +219,7 @@ func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Contex
 			// preflight that returns a useful 403 for a direct write.
 			scopes &= store.MCPRead | store.MCPPassport
 		}
-		err = checkMCPWrites(r, db, userID, readOnly, writable)
+		reqCtx, err := checkMCPWrites(r, db, a.refresh, userID, readOnly, writable)
 		if errors.Is(err, domain.ErrAccessReadOnly) {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
@@ -219,7 +231,7 @@ func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Contex
 			http.Error(w, "Could not authenticate the request", http.StatusInternalServerError)
 			return
 		}
-		ctx := store.WithActor(r.Context(), userID)
+		ctx := store.WithActor(reqCtx, userID)
 		ctx = store.WithAnalyticsSource(ctx, "mcp")
 		if err := db.RecordAnalyticsActivity(ctx, userID, time.Now()); err != nil {
 			slog.Error("record MCP analytics activity", "error", err)
@@ -234,22 +246,23 @@ func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Contex
 	})
 }
 
-func checkMCPWrites(r *http.Request, db garageStore, userID domain.UserID, readOnly bool, writable func(context.Context, domain.UserID) error) error {
+func checkMCPWrites(r *http.Request, db garageStore, refresh caraccess.Refresh, userID domain.UserID, readOnly bool, writable func(context.Context, domain.UserID) error) (context.Context, error) {
+	refreshed := make(map[domain.UserID]struct{})
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBytes+1))
 	if err != nil {
-		return err
+		return r.Context(), err
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	if len(body) > maxRequestBytes {
 		// Let the SDK reject oversized requests with HTTP 413.
-		return nil
+		return r.Context(), nil
 	}
 	// Older MCP protocol versions also accept JSON-RPC batches. Check the
 	// entire batch before dispatch so that no partial mutation can occur.
 	var messages []json.RawMessage
 	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("[")) {
 		if err := json.Unmarshal(body, &messages); err != nil {
-			return nil // The SDK rejects malformed JSON.
+			return r.Context(), nil // The SDK rejects malformed JSON.
 		}
 	} else {
 		messages = []json.RawMessage{body}
@@ -268,7 +281,7 @@ func checkMCPWrites(r *http.Request, db garageStore, userID domain.UserID, readO
 			continue
 		}
 		if readOnly {
-			return domain.ErrAccessReadOnly
+			return r.Context(), domain.ErrAccessReadOnly
 		}
 		if carGrant(r.Context()).TokenID != 0 || isGarageManagementTool(payload.Params.Name) {
 			continue
@@ -279,21 +292,22 @@ func checkMCPWrites(r *http.Request, db garageStore, userID domain.UserID, readO
 		if id := payload.Params.Arguments.CarID; id == 0 {
 			scope, err = db.ActiveCarScope(r.Context(), userID)
 		} else {
-			scope, err = db.AuthorizeCar(r.Context(), userID, id, store.PermRead)
+			scope, err = caraccess.Authorize(r.Context(), db, refresh, userID, id, store.PermRead)
 		}
 		if errors.Is(err, store.ErrNotFound) {
 			continue
 		}
 		if err != nil {
-			return err
+			return r.Context(), err
 		}
 		if scope.UserID != userID {
 			if err := writable(r.Context(), scope.UserID); err != nil {
-				return err
+				return r.Context(), err
 			}
+			refreshed[scope.UserID] = struct{}{}
 		}
 	}
-	return nil
+	return context.WithValue(r.Context(), refreshedOwnerKey{}, refreshed), nil
 }
 
 func bearerToken(headers []string) string {

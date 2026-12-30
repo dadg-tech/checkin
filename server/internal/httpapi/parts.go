@@ -7,11 +7,11 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *maintenanceAPI) registerParts(registerCar func(string, ...route)) {
-	registerCar("/parts-plan", route{"GET", a.partsPlan})
-	registerCar("/parts-plan/{id}", route{"PUT", a.savePartCandidate}, route{"DELETE", a.deletePartCandidate})
-	registerCar("/parts", route{"GET", a.parts})
-	registerCar("/parts/{id}", route{"PUT", a.savePart}, route{"DELETE", a.deletePart})
+func (a *maintenanceAPI) registerParts(registerCar func(string, ...carRoute)) {
+	registerCar("/parts-plan", carRead("GET", a.partsPlan))
+	registerCar("/parts-plan/{id}", carManage("PUT", a.savePartCandidate), carManage("DELETE", a.deletePartCandidate))
+	registerCar("/parts", carRead("GET", a.parts))
+	registerCar("/parts/{id}", carManage("PUT", a.savePart), carManage("DELETE", a.deletePart))
 }
 
 func (a *maintenanceAPI) parts(w http.ResponseWriter, r *http.Request) {

@@ -18,11 +18,11 @@ type clubWithdrawalRepo interface {
 
 func (a *integrationsAPI) registerClub(mux *http.ServeMux) {
 	register(mux, prefix+"/cars/{carId}/bmw-club",
-		route{"GET", moduleRoute(a.features.BMW && a.features.Club, a.withCarScope(a.clubReport))},
-		route{"PUT", moduleRoute(a.features.BMW && a.features.Club, a.withCarScope(a.joinClub))},
+		route{"GET", moduleRoute(a.features.BMW && a.features.Club, a.withCarPerm(store.PermRead, a.clubReport))},
+		route{"PUT", moduleRoute(a.features.BMW && a.features.Club, a.withCarPerm(store.PermManage, a.joinClub))},
 		route{"DELETE", a.clubWithdrawal(clubWithdrawalRepo.LeaveBMWClub)})
 	register(mux, prefix+"/cars/{carId}/bmw-club/issue-mileage",
-		route{"PUT", moduleRoute(a.features.BMW && a.features.Club, a.withCarScope(a.shareIssueMileage))},
+		route{"PUT", moduleRoute(a.features.BMW && a.features.Club, a.withCarPerm(store.PermManage, a.shareIssueMileage))},
 		route{"DELETE", a.clubWithdrawal(clubWithdrawalRepo.WithdrawClubIssueMileage)})
 }
 

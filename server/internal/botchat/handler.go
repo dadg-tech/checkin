@@ -18,6 +18,7 @@ import (
 
 	"checkin/server/internal/access"
 	"checkin/server/internal/ai"
+	"checkin/server/internal/app/caraccess"
 	"checkin/server/internal/app/expenses"
 	"checkin/server/internal/banknotice"
 	"checkin/server/internal/domain"
@@ -139,6 +140,17 @@ func (s *Service) SetInvitations(invites *store.Invitations) {
 
 func (s *Service) SetAccess(gate *access.Gate) {
 	s.access = gate
+}
+
+func (s *Service) refreshAccess() caraccess.Refresh {
+	if s.access == nil {
+		return nil
+	}
+	return s.access.EnsureFresh
+}
+
+func (s *Service) authorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm store.CarPerm) (domain.CarScope, error) {
+	return caraccess.Authorize(ctx, s.store, s.refreshAccess(), actorID, carID, perm)
 }
 
 func (s *Service) SetIntake(engine *intake.Engine) {

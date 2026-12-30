@@ -212,6 +212,71 @@ func TestMCPSelectsOnlyCarsOwnedByTokenAccount(t *testing.T) {
 	}
 }
 
+func TestMCPFamilyEditorWriteRefreshesOwner(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, owner, other := newTestGarage(t)
+	invite, _, err := db.CreateFamilyInvite(ctx, owner.UserID, owner.CarID, "family:refresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, code, _ := strings.Cut(invite.WithLinks("checkin_bot").URL, "?start=fam_")
+	if _, err := db.AdmitGarageMember(ctx, 102, "Editor", code); err != nil {
+		t.Fatal(err)
+	}
+
+	var refreshed atomic.Value
+	var ownerCalls atomic.Int32
+	refresh := func(_ context.Context, userID domain.UserID) error {
+		refreshed.Store(userID)
+		if userID == owner.UserID {
+			ownerCalls.Add(1)
+		}
+		return nil
+	}
+	writable := func(ctx context.Context, userID domain.UserID) error {
+		if err := refresh(ctx, userID); err != nil {
+			return err
+		}
+		user, err := db.User(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if !user.Access.AllowsWrite() {
+			return domain.ErrAccessReadOnly
+		}
+		return nil
+	}
+	token, digest := GenerateToken()
+	if _, err := db.IssueMCPToken(ctx, other.UserID, "editor", digest[:], time.Now(), store.MCPWrite|store.MCPRead); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(NewHTTPHandlerWithRefresh(db, "", writable, refresh))
+	t.Cleanup(server.Close)
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+		Endpoint:   server.URL,
+		HTTPClient: &http.Client{Transport: bearerTransport(token)},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "add_expense", Arguments: map[string]any{
+		"carId": owner.CarID, "idempotencyKey": "editor-refresh", "date": "2026-12-01", "category": "wash", "amountKopecks": 10000,
+	}})
+	if err != nil || result.IsError {
+		t.Fatalf("editor write = %+v, err = %v", result, err)
+	}
+	if ownerCalls.Load() != 1 {
+		t.Fatalf("owner refreshes = %d, want 1", ownerCalls.Load())
+	}
+	if got, _ := refreshed.Load().(domain.UserID); got != owner.UserID {
+		t.Fatalf("refreshed user = %d, want owner %d", got, owner.UserID)
+	}
+}
+
 type leftChannelChecker struct {
 	ownerCalls atomic.Int32
 	ownerTG    int64

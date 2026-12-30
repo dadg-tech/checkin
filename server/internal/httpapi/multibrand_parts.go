@@ -19,13 +19,13 @@ type partsCompareStore interface {
 	ComparePartQuotes(ctx context.Context, oemNumber string) (domain.PartQuoteComparison, error)
 }
 
-func (a *maintenanceAPI) registerMultibrandParts(registerCar func(string, ...route)) {
-	registerCar("/parts/quotes", route{"GET", a.partQuotes}, route{"POST", a.createPartQuote}, route{"DELETE", a.deletePartQuoteCollection})
-	registerCar("/parts/quotes/{id}", route{"DELETE", a.deletePartQuote})
-	registerCar("/parts/cross-refs", route{"GET", a.partCrossRefs}, route{"POST", a.createPartCrossRef}, route{"DELETE", a.deletePartCrossRefCollection})
-	registerCar("/parts/cross-refs/{id}", route{"DELETE", a.deletePartCrossRef})
-	registerCar("/parts/compare", route{"GET", a.comparePartQuotes})
-	registerCar("/maintenance/apply-template", route{"POST", a.applyMaintenanceTemplate})
+func (a *maintenanceAPI) registerMultibrandParts(registerCar func(string, ...carRoute)) {
+	registerCar("/parts/quotes", carRead("GET", a.partQuotes), carManage("POST", a.createPartQuote), carManage("DELETE", a.deletePartQuoteCollection))
+	registerCar("/parts/quotes/{id}", carManage("DELETE", a.deletePartQuote))
+	registerCar("/parts/cross-refs", carRead("GET", a.partCrossRefs), carManage("POST", a.createPartCrossRef), carManage("DELETE", a.deletePartCrossRefCollection))
+	registerCar("/parts/cross-refs/{id}", carManage("DELETE", a.deletePartCrossRef))
+	registerCar("/parts/compare", carRead("GET", a.comparePartQuotes))
+	registerCar("/maintenance/apply-template", carRecord("POST", a.applyMaintenanceTemplate))
 }
 
 type MaintenanceTemplatesResponse struct {
