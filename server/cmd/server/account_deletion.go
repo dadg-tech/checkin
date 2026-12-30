@@ -36,6 +36,25 @@ func loadLocalRegistry(dataDir string) (*accountdeletion.Registry, error) {
 	return registry, err
 }
 
+// readDeletionDigest accepts a Telegram user ID or "dadg:" with a DADG ID subject.
+func readDeletionDigest(ctx context.Context, db *store.Store, registry *accountdeletion.Registry, input io.Reader) (string, error) {
+	const limit = 512
+	raw, err := io.ReadAll(io.LimitReader(input, limit))
+	if err != nil {
+		return "", err
+	}
+	identity := strings.TrimSpace(string(raw))
+	if len(raw) < limit {
+		if subject, ok := strings.CutPrefix(identity, "dadg:"); ok && subject != "" {
+			return db.DADGDeletionDigest(ctx, registry, subject)
+		}
+		if id, err := strconv.ParseInt(identity, 10, 64); err == nil && id > 0 {
+			return registry.Digest(id), nil
+		}
+	}
+	return "", errors.New("provide one verified positive Telegram user ID or dadg:<DADG ID subject> on stdin")
+}
+
 func runAccountDeletion(ctx context.Context, db *store.Store, dataDir, action string, input io.Reader, output io.Writer) error {
 	path := filepath.Join(dataDir, accountdeletion.RegistryName)
 	registry, err := loadLocalRegistry(dataDir)
@@ -56,15 +75,10 @@ func runAccountDeletion(ctx context.Context, db *store.Store, dataDir, action st
 	}
 	var digest string
 	if action == "confirm" {
-		raw, err := io.ReadAll(io.LimitReader(input, 64))
+		digest, err = readDeletionDigest(ctx, db, registry, input)
 		if err != nil {
 			return err
 		}
-		id, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
-		if len(raw) == 64 || err != nil || id <= 0 {
-			return errors.New("provide one verified positive Telegram user ID on stdin")
-		}
-		digest = registry.Digest(id)
 		if err := db.RequireClaimedLegacyGarage(ctx); err != nil {
 			return err
 		}

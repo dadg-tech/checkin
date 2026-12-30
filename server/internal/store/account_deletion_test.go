@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -67,6 +68,20 @@ func TestAccountDeletionRemovesAuthoredRecords(t *testing.T) {
 		}
 	}
 
+	reading, _, err := db.ForCar(shared).CreateReading(author, 60000, day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.ForCar(shared).MCPUpdateOdometerReading(author, reading.ID,
+		store.ReadingChanges{OdometerKm: new(int64(60100))}, "account-deletion-audit", day); err != nil {
+		t.Fatal(err)
+	}
+	const authorName = "SELECT COUNT(*) FROM record_audit WHERE actor_display_name = 'Удаляемый'"
+	var named int
+	if err := db.DB.QueryRowContext(ctx, authorName).Scan(&named); err != nil || named != 1 {
+		t.Fatalf("change log before deletion has %d names, %v", named, err)
+	}
+
 	registry := accountdeletion.NewRegistry()
 	registry.Entries[registry.Digest(4242)] = time.Now().Add(time.Second)
 	report, err := db.ApplyAccountDeletions(ctx, registry, t.TempDir())
@@ -84,6 +99,9 @@ func TestAccountDeletionRemovesAuthoredRecords(t *testing.T) {
 			t.Errorf("%s still has %d rows, %v", table, count, err)
 		}
 	}
+	if err := db.DB.QueryRowContext(ctx, authorName).Scan(&named); err != nil || named != 0 {
+		t.Errorf("change log kept the deleted name %d times, %v", named, err)
+	}
 	var kept int
 	if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM expenses WHERE id = ?", sharedExpense).Scan(&kept); err != nil || kept != 1 {
 		t.Errorf("shared car lost its expense: %d, %v", kept, err)
@@ -91,5 +109,72 @@ func TestAccountDeletionRemovesAuthoredRecords(t *testing.T) {
 	var months int
 	if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM bank_months WHERE car_id = ?", own.CarID).Scan(&months); err != nil || months != 0 {
 		t.Errorf("deleted car kept %d bank months, %v", months, err)
+	}
+}
+
+func TestAccountDeletionByDADGID(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	const issuer, subject = "https://id.example", "subject-1"
+	db := storetest.Open(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
+	account, err := db.EnsureDADGUserWithDefaultCar(ctx, issuer, subject, "Удаляемый")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bystander, err := db.EnsureDADGUserWithDefaultCar(ctx, issuer, "subject-2", "Сосед")
+	if err != nil {
+		t.Fatal(err)
+	}
+	older, err := db.EnsureUserWithDefaultCar(ctx, 4343, "Telegram")
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := accountdeletion.NewRegistry()
+	digest, err := db.DADGDeletionDigest(ctx, registry, subject)
+	if err != nil || digest != registry.DigestDADG(issuer, subject) {
+		t.Fatalf("digest = %q, %v", digest, err)
+	}
+	if _, err := db.DADGDeletionDigest(ctx, registry, "missing"); err == nil {
+		t.Fatal("unknown DADG ID was accepted")
+	}
+	registry.Entries[digest] = time.Now().Add(time.Second)
+	apply := func(want int) {
+		t.Helper()
+		report, err := db.ApplyAccountDeletions(ctx, registry, t.TempDir())
+		if err != nil || report.AccountsRemoved != want {
+			t.Fatalf("deletion = %+v, %v, want %d accounts", report, err, want)
+		}
+	}
+	apply(1)
+	if _, err := db.FindDADGUser(ctx, issuer, subject); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("deleted account %d still signs in: %v", account.ID, err)
+	}
+	if user, err := db.FindDADGUser(ctx, issuer, "subject-2"); err != nil || user.ID != bystander.ID {
+		t.Fatalf("other account = %+v, %v", user, err)
+	}
+
+	// The freed DADG ID now belongs to an account that existed before the deletion.
+	if err := db.LinkDADGIdentity(ctx, older.ID, issuer, subject); err != nil {
+		t.Fatal(err)
+	}
+	apply(0)
+	if digest, err := db.DADGDeletionDigest(ctx, registry, subject); err != nil || digest != registry.Digest(4343) {
+		t.Fatalf("linked Telegram account digest = %q, %v", digest, err)
+	}
+}
+
+func TestAccountDeletionKeepsRecreatedDADGAccount(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	const issuer, subject = "https://id.example", "returning"
+	db := storetest.Open(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
+	registry := accountdeletion.NewRegistry()
+	registry.Entries[registry.DigestDADG(issuer, subject)] = time.Now().Add(-time.Minute)
+	if _, err := db.EnsureDADGUserWithDefaultCar(ctx, issuer, subject, "Вернулся"); err != nil {
+		t.Fatal(err)
+	}
+	report, err := db.ApplyAccountDeletions(ctx, registry, t.TempDir())
+	if err != nil || report.AccountsRemoved != 0 {
+		t.Fatalf("deletion = %+v, %v", report, err)
 	}
 }
