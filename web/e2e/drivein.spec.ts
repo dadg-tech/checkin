@@ -47,14 +47,17 @@ for (const communityUrl of [channel, undefined]) {
     await expect(page.getByRole("button", { name: "BMW Club", exact: true })).toHaveCount(0);
 
     const profile = await openProfile(page);
+    await expect(profile.getByRole("region", { name: "Аккаунт и помощь" })).toBeVisible();
     const profileLink = profile.getByRole("link", { name: "Канал Check-in", exact: true });
-    if (communityUrl) {
-      await expect(link.and(page.locator(".settings-group a"))).toHaveAttribute("href", communityUrl);
-      await expect(profileLink).toHaveAttribute("href", communityUrl);
-    } else {
-      await expect(link).toHaveCount(0);
-      await expect(profileLink).toHaveCount(0);
-    }
+    if (communityUrl) await expect(profileLink).toHaveAttribute("href", communityUrl);
+    else await expect(profileLink).toHaveCount(0);
+
+    await profile.getByRole("button", { name: "Закрыть", exact: true }).click();
+    await expect(profile).toBeHidden();
+    await expect(page.getByRole("button", { name: "Вход и сессии", exact: true })).toBeVisible();
+    const settingsLink = link.and(page.locator(".settings-group a"));
+    if (communityUrl) await expect(settingsLink).toHaveAttribute("href", communityUrl);
+    else await expect(settingsLink).toHaveCount(0);
   });
 }
 
@@ -200,6 +203,11 @@ test("режим просмотра сохраняет все машины и э
   const secondCar = garage.getByRole("listitem").filter({ hasText: "Второй автомобиль" });
   await expect(secondCar.getByText("Только просмотр", { exact: true })).toBeVisible();
   await expect(secondCar.getByRole("button", { name: "Архивировать «Второй автомобиль»" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("button", { name: /^Добавление и архив машин/ })).toBeFocused();
+  await picker.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await expect(picker).toBeHidden();
   const invite = await openProfile(page, "invite");
   await expect(invite.getByText(/Приглашения в приложение недоступны/)).toBeVisible();
   await expect(invite.getByRole("button", { name: /^Отправить ссылку/ })).toBeVisible();
@@ -242,4 +250,48 @@ test("режим просмотра сохраняет все машины и э
   await expect(renewed.getByText(/из 5 активных/)).toBeVisible();
   const invitations = await openProfile(page, "invite");
   await expect(invitations.getByRole("region", { name: "Пригласить друга" })).toContainText("Осталось приглашений: 0 из 2");
+});
+
+
+test("unavailable checkout can recheck access and report the result without reopening payment", async ({ page }) => {
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 987654325 } })).toBeOK();
+  await page.route("**/api/v1/access/recheck", route => route.fulfill({
+    status: 503, json: { error: { code: "access_unavailable", message: "Unavailable" } },
+  }));
+  await page.goto("/?auth=access_unavailable");
+  const banner = page.locator(".access-banner");
+  await expect(banner).toContainText("Оформление подписки временно недоступно");
+  await banner.getByRole("button", { name: "Проверить доступ" }).click();
+  await expect(banner.getByRole("status")).toContainText(/Не удалось проверить/);
+  await expect(banner.getByRole("button", { name: "Проверить доступ" })).toBeEnabled();
+  await expect(banner.getByRole("link")).toHaveCount(0);
+  await banner.getByRole("button", { name: "Понятно" }).click();
+  await expect(banner).toBeHidden();
+});
+
+test("startup session failure presents one retry and recovers to sign-in", async ({ page }) => {
+  await page.route("**/api/v1/auth/session", route => route.fulfill({
+    status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
+  }), { times: 1 });
+  await page.goto("/");
+  await expect(page.getByText(/Не удалось связаться с сервером гаража/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Обновить", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /поддержку/ })).toBeVisible();
+  await page.getByRole("button", { name: "Повторить", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
+});
+
+
+test("the English access gate shows the Tribute price and fee in English", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
+  await page.route("**/api/v1/auth/session", route => route.fulfill({
+    json: {
+      authenticated: false, isAdmin: false, user: null, tributeUrl: tribute,
+      authModes: { telegramOidc: true, telegramMiniApp: false, devBypass: false },
+    } satisfies SessionResponse,
+  }));
+  await page.goto("/?auth=access_required");
+  const notice = page.getByRole("alert");
+  await expect(notice).toContainText(/RUB\s*149 per month plus any applicable Tribute fee/);
+  await expect(notice.getByRole("link", { name: "Subscribe" })).toHaveAttribute("href", checkout);
 });

@@ -9,6 +9,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { fuelAlerts } from "../lib/fuel-alerts.ts";
 import { formatConsumption, formatEconomy, volumeUnit, formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
 import { useFuelHistoryQuery } from "../lib/queries.ts";
+import "./ExpensesTab.css";
 
 const FuelLine = lazy(() => import("./TrendPlot.tsx").then(module => ({ default: module.FuelLine })));
 

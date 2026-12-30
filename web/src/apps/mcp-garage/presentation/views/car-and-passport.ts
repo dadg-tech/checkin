@@ -1,4 +1,6 @@
+import { t } from "../../domain/locale";
 import {
+  fmt,
   km,
   date,
   join,
@@ -32,13 +34,13 @@ export function createCarAndPassportViews(
   function renderCar(d: CarRecord) {
     el("h1", d.name);
     el("p", d.spec);
-    el("strong", d.odometerUpdatedAt ? km(d.odometerKm) : "Пробег не указан");
+    el("strong", d.odometerUpdatedAt ? km(d.odometerKm) : t("Пробег не указан", "Odometer reading missing"));
     row(
-      "Состояние записи",
-      d.archivedAt ? "В архиве" : "В гараже",
+      t("Состояние записи", "Vehicle status"),
+      d.archivedAt ? t("В архиве", "Archived") : t("В гараже", "In the garage"),
       d.odometerUpdatedAt
-        ? "Пробег обновлён " + date(d.odometerUpdatedAt)
-        : "Добавьте показания в Check-in.",
+        ? t("Пробег обновлён ", "Odometer updated on ") + date(d.odometerUpdatedAt)
+        : t("Добавьте показания в Check-in.", "Add a reading in Check-in."),
     );
     if (ctx.carId) mountOdometerAction(root);
   }
@@ -49,52 +51,52 @@ export function createCarAndPassportViews(
       : Array.isArray(d.attachments)
         ? d.attachments
         : [];
-    el("h1", "Вложения и чеки");
+    el("h1", t("Вложения и чеки", "Attachments and receipts"));
     if (!items.length) {
-      el("p", "Вложений нет.");
+      el("p", t("Вложений нет.", "No attachments."));
       return;
     }
-    el("p", "Файлов: " + items.length + (d.hasMore ? " · показана часть" : ""));
+    el("p", t("Файлов: ", "Files: ") + fmt(items.length) + (d.hasMore ? t(" · показана часть", " · partial list") : ""));
     for (const x of items) {
       const kind = String(x.contentType || "").includes("pdf")
         ? "PDF"
         : String(x.contentType || "").startsWith("image/")
           ? String(x.contentType).slice(6).toUpperCase()
-          : "Файл";
+          : t("Файл", "File");
       const box = el("div", "", root, "card");
       const head = el("div", "", box, "row-head");
-      const name = el("strong", x.originalName || "Без имени", head);
+      const name = el("strong", x.originalName || t("Без имени", "Untitled"), head);
       name.style.color = "var(--ink)";
       badge(kind, head, "ready");
-      if (x.deletedAt) badge("Удалён", head, "duplicate");
+      if (x.deletedAt) badge(t("Удалён", "Deleted"), head, "duplicate");
       const previewUrl = attachmentPreviewUrl(x.previewUrl);
       if (!x.deletedAt && previewUrl) {
         const image = el("img", "", box);
-        image.alt = "Предпросмотр " + (x.originalName || "чека");
+        image.alt = t("Предпросмотр ", "Preview of ") + (x.originalName || t("чека", "receipt"));
         image.loading = "lazy";
         image.referrerPolicy = "no-referrer";
         image.style.maxWidth = "100%";
         image.style.maxHeight = "50vh";
         image.addEventListener("error", () =>
           image.replaceWith(
-            "Предпросмотр недоступен. Обновите список вложений.",
+            t("Предпросмотр недоступен. Обновите список вложений.", "Preview unavailable. Refresh the attachment list."),
           ),
         );
         image.src = previewUrl;
       }
       const meta = kvList(box);
-      meta("Размер", bytes(x.sizeBytes));
-      meta("Добавлен", date(x.createdAt));
-      if (x.expenseId != null) meta("Расход", "#" + x.expenseId);
-      if (x.serviceLogId != null) meta("Работа", "#" + x.serviceLogId);
+      meta(t("Размер", "Size"), bytes(x.sizeBytes));
+      meta(t("Добавлен", "Added"), date(x.createdAt));
+      if (x.expenseId != null) meta(t("Расход", "Expense"), "#" + x.expenseId);
+      if (x.serviceLogId != null) meta(t("Работа", "Service entry"), "#" + x.serviceLogId);
       if (x.targetType && x.targetId != null)
-        meta("Связь", x.targetType + " #" + x.targetId);
+        meta(t("Связь", "Linked to"), x.targetType + " #" + x.targetId);
     }
-    if (d.hasMore) el("p", "Показана часть списка. Уточните запрос.");
+    if (d.hasMore) el("p", t("Показана часть списка. Уточните запрос.", "Only part of the list is shown. Narrow your search."));
   }
 
   function renderPassport(d: PassportPayload) {
-    el("h1", "Паспорт автомобиля");
+    el("h1", t("Паспорт автомобиля", "Vehicle passport"));
     const vin = typeof d.vin === "string" ? d.vin : "";
     if (vin) {
       const box = el("div", "", root, "card");
@@ -104,7 +106,7 @@ export function createCarAndPassportViews(
       value.style.color = "var(--ink)";
       value.style.overflowWrap = "anywhere";
     } else {
-      el("p", "VIN не указан.", root);
+      el("p", t("VIN не указан.", "No VIN recorded."), root);
     }
     const details = (
       [
@@ -118,7 +120,7 @@ export function createCarAndPassportViews(
       ] satisfies [string, unknown][]
     ).filter(([, value]) => value != null && String(value).trim() !== "");
     if (details.length) {
-      el("h2", "Характеристики", root);
+      el("h2", t("Характеристики", "Specifications"), root);
       const add = kvList(root);
       for (const [key, value] of details) add(labelFor(key), value);
     }
@@ -146,7 +148,7 @@ export function createCarAndPassportViews(
         ).filter(([, value]) => value !== "" && value != null)
       : [];
     if (ownershipRows.length) {
-      el("h2", "Владение и покупка", root);
+      el("h2", t("Владение и покупка", "Ownership and purchase"), root);
       const add = kvList(root);
       for (const [key, value] of ownershipRows) add(labelFor(key), value);
     }
@@ -154,28 +156,28 @@ export function createCarAndPassportViews(
       ? d.insurancePolicies
       : [];
     if (policies.length) {
-      el("h2", "Страховые полисы", root);
+      el("h2", t("Страховые полисы", "Insurance policies"), root);
       for (const policy of policies) {
         const box = el("div", "", root, "card");
         const head = el("div", "", box, "row-head");
         const label =
           policy.kind === "osago"
-            ? "ОСАГО"
+            ? t("ОСАГО", "OSAGO")
             : policy.kind === "kasko"
-              ? "КАСКО"
-              : "Полис";
+              ? t("КАСКО", "KASKO")
+              : t("Полис", "Policy");
         const title = el("strong", join(label, policy.company), head);
         title.style.color = "var(--ink)";
         const add = kvList(box);
-        add("Номер полиса", policy.policyNumber);
-        add("Действие", join(date(policy.startDate), date(policy.endDate)));
-        add("Стоимость", money(policy.premiumKopecks));
-        add("Примечание", policy.notes);
+        add(t("Номер полиса", "Policy number"), policy.policyNumber);
+        add(t("Действие", "Validity period"), join(date(policy.startDate), date(policy.endDate)));
+        add(t("Стоимость", "Premium"), money(policy.premiumKopecks));
+        add(t("Примечание", "Notes"), policy.notes);
       }
     }
     const extra = Array.isArray(d.items) ? d.items : [];
     if (extra.length) {
-      el("h2", "Дополнительные сведения", root);
+      el("h2", t("Дополнительные сведения", "Additional details"), root);
       const add = kvList(root);
       for (const item of extra) {
         if (item && (item.key != null || item.value != null))
@@ -189,7 +191,7 @@ export function createCarAndPassportViews(
       !policies.length &&
       !extra.length
     )
-      el("p", "Паспорт не заполнен.", root, "muted");
+      el("p", t("Паспорт не заполнен.", "The vehicle passport is empty."), root, "muted");
     renderGenericExtras(d, [
       "vin",
       "items",
@@ -207,34 +209,34 @@ export function createCarAndPassportViews(
 
   function renderRecordHistory(d: RecordHistory) {
     const typeLabels: Readonly<Record<string, string>> = {
-      expense: "Расход",
-      service_log: "Запись обслуживания",
-      odometer_reading: "Показание пробега",
+      expense: t("Расход", "Expense"),
+      service_log: t("Запись обслуживания", "Service entry"),
+      odometer_reading: t("Показание пробега", "Odometer reading"),
     };
-    el("h1", "История изменений");
+    el("h1", t("История изменений", "Change history"));
     el(
       "p",
       join(
         typeLabels[d.recordType ?? ""] || d.recordType,
         "#" + (d.recordId ?? ""),
-        d.deleted && "удалена",
+        d.deleted && t("удалена", "deleted"),
       ),
     );
-    if (d.deletedAt) el("p", "Удалена " + date(d.deletedAt), root, "muted");
+    if (d.deletedAt) el("p", t("Удалена ", "Deleted on ") + date(d.deletedAt), root, "muted");
     const items = Array.isArray(d.items) ? d.items : [];
     if (!items.length) {
-      el("p", "Изменений нет.", root, "muted");
+      el("p", t("Изменений нет.", "No changes."), root, "muted");
       return;
     }
     for (const entry of items) {
       const box = el("div", "", root, "card");
       const head = el("div", "", box, "row-head");
-      badge(entry.action || "изменение", head, "ready");
+      badge(entry.action || t("изменение", "change"), head, "ready");
       el("span", date(entry.at), head, "muted");
       if (entry.actor?.displayName)
-        el("p", "Автор: " + entry.actor.displayName, box, "muted");
+        el("p", t("Автор: ", "By ") + entry.actor.displayName, box, "muted");
       const changes = Array.isArray(entry.changes) ? entry.changes : [];
-      if (!changes.length) el("p", "Поля не изменены.", box, "muted");
+      if (!changes.length) el("p", t("Поля не изменены.", "No fields changed."), box, "muted");
       for (const change of changes) {
         const add = kvList(box);
         const format = (value: unknown) => {

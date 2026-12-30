@@ -10,6 +10,7 @@ export interface WorkspaceSession {
   car: CarResponse;
   selectedCar: CarOption;
   user: User;
+  demoGarage: boolean;
   isOnline: boolean;
   inMiniApp: boolean;
   readOnly: boolean;

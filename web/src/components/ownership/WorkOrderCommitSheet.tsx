@@ -3,7 +3,7 @@ import { ReadingInput } from "../ReadingInput.tsx";
 import { regional } from "../../lib/regional.ts";
 import { distanceLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgreedEstimate, Attachment, CommitWorkOrderRequest, VisitRevision, WorkOrderLine } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
@@ -12,13 +12,14 @@ import { formatDateRu } from "../../lib/date.ts";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { estimateTextLimit } from "../../lib/estimate.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
-import { formatWrappableKopecks as money, parseOdometerKm } from "../../lib/money.ts";
+import { formatOdometerKm, formatWrappableKopecks as money, parseOdometerKm } from "../../lib/money.ts";
 import { operationTitle } from "../../lib/operations.ts";
 import {
   queryKeys, useAttachmentsQuery, useCommitWorkOrderMutation, useEstimatesQuery, useServiceMapQuery,
   useUploadAttachmentMutation, useWorkOrderQuery,
 } from "../../lib/queries.ts";
 import { suggestedWarrantyMonths } from "../../lib/warranty-review.ts";
+import { readWorkshopDraft, workshopDraftKey, writeWorkshopDraft } from "../../lib/visit-draft.ts";
 import { approvedEstimateBaseline, supplementWorks } from "../../lib/visit-works.ts";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
@@ -31,8 +32,24 @@ interface Props {
   payment: VisitPayment;
   estimate?: AgreedEstimate;
   installation?: WorkOrderLine;
+  onInstallationSaved?: () => void;
+  onDraftChange?: (key?: string) => void;
   onBusy: (busy: boolean) => void;
   onClose: () => void;
+}
+
+interface OrderDraft {
+  key: string;
+  paid: number;
+  date: string;
+  text: string;
+  replacement?: string;
+  estimateId?: number;
+  edits?: { works: WorkOrderLine[]; source: string; estimateId?: number };
+  km: string;
+  months: string;
+  distance: string;
+  retry?: CommitWorkOrderRequest;
 }
 
 function workChecklistId(work: WorkOrderLine, index: number) {
@@ -165,10 +182,12 @@ export function VisitRevisions({ revisions }: { revisions: VisitRevision[] }) {
   </details>)}</>;
 }
 
-export default function WorkOrderCommitSheet({ payment, estimate, installation, onBusy, onClose }: Props) {
+export default function WorkOrderCommitSheet({ payment, estimate, installation, onBusy, onClose, onDraftChange, onInstallationSaved }: Props) {
   const { expense, text: initialText } = payment;
   const { canChangeRecord, manageCar } = useGarageAccess();
-  const { key: carKey, currency } = useCarScope();
+  const scope = useCarScope();
+  const { key: carKey, currency } = scope;
+  const storageKey = workshopDraftKey(scope, `order:${expense.id}`);
   const client = useQueryClient();
   const estimates = useEstimatesQuery();
   const map = useServiceMapQuery();
@@ -176,24 +195,37 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const commit = useCommitWorkOrderMutation();
   const checklist = usePickupChecklist();
   const { suggest, ready } = useSuggestVisitWorks();
-  const [selected, setSelected] = useState(estimate);
+  const [resume] = useState(() => {
+    const stored = readWorkshopDraft<OrderDraft>(storageKey);
+    if (stored?.date !== expense.date || stored.paid !== expense.amountKopecks || !canChangeRecord(expense.createdBy) ||
+      typeof stored.text !== "string" || typeof stored.km !== "string" || !stored.key ||
+      (stored.edits && !Array.isArray(stored.edits.works)) ||
+      (stored.retry && (stored.retry.expenseId !== expense.id || stored.retry.paidKopecks !== expense.amountKopecks || stored.retry.paidDate !== expense.date))) return;
+    return stored;
+  });
+  const [selectedId, setSelectedId] = useState(resume ? resume.estimateId : estimate?.id);
+  const selected = estimates.data?.items.find(item => item.id === selectedId && canChangeRecord(item.createdBy))
+    ?? (estimate?.id === selectedId ? estimate : undefined);
   const handedText = payment.fromEstimate ? (initialText?.trim() || estimate?.text.trim() || "") : "";
-  const [text, setText] = useState(() => initialText?.trim() ? initialText ?? "" : handedText);
-  const [replacement, setReplacement] = useState<string>();
+  const [text, setText] = useState(() => resume?.text ?? (initialText?.trim() ? initialText : handedText));
+  const [replacement, setReplacement] = useState(resume?.replacement);
   const source = text.trim() || selected?.text || "";
   const deferredSource = useDeferredValue(source);
-  const [edits, setEdits] = useState<{ works: WorkOrderLine[]; source: string; estimateId?: number } | undefined>(
-    installation && { works: [installation], source, estimateId: selected?.id });
+  const [edits, setEdits] = useState<OrderDraft["edits"]>(() => resume ? resume.edits
+    : installation && { works: [installation], source, estimateId: selectedId });
   const changed = edits && (edits.source !== source || edits.estimateId !== selected?.id);
   function editWorks(works: WorkOrderLine[]) {
     setEdits({ works, source, estimateId: selected?.id });
   }
-  const [km, setKm] = useState(String(expense.odometerKm ?? payment.odometerKm ?? ""));
-  const [months, setMonths] = useState("");
-  const [distance, setDistance] = useState("");
+  const [km, setKm] = useState(resume?.km ?? String(expense.odometerKm ?? payment.odometerKm ?? ""));
+  const [months, setMonths] = useState(resume?.months ?? "");
+  const [distance, setDistance] = useState(resume?.distance ?? "");
+  const [initial] = useState(() => ({ text, km, edits }));
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [reading, setReading] = useState(false);
-  const [retry, setRetry] = useState<CommitWorkOrderRequest>();
-  const [key] = useState(generateIdempotencyKey);
+  const setFileBusy = useCallback((busy: boolean) => { setReading(busy); onBusy(busy); }, [onBusy]);
+  const [retry, setRetry] = useState(resume?.retry);
+  const [key] = useState(() => resume?.key ?? generateIdempotencyKey());
   const submitting = useRef(false);
   const paid = expense.amountKopecks;
   const choices = useMemo(
@@ -221,7 +253,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     return intake ? supplementWorks(linked, proposed) : proposed;
   }, [edits, currency, suggestions, intake, linked]);
   const staleWorks = !edits && !aiWorks && source !== deferredSource;
-  const unavailable = selected && estimates.data?.items.some(item => item.id === selected.id && item.expenseId != null);
+  const unavailable = selectedId != null && (!selected || estimates.data?.items.some(item => item.id === selectedId && item.expenseId != null));
   const subtotal = works.reduce((sum, line) => sum + (line.amountKopecks ?? 0), 0);
   const odometerKm = parseOdometerKm(km);
   const suggestedMonths = !months && !replacement && text.trim() !== handedText ? suggestedWarrantyMonths(text) : null;
@@ -231,7 +263,8 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     replacement ? t("WorkOrderCommitSheet.chooseWhichWorkOrderLinesToSave") :
     works.length > 100 ? t("WorkOrderCommitSheet.keepUpTo100JobsInTheWork") :
     km.trim() && !odometerKm ? t("WorkOrderCommitSheet.checkTheCarSMileage") :
-    months && distance.trim() && (!distanceKm || distanceKm > 1_000_000 || !odometerKm) ? t("WorkOrderCommitSheet.enterTheMileageAndAWarrantyLimitUp") :
+    months && distance.trim() && (!distanceKm || distanceKm > 1_000_000 || !odometerKm)
+      ? t("WorkOrderCommitSheet.enterTheMileageAndAWarrantyLimitUp", { limit: formatOdometerKm(1_000_000) }) :
     subtotal > paid ? t("WorkOrderCommitSheet.theCostOfTheJobsExceedsThePayment") + money(subtotal - paid) + t("WorkOrderCommitSheet.checkTheDiscountsAndPrices") : "";
 
   async function submit(event: FormEvent) {
@@ -247,9 +280,11 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
       warranty: months ? { title: t("WorkOrderCommitSheet.workOrderDated") + formatDateRu(expense.date, 0), months: Number(months), distanceKm } : undefined,
     };
     submitting.current = true;
+    setRetry(body);
     onBusy(true);
     try {
       const result = await commit.mutateAsync({ body, idempotencyKey: key });
+      if (installation && body.works.some(work => work.parts?.length)) onInstallationSaved?.();
       checklist.setChecked(previous => {
         const checked = { ...previous };
         result.logIds.forEach((id, index) => {
@@ -284,6 +319,20 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     canChange: canChangeRecord(expense.createdBy),
   };
   const saved = record.data ?? commit.data;
+  const carried = installation || payment.text?.trim() || (payment.odometerKm && !expense.odometerKm);
+  const dirty = !saved && !!(carried || resume || retry || replacement || text !== initial.text || km !== initial.km ||
+    months || distance || selectedId !== estimate?.id || edits !== initial.edits);
+  useLayoutEffect(() => {
+    onDraftChange?.(dirty ? storageKey : undefined);
+    return () => onDraftChange?.(undefined);
+  }, [dirty, onDraftChange, storageKey]);
+  useEffect(() => {
+    if (!onDraftChange) return;
+    const draft: OrderDraft | undefined = dirty
+      ? { key, paid, date: expense.date, text, replacement, estimateId: selectedId, edits, km, months, distance, retry }
+      : undefined;
+    setStorageUnavailable(!writeWorkshopDraft(storageKey, draft));
+  }, [onDraftChange, dirty, storageKey, key, paid, expense.date, text, replacement, selectedId, edits, km, months, distance, retry]);
   if (saved) {
     const agreed = record.data ? estimates.data?.items.find(e => e.id === record.data?.estimateId) : selected;
     const plan = record.data?.visit;
@@ -297,7 +346,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
         {plan.questions && <p style={{ whiteSpace: "pre-wrap" }}><strong>{t("ServiceVisit.questions")}</strong><br />{plan.questions}</p>}
         <VisitRevisions revisions={plan.revisions} />
         {!!plan.followUpIds?.length && <p>{t("ServiceVisit.followUps", { count: plan.followUpIds.length })}</p>}
-        <OrderFiles expenseId={expense.id} onBusy={busy => { setReading(busy); onBusy(busy); }} />
+        <OrderFiles expenseId={expense.id} onBusy={setFileBusy} />
       </>}
       {map.data?.logs.filter(log => saved.logIds.includes(log.id)).map(log => {
         const price = saved.priceBreakdowns?.[log.id];
@@ -349,10 +398,10 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     </div>
     <fieldset className="own-stack" disabled={commit.isPending || !!retry}>
       {estimates.isError && <p role="alert">{t("WorkOrderCommitSheet.couldNotLoadEstimates")} <button type="button" onClick={() => void estimates.refetch()}>{t("WorkOrderCommitSheet.retry")}</button></p>}
-      {(choices.length > 0 || selected) && <label>{t("WorkOrderCommitSheet.approvedEstimate")}
-        <select value={selected?.id ?? ""} onChange={event => setSelected(choices.find(e => e.id === Number(event.target.value)))}>
+      {(choices.length > 0 || selectedId != null) && <label>{t("WorkOrderCommitSheet.approvedEstimate")}
+        <select value={selectedId ?? ""} onChange={event => setSelectedId(choices.find(e => e.id === Number(event.target.value))?.id)}>
           <option value="">{t("WorkOrderCommitSheet.noEstimate")}</option>
-          {selected && !choices.some(e => e.id === selected.id) && <option disabled value={selected.id}>{t("WorkOrderCommitSheet.estimate")}{selected.id}</option>}
+          {selectedId != null && !choices.some(e => e.id === selectedId) && <option disabled value={selectedId}>{t("WorkOrderCommitSheet.estimate")}{selectedId}</option>}
           {choices.map(e => <option key={e.id} value={e.id}>
             {formatDateRu(e.createdAt.slice(0, 10), 0)} · №{e.id} · {e.text.split("\n", 1)[0]?.slice(0, 80)}
           </option>)}
@@ -360,10 +409,12 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
       </label>}
       <div className="own-card own-stack">
         <h3>{t("WorkOrderCommitSheet.workOrder")}</h3>
-        <OrderFiles expenseId={expense.id} seedFile={payment.sourceFile} onBusy={setReading} onText={value => {
+        <OrderFiles expenseId={expense.id} seedFile={payment.sourceFile} onBusy={setFileBusy} onText={value => {
           if (!text.trim()) setText(value);
           setReplacement(text.trim() && value.trim() !== text.trim() ? value : undefined);
         }} />
+        {storageUnavailable ? <p role="alert">{t("WorkOrderCommitSheet.draftUnavailable")}</p>
+          : resume && <p role="status">{t("ServiceVisit.resumed")}</p>}
         {replacement && <div className="own-stack">
           <p>{t("WorkOrderCommitSheet.theFileContainsDifferentLinesReplaceTheEntered")}</p>
           <button type="button" onClick={() => { setText(replacement); setReplacement(undefined); }}>{t("WorkOrderCommitSheet.replaceLines")}</button>

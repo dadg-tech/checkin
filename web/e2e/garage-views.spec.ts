@@ -347,7 +347,8 @@ for (const width of [768, 1024, 1280]) {
       const top = grid.getBoundingClientRect().top;
       function box(selector: string) {
         const { x, y, width } = grid.querySelector(selector)!.getBoundingClientRect();
-        return { x, y: y - top, width };
+        // Keep Chromium's 1/64 px layout precision when subtracting scrolled viewport coordinates.
+        return { x, y: Math.round((y - top) * 64) / 64, width };
       }
       return {
         car: box(".vehicle-panel"), detail: box(".garage-panel"),

@@ -1,5 +1,7 @@
 import type { Expense, ExpenseCategory, ExpenseTemplate, FuelCompletion } from "@shared/types";
-import { draftFromExpense, type ExpenseDraft, type validateExpenseDraft } from "../../../lib/draft.ts";
+import { createEmptyDraft, draftFromExpense, generateIdempotencyKey, type ExpenseDraft, type validateExpenseDraft } from "../../../lib/draft.ts";
+import { rejectedExpense } from "../../../lib/offline-queue.ts";
+import type { OfflineOperation } from "../../../lib/offline-queue-model.ts";
 import type { StoredExpenseDraft } from "../../../lib/expense-drafts.ts";
 import { kopecksToInputString } from "../../../lib/money.ts";
 import type { RecognizedReceiptFields, ReceiptStatus } from "../../../components/ReceiptFilePicker.tsx";
@@ -14,6 +16,7 @@ export type ExpenseSheetState =
       preset?: ExpensePreset;
       expandDetails: boolean;
       idempotencyKey: string;
+      replacementFor?: OfflineOperation;
       template?: ExpenseTemplate;
       initialReceiptFile?: File;
       tripId?: number;
@@ -23,7 +26,7 @@ export type ExpenseSheetState =
         draft: ExpenseDraft;
         file: File | null;
         status: ReceiptStatus;
-        split?: SplitDraft;
+        split?: { draft: SplitDraft; open: boolean };
         retryError?: string;
         stored?: StoredExpenseDraft;
         templateId?: number | null;
@@ -41,6 +44,36 @@ export type ExpenseSheetState =
     };
 
 export type PausedExpense = Extract<ExpenseSheetState, { mode: "add" }> | null;
+
+export function canCorrectExpense(operation: OfflineOperation, scope: {
+  userId: number; carId: number; currency: string; canAddExpense: boolean; canWriteNonFuel: boolean;
+}): boolean {
+  const body = rejectedExpense(operation);
+  return !!body && scope.canAddExpense && operation.userId === scope.userId && operation.carId === scope.carId &&
+    (body.ledgerCurrency ?? "RUB") === scope.currency && (scope.canWriteNonFuel || body.category === "fuel");
+}
+
+export function correctionDraft(operation: OfflineOperation): PausedExpense {
+  const body = rejectedExpense(operation);
+  if (!body) return null;
+  return {
+    mode: "add", category: body.category, preset: "full", expandDetails: true,
+    idempotencyKey: generateIdempotencyKey(), replacementFor: operation,
+    tripId: body.tripId, inboundDraftId: body.inboundDraftId,
+    resume: {
+      file: null, status: { kind: "idle" }, templateId: body.templateId,
+      draft: {
+        ...createEmptyDraft(body.category, body.date ?? operation.date, body.source),
+        amountInput: kopecksToInputString(body.amountKopecks),
+        litersInput: String(body.liters ?? ""), odometerInput: String(body.odometerKm ?? ""),
+        comment: body.comment ?? "", exchange: body.exchange && { ...body.exchange }, ofdFiscalKey: body.ofdFiscalKey,
+        isFullTank: body.isFullTank ?? (body.tankStatus !== "unknown"),
+        tankStatus: body.tankStatus === "unknown" ? "unknown" : undefined,
+        missedPrevious: body.missedPrevious ?? false,
+      },
+    },
+  };
+}
 
 export type DraftField = Extract<ReturnType<typeof validateExpenseDraft>, { ok: false }>["field"];
 

@@ -32,6 +32,12 @@ test("recall catalogs follow the car family and load only the selected pack", as
     assert.equal(catalog, expected);
     const cards = await loadRecallCatalog(catalog);
     assert.ok(cards.some((card) => card.id === id), name);
+    const english = await loadRecallCatalog(catalog, "en");
+    assert.deepEqual(english.map(recallCheckId), cards.map(recallCheckId));
+    for (const card of english) {
+      assert.doesNotMatch([card.title, card.scope, card.check, card.campaignCode].join(" "), /[а-яё]/i, card.id);
+      assert.ok(card.title.length <= 120 && card.scope && card.check, card.id);
+    }
     return cards;
   }));
   assert.ok(loaded[0]?.some((card) => card.id === "ru-bmw-e46-takata"));

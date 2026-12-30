@@ -1497,6 +1497,7 @@ export interface MonthlySummaryResponse {
   serviceVisitCount: number;
   totalLiters: number;
   distanceKm: number | null;
+  distanceCoverage?: PeriodCoverage;
   costPerKmKopecks: number | null;
   costPerDayKopecks: number | null;
   trackingStartedOn: string | null;

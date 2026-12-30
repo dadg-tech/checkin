@@ -282,10 +282,11 @@
 
 [data-layout="compact"] .service-sections { container: service-sections / inline-size; }
 [data-layout="compact"] .service-sections .service-tabs {
-  @apply grid grid-cols-3;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
 }
 [data-platform] .m-view .service-sections .service-section-picker { @apply hidden; }
-@container service-sections (width < 16rem) {
+@container service-sections (width < 17rem) {
   [data-layout="compact"] .service-sections .service-tabs { @apply hidden; }
   [data-layout="compact"] .m-view .service-sections .service-section-picker {
     @apply flex w-full min-h-tap mb-4;

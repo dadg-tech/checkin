@@ -5,6 +5,7 @@
 }
 
 .overview-identity {
+  container: vehicle / inline-size;
   grid-template-columns: minmax(0, 1fr) minmax(var(--tap-size), 37%);
   border-bottom: 1px solid var(--line-strong);
 }
@@ -44,7 +45,13 @@
 .overview-odometer strong {
   @apply flex items-center gap-2 max-w-full text-ui-title;
   line-height: var(--leading-tight);
-  @apply wrap-anywhere;
+  overflow-wrap: normal;
+}
+
+@container vehicle (width < 22rem) {
+  .overview-identity .overview-odometer { @apply col-span-full; }
+  .overview-identity .overview-about { @apply col-span-full justify-self-start text-start; }
+  .overview-identity .overview-thumb { @apply col-span-full justify-self-start max-w-[128px]; }
 }
 
 .overview-thumb {

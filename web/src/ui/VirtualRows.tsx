@@ -1,5 +1,6 @@
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { defaultRangeExtractor, elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import { Fragment, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { canAdjustVirtualScroll } from "../lib/virtual-scroll.ts";
 
 export interface RowMeasurement {
   "data-index": number;
@@ -64,6 +65,12 @@ function WindowedRows<T>({ items, itemKey, estimate, ordered, children }: Rows<T
     estimateSize: index => estimate(items[index]!),
     overscan: 4,
     useAnimationFrameWithResizeObserver: true,
+    scrollToFn(offset, options, instance) {
+      // A queued measurement can run after a jump but before its scroll event.
+      const pane = instance.scrollElement;
+      if (options.adjustments && pane && !canAdjustVirtualScroll(pane, offset)) return;
+      elementScroll(offset, options, instance);
+    },
     rangeExtractor(range) {
       const indices = defaultRangeExtractor(range);
       // Keep the focused opener mounted while a detail sheet is on top.

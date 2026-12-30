@@ -133,14 +133,14 @@
 
 [data-layout="wide"] .ask-ideas {
   @apply grid flex-none;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   @apply gap-[8px];
 }
 
 [data-layout="wide"] .ask-ideas button {
   @apply flex items-center text-start gap-[8px] min-h-[48px];
   padding: 8px 12px;
-  @apply rounded-mobile-card surface-group text-caption weight-medium;
+  @apply rounded-mobile-card surface-group text-caption weight-medium wrap-anywhere;
 }
 
 [data-layout="wide"] .ask-ideas .ic {
@@ -205,9 +205,18 @@
   @apply opacity-36;
 }
 
-[data-layout="wide"] .ask-form .send-btn:focus-visible {
+[data-platform] .ask-field [data-chat-voice] {
+  @apply grid size-tap shrink-0 place-items-center self-center rounded-circle surface-clear text-action;
+}
+[data-layout="wide"] .ask-field [data-chat-voice] { margin-inline-start: calc(4px - var(--space-4)); }
+
+[data-platform] .ask-form :is(.send-btn, [data-chat-voice]):focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
+}
+
+:root[data-keyboard-open="true"] [data-layout="compact"] .ask-field:has(textarea:not(:placeholder-shown)) [data-chat-voice] {
+  @apply hidden;
 }
 
 [data-layout="wide"] .assistant-history-sheet .ask-current {
@@ -238,7 +247,6 @@
 [data-platform] .ask-conversation .chat-scroll .bubble.user { @apply surface-accent text-on-action; }
 [data-platform] .ask-conversation .chat-scroll .bubble.bot { @apply surface-group text-content; padding: var(--space-3) var(--space-4); @apply rounded-ui-lg; }
 [data-platform] .ask-field[data-pending] textarea ~ .send-btn { @apply grid place-items-center; }
-[data-platform] .ask-field[data-pending] [data-chat-voice] { @apply hidden; }
 [data-platform] .stop-response { @apply size-[13px] rounded-[3px]; background: var(--on-accent); }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .chat-scroll .bubble { animation: bubble-arrive .3s var(--ease-spring); }

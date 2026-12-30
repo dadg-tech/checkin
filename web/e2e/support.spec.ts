@@ -21,14 +21,20 @@ test("поддержка доступна на экране входа и в п�
 
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
   await openProfile(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.locator(".settings-groups").getByRole("link", { name })).toHaveAttribute("href", support + "profile");
   await link.click();
   await expect(page.locator("html")).toHaveAttribute("data-opened-telegram", support + "profile");
   expect(context.pages()).toHaveLength(1);
 
+  await page.locator('button[data-report="security"]').click();
+  const profileSupport = page.getByRole("dialog").getByRole("link", { name });
+  await expect(profileSupport).toBeVisible();
   await page.evaluate(() => {
     window.Telegram!.WebApp!.openTelegramLink = () => { throw new Error("Bridge unavailable"); };
   });
-  const [fallback] = await Promise.all([context.waitForEvent("page"), link.click()]);
+  const [fallback] = await Promise.all([context.waitForEvent("page"), profileSupport.click()]);
   await expect(fallback).toHaveURL(support + "profile");
   expect(await fallback.evaluate(() => [document.referrer, window.opener === null])).toEqual(["", true]);
   await fallback.close();

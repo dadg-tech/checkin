@@ -27,4 +27,18 @@ test("семейный редактор видит паспортные совп
   await expect(action.getByText(/AIR или DCSnet/)).toBeVisible();
   await expect(action.getByRole("link", { name: "Проверить VIN" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Редактировать паспорт" })).toHaveCount(0);
+
+  await page.evaluate(() => localStorage.setItem("checkin.language", "en"));
+  await page.goto("/?tab=maintenance");
+  await openServiceSection(page, "Plan");
+  const translated = page.getByRole("region", { name: "Recalls and TSBs" })
+    .getByRole("article").filter({ hasText: "SIB 17 01 21" });
+  const title = "Coolant line connection at the cylinder head";
+  await expect(translated.getByRole("heading", { name: title })).toBeVisible();
+  await expect(translated).toContainText("US vehicles built from 24 April 2015");
+  await expect(translated).toContainText("AIR or DCSnet");
+  await expect(translated).not.toContainText(/[а-яё]/i);
+  const question = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith(path + "/issues"));
+  await translated.getByRole("button", { name: "Add to workshop questions" }).click();
+  expect((await question).postDataJSON()).toMatchObject({ title, description: expect.stringContaining("AIR or DCSnet") });
 });

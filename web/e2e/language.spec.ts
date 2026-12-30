@@ -80,6 +80,9 @@ test("language persists through login, expense entry and switching back from pro
   await page.reload();
   const profile = await openProfile(page, "garage");
   await expect(profile.getByRole("button", { name: "Archive «My car»" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const vehicles = page.getByRole("dialog", { name: "Vehicles", exact: true });
+  await expect(vehicles.getByRole("button", { name: /^Add and archive cars/ })).toBeFocused();
   await closeProfile(page);
   const reminders = await openProfile(page, "reminders");
   const city = reminders.getByRole("combobox", { name: "Forecast city" });
@@ -107,14 +110,21 @@ test("calendar settings, access errors and link controls follow the selected lan
   await page.goto("/");
   const profile = await openProfile(page, "calendar");
   const panel = profile.getByRole("region", { name: "Calendar sync" });
+  const connect = panel.getByRole("button", { name: "Connect calendar" });
+  await expect(connect).toBeVisible();
+  await expect(panel.getByRole("switch")).toHaveCount(0);
+  await panel.getByText("Choose events to include").click();
   await expect(panel.getByRole("switch")).toHaveCount(5);
   await panel.getByRole("switch", { name: "Warranties" }).click();
-  const connect = panel.getByRole("button", { name: "Connect calendar" });
   await page.route("**/api/v1/calendar/feed", route => route.fulfill({
     status: 403, json: { error: { code: "reauth_required", message: "Войдите заново." } },
   }), { times: 1 });
   await connect.click();
   await expect(panel.getByRole("alert")).toContainText("Sign in again");
+  await expect(connect).toBeDisabled();
+  await panel.getByRole("button", { name: "Local sign-in (dev)" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(connect).toBeEnabled();
   await connect.click();
   await expect(panel.getByRole("link", { name: "Subscribe in Apple Calendar" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Copy: Google Calendar link" })).toBeVisible();
@@ -123,4 +133,45 @@ test("calendar settings, access errors and link controls follow the selected lan
   await panel.getByRole("button", { name: "Confirm disconnection" }).click();
   await expect(panel.getByRole("status")).toHaveText("Calendar sync is off.");
   await expect(connect).toBeVisible();
+});
+
+test("calendar replacement returns from the configured login without replacing a link automatically", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
+  const telegramId = 785410000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+  await expect(await page.request.post("/api/v1/calendar/feed", { data: {} })).toBeOK();
+  await page.route("**/api/v1/auth/session", async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    await route.fulfill({ response, json: { ...session, dadgLinked: true,
+      authModes: { ...session.authModes, devBypass: false, dadgId: true, telegramOidc: true } } });
+  });
+  let attempts = 0;
+  await page.route("**/api/v1/calendar/feed", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    attempts++;
+    return route.fulfill({ status: 403, json: { error: { code: "reauth_required" } } });
+  });
+  await page.route("**/api/v1/auth/dadg/login?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(route.request().method()).toBe("GET");
+    expect(params.get("reauth")).toBe("1");
+    expect(params.get("return_to")).toBe("/");
+    expect(params.get("action")).toBe("calendar");
+    return route.fulfill({ status: 200, contentType: "text/html", body: '<script>location.replace("/?action=calendar")</script>' });
+  });
+  await page.goto("/");
+  const panel = (await openProfile(page, "calendar")).getByRole("region", { name: "Calendar sync" });
+  const replace = panel.getByRole("button", { name: "Replace link" });
+  await replace.click();
+  await panel.getByRole("button", { name: "Confirm replacement" }).click();
+  await expect(replace).toBeDisabled();
+  await expect(panel.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", /action=calendar/);
+  await panel.getByRole("link", { name: /DADG ID/ }).click();
+  await expect(replace).toBeEnabled();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  expect(attempts).toBe(1);
 });

@@ -40,15 +40,6 @@
 
 /* compact */
 [data-layout="wide"] :is(.more-grid .more-arrow, .market-picks .market-icon) { @apply hidden; }
-@container (height < 10rem) {
-  [data-layout="compact"] .ask-welcome .ic { @apply hidden; }
-}
-@container (height < 5rem) {
-  [data-layout="compact"] .ask-welcome h2 { @apply hidden; }
-}
-@container (height < 3rem) {
-  [data-layout="compact"] .ask-welcome { @apply hidden; }
-}
 
 [data-layout="compact"] .panel-sheet[data-medium] { @apply max-h-[60%]; }
 :root[data-keyboard-open="true"] [data-layout="compact"] .panel-sheet[data-medium] {
@@ -481,6 +472,15 @@
   @apply text-action;
   font: var(--fw-medium) var(--fs-15)/1.3 var(--font);
   @apply text-balance;
+}
+@container (height < 13rem) {
+  [data-layout="compact"] .ask-welcome .ic { @apply hidden; }
+}
+@container (height < 8rem) {
+  [data-layout="compact"] .ask-welcome h2 { @apply hidden; }
+}
+@container (height < 3rem) or ((height < 5rem) and (width < 15rem)) {
+  [data-layout="compact"] .ask-welcome { @apply hidden; }
 }
 [data-layout="compact"] .parts-view .own-actions button { flex: 1 1 auto; @apply rounded-ui-sm; }
 [data-layout="compact"] .parts-view .own-actions button:not(.own-primary) { @apply text-action; background: var(--brand-soft); }

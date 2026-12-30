@@ -19,15 +19,16 @@ interface GarageSheetOptions {
   primaryTab: PrimaryTab;
   tabRefs: RefObject<Partial<Record<PrimaryTab, HTMLButtonElement | null>>>;
   scrollRef: RefObject<HTMLElement | null>;
+  sheetOpenerRef: RefObject<HTMLElement | null>;
   tgReadyTick: number;
   hasOpenSheet: boolean;
 }
 
 export function useGarageSheets({
-  details, journal, maintenance, primaryTab, tabRefs, scrollRef, tgReadyTick, hasOpenSheet,
+  details, journal, maintenance, primaryTab, tabRefs, scrollRef, sheetOpenerRef, tgReadyTick, hasOpenSheet,
 }: GarageSheetOptions) {
   const { carSheetOpen, closeCarSheet, openCarSheet } = details;
-  const { templatesSheetOpen, closeTemplates, showHistory, setHistoryOpen, setLinkedExpenseId } = journal;
+  const { templatesSheetOpen, closeTemplates, setLinkedExpenseId } = journal;
   const { maintenanceSheet, setMaintenanceSheet } = maintenance;
   const expenseBack = useRef<(() => void) | null>(null);
   const voiceBack = useRef<(() => void) | null>(null);
@@ -48,7 +49,6 @@ export function useGarageSheets({
   const [serviceBookOrigin, setServiceBookOrigin] = useState<ServiceBookOrigin>("service");
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
 
-  const sheetOpenerRef = useRef<HTMLElement | null>(null);
   const serviceBookOpenerRef = useRef<HTMLElement | null>(null);
   const serviceBookReturnScrollRef = useRef<number | null>(null);
 
@@ -72,7 +72,7 @@ export function useGarageSheets({
     if (active instanceof HTMLElement && active.closest(".app-canvas")) {
       sheetOpenerRef.current = active;
     }
-  }, []);
+  }, [sheetOpenerRef]);
 
   const restoreOpenerFocus = useCallback((ref: { current: HTMLElement | null }) => {
     const opener = ref.current;
@@ -90,7 +90,7 @@ export function useGarageSheets({
   useLayoutEffect(() => {
     if (anySheetOpen || hasOpenSheet) return;
     return restoreOpenerFocus(sheetOpenerRef);
-  }, [anySheetOpen, hasOpenSheet, restoreOpenerFocus]);
+  }, [anySheetOpen, hasOpenSheet, restoreOpenerFocus, sheetOpenerRef]);
 
   useEffect(() => {
     if (serviceBookOpen) return;
@@ -131,31 +131,20 @@ export function useGarageSheets({
     setServiceBookOpen(false);
   }, []);
 
-  const closeHistory = useCallback(() => {
-    setHistoryOpen(false);
-    scrollRef.current?.scrollTo(0, 0);
-    scrollRef.current?.focus({ preventScroll: true });
-  }, [scrollRef, setHistoryOpen]);
-
   // Sync native Telegram BackButton when any sheet is open
   useEffect(() => {
-    if (serviceBookOpen) {
-      return syncTelegramBackButton(true, handleCloseServiceBook);
-    }
-    if (onboarding || bankOpen || csvOpen) return;
-    if (showHistory && !anySheetOpen) return syncTelegramBackButton(true, closeHistory);
+    if (serviceBookOpen || onboarding || bankOpen || csvOpen) return;
     return syncTelegramBackButton(anySheetOpen, () => {
       if (voiceBack.current) voiceBack.current();
       else if (expenseBack.current) expenseBack.current();
       else handleCloseSheets();
     });
-  }, [anySheetOpen, serviceBookOpen, onboarding, bankOpen, csvOpen, handleCloseSheets, handleCloseServiceBook, tgReadyTick,
-    showHistory, closeHistory]);
+  }, [anySheetOpen, serviceBookOpen, onboarding, bankOpen, csvOpen, handleCloseSheets, tgReadyTick]);
 
-  const handleOpenCarSheet = useCallback((focus: CarSheetFocus = "odometer") => {
+  const handleOpenCarSheet = useCallback((focus: CarSheetFocus = "odometer", resume?: () => void, abandon?: () => void) => {
     rememberSheetOpener();
     handleCloseSheets();
-    openCarSheet(focus);
+    openCarSheet(focus, resume, abandon);
   }, [handleCloseSheets, openCarSheet, rememberSheetOpener]);
 
   const handleOpenProfile = useCallback(() => {
@@ -210,7 +199,7 @@ export function useGarageSheets({
   }, [rememberSheetOpener, car]);
 
   return useMemo(() => ({
-    anySheetOpen, rememberSheetOpener, sheetOpenerRef, handleCloseSheets, closeHistory,
+    anySheetOpen, rememberSheetOpener, sheetOpenerRef, handleCloseSheets,
     expenseBack, expenseSheet, setExpenseSheet, voiceBack, voiceSheetOpen, setVoiceSheetOpen, handleOpenVoice,
     linkedItemId, setLinkedItemId,
     serviceLogSheet, setServiceLogSheet, serviceLogEverOpened, handleOpenServiceLog,
@@ -221,7 +210,7 @@ export function useGarageSheets({
     profileOpen, handleOpenProfile, queueOpen, setQueueOpen, handleOpenQueue,
     wrapped, handleOpenWrapped, handleOpenCarSheet,
   }), [
-    anySheetOpen, rememberSheetOpener, handleCloseSheets, closeHistory,
+    anySheetOpen, rememberSheetOpener, handleCloseSheets,
     expenseSheet, voiceSheetOpen, handleOpenVoice,
     linkedItemId,
     serviceLogSheet, serviceLogEverOpened, handleOpenServiceLog,

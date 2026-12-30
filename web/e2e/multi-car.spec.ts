@@ -4,7 +4,7 @@ import { formatOdometerKm } from "../src/lib/money.ts";
 import { closeProfile, expect, expenseAmount, getActiveCar, openExpense, openProfile, test } from "./garage.ts";
 
 const guestTelegramId = 701123456;
-const whitelistTelegramId = 987654321;
+const whitelistTelegramId = 987654333;
 const date = "2026-11-16";
 
 async function openCarPicker(page: Page) {
@@ -30,7 +30,7 @@ async function expectOnlyCar(page: Page, name: string) {
 
 async function openExpenseHistory(page: Page) {
   await page.getByRole("tab", { name: "Расходы" }).click();
-  await page.getByRole("button", { name: "Журнал операций", exact: true }).click();
+  await page.getByRole("button", { name: /Журнал операций$/ }).click();
   await expect(page.getByRole("region", { name: "Список операций" })).toBeVisible();
 }
 

@@ -34,6 +34,7 @@ export function MaintenancePlanView({
   notifications,
   isOffline,
   onOpenOdometer,
+  onOpenTires,
   onAddItem,
   onOpenItem,
   onComplete,
@@ -48,8 +49,8 @@ export function MaintenancePlanView({
   highIssueCount,
   onShowIssues,
 }: MaintenanceTabProps & { highIssueCount: number; onShowIssues: () => void }) {
-  const { manageCar, readOnly } = useGarageAccess();
-  const writable = !readOnly && !car?.archivedAt;
+  const { manageCar, canWriteNonFuel } = useGarageAccess();
+  const writable = canWriteNonFuel && !car?.archivedAt;
   const { dueSoon = true, overdue = true } = notifications ?? {};
   const referenceYear = Number(todayIso().slice(0, 4));
   const items = maintenance.data?.items ?? [];
@@ -127,6 +128,8 @@ export function MaintenancePlanView({
           </section>
 
           <RecommendationsPanel
+            plannedIds={new Set(items.map(item => item.id))}
+            onOpenTires={onOpenTires}
             writable={manageCar && writable && !isOffline}
             isOffline={isOffline}
             currency={car?.currency}
@@ -149,20 +152,19 @@ export function MaintenancePlanView({
                 {t("MaintenanceTab.updateMileage")}
               </button>}
             </div>
-            {maintenance.data && !items.length && (
-              writable && !isOffline && car ? (
-                <MaintenanceQuickSetupCard
-                  car={car}
-                  autoOpen={autoOpenPlan}
-                  defaultUnknownHistory={defaultUnknownHistory}
-                  onOpenLastOrder={onOpenLastOrder}
-                  onSaved={onNotify}
-                />
-              ) : (
-                <p className="maintenance-empty">
-                  {t(isOffline ? "MaintenanceTab.noRecordsYet" : "MaintenanceTab.theOwnerHasNotSetUpAService")}
-                </p>
-              )
+            {writable && car && <MaintenanceQuickSetupCard
+              key={car.id}
+              car={car}
+              allowSetup={Boolean(maintenance.data && !items.length && !isOffline)}
+              autoOpen={autoOpenPlan}
+              defaultUnknownHistory={defaultUnknownHistory}
+              onOpenLastOrder={onOpenLastOrder}
+              onSaved={onNotify}
+            />}
+            {maintenance.data && !items.length && (!writable || isOffline || !car) && (
+              <p className="maintenance-empty">
+                {t(isOffline ? "MaintenanceTab.noRecordsYet" : "MaintenanceTab.theOwnerHasNotSetUpAService")}
+              </p>
             )}
           </div>
           {SERVICE_SECTIONS.map(({ kind, title, empty }) => {

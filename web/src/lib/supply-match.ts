@@ -82,7 +82,20 @@ export function inferZoneFromWork(title: string, fallback: ServiceZone = "engine
   return fallback;
 }
 
+export function supplyPart(name: string) {
+  const match = /(?:^|\s)(?:артикул|sku)\s*:\s*([^,;\n]+)/i.exec(name);
+  if (!match) return { name, sku: "" };
+  return { name: name.replace(match[0], "").trim() || name, sku: match[1]?.trim() ?? "" };
+}
+
+export function supplyNameWithSku(name: string, sku?: string) {
+  const label = sku ? `${supplyPart(name).name} SKU: ${sku}` : name;
+  return label.length <= 120 ? label : null;
+}
+
 export function buildPlanCandidateFromSupply(name: string, zone: ServiceZone): PartCandidateInput {
+  const part = supplyPart(name);
+  if (part.sku && part.sku.length <= 80) return { ...part, zone, manufacturer: "" };
   const tokens = name.match(/[a-z0-9]+(?:[-._][a-z0-9]+)*/gi) ?? [];
   const sku = tokens.find((token) =>
     token.length >= 4 && token.length <= 80 && /\d/.test(token) &&

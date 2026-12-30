@@ -45,6 +45,12 @@ for (const lang of ["ru", "en"] as const) {
     const owner = page.getByRole("button", { name: en ? "Open private copy" : "Открыть личную копию" });
     await expect(optIn).not.toBeChecked();
     await expect(owner).toHaveCount(0);
+    const warning = page.getByText(en ? "Private owner copy" : "Личная копия владельца", { exact: true });
+    await expect(warning).toBeHidden();
+    await page.emulateMedia({ media: "print" });
+    await expect(warning).toBeVisible();
+    await expect(page.locator(".service-book-private-print")).toContainText("VIN");
+    await page.emulateMedia({ media: "screen" });
     for (const mode of ["buyer", "owner", "buyer-again"] as const) {
       if (mode !== "buyer") {
         await optIn.check();

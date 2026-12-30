@@ -18,6 +18,7 @@ import (
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/garagemcp"
+	"checkin/server/internal/readerlanguage"
 	"checkin/server/internal/store"
 )
 
@@ -289,36 +290,42 @@ func (o mcpOAuth) token(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-var grantLabels = map[string]string{
-	"import_expenses": "Проверять выписки, добавлять расходы списком и откатывать свои импорты",
-	"attachments":     "Загружать, просматривать, прикреплять, удалять и восстанавливать вложения",
-	"edit_records":    "Исправлять работы и пробег, удалять работы, смотреть историю изменений и восстанавливать записи",
-	"manage_records":  "Менять шины, напоминания, ТО, неисправности, запчасти, гарантии, осмотры и симптомы",
-	"read":            "Смотреть машины, расходы, работы, проблемы, дневник симптомов, сезонные смены шин, гарантии, напоминания и аналитику",
-	"write":           "Видеть список машин и добавлять расходы, работы, пробег, проблемы и сезонные переобувки",
-	"passport":        "Читать паспорт, VIN и данные страховки",
-	"edit_passport":   "Менять структурированный паспорт, данные владения и страховые полисы вместе с правом чтения паспорта",
-	"manage":          "Завершать и переносить ТО, закрывать проблемы и создавать напоминания",
-	"edit_car":        "Менять название, версию и обложку. Для изменения госномера, VIN и полей паспорта нужен отдельный доступ к паспорту",
-	"manage_cars":     "Настраивать новый гараж, добавлять машины и получать к ним доступ, переносить их в архив и возвращать из архива. Удаление машин недоступно",
-	"edit_expenses":   "Исправлять и удалять расходы",
+var grantLabels = map[string][2]string{
+	"import_expenses": {"Проверять выписки, добавлять расходы списком и откатывать свои импорты", "Review statements, add expenses in bulk, and undo their own imports"},
+	"attachments":     {"Загружать, просматривать, прикреплять, удалять и восстанавливать вложения", "Upload, view, attach, delete, and restore attachments"},
+	"edit_records":    {"Исправлять работы и пробег, удалять работы, смотреть историю изменений и восстанавливать записи", "Edit service and mileage records, delete service records, view edit history, and restore records"},
+	"manage_records":  {"Менять шины, напоминания, ТО, неисправности, запчасти, гарантии, осмотры и симптомы", "Update tyres, reminders, maintenance, issues, parts, warranties, inspections, and symptoms"},
+	"read":            {"Смотреть машины, расходы, работы, проблемы, дневник симптомов, сезонные смены шин, гарантии, напоминания и аналитику", "View cars, expenses, service records, issues, symptoms, seasonal tyre changes, warranties, reminders, and analytics"},
+	"write":           {"Видеть список машин и добавлять расходы, работы, пробег, проблемы и сезонные переобувки", "View the car list and add expenses, service records, mileage, issues, and seasonal tyre changes"},
+	"passport":        {"Читать паспорт, VIN и данные страховки", "Read the vehicle passport, VIN, and insurance information"},
+	"edit_passport":   {"Менять структурированный паспорт, данные владения и страховые полисы вместе с правом чтения паспорта", "Edit the vehicle passport, ownership details, and insurance policies with permission to read the passport"},
+	"manage":          {"Завершать и переносить ТО, закрывать проблемы и создавать напоминания", "Complete and reschedule maintenance, close issues, and create reminders"},
+	"edit_car":        {"Менять название, версию и обложку. Для изменения госномера, VIN и полей паспорта нужен отдельный доступ к паспорту", "Edit the name, version, and cover. A separate passport permission is required to edit the plate, VIN, or passport details"},
+	"manage_cars":     {"Настраивать новый гараж, добавлять машины и получать к ним доступ, переносить их в архив и возвращать из архива. Удаление машин недоступно", "Set up a new garage, add and access cars, and archive or restore them. Cars cannot be deleted"},
+	"edit_expenses":   {"Исправлять и удалять расходы", "Edit and delete expenses"},
 }
 
 var grantPage = template.Must(template.New("consent").Parse(`<!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Подключение {{.Client}} к Чек-ину</title>
-<style>body{color-scheme:light dark;background:Canvas;color:CanvasText;font:17px/1.45 system-ui;max-width:26rem;margin:8vh auto;padding:0 20px;overflow-wrap:anywhere}h1{font-size:1.6rem;line-height:1.18}fieldset{border:0;padding:0;margin:1rem 0}legend{font-weight:600}label{display:block;padding:.5rem 0}input{width:1.15rem;height:1.15rem;vertical-align:middle}button{display:block;margin:10px 0;padding:14px;border-radius:14px;border:0;font:inherit;width:100%;cursor:pointer}button:first-of-type{background:#1255cf;color:white}</style>
-<main><p>Чек-ин · {{.User}}</p><h1>Подключить {{.Client}} к гаражу?</h1>
-{{with .LocalCallback}}<p>Разрешайте доступ, только если сами начали подключение на этом устройстве. Адрес возврата — <code>{{.}}</code>.</p>{{end}}
+<html lang="{{.Language}}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{printf ($.Language.Text "Подключение %s к Чек-ину" "Connect %s to Check-in") .Client}}</title>
+<style>body{color-scheme:light dark;background:Canvas;color:CanvasText;font:17px/1.45 system-ui;max-width:26rem;margin:8vh auto;padding:0 20px;overflow-wrap:anywhere}h1{font-size:1.6rem;line-height:1.18}fieldset{border:0;padding:0;margin:1rem 0;min-width:0}legend{font-weight:600}label{display:block;padding:.625rem 0}input{width:1.15rem;height:1.15rem;vertical-align:middle}button,.choose-car{display:block;margin:10px 0;padding:14px;border-radius:14px;border:0;font:inherit;width:100%;cursor:pointer;box-sizing:border-box;text-align:center}button:first-of-type,.choose-car{background:#1255cf;color:white}
+.choose-car{display:none}
+form:has(.choose-car):not(:has(#cars input:checked)) button[value="allow"]{display:none}
+form:not(:has(#cars input:checked)) .choose-car{display:block}
+#cars:target{outline:2px solid currentColor;outline-offset:4px}
+</style>
+<main><p>{{$.Language.Text "Чек-ин" "Check-in"}} · {{.User}}</p><h1>{{printf ($.Language.Text "Подключить %s к гаражу?" "Connect %s to your garage?") .Client}}</h1>
+{{with .LocalCallback}}<p>{{$.Language.Text "Разрешайте доступ, только если сами начали подключение на этом устройстве. Адрес возврата —" "Allow access only if you started connecting on this device. Return address:"}} <code>{{.}}</code>.</p>{{end}}
 <form method="post" action="/api/v1/auth/mcp/authorize"><input type="hidden" name="nonce" value="{{.Nonce}}">
-<fieldset><legend>Выберите хотя бы одну свою машину</legend><small>Машины, которыми с вами поделились, сюда не входят.</small>
-{{range .Cars}}<label><input type="checkbox" name="car_{{.ID}}" value="yes"{{if eq (len $.Cars) 1}} required{{end}}> {{.Name}} · №{{.ID}}{{if .ArchivedAt}} (в архиве){{end}}</label>{{else}}<p>Сначала добавьте машину в Чек-ине.</p>{{end}}
+<fieldset id="cars" tabindex="-1"><legend>{{$.Language.Text "Выберите хотя бы одну свою машину" "Select at least one car you own"}}</legend><small>{{$.Language.Text "Машины, которыми с вами поделились, сюда не входят." "Cars shared with you are excluded."}}</small>
+{{range .Cars}}<label><input type="checkbox" name="car_{{.ID}}" value="yes"{{if eq (len $.Cars) 1}} required{{end}}> {{.Name}} · {{$.Language.Text "№" "No. "}}{{.ID}}{{if .ArchivedAt}} {{$.Language.Text "(в архиве)" "(archived)"}}{{end}}</label>{{else}}<p>{{$.Language.Text "Сначала добавьте машину в Чек-ине." "Add a car in Check-in first."}}</p>{{end}}
 </fieldset>
-<fieldset><legend>Разрешения для выбранных машин</legend>
+<fieldset><legend>{{$.Language.Text "Разрешения для выбранных машин" "Permissions for the selected cars"}}</legend>
 {{range .Permissions}}{{if eq .Name "read"}}<p>{{.Label}}</p>{{else}}<label><input type="checkbox" required name="allow_{{.Name}}" value="yes"> {{.Label}}</label>{{end}}{{end}}
 </fieldset>
-<p>Через 90 дней нужно будет войти заново. Отозвать доступ можно в профиле в разделе «Помощники в чате».</p>
-<button name="decision" value="allow"{{if not .Cars}} disabled{{end}}>Разрешить доступ</button><button name="decision" value="deny" formnovalidate>Отмена</button></form></main></html>`))
+<p>{{$.Language.Text "Через 90 дней нужно будет войти заново. Отозвать доступ можно в профиле в разделе «Помощники в чате»." "You will need to sign in again after 90 days. You can revoke access under Chat assistants in your profile."}}</p>
+{{if gt (len .Cars) 1}}<a class="choose-car" href="#cars">{{$.Language.Text "Выберите хотя бы одну машину" "Select at least one car"}}</a>{{end}}
+<button name="decision" value="allow"{{if not .Cars}} disabled{{end}}>{{$.Language.Text "Разрешить доступ" "Allow access"}}</button><button name="decision" value="deny" formnovalidate>{{$.Language.Text "Отмена" "Cancel"}}</button></form></main></html>`))
 
 func allowedMCPScopes(client string, scopes store.MCPScopes) bool {
 	switch client {
@@ -352,7 +359,7 @@ func (o mcpOAuth) authorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if nonce := sessions.GetString(ctx, "mcp.nonce"); nonce == "" || r.PostForm.Get("nonce") != nonce || time.Now().Unix() >= sessions.GetInt64(ctx, "mcp.expiry") {
-			oauthError(w, "invalid_request")
+			expiredConsent(w, r)
 			return
 		}
 		sessions.Remove(ctx, "mcp.nonce")
@@ -395,7 +402,7 @@ func (o mcpOAuth) authorize(w http.ResponseWriter, r *http.Request) {
 	userID := o.auth.UserID(ctx)
 	if userID == 0 || !o.auth.Fresh(ctx) {
 		if r.Method != http.MethodGet {
-			oauthError(w, "invalid_request")
+			expiredConsent(w, r)
 			return
 		}
 		location, err := o.auth.StartTelegram(ctx)
@@ -471,9 +478,11 @@ func (o mcpOAuth) authorize(w http.ResponseWriter, r *http.Request) {
 	sessions.Put(ctx, "mcp.nonce", nonce)
 	sessions.Put(ctx, "mcp.expiry", time.Now().Add(10*time.Minute).Unix())
 	sessions.Put(ctx, "mcp.request", raw)
+	lang := readerLanguage(w, r, "")
 	var labels []mcpPermission
 	for _, name := range scopes.Names() {
-		labels = append(labels, mcpPermission{name, grantLabels[name]})
+		label := grantLabels[name]
+		labels = append(labels, mcpPermission{name, lang.Text(label[0], label[1])})
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var localCallback string
@@ -482,7 +491,8 @@ func (o mcpOAuth) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = grantPage.Execute(w, struct {
 		Client, User, Nonce, LocalCallback string
+		Language                           readerlanguage.Language
 		Permissions                        []mcpPermission
 		Cars                               []domain.CarOption
-	}{client.Name, user.DisplayName, nonce, localCallback, labels, owned})
+	}{client.Name, user.DisplayName, nonce, localCallback, lang, labels, owned})
 }

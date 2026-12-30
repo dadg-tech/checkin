@@ -1,4 +1,30 @@
-import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
+import { expect, getActiveCar, installTelegramBackButton, openServiceSection, test } from "./garage.ts";
+
+test("seasonal recommendation focuses the loaded tire section and Back restores the recommendation", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await installTelegramBackButton(page);
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 743290000 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Kia Rio", odometerKm: 42000 } })).toBeOK();
+  await page.route(`**${path}/recommendations`, route => route.fulfill({ json: {
+    asOf: "2026-10-10", items: [{
+      key: "winter", kind: "seasonal", title: "Шины", season: "winter", severity: "info", targetType: "tires",
+    }],
+  } }));
+  await page.goto("/");
+  await page.locator("#tab-maintenance").click();
+  const opener = page.locator('[data-route-opener="seasonal-tires"]');
+  await opener.press("Enter");
+  const title = page.locator(".tire-sets #tires-heading");
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  await expect(page.locator(".tire-set-row").first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport();
+});
 
 test("сезонный осмотр учитывает комплект шин и повторно использует шаблон машины", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());

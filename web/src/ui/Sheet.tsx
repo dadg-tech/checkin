@@ -1,5 +1,5 @@
 import { useDrag } from "@use-gesture/react";
-import { tabbable } from "tabbable";
+import { cycleDialogFocus } from "./cycleDialogFocus.ts";
 import { t } from "../lib/i18n.ts";
 import {
   cloneElement,
@@ -56,20 +56,6 @@ function isDesktopModal(): boolean {
     typeof window.matchMedia === "function" &&
     window.matchMedia("(min-width: 768px) and (pointer: fine)").matches
   );
-}
-
-function cycleDialogFocus(event: KeyboardEvent, dialog: HTMLElement) {
-  const controls = tabbable(dialog);
-  event.preventDefault();
-  if (!controls.length) {
-    dialog.focus({ preventScroll: true });
-    return;
-  }
-  const index = controls.findIndex(control => control === document.activeElement);
-  const next = event.shiftKey
-    ? index <= 0 ? controls.length - 1 : index - 1
-    : index < 0 || index === controls.length - 1 ? 0 : index + 1;
-  controls[next]?.focus({ preventScroll: true });
 }
 
 interface SheetActionProps {

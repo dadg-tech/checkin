@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { CreateExpenseRequest, EntrySource, Expense, ExpenseCategory } from "@shared/types";
+import type { CreateExpenseRequest, EntrySource, Expense } from "@shared/types";
 import { useSaveExpense } from "../features/expenses/useSaveExpense.ts";
 import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -8,6 +8,7 @@ import { generateIdempotencyKey } from "../lib/draft.ts";
 import type { ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
 import { forgetExpenseRecovery, rememberExpenseRecovery } from "../lib/expense-recovery.ts";
 import { t } from "../lib/i18n.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
 import { formatOdometerKm, parseLitersToMilliLiters, parseRublesToKopecks } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import {
@@ -15,11 +16,7 @@ import {
   useParkingMutation, useSaveTripMutation, useParkingQuery,
 } from "../lib/queries.ts";
 import { useMobile, type MobilePage } from "./context.ts";
-import type { ComposeKind } from "./draft.ts";
-
-export const expenseKinds: Partial<Record<ComposeKind, ExpenseCategory>> = {
-  fuel: "fuel", wash: "wash", parking: "parking", insurance: "insurance", service: "service", expense: "other",
-};
+import { expenseKinds, type ComposeKind } from "./draft.ts";
 
 export type ReviewField = "date" | "odometerKm" | "name" | "km" | "minutes" | "amount" | "liters" | "fuel" | "station" | "tank" | "text";
 export type ReviewFields = Partial<Record<ReviewField, string>>;
@@ -66,6 +63,7 @@ export function composeAmount(value: string | undefined, optional = false) {
 }
 
 export function useComposerSave() {
+  const { canWriteNonFuel, readOnly } = useGarageAccess();
   const { api, key, userId, carId, currency } = useCarScope();
   const { car, expenses } = useMobile();
   const queue = useOfflineQueue();
@@ -84,6 +82,8 @@ export function useComposerSave() {
     // A retry uses the original request, including defaults that came from live queries.
     const attempt = replay ?? { input, key: generateIdempotencyKey(), carMileage: car.odometerKm, currency };
     const { kind, source, values, tripId, date, file, utcOffsetMinutes, label } = attempt.input;
+    if (readOnly) throw new ComposerSaveError(t("api.youDonTHavePermissionForThisAction"));
+    if (!canWriteNonFuel && kind !== "fuel") throw new ComposerSaveError(t("R5Capture.fuelOnly"));
     const text = values.text?.trim() ?? "";
     const name = values.name?.trim() ?? "";
     const category = expenseKinds[kind];

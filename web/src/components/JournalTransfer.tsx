@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { CsvConfirmation, CsvPreviewResponse, CsvValues } from "@shared/types";
-import { getErrorMessage } from "../lib/api.ts";
+import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
-import { csvSelection } from "../lib/csv-review.ts";
+import { csvSelection, retainedCsvDecisions } from "../lib/csv-review.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { locale, t } from "../lib/i18n.ts";
 import { checkPreview, openJournal, packJournal, TransferError, type JournalPayload } from "../lib/journal-transfer.ts";
@@ -78,35 +78,47 @@ type Review = {
   decisions: CsvConfirmation["decisions"];
 };
 
-function TransferPanel() {
+function TransferPanel({ onOpenJournal }: { onOpenJournal: (month: string) => void }) {
   const { userId, carId, currency, api } = useCarScope();
   const save = useImportExpensesCsvMutation();
   const controller = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [prepared, setPrepared] = useState<Awaited<ReturnType<typeof packJournal>>>();
   const [review, setReview] = useState<Review>();
+  const [recovery, setRecovery] = useState<"stale" | "retry">();
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const [imported, setImported] = useState<{ count: number; lastMonth: string } | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  async function run(operation: (signal: AbortSignal) => Promise<void>) {
+  async function run(operation: (signal: AbortSignal) => Promise<void>, confirming = false) {
     if (controller.current) return;
     const request = controller.current = new AbortController();
     setBusy(true);
-    setStatus("");
+    setImported(null);
     setError("");
     setPrepared(undefined);
-    setReview(undefined);
-    setConfirmed(false);
     try {
       await operation(request.signal);
     } catch (err) {
-      if (!request.signal.aborted) setError(explain(err));
+      if (request.signal.aborted) return;
+      const retry = confirming && isRetryableWriteError(err);
+      if (confirming) setRecovery(retry ? "retry" : err instanceof ApiError && err.code === "csv_changed" ? "stale" : undefined);
+      setError(retry ? t("CsvImportSheet.noServerResponseConfirmAgainWithoutCreatingDuplicate") : explain(err));
     } finally {
       controller.current = null;
       if (!request.signal.aborted) setBusy(false);
     }
+  }
+
+  async function check(file: File, payload: JournalPayload, signal: AbortSignal) {
+    const preview = await api.previewExpensesCsv(file, signal, "journal-transfer");
+    if (signal.aborted) return;
+    const decisions = checkPreview(preview, payload, carId);
+    if (review?.file === file) Object.assign(decisions, retainedCsvDecisions(review.preview, preview, review.decisions));
+    setReview({ file, payload, preview, decisions });
+    setRecovery(undefined);
+    setConfirmed(false);
   }
 
   function download(file: File) {
@@ -126,10 +138,14 @@ function TransferPanel() {
     <summary>{t("JournalTransfer.transferACheckInJournal")}</summary>
     <p>{t("JournalTransfer.onlyYourSavedExpensesForThisCarIncluding")}</p>
     <p>{t("JournalTransfer.theFileIsUnencryptedAChecksumDetectsCorruption")}</p>
-    <button disabled={busy} type="button" onClick={() => void run(async signal => {
+    <button disabled={busy || recovery === "retry"} type="button" onClick={() => void run(async signal => {
       const data = await api.getAllExpenses(signal);
       const packet = await packJournal(data.items, userId, currency);
-      if (!signal.aborted) setPrepared(packet);
+      if (signal.aborted) return;
+      setReview(undefined);
+      setRecovery(undefined);
+      setConfirmed(false);
+      setPrepared(packet);
     })}>{t("JournalTransfer.prepareJournal")}</button>
     {prepared && <>
       <Scope payload={prepared.payload} />
@@ -137,16 +153,13 @@ function TransferPanel() {
         <button type="button" onClick={() => download(prepared.file)}>{t("JournalTransfer.downloadJournalJSON")}</button>}
     </>}
     <label>{t("JournalTransfer.checkAFileForThisCar")} · {currency}
-      <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+      <input type="file" accept=".json,application/json" disabled={busy || recovery === "retry"} onChange={event => {
         const file = event.target.files?.[0];
         event.target.value = "";
         if (!file) return;
         void run(async signal => {
           const { csv, payload } = await openJournal(file, currency);
-          if (signal.aborted) return;
-          const preview = await api.previewExpensesCsv(csv, signal, "journal-transfer");
-          const decisions = checkPreview(preview, payload, carId);
-          if (!signal.aborted) setReview({ file: csv, payload, preview, decisions });
+          if (!signal.aborted) await check(csv, payload, signal);
         });
       }} />
     </label>
@@ -164,7 +177,7 @@ function TransferPanel() {
             <p>{t("CsvPreview.sameDateAndAmount")} {t("CsvPreview.inJournal")} · {matchDetails(match, values)}</p>
             {!!journalDifferences?.length && <p>{journalDifferences.map(field => t(differenceLabels[field])).join(" · ")}</p>}
             <label>
-              <input type="checkbox" checked={review.decisions[row] === "include"} onChange={event => {
+              <input type="checkbox" disabled={busy || !!recovery} checked={review.decisions[row] === "include"} onChange={event => {
                 const decision = event.target.checked ? "include" : "skip";
                 setConfirmed(false);
                 setReview({ ...review, decisions: { ...review.decisions, [row]: decision } });
@@ -174,27 +187,37 @@ function TransferPanel() {
           </div>)}
       </details>}
       {marked.length > 0 && <label>
-        <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+        <input type="checkbox" disabled={busy || !!recovery} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
         {t("JournalTransfer.removeReconciliationMarks")} · {marked.join(", ")}
       </label>}
-      {selection.count > 0 && <button type="button" disabled={busy || (marked.length > 0 && !confirmed)}
+      {recovery === "stale" ? <button type="button" disabled={busy}
+        onClick={() => void run(signal => check(review.file, review.payload, signal))}>{t("HistoryTransfer.checkAgain")}</button>
+      : selection.count > 0 && <button type="button" disabled={busy || (marked.length > 0 && !confirmed)}
         onClick={() => void run(async signal => {
           const result = await save.mutateAsync({ file: review.file, mode: "journal-transfer", confirmation: {
             token: review.preview.token, decisions: review.decisions, unitsConfirmed: false,
             removeReconciliation: marked.length > 0 && confirmed,
           } });
-          if (!signal.aborted) setStatus(t("JournalTransfer.entriesAdded") + " · " + result.imported);
-        })}>{t("JournalTransfer.importVerifiedExpenses")}</button>}
+          if (!signal.aborted) {
+            setReview(undefined);
+            setRecovery(undefined);
+            setConfirmed(false);
+            setImported({ count: result.imported, lastMonth: result.lastMonth });
+          }
+        }, true)}>{recovery === "retry" ? t("CsvImportSheet.confirmAgain") : t("JournalTransfer.importVerifiedExpenses")}</button>}
     </>}
     {busy && <p role="status">{t("JournalTransfer.processingJournal")}</p>}
     {error && <p role="alert">{error}</p>}
-    {status && <p role="status">{status}</p>}
+    {imported && <>
+      <p role="status">{`${t("JournalTransfer.entriesAdded")} · ${imported.count}`}</p>
+      <button type="button" onClick={() => onOpenJournal(imported.lastMonth)}>{t("JournalTransfer.openTransactions")}</button>
+    </>}
   </details>;
 }
 
-export function JournalTransfer() {
+export function JournalTransfer({ onOpenJournal }: { onOpenJournal: (month: string) => void }) {
   const access = useGarageAccess();
   const { userId, carId, currency } = useCarScope();
   if (!access.manageCar || access.editor || access.readOnly || access.userId !== userId) return null;
-  return <TransferPanel key={[userId, carId, currency].join(":")} />;
+  return <TransferPanel key={[userId, carId, currency].join(":")} onOpenJournal={onOpenJournal} />;
 }

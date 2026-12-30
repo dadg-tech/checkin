@@ -359,6 +359,12 @@
   box-shadow: 0 0 0 1px var(--n-1000-a55);
 }
 
+.studio-lights-stage[data-placing] { cursor: crosshair; }
+.studio-light-handle[aria-pressed="true"]::before {
+  @apply size-[26px];
+  outline: 2px solid var(--n-0);
+  outline-offset: 3px;
+}
 .studio-light-handle:active { @apply cursor-grabbing; }
 .studio-light-handle:focus-visible {
   outline: 2px solid var(--n-0);
@@ -623,23 +629,20 @@
 .hero-subsystem[data-status="urgent"] .hero-subsystem-label { @apply text-content; }
 
 .hero-subsystem-dot[data-status="no_data"] {
-  @apply surface-clear;
+  @apply surface-clear size-2;
   border: 1.5px dashed var(--ink-3);
 }
 
 .hero-subsystem-dot[data-status="ok"] {
-  background: var(--success);
-  @apply frame-none;
+  color: var(--success);
 }
 
 .hero-subsystem-dot[data-status="soon"] {
-  background: var(--warning);
-  @apply frame-none;
+  color: var(--warning);
 }
 
 .hero-subsystem-dot[data-status="urgent"] {
-  background: var(--danger);
-  @apply frame-none;
+  color: var(--danger);
 }
 
 .hero-disclaimer {
@@ -696,7 +699,7 @@
 
 .hero-stats button + button strong {
   font-size: clamp(var(--text-body), 5cqi, var(--text-title));
-  @apply weight-semibold;
+  @apply weight-semibold whitespace-nowrap;
   line-height: 1.3;
   letter-spacing: -.015em;
 }
@@ -735,10 +738,9 @@
 
 .hero-norm-breakdown > span { @apply wrap-anywhere; }
 
-/* Give long totals the whole line before the thousands groups wrap. */
-@container (width < 26rem) {
-  .hero-stats:has(.compact-value) button { @apply col-span-full; }
-  .hero-stats:has(.compact-value) button + button {
+@container (width < 29rem) {
+  .hero-stats:not(.hero-stats--home) button { @apply col-span-full; }
+  .hero-stats button + button {
     @apply flex-row flex-wrap items-center justify-between;
   }
 }
@@ -983,7 +985,8 @@
   .car-hero[data-garage-shell] {
     --garage-stage-h: 384px;
     --garage-switch-h: 48px;
-    --garage-xray-controls-h: 104px;
+    /* Camera lift reads this in px. Rotation and zoom 44, opacity 50, zone picker 54. */
+    --garage-xray-controls-h: 148px;
     --garage-body-h: calc(var(--garage-stage-h) + var(--garage-switch-h) + var(--space-2));
     grid-template-columns: var(--overview-columns, minmax(0, 1.12fr) minmax(0, 1fr));
     gap: var(--space-3) var(--overview-gap, var(--space-5));

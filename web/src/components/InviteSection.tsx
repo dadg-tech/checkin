@@ -83,7 +83,9 @@ export function InviteSection({ userId, isOnline, onCreated }: {
         </div>
       ) : null}
       {create.isError && (!quotaError || exhausted) ? <p className="sheet-error-box" role="alert">{getErrorMessage(create.error)}</p> : null}
+      {!isOnline && <p className="sheet-section-note" id={id + "-offline"} role="status">{t("InviteSection.connectToInvite")}</p>}
       <button type="button" className="sheet-primary-btn"
+        aria-describedby={!isOnline ? id + "-offline" : undefined}
         disabled={!isOnline || create.isPending || exhausted || (!retryKey && (!quota || quota.remaining === 0))}
         onClick={() => create.mutate(retryKey ?? generateIdempotencyKey())}
       >

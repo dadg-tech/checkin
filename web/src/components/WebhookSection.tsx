@@ -6,6 +6,7 @@ import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { CopyField } from "./TokenControls.tsx";
+import { useProfileDraft } from "./ProfileDrafts.ts";
 import "./WebhookSection.css";
 
 const events = [
@@ -55,6 +56,8 @@ export default function WebhookSection(props: Props) {
 
 function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
   const [secret, setSecret] = useState("");
+  const [dirty, setDirty] = useState(false);
+  useProfileDraft(dirty);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,6 +97,7 @@ function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
       const result = await webhooksApi.createWebhook({
         url: String(form.get("url")).trim(), events: selected, ...(carId ? { carId } : {}),
       });
+      setDirty(false);
       setSecret(result.secret);
     });
   }
@@ -119,7 +123,10 @@ function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
           </button>
         </div>
       ) : !readOnly && list.data && (
-        <form className="mcp-form" onSubmit={create}>
+        <form className="mcp-form" onSubmit={create} onChange={event => {
+          const fields = new FormData(event.currentTarget);
+          setDirty(Boolean(fields.get("url") || fields.get("carId") || events.some(([id]) => fields.has(id))));
+        }}>
           <label>{t("Webhooks.url")}
             <input name="url" type="url" required maxLength={2048} pattern="https://.+" placeholder="https://example.org/checkin"
               autoComplete="off" spellCheck={false} disabled={locked} />

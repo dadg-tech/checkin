@@ -14,9 +14,12 @@ test("compact glass stays on controls and the active hero uses one source", asyn
   await expect(controls).toHaveCount(3);
   for (const control of await controls.all()) {
     await expect(control).toHaveCSS("backdrop-filter", /blur\(/);
-    await expect(control).toHaveCSS("width", "44px");
+    expect((await control.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     await expect(control).toHaveCSS("height", "44px");
   }
+  await expect(page.locator(".garage-bar .avatar")).toHaveCSS("width", "44px");
+  await expect(page.locator(".garage-bar .events-trigger-label")).toBeVisible();
+  await expect(page.locator(".garage-bar .events-trigger-label")).toContainText("События");
   await expect(page.locator(".auto-head.glass-surface, .auto-row.glass-surface")).toHaveCount(0);
   const hero = page.locator(".auto-photo img");
   await expect(hero).toHaveAttribute("fetchpriority", "high");

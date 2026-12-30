@@ -89,6 +89,25 @@
 
 .parts-tire-shopping a { color: var(--action-hover); }
 
+/* The standalone app places confirmation portals directly under body, outside the sheet. */
+body:has(.parts-app) :is(.discard-backdrop, .discard-viewport) {
+  @apply fixed inset-0;
+  z-index: var(--layer-preview);
+}
+
+body:has(.parts-app) .discard-backdrop { @apply surface-dialog-scrim; }
+body:has(.parts-app) .discard-viewport { @apply grid place-items-center p-4 pointer-events-auto; }
+body:has(.parts-app) .record-discard {
+  @apply w-full max-w-[20rem] max-h-full overflow-auto overscroll-contain frame-reset rounded-card elevation-panel text-content surface-panel text-center;
+}
+body:has(.parts-app) .record-discard h2 { @apply m-0 p-4 text-ui-row wrap-anywhere; }
+body:has(.parts-app) .record-discard button {
+  @apply w-full min-h-tap surface-clear text-ui-label weight-semibold px-3 py-2 wrap-anywhere;
+  border-top: 1px solid var(--line);
+}
+body:has(.parts-app) .record-discard [data-discard] { @apply text-danger; }
+body:has(.parts-app) .record-discard button:focus-visible { outline-offset: -3px; }
+
 .parts-app :is(button, a, select, input, textarea):focus-visible {
   outline: 2px solid transparent;
   @apply elevation-focus;

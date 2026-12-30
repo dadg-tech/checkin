@@ -193,6 +193,7 @@
 .migration-controls input[type="file"] {
   @apply w-full box-border min-w-0 min-h-tap p-2 surface-panel text-inherit;
   font: inherit;
+  font-size: max(16px, var(--text-body));
   @apply frame-outline;
   border-radius: var(--space-2);
 }

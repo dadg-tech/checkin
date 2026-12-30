@@ -13,7 +13,7 @@ import { volumeFactor } from "../lib/regional.ts";
 import { useAttachmentsQuery, useDeleteExpenseMutation, useExpenseQuery, useServiceLogsQuery } from "../lib/queries.ts";
 import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
 import { useMobile } from "./context.ts";
-import { isMoneyRefund, moneyCategories, moneyDay, signedMoneyAmount } from "./MoneyData.ts";
+import { formatLedgerFlow, isMoneyRefund, moneyCategories, moneyDay, signedMoneyAmount } from "./MoneyData.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import "./Money.css";
 import "./master-detail.css";
@@ -62,7 +62,7 @@ function LinkedExpenseLabel({ id, original }: { id: number; original: boolean })
   const { data } = useExpenseQuery(id);
   const { currency } = useCarScope();
   return <>{original ? t("MoneyExpenseDetails.originalExpense") : t("MoneyExpenseDetails.linkedExpense")}
-    {data && ` · ${formatExpenseDateRu(data.date, data.datePrecision, Number(todayIso().slice(0, 4)))} · ${formatKopecks(signedMoneyAmount(data), { currency: data.ledgerCurrency ?? currency })}`}
+    {data && ` · ${formatExpenseDateRu(data.date, data.datePrecision, Number(todayIso().slice(0, 4)))} · ${formatLedgerFlow(signedMoneyAmount(data), data.ledgerCurrency ?? currency)}`}
   </>;
 }
 
@@ -71,10 +71,11 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
 }) {
   const { isOnline, expenses, sheets, openServiceBook } = useMobile();
   const { canChangeExpense } = useGarageAccess();
+  const writable = canChangeExpense(expense);
   const scope = useCarScope();
   const currency = expense.ledgerCurrency ?? scope.currency;
   const deleteExpense = useDeleteExpenseMutation();
-  const [confirming, setConfirming] = useState(Boolean(confirmDelete && canChangeExpense(expense)));
+  const [confirming, setConfirming] = useState(Boolean(confirmDelete && writable));
   const [error, setError] = useState("");
   const keepRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
@@ -86,10 +87,9 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
   const linkedExpenses = new Set<number>();
   if (expense.refundOfExpenseId) linkedExpenses.add(expense.refundOfExpenseId);
   for (const link of expense.links ?? []) if (link.targetType === "expense" && link.targetId !== expense.id) linkedExpenses.add(link.targetId);
-  const writable = canChangeExpense(expense);
   const busy = deleteExpense.isPending;
   const money = (amount: number) => formatKopecks(amount, { currency });
-  const amount = money(signedMoneyAmount(expense));
+  const amount = formatLedgerFlow(signedMoneyAmount(expense), currency);
   const title = works[0]?.title || moneyCategories[expense.category].label;
   const fuelPrice = expense.category === "fuel" && expense.liters != null && expense.liters > 0 && !isMoneyRefund(expense)
     ? formatKopecks(Math.round(expense.amountKopecks * volumeFactor / expense.liters), { currency, alwaysShowKopecks: true }) + "/" + volumeUnit()
@@ -97,6 +97,11 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
   const subtitle = [moneyDay(expense.date, todayIso(), expense.datePrecision),
     isMoneyRefund(expense) && t("ExpenseRow.refund"), expense.liters != null && formatLiters(expense.liters), fuelPrice,
     expense.odometerKm != null && formatOdometerKm(expense.odometerKm)].filter(Boolean).join(" · ");
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (mode === "inline" && opener?.matches(":focus-visible")) heading.current?.focus();
+  }, [mode, opener]);
 
   useLayoutEffect(() => {
     if (confirming) keepRef.current?.focus({ preventScroll: true });
@@ -116,6 +121,7 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
   }
 
   async function remove() {
+    if (!writable || !isOnline || busy) return;
     setError("");
     try {
       const { tripId, canUndo } = await deleteExpense.mutateAsync(expense);
@@ -128,7 +134,7 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
   }
 
   const footer = (writable || onBack) && <div className="money-operation-foot">
-    {confirming ? <div className="money-operation-confirm" data-confirm-delete="">
+    {confirming && writable ? <div className="money-operation-confirm" data-confirm-delete="">
       <strong>{t("MoneyExpenseDetails.deleteTheExpenseForAmount", { amount })}</strong>
       <p>{title} · {formatExpenseDateRu(expense.date, expense.datePrecision, Number(todayIso().slice(0, 4)))}</p>
       {hasWorks && <p>{t("MoneyExpenseDetails.theWorkEntryWillStayInHistory")}</p>}
@@ -174,7 +180,7 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
     </li>)}</ul>}
     {expense.attachmentCount > 0 && <MoneyAttachments expense={expense} />}
   </>;
-  if (mode === "inline") return <aside className="master-detail-pane" aria-label={t("Journal.operationDetails")}
+  if (mode === "inline") return <aside id="journal-operation-details" className="master-detail-pane" aria-label={t("Journal.operationDetails")}
     onKeyDown={event => {
       if (event.key === "Escape" && !busy) {
         event.stopPropagation();
@@ -184,7 +190,7 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
     }}>
     <header className="master-detail-head">
       <div className="master-detail-titles">
-        <h2>{title}</h2>
+        <h2 ref={heading} tabIndex={-1}>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>
       <button type="button" className="master-detail-close" onClick={confirming ? cancelDelete : onClose} disabled={busy} aria-label={t("ui.close")}>
@@ -220,7 +226,7 @@ export function MoneyExpenseDetails({ expense, confirmDelete, mode = "sheet", on
     const footer = <div className="money-operation-foot"><div className="expense-actions">
       <button type="button" className="btn-ghost wide" onClick={goUp}>{backLabel}</button>
     </div></div>;
-    if (mode === "inline") return <aside className="master-detail-pane" aria-label={t("MoneyExpenseDetails.linkedExpense")}>
+    if (mode === "inline") return <aside id="journal-operation-details" className="master-detail-pane" aria-label={t("MoneyExpenseDetails.linkedExpense")}>
       <header className="master-detail-head">
         <div className="master-detail-titles"><h2>{t("MoneyExpenseDetails.linkedExpense")}</h2></div>
         <button type="button" className="master-detail-close" onClick={goUp} aria-label={t("ui.close")}>

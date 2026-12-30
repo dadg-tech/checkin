@@ -15,6 +15,7 @@ import type { CarOption } from "@shared/types";
 import { RecordButton } from "../app/RecordButton.tsx";
 import { sections as tabs, sectionFor, WorkspaceToolbar, type PrimaryTabId } from "../app/WorkspaceChrome.tsx";
 import { loadingShell } from "../app/GarageEmptyState.tsx";
+import { LazyPanel } from "../components/ChunkBoundary.tsx";
 import type { PwaInstallState } from "../lib/pwa.ts";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { t } from "../lib/i18n.ts";
@@ -27,20 +28,16 @@ import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 
 const WorkspaceSidebar = lazy(() => import("./WideSidebar.tsx"));
-const Home = lazy(() => import("./Home.tsx"));
+const loadHome = () => import("./Home.tsx");
 const Composer = lazy(() => import("./Composer.tsx"));
 const loadExpenses = () => import("./Expenses.tsx");
-const Expenses = lazy(loadExpenses);
-const Journal = lazy(() => import("./Journal.tsx"));
+const loadJournal = () => import("./Journal.tsx");
 const loadService = () => import("./Service.tsx");
-const Service = lazy(loadService);
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
 const ServiceTools = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceTools })));
 const loadAssistant = () => import("./Assistant.tsx");
-const Assistant = lazy(loadAssistant);
-const Road = lazy(() => import("./Road.tsx"));
+const loadRoad = () => import("./Road.tsx");
 const loadMore = () => import("./More.tsx");
-const More = lazy(loadMore);
 const CarPicker = lazy(() => import("./More.tsx").then(m => ({ default: m.CarPicker })));
 
 type TabRefs = RefObject<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>;
@@ -107,7 +104,7 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
   current: ReturnType<typeof sectionFor>;
   wide: boolean;
   urgent: boolean;
-  select: (destination: Section["page"]) => void;
+  select: (destination: Section["page"], fromKeyboard?: boolean) => void;
   setQuick: (tab: Section) => void;
 }) {
   const hold = useLongPress(target => {
@@ -145,7 +142,7 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
         details.cancel();
         return;
       }
-      select(value);
+      select(value, navigatingByKey.current || details.event instanceof KeyboardEvent);
     }}>
     <Tabs.List aria-label={sectionsLabel} aria-orientation={wide ? "vertical" : "horizontal"}
       onKeyDownCapture={event => {
@@ -167,7 +164,7 @@ function WorkspaceTabs({ tabRefs }: { tabRefs: TabRefs }) {
   const wide = platform !== "mobile";
   const current = sectionFor(page);
   const selection = useRef(0);
-  const select = useEventCallback((destination: Section["page"]) => {
+  const select = useEventCallback((destination: Section["page"], fromKeyboard = false) => {
     const tab = tabs.find(item => item.page === destination);
     if (!tab) return;
     const pane = scrollRef.current;
@@ -181,7 +178,8 @@ function WorkspaceTabs({ tabRefs }: { tabRefs: TabRefs }) {
     const root = document.documentElement;
     // Compact tabs use the panel animation below. Capturing the scroll surface
     // for a View Transition stalls the dock for several frames on mobile.
-    if (!wide || tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
+    // Keyboard selection must track focus before another arrow key can arrive.
+    if (fromKeyboard || !wide || tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
         root.hasAttribute("data-garage-vt") || root.hasAttribute("data-page-vt")) {
       navigate(tab.page);
       return;
@@ -255,15 +253,22 @@ interface WorkspaceProps {
 }
 
 function Page({ installState, renderProfile, botUsername, canInvite, onImportCsv, cars, onSelectCar }: WorkspaceProps) {
-  const { page } = useMobile();
+  const { page, isOnline, back } = useMobile();
+  const status = {
+    loading: loadingShell,
+    errorMessage: isOnline ? t("Workspace.couldNotOpen") : t("Workspace.offlineSection"),
+    retryDisabled: !isOnline,
+    onClose: page === "profile" ? back : undefined,
+    closeLabel: t("ui.back"),
+  };
   switch (page) {
-    case "garage": return <Home cars={cars} onSelectCar={onSelectCar} />;
-    case "service": return <Service />;
-    case "assistant": return <Assistant />;
-    case "expenses": return <Expenses />;
-    case "journal": return <Journal />;
-    case "road": return <Road />;
-    default: return <More installState={installState} renderProfile={renderProfile} botUsername={botUsername} canInvite={canInvite} onImportCsv={onImportCsv} />;
+    case "garage": return <LazyPanel {...status} load={loadHome} componentProps={{ cars, onSelectCar }} />;
+    case "service": return <LazyPanel {...status} load={loadService} componentProps={{}} />;
+    case "assistant": return <LazyPanel {...status} load={loadAssistant} componentProps={{}} />;
+    case "expenses": return <LazyPanel {...status} load={loadExpenses} componentProps={{}} />;
+    case "journal": return <LazyPanel {...status} load={loadJournal} componentProps={{}} />;
+    case "road": return <LazyPanel {...status} load={loadRoad} componentProps={{}} />;
+    default: return <LazyPanel {...status} load={loadMore} componentProps={{ installState, renderProfile, botUsername, canInvite, onImportCsv }} />;
   }
 }
 
@@ -312,6 +317,10 @@ export default function Workspace(props: WorkspaceProps) {
   const previous = useRef({ index, page, nested, inTools, hasPencil, carDirection: props.carDirection });
   const from = previous.current;
   useLayoutEffect(() => {
+    if (nested && (from.page !== page || from.inTools !== inTools) &&
+        (document.activeElement === document.body || document.activeElement?.matches("[data-route-opener]"))) {
+      scrollRef.current?.focus({ preventScroll: true });
+    }
     previous.current = { index, page, nested, inTools, hasPencil, carDirection: undefined };
     const node = panel.current;
     const carDirection = wide ? 0 : from.carDirection;
@@ -392,21 +401,21 @@ export default function Workspace(props: WorkspaceProps) {
       {!wide && !tools && !sheetOpen && !source && !props.garageOpen &&
         (page === "garage" || page === "journal" || page === "service") && <PullToRefresh key={page} />}
       <main className={(wide ? "view-scroll" : "mobile-scroll") + (tools ? " mobile-tools" : "")}
-        id="garage-content" tabIndex={-1} ref={scrollRef}
+        id="garage-content" tabIndex={-1} ref={scrollRef} {...(canBack && edge)}
         onScroll={wide ? undefined : event => {
           const pane = event.currentTarget;
           // Keep a shrinking header from repeatedly crossing its own threshold.
           if (pane.scrollTop > 24) pane.setAttribute("data-scrolled", "");
           else if (pane.scrollTop < 6) pane.removeAttribute("data-scrolled");
         }}>
-        <div ref={panel} {...(canBack ? edge : swipe)}
+        <div ref={panel} {...(!canBack && swipe)}
           className={tools ? "mobile-tool-content" : wide ? "m-view view" : "m-view"} id="mobile-view"
           key={tools ? "tools" : page === "journal" ? page + journalRevision : page}
           role={tab && (wide || page !== "profile") ? "tabpanel" : undefined}
           aria-labelledby={tab && (wide || page !== "profile") ? "tab-" + tab.id : undefined}>
           {showLinkError && <p className="garage-notice" role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p>}
           {tools ? <>{!toolsHaveHeader && <MobileHead title={title ?? ""} onBack={back} />}{tools}</> : (
-            <Suspense fallback={loadingShell}><Page {...props} /></Suspense>
+            <Page {...props} />
           )}
         </div>
       </main>

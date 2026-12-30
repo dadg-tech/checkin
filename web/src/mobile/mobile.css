@@ -31,7 +31,7 @@
 /* layout */
 .app-viewport[data-platform] {
   --dock-bottom: max(12px, var(--safe-bottom));
-  --dock-tabs-height: 62px;
+  --dock-tabs-height: max(62px, 40px + 1rem);
   --dock-gap: 8px;
   --dock-compose-size: 52px;
   --dock-compose-fill: var(--primary-action);
@@ -129,7 +129,7 @@
 [data-platform] .tabbar .tabs {
   height: var(--dock-tabs-height);
   @apply grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(56px, 1fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(44px,.78fr) 1fr 1.34fr 1.1fr minmax(44px,.78fr);
   @apply p-[4px] rounded-control;
 }
 [data-platform] .tabbar .tab-item {
@@ -137,7 +137,7 @@
 }
 [data-platform] .tabbar .tab-label {
   @apply max-w-full overflow-hidden text-ellipsis whitespace-nowrap;
-  font-size: clamp(10px, 2.7vw, 11px);
+  font-size: min(.75rem, 4.25vw);
   @apply system-weight-semibold;
   letter-spacing: -.025em;
   line-height: 1.12;
@@ -173,7 +173,7 @@
   [data-layout="compact"] .tabbar .tab-plus:enabled:hover { @apply border-divider-strong; }
 }
 .app-viewport[data-platform] .overlay { @apply p-0; }
-.app-viewport[data-platform] .panel-head h2 { @apply text-title; }
+.app-viewport[data-platform] .panel-head h2 { font-size: min(var(--text-title), 8.5vw); }
 [data-platform] .panel-sheet .panel-grab { @apply relative cursor-grab touch-none; }
 [data-platform] .panel-sheet .panel-grab::before { content: ''; @apply absolute; inset: -12px -44px; }
 [data-platform] .panel-sheet .panel-head { @apply items-center; }
@@ -203,7 +203,7 @@
 }
 [data-platform] .m-title-row { @apply flex items-center gap-3 min-w-0; }
 [data-platform] .m-head .m-sub { @apply max-w-full; }
-[data-platform] .m-head.has-back .m-title { font-size: min(var(--fs-24), 10vw); letter-spacing: var(--tracking-title); }
+[data-platform] .m-head.has-back .m-title { font-size: min(var(--fs-24), 9vw); letter-spacing: var(--tracking-title); overflow-wrap: anywhere; }
 [data-platform] .m-icon {
   @apply relative size-[36px] flex-none rounded-circle grid place-items-center surface-base frame-outline text-content;
   transition: transform .25s var(--spring), scale var(--duration-press) var(--ease-out);
@@ -362,7 +362,7 @@
   z-index: -1;
 }
 
-.app-viewport[data-layout="compact"] :is(.settings-group .r-row, .garage-bar, .auto-highlights, .auto-row, .auto-next, .auto-mileage, .mobile-doc-card, .auto-section-title, .task-row-main, .events-panel .notif-item) .ic {
+.app-viewport[data-layout="compact"] :is(.settings-group .r-row, .garage-bar, .auto-highlights, .auto-row, .auto-next, .auto-mileage, .auto-section-title, .task-row-main, .events-panel .notif-item) .ic {
   @apply size-[22px];
 }
 [data-layout="compact"] :is(.service-tabs, .garage-modes, .bmw-xray) button:active { @apply opacity-62; }
@@ -420,11 +420,11 @@
 [data-layout="compact"] .tabbar .tab-plus {
   @apply text-action frame-glass;
 }
-[data-layout="compact"] :is(.m-view, .mobile-tool-content)[data-back-gesture] { touch-action: pan-y pinch-zoom; }
+[data-layout="compact"] .mobile-scroll[data-back-gesture] { touch-action: pan-y pinch-zoom; }
 [data-layout="compact"] :is(.m-view, .tabbar, .panel-sheet) .ic { stroke-width: 1.75; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-layout="compact"] [data-back-gesture][data-dragging] { translate: var(--swipe-shift) 0; }
-  [data-layout="compact"] [data-back-gesture]:not([data-dragging]) { transition: translate .32s var(--ease-spring); }
+  [data-layout="compact"] [data-back-gesture][data-dragging] > #mobile-view { translate: var(--swipe-shift) 0; }
+  [data-layout="compact"] [data-back-gesture]:not([data-dragging]) > #mobile-view { transition: translate .32s var(--ease-spring); }
 }
 .app-viewport[data-layout="compact"]:not([data-route="assistant"], [data-route="profile"], [data-route="tools"]) .mobile-scroll:has(+ .tabbar) {
   --dock-clearance: calc(var(--dock-tabs-height) + var(--dock-bottom) + var(--dock-gap));
@@ -432,6 +432,11 @@
   scroll-padding-top: calc(var(--safe-top) + 84px);
   padding-bottom: calc(var(--dock-clearance) + var(--dock-extra, 0px) + var(--space-4));
   scroll-padding-bottom: calc(var(--dock-clearance) + var(--dock-extra, 0px) + var(--space-4));
+  &:has(.spend-day):has(+ .tabbar .tab-plus) {
+    margin-bottom: var(--dock-compose-size);
+    padding-bottom: var(--space-3);
+    scroll-padding-bottom: var(--space-3);
+  }
 }
 [data-layout="compact"] .mobile-scroll .m-view { @apply wrap-anywhere; }
 [data-layout="compact"] .mobile-scroll[data-scrolled] :is(.garage-bar, .m-head) {

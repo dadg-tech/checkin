@@ -19,7 +19,7 @@ import { operationTitle } from "../../lib/operations.ts";
 import { formatAdvisorMessage } from "../../lib/advisor-message.ts";
 import { zoneNames } from "../../lib/service-map.ts";
 import { estimateAIText, estimateAIWorks, prefillWorkOrderFromEstimate, type WorkOrderPrefill } from "../../lib/work-order-prefill.ts";
-import { readWorkshopDraft, workshopDraftKey, writeWorkshopDraft } from "../../lib/visit-draft.ts";
+import { readWorkshopDraft, readWorkshopFile, workshopDraftKey, writeWorkshopDraft } from "../../lib/visit-draft.ts";
 import { uncertainOrderTotal } from "../../lib/work-order.ts";
 import { useAssistantStatusQuery, useCarQuery, useExpenseQuery, useEstimatesQuery, useServiceBookQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import { FriendInvitePrompt } from "../FriendInvitePrompt.tsx";
@@ -48,6 +48,23 @@ interface ReviewDraft {
   discussed: string[];
   source?: EstimateSource;
   attempt?: SaveAttempt;
+  hasFile?: boolean;
+  pdfCoverage?: string;
+}
+
+interface EditorSnapshot extends ReviewDraft {
+  sourceFile?: File | null;
+  aiDraft?: EstimateDraft;
+  flow?: ReturnType<typeof createEstimateReview>;
+}
+
+function readEstimateDraft(key: string): EditorSnapshot | undefined {
+  const draft = readWorkshopDraft<ReviewDraft>(key);
+  return draft && { ...draft, sourceFile: draft.hasFile ? readWorkshopFile(key) : undefined };
+}
+
+function draftAttachment(draft?: EditorSnapshot) {
+  return draft?.sourceFile ?? (draft?.hasFile || draft?.source === "document" ? "missing" : null);
 }
 
 function estimateTarget(estimate?: AgreedEstimate) {
@@ -63,15 +80,20 @@ export function Estimate(props: EstimateProps) {
   return <EstimateEditor key={storageKey} storageKey={storageKey} {...props} />;
 }
 
-function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, onPlanVisit, onAsk, onEdit, storageKey }: EstimateProps & { storageKey: string }) {
-  const { api, key, carId, currency } = useCarScope();
+function EstimateEditor({ today, initialText = "", initialEstimateId, fromAssistant, onVisit, onPlanVisit, onAsk, onEdit, storageKey }: EstimateProps & { storageKey: string }) {
+  const scope = useCarScope();
+  const { api, key, carId, currency } = scope;
   const client = useQueryClient();
   const { readOnly, editor, manageCar, canChangeRecord } = useGarageAccess();
-  const [local] = useState(() => !initialText && !readOnly ? readWorkshopDraft<ReviewDraft>(storageKey) : undefined);
+  const [local] = useState(() => !initialText && !readOnly ? readEstimateDraft(storageKey) : undefined);
   const assistant = useAssistantStatusQuery(manageCar && !readOnly);
   const estimates = useEstimatesQuery();
   const { calendar, open, parts, items, issues } = useVisitTargets();
   const [selected, setSelected] = useState(local?.selected);
+  const newKey = workshopDraftKey(scope, fromAssistant ? "estimate:assistant" : "estimate");
+  const draftKey = selected ? workshopDraftKey(scope, `estimate:${selected.id}`) : newKey;
+  const newDraft = useRef<EditorSnapshot | undefined>(undefined);
+  const [cleared, setCleared] = useState<EditorSnapshot>();
   const [target, setTarget] = useState(local?.target ?? "");
   const restore = useRef(initialEstimateId);
   const attempt = useRef<SaveAttempt | null>(local?.attempt ?? null);
@@ -85,6 +107,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   const warranties = useWarrantiesQuery();
   const upload = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const reattachInput = useRef<HTMLInputElement>(null);
   const visionInput = useRef<HTMLInputElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -94,9 +117,10 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   const [source, setSource] = useState<EstimateSource | undefined>(local ? local.source : initialText ? undefined : "entered");
   const [discussed, setDiscussed] = useState<string[]>(local?.discussed ?? []);
   const [tenderMode, setTenderMode] = useState(false);
-  const [tenderSeed, setTenderSeed] = useState<string>();
-  const [pdfCoverage, setPdfCoverage] = useState("");
-  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [tenderOpened, setTenderOpened] = useState(false);
+  const [pdfCoverage, setPdfCoverage] = useState(local?.pdfCoverage ?? "");
+  const [attachment, setAttachment] = useState<File | "missing" | null>(() => draftAttachment(local));
+  const sourceFile = attachment === "missing" ? null : attachment;
   const [uploading, setUploading] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [aiDraft, setAIDraft] = useState<EstimateDraft>();
@@ -124,16 +148,17 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
 
   useEffect(() => () => upload.current?.abort(), []);
   function saveLocal(nextAttempt?: SaveAttempt) {
-    if (readOnly) return;
+    if (readOnly || (!selected && restore.current)) return;
     const draft: ReviewDraft = {
       text: unknownCurrency ? text : reviewedText, checked: checked && !unknownCurrency, target,
       discussed, source, selected, attempt: nextAttempt,
+      hasFile: !!attachment, pdfCoverage,
     };
-    writeWorkshopDraft(storageKey, draft.text.trim() ? draft : undefined);
+    writeWorkshopDraft(draftKey, draft.text.trim() ? draft : undefined, sourceFile);
   }
   useEffect(() => {
     saveLocal(attempt.current ?? undefined);
-  }, [readOnly, storageKey, text, reviewedText, checked, unknownCurrency, target, selected, discussed, source]);
+  }, [readOnly, draftKey, text, reviewedText, checked, unknownCurrency, target, selected, discussed, source, attachment, pdfCoverage]);
   const hasText = Boolean(text.trim());
   const reportShown = !tenderMode && Boolean(review?.rows.length);
   const collapsed = showSummary && reportShown;
@@ -176,12 +201,13 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
 
   function edit(value: string, replace = false) {
     restore.current = undefined;
+    setCleared(undefined);
     if (checked || replace || (hasText && !value.trim())) setFlow(createEstimateReview());
     save.reset();
     setText(value);
     setAIDraft(undefined);
     if (replace || !value.trim()) {
-      setSourceFile(null);
+      setAttachment(null);
       setPdfCoverage("");
     }
     setSource("entered");
@@ -212,14 +238,46 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
     onVisit(saved, expense, prefill);
   }
 
+  function snapshot(): EditorSnapshot {
+    return { text, checked, target, selected, discussed, source, attempt: attempt.current ?? undefined,
+      hasFile: !!attachment, sourceFile, pdfCoverage, aiDraft, flow };
+  }
+
+  function loadDraft(draft?: EditorSnapshot) {
+    edit(draft?.text ?? "", true);
+    setDiscussed(draft?.discussed ?? []);
+    if (draft) setSource(draft.source);
+    setChecked(draft?.checked ?? false);
+    setSelected(draft?.selected);
+    setTarget(draft?.target ?? "");
+    attempt.current = draft?.attempt ?? null;
+    setAttachment(draftAttachment(draft));
+    setPdfCoverage(draft?.pdfCoverage ?? "");
+    setAIDraft(draft?.aiDraft);
+    if (draft?.flow) setFlow(draft.flow);
+  }
+
   function openEstimate(estimate?: AgreedEstimate) {
-    edit(estimate?.text ?? "", true);
+    if (estimate) {
+      if (!selected) newDraft.current = snapshot();
+      const draft = readOnly ? undefined : readEstimateDraft(workshopDraftKey(scope, `estimate:${estimate.id}`));
+      loadDraft(draft?.selected?.id === estimate.id ? { ...draft, selected: estimate } : {
+        text: estimate.text, checked: true, target: estimateTarget(estimate),
+        selected: estimate, discussed: [], source: estimate.source,
+      });
+    } else {
+      const draft = newDraft.current ?? (!readOnly ? readEstimateDraft(newKey) : undefined);
+      loadDraft(draft?.selected ? undefined : draft);
+    }
+  }
+
+  function clearEstimate() {
+    const previous = snapshot();
+    edit("", true);
     setDiscussed([]);
-    if (estimate) setSource(estimate.source);
-    setChecked(!!estimate);
-    setSelected(estimate);
-    setTarget(estimateTarget(estimate));
+    setTarget("");
     attempt.current = null;
+    setCleared(previous);
   }
 
   function persist(visit: boolean) {
@@ -246,19 +304,21 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
     save.mutate(attempt.current, { onSuccess: estimate => {
       const confirmed = flow.observe(carId, "estimate_save_confirmed");
       if (confirmed) api.recordRetentionEvent(confirmed);
+      if (!selected) newDraft.current = undefined;
+      writeWorkshopDraft(draftKey, undefined);
       setSelected(estimate);
       if (visit && estimate.expenseId == null) handoff(estimate);
     } });
   }
 
-  async function recognize(file: File, vision = false) {
+  async function recognize(file: File, mode: "read" | "vision" | "attach" = "read") {
     if (upload.current) return;
     const controller = new AbortController();
     upload.current = controller;
     setUploading(true);
     setError("");
     try {
-      if (vision) {
+      if (mode === "vision") {
         if (file.size > 8 * 1024 * 1024) {
           setError(t("Estimate.theMaximumPhotoSizeIs8MB"));
           return;
@@ -270,8 +330,8 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
           setError(t("Estimate.theExtractedEstimateExceeds20000CharactersPhotograph"));
           return;
         }
-        openEstimate();
-        setSourceFile(file);
+        loadDraft();
+        setAttachment(file);
         setText(lines);
         setAIDraft(draft);
         setSource("ai");
@@ -283,6 +343,10 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
       const invalid = await orderFileError(file, count => { pages = count; });
       if (controller.signal.aborted) return;
       if (invalid) { setError(invalid); return; }
+      if (mode === "attach") {
+        setAttachment(file);
+        return;
+      }
       const draft = await api.recognizeEstimate(file, controller.signal);
       if (controller.signal.aborted) return;
       const next = [text.trim(), draft.text].filter(Boolean).join("\n");
@@ -291,7 +355,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
         return;
       }
       edit(next);
-      setSourceFile(file);
+      setAttachment(file);
       setSource("document");
       const scanned = draft.scannedPages;
       if (scanned) {
@@ -309,7 +373,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
       }
     } catch (reason) {
       if (!controller.signal.aborted) {
-        setError(reason instanceof ApiError && (vision || reason.code.startsWith("estimate_")) ? reason.message : getErrorMessage(reason));
+        setError(reason instanceof ApiError && (mode === "vision" || reason.code.startsWith("estimate_")) ? reason.message : getErrorMessage(reason));
       }
     } finally {
       upload.current = null;
@@ -363,6 +427,16 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
         </select>
       </label>}
       {error && <div role="alert" className="own-error">{error}</div>}
+      {!readOnly && attachment === "missing" && <div className="own-stack">
+        <p className="own-note" role="status">{t("Estimate.missingOriginal")}</p>
+        <input ref={reattachInput} type="file" hidden disabled={busy} aria-label={t("Estimate.reattachOriginal")}
+          accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void recognize(file, "attach");
+          }} />
+        <button type="button" disabled={busy} onClick={() => reattachInput.current?.click()}>{t("Estimate.reattachOriginal")}</button>
+      </div>}
       <div className="own-stack" hidden={collapsed}>
         <div className="own-note">{t("Estimate.weLlCheckTotalsDuplicatesAndMatchesAgainst")}</div>
         {!readOnly && (
@@ -377,7 +451,8 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
               {uploading ? t("Estimate.extractingText") : text.trim() ? t("Estimate.addLinesFromFile") : t("Estimate.uploadAPhotoOrPDF")}
             </button>
             <div className="own-note" role="status" data-estimate-coverage="">
-              {pdfCoverage && sourceFile ? <><strong>{sourceFile.name}</strong><br />{pdfCoverage}</> : t("Estimate.upTo10MBWeReadTheFirst")}
+              {sourceFile && <><strong>{sourceFile.name}</strong><br /></>}
+              {pdfCoverage || t("Estimate.upTo10MBWeReadTheFirst")}
             </div>
             {manageCar && assistant.data?.visionAvailable && <details>
               <summary>{t("Estimate.readAnEstimatePhotoWithAI")}</summary>
@@ -386,7 +461,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
                 accept="image/jpeg,image/png,image/webp" onChange={event => {
                   const file = event.target.files?.[0];
                   event.target.value = "";
-                  if (file) void recognize(file, true);
+                  if (file) void recognize(file, "vision");
                 }} />
               <button type="button" disabled={busy} onClick={() => visionInput.current?.click()}>
                 {t("Estimate.chooseAndSendPhoto")}
@@ -410,7 +485,8 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
             disabled={busy || !text.trim() || !!aiItems} onClick={() => void parseWithAI()}>
             {parsing ? t("Estimate.readingEstimate") : t("Estimate.readWithAI")}
           </button>}
-          {text && <button type="button" disabled={busy} onClick={() => openEstimate()}>{t("Estimate.clear")}</button>}
+          {text && <button type="button" disabled={busy} onClick={clearEstimate}>{t("Estimate.clear")}</button>}
+          {cleared && <button type="button" disabled={busy} onClick={() => loadDraft(cleared)}>{t("Estimate.undoClear")}</button>}
         </div>
         {manageCar && !readOnly && assistant.data?.available && !aiItems && text.trim() &&
           <p className="own-note">{t("Estimate.weLlMaskDetectedVINsRegistrationNumbersAnd")}</p>}
@@ -503,12 +579,12 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
           onClick={() => setTenderMode(false)}>{t("Estimate.singleEstimate")}</button>
         <button type="button" disabled={busy} aria-pressed={tenderMode} className={tenderMode ? "own-primary" : undefined}
           onClick={() => {
-            setTenderSeed(seed => seed ?? text);
+            setTenderOpened(true);
             setTenderMode(true);
           }}>{t("Estimate.compare23Estimates")}</button>
       </div>
-      {tenderSeed != null && <div hidden={!tenderMode}>
-        <EstimateTender initialText={tenderSeed}
+      {tenderOpened && <div hidden={!tenderMode}>
+        <EstimateTender sourceText={text}
           context={[book.data?.works ?? [], warranties.data?.items ?? [], today, parts.data?.items]} />
       </div>}
       {!tenderMode && singleEstimate}

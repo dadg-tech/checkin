@@ -1,6 +1,7 @@
 import type { CreateMaintenanceItemRequest, ExpenseCategory, ExpenseTemplate } from "@shared/types";
 import { isValidIsoDate } from "../lib/date.ts";
 import { t } from "../lib/i18n.ts";
+import { formatOdometerKm } from "../lib/money.ts";
 import type { OnboardingRole } from "../lib/onboarding.ts";
 
 export type HomeStatusKind = "offline" | "error" | "loading" | null;
@@ -141,7 +142,7 @@ export function buildServicePlanSubmission(
     }
     const parsedKm = /^\d+$/.test(input.km.trim()) ? Number(input.km.trim()) : NaN;
     if (!Number.isInteger(parsedKm) || parsedKm < 100 || parsedKm > 500_000) {
-      return { ok: false, error: t("ServicePlan.invalidKm") };
+      return { ok: false, error: t("ServicePlan.invalidKm", { min: formatOdometerKm(100), max: formatOdometerKm(500_000) }) };
     }
     body.intervalKm = parsedKm;
   }

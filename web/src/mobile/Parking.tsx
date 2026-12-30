@@ -1,6 +1,6 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
-import { useId, useRef, useState, type SubmitEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type SubmitEvent } from "react";
 import type { ParkingSession } from "@shared/types";
 import "../components/ParkingSheet.css";
 import type { ParkingMutation } from "../features/parking/ParkingControls.tsx";
@@ -14,6 +14,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { formatWrappableKopecks as money, kopecksToInputString, ledgerLabel, parseRublesToKopecks } from "../lib/money.ts";
 import { estimateParkingCostKopecks } from "../lib/parking-sms.ts";
 import { useParkingMutation, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { useMobile } from "./context.ts";
 import { ActiveParkingTools, MobileParkingClock, MobileParkingStart } from "./ParkingTools.tsx";
 import { MobileSheet } from "./ui.tsx";
@@ -23,13 +24,15 @@ function parkingDate(item: DeferredParking) {
   return new Date(item.endedAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }
 
-function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish, onSaved }: {
+function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish, onSaved, onEdit, confirmFinish }: {
   session: ParkingSession | DeferredParking;
   mutation: ParkingMutation;
   writable: boolean;
   expenseRecorded?: boolean;
   onFinish?: () => void;
   onSaved: (amount: number, finish: boolean) => void;
+  onEdit: (sessionId?: number) => void;
+  confirmFinish?: (save: () => void) => void;
 }) {
   const { notify } = useMobile();
   const active = "expenseId" in session ? session : undefined;
@@ -42,6 +45,7 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
       : estimateParkingCostKopecks(session.startedAt, Date.now(), session.hourlyRateKopecks ?? 0);
     return estimate ? kopecksToInputString(estimate) : "";
   });
+  const [initialCost] = useState(cost);
   const [error, setError] = useState("");
   const errorId = useId();
   const costInput = useRef<HTMLInputElement>(null);
@@ -51,6 +55,11 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
   const tripId = activeTrip && selectedTrip === activeTrip.id ? activeTrip.id : 0;
   const canSave = writable && !pending;
   const [confirmFree, setConfirmFree] = useState(false);
+  const edited = !hasExpense && (cost !== initialCost || tripId !== 0);
+  useLayoutEffect(() => {
+    onEdit(edited ? session.id : undefined);
+    return () => onEdit(undefined);
+  }, [edited, session.id, onEdit]);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,8 +80,10 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
       attempt.current = { signature, key: generateIdempotencyKey(), date };
     }
     const { date, key } = attempt.current;
-    mutation.mutate({ kind: "expense", id: session.id, body: { amountKopecks, finish, tripId, date }, key },
+    const save = () => mutation.mutate({ kind: "expense", id: session.id, body: { amountKopecks, finish, tripId, date }, key },
       { onSuccess: () => { recordedRef.current = true; onSaved(amountKopecks, finish); } });
+    if (finish && confirmFinish) confirmFinish(save);
+    else save();
   }
   return <form className="home-form" id="parking-end" onSubmit={submit} noValidate>
     {active && <>
@@ -115,12 +126,15 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
 
 export default function MobileParking({ onClose }: { onClose: () => void }) {
   const { car, user, isArchived, isOnline, notify } = useMobile();
-  const { canChangeRecord, readOnly, editor, canWriteSavedPlaces } = useGarageAccess();
+  const { canChangeRecord, canWriteNonFuel, editor, canWriteSavedPlaces } = useGarageAccess();
   const parking = useParkingQuery(car.id);
   const mutation = useParkingMutation();
   const [photo, setPhoto] = useState<{ id: number; url: string }>();
   const [deferred, setDeferred] = useState(() => loadDeferredParking(user.id, car.id));
   const [finished, setFinished] = useState<DeferredParking>();
+  const [startDirty, setStartDirty] = useState(false);
+  const [editedExpenseId, setEditedExpenseId] = useState<number>();
+  const [spotField, setSpotField] = useState<HTMLInputElement | null>(null);
   const [expenseRecordedId, setExpenseRecordedId] = useState<number | null>(null);
   const remember = (items: DeferredParking[]) => {
     setDeferred(items);
@@ -137,7 +151,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   const viewing = !!photo && photo.id === active?.id;
   const forbidden = mutation.error instanceof ApiError && mutation.error.status === 403;
   const canSavePlace = canWriteSavedPlaces && !isArchived;
-  const canStart = !readOnly && !isArchived && !forbidden;
+  const canStart = canWriteNonFuel && !isArchived && !forbidden;
   const ownsSession = finished ? !editor || finished.authorId === user.id : !!active && canChangeRecord(active.createdBy);
   const canEdit = canStart && ownsSession && isOnline;
   const close = () => {
@@ -146,6 +160,17 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
     else if (finished) setFinished(undefined);
     else onClose();
   };
+  const { requestClose, requestLeave, discardDialog } = useDiscardChanges({
+    dirty: !viewing && (session ? !!spotField || editedExpenseId === session.id : startDirty),
+    busy: mutation.isPending, onClose: close,
+    onKeepEditing: () => {
+      if (!spotField?.isConnected) return;
+      const details = spotField.closest("details");
+      if (details) details.open = true;
+      spotField.focus({ preventScroll: true });
+      spotField.scrollIntoView({ block: "center", behavior: "instant" });
+    },
+  });
   const onFinish = (leaveOpen: boolean) => {
     if (!active || !canEdit || mutation.isPending) return;
     mutation.mutate({ kind: "finish", id: active.id }, { onSuccess: saved => {
@@ -163,8 +188,9 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   const onExpenseSaved = (amount: number, finish: boolean) => {
     if (finished) dismiss();
     if (finish || finished) {
-      onClose();
-      notify(t("Parking.parkingEndedMoneyAddedToTheJournal", { money: money(amount) }));
+      const resumeStart = finished && !active && startDirty;
+      if (!resumeStart) onClose();
+      notify(resumeStart ? t("ParkingSheet.expenseRecorded") : t("Parking.parkingEndedMoneyAddedToTheJournal", { money: money(amount) }));
     } else {
       if (active) setExpenseRecordedId(active.id);
       notify(t("ParkingSheet.expenseRecorded"));
@@ -172,7 +198,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   };
 
   return <MobileSheet className="mobile-parking-sheet" title={viewing ? t("ParkingSheet.parkingSpotPhoto") : t("Parking.parking")}
-    sub={viewing ? undefined : finished ? parkingDate(finished) : active ? active.spotNote || active.zoneCode || undefined : displayCarName(car.name)} onClose={close} busy={mutation.isPending}
+    sub={viewing ? undefined : finished ? parkingDate(finished) : active ? active.spotNote || active.zoneCode || undefined : displayCarName(car.name)} onClose={requestClose} busy={mutation.isPending}
     footer={viewing && <button type="button" className="btn-ghost wide" onClick={close}>{t("ParkingSheet.back")}</button>}>
     {viewing && <img className="parking-full-photo w-full max-h-[75dvh] object-contain" src={photo.url} alt={t("ParkingSheet.parkingSpotPhoto2")} />}
     <div className={viewing ? "mobile-parking-content" : "mobile-parking-content grid gap-3"} hidden={viewing}>
@@ -180,24 +206,27 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
       {mutation.error && <p role="alert" className="sheet-error-box">
         {forbidden && editor && session ? t("ParkingSheet.onlyThePersonWhoCreatedThisEntryOr") : getErrorMessage(mutation.error)}
       </p>}
-      {session && editor && !ownsSession && !readOnly && !isArchived && !forbidden &&
+      {session && editor && !ownsSession && canStart &&
         <p>{t("ParkingSheet.onlyThePersonWhoCreatedThisEntryOr")}</p>}
       {!parking.data && (parking.isError ? <>
         <p role="alert">{getErrorMessage(parking.error)}</p>
         <button type="button" className="btn-ghost" disabled={parking.isFetching || !isOnline} onClick={() => void parking.refetch()}>{t("ParkingSheet.retry")}</button>
       </> : isOnline && <p role="status">{t("ParkingSheet.loadingParking")}</p>)}
       {!finished && canStart && deferred.map(item => <button type="button" key={item.id} className="btn-ghost" disabled={mutation.isPending}
-        onClick={() => setFinished(item)}>{t("Parking.parkingExpense")} · {parkingDate(item)}</button>)}
+        onClick={() => active ? requestLeave(() => setFinished(item)) : setFinished(item)}>{t("Parking.parkingExpense")} · {parkingDate(item)}</button>)}
       {session && <>
         {session.endedAt && <p>{t("ParkingSheet.parkingEndedRecordTheExpense")}</p>}
-        <ParkingExpense key={session.id} session={session} mutation={mutation} writable={canEdit}
+        <ParkingExpense key={session.id} session={session} mutation={mutation} writable={canEdit} onEdit={setEditedExpenseId}
           expenseRecorded={!finished && active != null && expenseRecordedId === active.id}
-          onFinish={finished ? dismiss : () => onFinish(false)} onSaved={onExpenseSaved} />
+          confirmFinish={spotField ? requestLeave : undefined}
+          onFinish={finished ? dismiss : () => requestLeave(() => onFinish(false))} onSaved={onExpenseSaved} />
       </>}
       {active && !finished && <ActiveParkingTools key={active.id} session={active} car={car} canEdit={canEdit} canSavePlace={canSavePlace} mutation={mutation}
-        onPhoto={url => setPhoto({ id: active.id, url })} onFinishLater={() => onFinish(true)} />}
-      {parking.data && !session && (canStart ? <MobileParkingStart mutation={mutation} writable={isOnline} onStarted={onClose} />
-        : <p>{t("ParkingSheet.noActiveParking")}</p>)}
+        onSpotDraft={setSpotField} onPhoto={url => setPhoto({ id: active.id, url })} onFinishLater={() => requestLeave(() => onFinish(true))} />}
+      {parking.data && !active && (canStart ? <div hidden={!!finished}>
+        <MobileParkingStart mutation={mutation} writable={isOnline && !finished} onStarted={onClose} onDirtyChange={setStartDirty} />
+      </div> : !finished && <p>{t("ParkingSheet.noActiveParking")}</p>)}
     </div>
+    {discardDialog}
   </MobileSheet>;
 }

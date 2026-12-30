@@ -81,6 +81,8 @@ func TestStoLinkAccessAndPublicProjection(t *testing.T) {
 		{`UPDATE cars SET name='BMW А123ВС77', spec='G20', vin='WBA12345678901234', plate='А123ВС77', odometer_km=42000 WHERE id=?`, []any{carID}},
 		{`INSERT INTO symptoms (id, car_id, recorded_date, odometer_km, note, file_path, content_type) VALUES
 			(1, ?1, '2026-12-01', 41000, 'Стук А123ВС77 за 8 000 ₽', ?2, 'image/jpeg'),
+			(3, ?1, '2026-12-01', 41000, 'Свист', 'sound.mp3', 'audio/mpeg'),
+			(4, ?1, '2026-12-01', 41000, 'Дрожит руль', 'wheel.mp4', 'video/mp4'),
 			(2, ?1, '2026-12-02', 42000, 'Лишний симптом', NULL, NULL)`, []any{carID, fmt.Sprintf("users/%d/cars/%d/symptoms/selected.jpg", ownerID, carID)}},
 		{`INSERT INTO service_logs (id, car_id, kind, title, done_date, odometer_km, amount_kopecks, comment, created_at, updated_at) VALUES
 			(10, ?1, 'repair', 'Замена опоры', '2026-11-01', 40000, 991234, 'секретный комментарий', '2026-11-01', '2026-11-01'),
@@ -97,7 +99,7 @@ func TestStoLinkAccessAndPublicProjection(t *testing.T) {
 		}
 	}
 
-	body := `{"symptomIds":[1],"repairIds":[10],"retrofitIds":[20],"partIds":["22222222-2222-4222-8222-222222222222"],"expiresInDays":7}`
+	body := `{"symptomIds":[1,3,4],"repairIds":[10],"retrofitIds":[20],"partIds":["22222222-2222-4222-8222-222222222222"],"expiresInDays":7}`
 	requireStatus(t, request(api, "POST", link, `{"symptomIds":[],"repairIds":[],"retrofitIds":[],"partIds":[],"expiresInDays":7}`, owner), 400)
 	created := response[stoLinkResponse](t, request(api, "POST", link, body, owner), 200)
 	if !strings.HasPrefix(created.Path, "/sto/#") || len(created.Path) != 49 || created.ExpiresAt == "" {
@@ -132,6 +134,28 @@ func TestStoLinkAccessAndPublicProjection(t *testing.T) {
 		!strings.Contains(page.Header.Get("Content-Security-Policy"), "media-src 'self'") {
 		t.Fatalf("public page headers: %d %v", page.StatusCode, page.Header)
 	}
+	englishEntry := request(api, "GET", "/sto/", "", nil, "Accept-Language", "en")
+	requireStatus(t, englishEntry, http.StatusOK)
+	for _, label := range []string{`lang="en"`, "Opening the workshop brief", "Try again", "follow the original link"} {
+		if !strings.Contains(englishEntry.Body.String(), label) {
+			t.Errorf("missing English workshop entry label %q", label)
+		}
+	}
+	english := request(api, "GET", "/api/v1/sto-share", "", nil, "X-Sto-Token", token, "Accept-Language", "en")
+	requireStatus(t, english, http.StatusOK)
+	for _, media := range []string{"Audio", "Video"} {
+		if !strings.Contains(english.Body.String(), media+" · Open the original workshop link to play this recording.") {
+			t.Errorf("missing print instructions for %s", media)
+		}
+	}
+	for _, label := range []string{`lang="en"`, "Print / PDF", "Symptoms", "Modifications and retrofits", "Related past repairs", "Purchased parts", "link expires", "Стук … за …", "Замена опоры"} {
+		if !strings.Contains(english.Body.String(), label) {
+			t.Errorf("missing English workshop brief label %q", label)
+		}
+	}
+	if strings.Contains(english.Body.String(), token) || strings.Contains(english.Body.String(), "секретный комментарий") {
+		t.Fatal("English workshop brief exposed confidential data")
+	}
 	var pageBody strings.Builder
 	buf := new(bytes.Buffer)
 	if _, err := buf.ReadFrom(page.Body); err != nil {
@@ -140,6 +164,9 @@ func TestStoLinkAccessAndPublicProjection(t *testing.T) {
 	page.Body.Close()
 	pageBody.WriteString(buf.String())
 	bodyHTML := pageBody.String()
+	if strings.Count(bodyHTML, "Для воспроизведения откройте исходную ссылку для СТО.") != 2 {
+		t.Error("only the audio and video need playback instructions in print")
+	}
 	for _, want := range []string{
 		"BMW …", "WBA••••••••••1234", "Стук … за …", "Симптомы", "Модификации и дооснащение",
 		"Связанные прошлые ремонты", "Купленные детали", "Замена опоры", "Опора",

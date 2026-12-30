@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { expect, getActiveCar, installTelegramBackButton, openProfile, test } from "./garage.ts";
 
 const fixture = (name: string) => `../server/internal/httpapi/testdata/csv/${name}.csv`;
 
@@ -89,6 +89,8 @@ test("образец CSV, отмена, повторная отправка и �
 });
 
 test("неизвестные заголовки, валюта и совпадения требуют решения", async ({ page }, testInfo) => {
+  const compact = page.viewportSize()!.width < 768;
+  if (compact) await installTelegramBackButton(page);
   const { path, dialog } = await setup(page, 908711);
   const load = (name: string) => dialog.getByLabel("Таблица с расходами").setInputFiles(fixture(name));
   await dialog.getByText("Для продвинутых: все колонки и формат таблицы").click();
@@ -118,7 +120,15 @@ test("неизвестные заголовки, валюта и совпаде�
   await expect(dialog.getByText(/Совпали дата и сумма · строка 3/)).toBeVisible();
   await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Добавить 3 записи" })).toBeEnabled();
+  if (compact) await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  else await page.keyboard.press("Escape");
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(dialog.getByRole("button", { name: "Добавить 3 записи" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Пропустить", exact: true }).click();
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(save).toBeEnabled();
   await capture(page, testInfo, "match");
   await save.click();
   const report = dialog.getByRole("region", { name: "Результат загрузки" });
@@ -162,4 +172,26 @@ test("расходы Excel проходят предпросмотр и пров
   });
   await expect(dialog.getByText("В файле нет новых расходов.")).toBeVisible();
   await expect(dialog.getByRole("region", { name: "Итоги проверки" }).getByText("Точные дубли").locator("..")).toContainText("3");
+});
+
+test("неподходящий файл замены сохраняет проверенный CSV", async ({ page }) => {
+  const { dialog } = await setup(page, 908713);
+  const picker = dialog.getByLabel("Таблица с расходами");
+  const totals = dialog.getByRole("region", { name: "Итоги проверки" });
+  const save = dialog.getByRole("button", { name: "Добавить 3 записи" });
+  await picker.setInputFiles("../server/internal/httpapi/checkin-expenses-example.csv");
+  await expect(save).toBeEnabled();
+  await expect(totals).toContainText(/3 840,50\s₽/);
+  await picker.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a spreadsheet") });
+  await expect(dialog.getByRole("alert")).toContainText("Выберите файл CSV или XLSX");
+  await expect(totals).toContainText(/3 840,50\s₽/);
+  await expect(save).toBeEnabled();
+  await picker.setInputFiles({ name: "large.csv", mimeType: "text/csv", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
+  await expect(dialog.getByRole("alert")).toContainText("Файл больше 5 МБ");
+  await expect(totals).toContainText(/3 840,50\s₽/);
+  await expect(save).toBeEnabled();
+  await picker.setInputFiles({ name: "legacy.csv", mimeType: "text/csv", buffer: Buffer.from([0xff]) });
+  await expect(dialog.getByRole("alert")).toContainText("«CSV UTF-8»");
+  await expect(totals).toContainText(/3 840,50\s₽/);
+  await expect(save).toBeEnabled();
 });

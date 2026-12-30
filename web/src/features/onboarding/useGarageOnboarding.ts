@@ -98,8 +98,9 @@ export function useGarageOnboarding({
         isOnline,
         currency: selectedCar.currency ?? currency ?? "RUB",
         unknownHistory: goalState.unknownHistory,
+        hasExpenses,
       }),
-    [onboardingRole, isOnline, selectedCar.currency, currency, goalState.unknownHistory],
+    [onboardingRole, isOnline, selectedCar.currency, currency, goalState.unknownHistory, hasExpenses],
   );
   const selectedGoal = useMemo(
     () => resolveSelectedActivationGoal(goalState, goalOptions),

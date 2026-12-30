@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/readerlanguage"
 	"checkin/server/internal/store"
 )
 
@@ -21,34 +22,25 @@ import (
 var dossierHTML string
 
 var dossierTemplate = template.Must(template.New("dossier").Funcs(template.FuncMap{
-	"date":   domain.FormatDateRU,
-	"rubles": domain.FormatRublesRU,
-	"km":     domain.FormatOdometerRU,
-	"verification": func(level domain.VerificationLevel) string {
+	"verification": func(lang readerlanguage.Language, level domain.VerificationLevel) string {
 		switch level {
 		case domain.VerificationOFD:
-			return "чек ОФД"
+			return lang.Text("чек ОФД", "fiscal receipt")
 		case domain.VerificationBank:
-			return "банковская операция"
+			return lang.Text("банковская операция", "bank transaction")
 		case domain.VerificationPartner:
-			return "подтверждённый сервис"
+			return lang.Text("подтверждённый сервис", "verified service")
 		case domain.VerificationPhotoOdo:
-			return "фото или файл"
+			return lang.Text("фото или файл", "photo or file")
 		default:
-			return "со слов владельца"
+			return lang.Text("со слов владельца", "owner-reported")
 		}
-	},
-	"shortDate": func(s string) string {
-		t, err := time.Parse(time.DateOnly, s)
-		if err != nil {
-			return s
-		}
-		return t.Format("02.01.2006")
 	},
 }).Parse(dossierHTML))
 
 type dossierPage struct {
 	store.Dossier
+	Language                                    readerlanguage.Language
 	Nonce, Origin, Path, Today                  string
 	Period, Measurements, Receipts, Attachments string
 	Total                                       int
@@ -59,6 +51,7 @@ type dossierPage struct {
 
 func (a *sharingAPI) publicDossier(publicURL string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		lang := readerLanguage(w, r, "")
 		today := domain.Today()
 		token := ""
 		if values := r.Header.Values("X-Dossier-Token"); len(values) == 1 {
@@ -66,15 +59,15 @@ func (a *sharingAPI) publicDossier(publicURL string) http.HandlerFunc {
 		}
 		d, err := a.store.Dossier(r.Context(), token, today)
 		if errors.Is(err, store.ErrNotFound) {
-			http.Error(w, "Досье недоступно. Проверьте ссылку или запросите новую у владельца.", http.StatusNotFound)
+			http.Error(w, lang.Text("Досье недоступно. Проверьте ссылку или запросите новую у владельца.", "The service book is unavailable. Check the link or ask the owner for a new one."), http.StatusNotFound)
 			return
 		}
 		if err != nil {
 			slog.Error("load public service book", "error", err)
-			http.Error(w, "Не удалось загрузить досье.", http.StatusInternalServerError)
+			http.Error(w, lang.Text("Не удалось загрузить досье.", "The service book could not be loaded."), http.StatusInternalServerError)
 			return
 		}
-		renderDossier(w, r, publicURL, today, d, false)
+		renderDossier(w, r, publicURL, today, d, false, lang)
 	}
 }
 
@@ -88,11 +81,11 @@ func (a *sharingAPI) previewDossier(publicURL string) http.HandlerFunc {
 		}
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
-		renderDossier(w, r, publicURL, today, d, true)
+		renderDossier(w, r, publicURL, today, d, true, readerLanguage(w, r, r.URL.Query().Get("lang")))
 	}
 }
 
-func renderDossier(w http.ResponseWriter, r *http.Request, publicURL, today string, d store.Dossier, preview bool) {
+func renderDossier(w http.ResponseWriter, r *http.Request, publicURL, today string, d store.Dossier, preview bool, lang readerlanguage.Language) {
 	origin, err := url.Parse(publicURL)
 	if err != nil || origin.Host == "" || (origin.Scheme != "http" && origin.Scheme != "https") {
 		origin = &url.URL{Scheme: "https", Host: r.Host}
@@ -101,12 +94,12 @@ func renderDossier(w http.ResponseWriter, r *http.Request, publicURL, today stri
 		}
 	}
 	page := dossierPage{
-		Dossier: d, Nonce: rand.Text(), Today: today, Preview: preview,
+		Dossier: d, Language: lang, Nonce: rand.Text(), Today: today, Preview: preview,
 		Origin: origin.Scheme + "://" + origin.Host, Path: "/v/",
 		Total:        len(d.Readings) + len(d.Works),
-		Period:       livePeriod(d.LiveSince, d.LiveUntil),
-		Measurements: countLabel(len(d.Readings), "замер", "замера", "замеров") + " пробега",
-		Receipts:     fmt.Sprintf("Чеки, заказ-наряды и QR — %d", d.ReceiptCount),
+		Period:       livePeriod(lang, d.LiveSince, d.LiveUntil),
+		Measurements: localizedCount(lang, len(d.Readings), "замер пробега", "замера пробега", "замеров пробега", "odometer reading", "odometer readings"),
+		Receipts:     fmt.Sprintf(lang.Text("Чеки, заказ-наряды и QR — %d", "Receipts, work orders and QR codes: %d"), d.ReceiptCount),
 		Graph:        plotMileage(d.Readings),
 	}
 	for _, work := range d.Works {
@@ -116,12 +109,12 @@ func renderDossier(w http.ResponseWriter, r *http.Request, publicURL, today stri
 		}
 	}
 	if n := d.AttachmentCount; n > 0 {
-		page.Attachments = countLabel(n, "работа", "работы", "работ") + " с файлом"
+		page.Attachments = localizedCount(lang, n, "работа с файлом", "работы с файлом", "работ с файлом", "job with a file", "jobs with a file")
 	}
 	var buf bytes.Buffer
 	if err := dossierTemplate.Execute(&buf, page); err != nil {
 		slog.Error("render public service book", "error", err)
-		http.Error(w, "Не удалось показать досье.", http.StatusInternalServerError)
+		http.Error(w, lang.Text("Не удалось показать досье.", "The service book could not be displayed."), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -136,7 +129,13 @@ func renderDossier(w http.ResponseWriter, r *http.Request, publicURL, today stri
 	}
 }
 
-func countLabel(n int, one, few, many string) string {
+func localizedCount(lang readerlanguage.Language, n int, one, few, many, enOne, enMany string) string {
+	if lang == readerlanguage.English {
+		if n == 1 {
+			return fmt.Sprintf("%d %s", n, enOne)
+		}
+		return fmt.Sprintf("%d %s", n, enMany)
+	}
 	word := many
 	if n%100 < 11 || n%100 > 14 {
 		switch n % 10 {
@@ -151,7 +150,7 @@ func countLabel(n int, one, few, many string) string {
 
 // Measure only the span actually covered by timely entries, never an
 // open-ended interval from a single old record to the current day.
-func livePeriod(first, last string) string {
+func livePeriod(lang readerlanguage.Language, first, last string) string {
 	start, err := time.Parse(time.DateOnly, first)
 	if err != nil {
 		return ""
@@ -165,14 +164,14 @@ func livePeriod(first, last string) string {
 		months--
 	}
 	if months < 1 {
-		return countLabel(int(end.Sub(start)/(24*time.Hour)), "день", "дня", "дней")
+		return localizedCount(lang, int(end.Sub(start)/(24*time.Hour)), "день", "дня", "дней", "day", "days")
 	}
 	var parts []string
 	if months >= 12 {
-		parts = append(parts, fmt.Sprintf("%d г.", months/12))
+		parts = append(parts, localizedCount(lang, months/12, "г.", "г.", "г.", "year", "years"))
 	}
 	if months%12 > 0 {
-		parts = append(parts, fmt.Sprintf("%d мес.", months%12))
+		parts = append(parts, localizedCount(lang, months%12, "мес.", "мес.", "мес.", "month", "months"))
 	}
 	return strings.Join(parts, " ")
 }

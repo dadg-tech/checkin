@@ -62,7 +62,7 @@
   transform: rotate(90deg);
 }
 
-.profile-actions details > .sheet-section-note {
+.profile-actions .regional-fields > .sheet-section-note {
   padding-inline: 14px;
 }
 
@@ -200,9 +200,8 @@
   @apply mt-2 p-4;
 }
 
-.profile-access .family-count {
-  @apply ms-auto text-end;
-  flex: 0 1 auto;
+.profile-access .family-summary > span {
+  @apply min-w-0 text-start;
 }
 
 .family-card:not([hidden]),

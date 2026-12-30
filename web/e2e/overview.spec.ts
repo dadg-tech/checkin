@@ -186,11 +186,16 @@ test("на узком экране парковка, поездка и сроч�
   await page.getByRole("radio", { name: "Сначала расходы" }).check();
   await expect(page.getByRole("main").getByRole("heading", { name: /^(Ближайшие дела|Расходы)$/ })).toHaveText(["Ближайшие дела", "Расходы"]);
   await activeParking.click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Парковка", exact: true });
   await dialog.locator("details.parking-sheet > summary").click();
   await dialog.getByRole("button", { name: "Завершить и указать расход позже" }).click();
   await expect(dialog.getByText("Парковка завершена — записать в расходы?")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("button", { name: /^Расход за парковку/ })).toBeVisible();
+  await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", false);
   await expect(activeParking).toHaveCount(0);
   await expect(trip).toBeVisible();
   await expect(tasks.getByRole("button", { name: /Просроченное ТО/ })).toBeVisible();
@@ -216,8 +221,8 @@ test("сравнение показывает полный прошлый мес
   await page.goto("/");
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   const history = page.getByRole("group", { name: "Расходы за семь месяцев" });
-  await expect(history.getByRole("button", { name: /октябрь 2026: 1\s050\s₽/i })).toBeVisible();
-  await expect(history.getByRole("button", { name: /ноябрь 2026: 600\s₽/i })).toBeVisible();
+  await expect(history.getByRole("button", { name: /окт 2026: 1\s050\s₽/i })).toBeVisible();
+  await expect(history.getByRole("button", { name: /ноя 2026: 600\s₽/i })).toBeVisible();
   await openTools(page, "overview");
   const monthly = page.getByRole("region", { name: "Расходы", exact: true });
   await expect(monthly.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/600\s₽/);

@@ -16,7 +16,7 @@ export interface ChatTurn {
 
 interface ChatSession {
   current: ChatTurn[];
-  history: ChatTurn[][];
+  history: { id: string; turns: ChatTurn[]; draft: string }[];
   draft: string;
 }
 
@@ -45,9 +45,9 @@ export function useAssistantSession() {
     update(previous => {
       const apply = (thread: ChatTurn[]) => thread.map(turn => turn.id === id ? change(turn) : turn);
       if (previous.current.some(turn => turn.id === id)) return { ...previous, current: apply(previous.current) };
-      const index = previous.history.findIndex(thread => thread.some(turn => turn.id === id));
+      const index = previous.history.findIndex(thread => thread.turns.some(turn => turn.id === id));
       if (index < 0) return previous;
-      return { ...previous, history: previous.history.map((thread, i) => i === index ? apply(thread) : thread) };
+      return { ...previous, history: previous.history.map((thread, i) => i === index ? { ...thread, turns: apply(thread.turns) } : thread) };
     });
   }
 

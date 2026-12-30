@@ -1,4 +1,5 @@
 import { t } from "../../lib/i18n.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { lazy } from "react";
 import type { CarResponse } from "@shared/types";
@@ -54,6 +55,7 @@ export function MaintenanceSheets({
   sheets, maintenance, forms, expenses, car, carName, isArchived, isOnline,
 }: MaintenanceSheetsProps) {
   const features = useModuleFeatures();
+  const { manageCar } = useGarageAccess();
   const { handleCloseSheets, handleOpenServiceLog } = sheets;
   const { receiptPicker, handleOpenAddExpense, handleOpenEditExpense, showToast } = expenses;
   const { maintenanceSheet, setMaintenanceSheet, bmw, hasServices, pilotEnabled, pilot, maintenanceQuery, issuesQuery } = maintenance;
@@ -115,7 +117,7 @@ export function MaintenanceSheets({
       <LazySheet open={Boolean(guideOpen && car)} title={t("MaintenanceSheets.referenceGuide")} loadingLabel={t("MaintenanceSheets.loadingBMWGuide")} onClose={handleCloseSheets}>
         {guideOpen && car ? (
           <BMWGuide key={car.id} car={car} section={maintenanceSheet.section} onClose={handleCloseSheets}
-            onInspect={isArchived || !isOnline ? undefined : (draft) => setMaintenanceSheet({ kind: "inspections", draft })} />
+            onInspect={isArchived || !isOnline || !manageCar ? undefined : (draft) => setMaintenanceSheet({ kind: "inspections", draft })} />
         ) : null}
       </LazySheet>
       <LazySheet open={Boolean(maintenanceSheet?.kind === "trips" && car)} title={t("MaintenanceSheets.trips")} loadingLabel={t("MaintenanceSheets.loadingTrips")} onClose={handleCloseSheets}>
@@ -137,8 +139,16 @@ export function MaintenanceSheets({
             carOdometerKm={car?.odometerKm ?? 0}
             initialZone={maintenanceSheet.initialZone}
             startAdding={maintenanceSheet.startAdding}
+            entryId={maintenanceSheet.entryId}
             isOffline={!isOnline}
             onNotify={(message) => showToast({ message })}
+            onSaved={entryId => showToast({
+              message: t("R5Service.symptomSaved"), success: true,
+              ...(maintenanceSheet.startAdding && {
+                actionLabel: t("R5Service.showSymptom"),
+                onAction: () => openMaintenanceSheet({ kind: "symptoms", entryId }),
+              }),
+            }, 6000)}
             onClose={handleCloseSheets}
           />
         ) : null}

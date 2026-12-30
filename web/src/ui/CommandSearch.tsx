@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { sections } from "../app/WorkspaceChrome.tsx";
 import { t } from "../lib/i18n.ts";
 import { useMobile } from "../mobile/context.ts";
+import { DocumentInboxSheet } from "../mobile/DocumentInboxSheet.tsx";
 import { Glyph, MobileSheet } from "../mobile/ui.tsx";
 import { moneyCategories, moneyDay, signedMoneyAmount } from "../mobile/MoneyData.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -12,7 +13,9 @@ import { todayIso } from "../lib/date.ts";
 import { LOG_LABELS } from "../lib/maintenance-format.ts";
 import { formatKopecks } from "../lib/money.ts";
 import { hasFreshMileage, serviceDay, taskLabels } from "../mobile/ServiceData.ts";
-import { type ActionSearchItem, type SearchSectionId, type UnifiedSearchResult } from "../app/command-search-model.ts";
+import { shouldLoadSearchCollections, type ActionSearchItem, type SearchSectionId, type UnifiedSearchResult } from "../app/command-search-model.ts";
+import { useSupportUrl } from "../components/TelegramLink.tsx";
+import { openExternalUrl } from "../lib/host-bridge.ts";
 import { useUnifiedSearch } from "../app/useUnifiedSearch.ts";
 
 const searchSectionLabels: Record<SearchSectionId, string> = {
@@ -26,8 +29,10 @@ const searchSectionLabels: Record<SearchSectionId, string> = {
 
 export default function CommandSearch({ close }: { close: () => void }) {
   const { platform, navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, canAddExpense, isArchived,
-    sheets, forms, openServiceBook, openEstimate, openBank, isOnline, car, maintenance, expenses } = useMobile();
+    sheets, forms, openServiceBook, openEstimate, openBank, isOnline, car, maintenance, expenses, openSetting, selectedCar,
+    billingEnabled, showInstall, canChooseGoal, goalActivation } = useMobile();
   const compact = platform === "mobile";
+  const support = useSupportUrl("profile");
   const { currency, userId, carId } = useCarScope();
   const recentKey = `checkin.search.actions.${userId}.${carId}`;
   const [recentActionIds] = useState(() => {
@@ -35,6 +40,8 @@ export default function CommandSearch({ close }: { close: () => void }) {
     catch { return []; }
   });
   const [query, setQuery] = useState("");
+  const [allActions, setAllActions] = useState(false);
+  const [inbox, setInbox] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const choices: ActionSearchItem[] = [
     { id: "cars", name: t("WorkspaceChrome.switchVehicle"), keywords: t("WorkspaceChrome.myCars"), icon: "repeat", run: openGarage },
@@ -52,10 +59,34 @@ export default function CommandSearch({ close }: { close: () => void }) {
       { id: "new-expense", name: t("WorkspaceChrome.newExpense"), icon: "plus", run: () => openExpense() },
     ] : []),
     { id: "journal", name: t("WorkspaceChrome.operationsJournal"), icon: "receipt", run: () => openJournal() },
+    { id: "inbox", name: t("Documents.inbox"), icon: "doc", run: () => setInbox(true) },
     { id: "road", name: t("WorkspaceChrome.onTheRoad"), icon: "map", run: () => navigate("road") },
     ...(!isArchived ? [{ id: "parking", name: t("WorkspaceChrome.parking"), icon: "parking", run: openParking }] : []),
-    { id: "market", name: t("WorkspaceChrome.marketplace"), icon: "box", run: () => navigate("market") },
+    { id: "market", name: t("More.marketplace"), keywords: t("WorkspaceChrome.marketplace"), icon: "box", run: () => navigate("market") },
+    { id: "family", name: t("More.family"), keywords: t("More.familyAccess"), icon: "users", run: () => openSetting("family") },
+    ...(canChooseGoal ? [{ id: "goal", name: t("onboarding.goalResume"), icon: "checklist", run: () => {
+      goalActivation.onResumeGoal();
+      openSetting("goal");
+    } }] : []),
     { id: "profile", name: t("WorkspaceChrome.profileAndSettings"), icon: "person", run: () => navigate("profile") },
+    { id: "calendar", name: t("More.calendar"), icon: "calendar", run: () => openSetting("calendar") },
+    { id: "reminders", name: t("More.reminders"), icon: "bell", keywords: t("NotificationChannelsSection.title"), run: () => openSetting("reminders") },
+    { id: "language", name: t("More.language"), icon: "globe", run: () => openSetting("language") },
+    { id: "region", name: t("RegionalSettings.regionAndUnits"), icon: "ruler", run: () => openSetting("region") },
+    { id: "security", name: t("More.signInAndSessions"), icon: "lock", run: () => openSetting("security") },
+    ...(billingEnabled ? [{ id: "setting-subscription", name: t("More.subscription"), icon: "shield",
+      keywords: "Pro DADG Pay", run: () => openSetting("subscription") }] : []),
+    ...(support ? [{ id: "support", name: t("TelegramLink.contactSupport") + " · Telegram", icon: "send",
+      keywords: t("WorkspaceChrome.supportKeywords"), run: () => openExternalUrl(support) }] : []),
+    { id: "export", name: t("More.export"), keywords: "CSV Excel", icon: "export", run: () => openSetting("export") },
+    { id: "backup", name: t("More.backup"), icon: "shield", run: () => openSetting("backup") },
+    { id: "telegram", name: t("More.telegramBot"), icon: "send", run: () => openSetting("telegram") },
+    ...(showInstall ? [{ id: "install", name: t("More.installationAndOfflineMode"), icon: "download", run: () => openSetting("install") }] : []),
+    { id: "mcp", name: t("More.mcpAndAPI"), icon: "link", keywords: "MCP", run: () => openSetting("mcp") },
+    ...(!isArchived && selectedCar.accessRole === "owner" ? [
+      { id: "mail", name: t("More.receiptEmail"), icon: "mail", run: () => openSetting("mail") },
+      { id: "shortcuts", name: t("More.shortcutsWatchAndSmartHome"), icon: "sliders", run: () => openSetting("shortcuts") },
+    ] : []),
     { id: "passport", name: t("CarPassportSection.vehiclePassport"), icon: "doc", run: () => sheets.handleOpenCarSheet("passport") },
     { id: "cheat-sheet", name: t("More.oilsBulbsAndTires"), icon: "checklist", keywords: t("More.cheatSheet"), run: sheets.handleOpenCheatSheet },
     { id: "service-book", name: t("App.serviceBook"), icon: "journal", run: openServiceBook },
@@ -64,9 +95,12 @@ export default function CommandSearch({ close }: { close: () => void }) {
     ...(openBank ? [{ id: "bank", name: t("Expenses.bankStatement"), icon: "receipt", run: openBank }] : []),
   ];
   const maintenanceItems = maintenance.maintenanceQuery.data?.items ?? [];
-  const { sections: groups, flat, searching } = useUnifiedSearch({
+  const compactList = !query.trim() && !allActions;
+  const shortQuery = query.trim() !== "" && !shouldLoadSearchCollections(query);
+  const { sections: groups, flat, searching, incomplete, retry } = useUnifiedSearch({
     query,
-    actions: choices,
+    actions: compactList ? choices.filter(({ id }) =>
+      recentActionIds.includes(id) || ["cars", "new-expense", "journal", "inbox"].includes(id)) : choices,
     recentActionIds,
     isOnline,
     maintenance: maintenanceItems,
@@ -76,7 +110,7 @@ export default function CommandSearch({ close }: { close: () => void }) {
   useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
 
   function runResult(result: UnifiedSearchResult) {
-    close();
+    if (result.kind !== "action" || result.action.id !== "inbox") close();
     if (result.kind === "action") {
       const id = result.action.id;
       const recent = [id, ...recentActionIds.filter(previous => previous !== id)].slice(0, 3);
@@ -143,14 +177,23 @@ export default function CommandSearch({ close }: { close: () => void }) {
     return result.note.kind === "issue" ? "alert" : "doc";
   }
 
+  if (inbox) return <DocumentInboxSheet key={carId} open close={close} />;
+
   return <MobileSheet title={t("WorkspaceChrome.searchTheApp")} onClose={close}
-    className={compact ? "workspace-search h-full [&>.panel-body]:flex [&>.panel-body]:flex-col [&>.panel-body]:gap-2 [&>.panel-body]:overflow-hidden!" : "workspace-search"}>
+    className={"workspace-search [&>.panel-body]:flex [&>.panel-body]:flex-col [&>.panel-body]:gap-2 [&>.panel-body]:overflow-hidden!" + (compact ? " h-full" : "")}>
     <Command className="command-palette flex min-h-0 flex-col gap-2" label={t("WorkspaceChrome.searchRecordsAndActions")} shouldFilter={false} loop>
-      <Command.Input inputMode="search" ref={input} className={compact ? "input flex-none text-[length:max(16px,var(--text-body))]!" : "input"} autoComplete="off"
-        placeholder={t("WorkspaceChrome.searchRecordsAndActions")}
+      <Command.Input inputMode="search" ref={input} className="input flex-none min-h-tap text-[length:max(16px,var(--text-body))]! leading-[1.35] py-2" autoComplete="off"
+        placeholder={t("WorkspaceChrome.searchPlaceholder")}
         value={query} onValueChange={setQuery} />
       {searching && <p role="status" className="command-search-status m-0 px-3 text-muted text-caption">{t("WorkspaceChrome.searching")}</p>}
-      <Command.List className={compact ? "min-h-0 overflow-y-auto overscroll-contain" : undefined} label={t("WorkspaceChrome.searchTheApp")}>
+      {!searching && incomplete && <div className="flex flex-wrap items-center gap-2 px-3 text-caption text-secondary" role="status">
+        <span>{incomplete === "offline" ? t("WorkspaceChrome.searchOffline") : t("WorkspaceChrome.searchFailed")}</span>
+        {incomplete === "error" && <button className="link min-h-tap" type="button" onClick={() => {
+          input.current?.focus({ preventScroll: true });
+          retry();
+        }}>{t("App.retry")}</button>}
+      </div>}
+      <Command.List className="min-h-0 overflow-y-auto overscroll-contain" label={t("WorkspaceChrome.searchTheApp")}>
         {groups.map(section => <Command.Group key={section.id} value={section.id} className="command-section [&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:gap-0.5 [.command-section+&_[cmdk-group-items]]:mt-2.5"
           heading={<h3 className="command-section-title m-0 px-3 pt-1.5 pb-0.5 text-muted text-[length:var(--fs-11)] [font-weight:var(--weight-semibold)] tracking-[.04em] uppercase">{searchSectionLabels[section.id]}</h3>}>
           {section.items.map(item => {
@@ -165,7 +208,15 @@ export default function CommandSearch({ close }: { close: () => void }) {
             </Command.Item>;
           })}
         </Command.Group>)}
-        {!flat.length && !searching && <p role="status" className="mobile-empty">{t("WorkspaceChrome.nothingFound")}</p>}
+        {compactList && <Command.Item value="show-all-actions" className="auto-row cursor-pointer text-action aria-selected:bg-(--selection-track)!"
+          onSelect={() => {
+            input.current?.focus({ preventScroll: true });
+            setAllActions(true);
+          }}>
+          <Glyph name="more" /><span className="flex-1 text-start">{t("WorkspaceChrome.allActions")}</span>
+        </Command.Item>}
+        {shortQuery && <p role="status" className="mobile-empty">{t("WorkspaceChrome.recordSearchMinimum")}</p>}
+        {!shortQuery && !flat.length && !searching && !incomplete && <p role="status" className="mobile-empty">{t("WorkspaceChrome.nothingFound")}</p>}
       </Command.List>
     </Command>
   </MobileSheet>;

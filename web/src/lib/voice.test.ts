@@ -8,6 +8,7 @@ import {
   createInitialVoiceSheetState,
   draftsToVoiceRows,
   formatVoiceDuration,
+  hasUnsavedVoiceInput,
   hasVoiceConsent,
   pickSupportedAudioMimeType,
   rememberVoiceConsent,
@@ -69,6 +70,16 @@ const parsedItems: VoiceParsedExpenseDraft[] = [
     comment: "Мойка",
   },
 ];
+
+test("closing a voice batch protects typed text and reviewed rows independently", () => {
+  const blank = createInitialVoiceSheetState();
+  assert.equal(hasUnsavedVoiceInput(blank), false);
+  const edited = voiceSheetReducer(blank, { type: "transcript_changed", transcript: "Мойка 900" });
+  assert.equal(hasUnsavedVoiceInput(edited), true);
+  const cleared = voiceSheetReducer(edited, { type: "transcript_changed", transcript: " " });
+  assert.equal(hasUnsavedVoiceInput(cleared), false);
+  assert.equal(hasUnsavedVoiceInput({ ...cleared, rows: draftsToVoiceRows(parsedItems) }), true);
+});
 
 test("drafts convert to editable rows and a validated voice batch request", () => {
   const rows = draftsToVoiceRows(parsedItems);

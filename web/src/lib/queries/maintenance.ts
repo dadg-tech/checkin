@@ -35,9 +35,9 @@ import {
   workQueries,
 } from "./keys.ts";
 
-export function useMaintenanceQuery() {
+export function useMaintenanceQuery(enabled = true) {
   const { api: carApi, key } = useCarScope();
-  return useQuery({ queryKey: key(queryKeys.maintenance), queryFn: ({ signal }) => carApi.getMaintenance(signal) });
+  return useQuery({ queryKey: key(queryKeys.maintenance), queryFn: ({ signal }) => carApi.getMaintenance(signal), enabled });
 }
 
 export function useRecommendationsQuery(enabled = true) {

@@ -3,7 +3,7 @@ import { ReadingInput } from "../ReadingInput.tsx";
 import { regional } from "../../lib/regional.ts";
 import { distanceLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgreedEstimate, CarResponse, CreateExpenseRequest, Expense } from "@shared/types";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -20,6 +20,7 @@ import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { OrderComparison } from "./OrderComparison.tsx";
+import { PaymentCheckStatus, paymentCheckReady } from "./PaymentCheckStatus.tsx";
 
 export const orderFiles = "image/jpeg,image/png,image/webp,application/pdf";
 
@@ -46,9 +47,10 @@ interface Props {
   onVisit: (payment: VisitPayment) => void;
   onClose: () => void;
   onBusy: (busy: boolean) => void;
+  onDirty?: (dirty: boolean) => void;
 }
 
-export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onPlanVisit, onReceipt, onClose, onVisit, onBusy }: Props) {
+export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onPlanVisit, onReceipt, onClose, onVisit, onBusy, onDirty }: Props) {
   const { api, currency } = useCarScope();
   const { canChangeRecord, readOnly } = useGarageAccess();
   const map = useServiceMapQuery();
@@ -79,6 +81,13 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onP
   const [reading, setReading] = useState(false);
   const [retry, setRetry] = useState<Submission>();
   const [saved, setSaved] = useState<VisitPayment>();
+  const [initial] = useState(() => ({ file, text, date, km }));
+  const dirty = !saved && !!(reading || retry || amount.trim() || file !== initial.file ||
+    raw !== initial.text || date !== initial.date || km !== initial.km);
+  useLayoutEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   const picker = useRef<HTMLInputElement>(null);
   const scan = useRef<AbortController | null>(null);
   const submitting = useRef(false);
@@ -89,8 +98,9 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onP
   const matches = checkDuplicates ? (month.data?.items ?? []).filter(e =>
     e.category === "service" && e.date === date && e.amountKopecks === amountKopecks) : [];
   const matchedIds = matches.map(e => e.id).join(",");
-  const blocked = importing && !retry && (!date || date > today || invalidKm || reading ||
-    (checkDuplicates && (month.isError || month.isPending || month.isFetching || (!!matchedIds && matchedIds !== different))));
+  const duplicateCheckBlocked = checkDuplicates && (!paymentCheckReady(month) ||
+    (!!matchedIds && matchedIds !== different));
+  const blocked = !retry && (invalidKm || (importing && (!date || date > today || reading || duplicateCheckBlocked)));
   const payments = availablePayments(map.data).filter(e => canChangeRecord(e.createdBy));
   const agreed = rubleLedger && estimate ? parseOrder(estimate.text) : null;
   const total = agreed?.quotedKopecks ?? (agreed && !agreed.warning ? agreed.totalKopecks : null);
@@ -233,7 +243,7 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onP
   const existing = <>
     {map.isError && <p role="alert" className="own-error">{t("ServicePayment.paymentsUnavailable")} <button type="button" onClick={() => void map.refetch()}>{t("ServicePayment.retry")}</button></p>}
     {!!payments.length && <label>{t("ServicePayment.alreadyPaid")}
-      <select value="" disabled={locked} onChange={event => {
+      <select value="" disabled={locked || invalidKm} onChange={event => {
         const expense = payments.find(e => e.id === Number(event.target.value));
         if (expense) openPayment(expense);
       }}>
@@ -295,10 +305,7 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onP
           {t("ServicePayment.checkTheMileageOrLeaveTheFieldBlank")}
         </p>}
         <OrderComparison orderText={draft.text} paidKopecks={amountKopecks} />
-        {checkDuplicates && month.isFetching && <p role="status" className="own-note">{t("ServicePayment.checkingTheLogbookForThisPayment")}</p>}
-        {checkDuplicates && month.isError && <p role="alert">{t("ServicePayment.couldNotCheckTheLogbook")}
-          <button type="button" onClick={() => void month.refetch()}>{t("ServicePayment.retry")}</button>
-        </p>}
+        {checkDuplicates && <PaymentCheckStatus month={month} />}
         {!!matches.length && <div className="own-stack">
           <p role="status">{t("ServicePayment.thisPaymentIsAlreadyInTheLogbookCheck")}</p>
           {matches.map(expense => canChangeRecord(expense.createdBy) && (

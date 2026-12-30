@@ -90,7 +90,7 @@ body:has(.service-book-page) {
   @apply grid flex-1 min-w-0 gap-1 text-ui-label system-weight-semibold;
 }
 
-.service-book-link input {
+.service-book-link input:not([type="checkbox"]) {
   user-select: text;
   @apply min-w-0 w-full min-h-tap;
   padding: 8px 10px;
@@ -106,13 +106,17 @@ body:has(.service-book-page) {
   @apply p-2 frame-outline rounded-field;
 }
 
-.service-book-link .transfer-scope label {
-  grid-template-columns: auto minmax(0, 1fr);
-  @apply items-center min-h-tap;
+.service-book-link .history-selection {
+  @apply m-0 p-0 list-none grid gap-1 min-w-0;
 }
 
-.service-book-link .transfer-scope input {
-  @apply w-auto min-h-auto accent-accent;
+.service-book-link :is(.transfer-scope, .history-selection) label {
+  grid-template-columns: auto minmax(0, 1fr);
+  @apply items-center min-h-tap gap-2 wrap-anywhere cursor-pointer;
+}
+
+.service-book-link :is(.transfer-scope, .history-selection) input {
+  @apply m-0 size-[20px] accent-accent;
 }
 
 .sto-link-section {
@@ -569,29 +573,9 @@ body:has(.service-book-page) {
   @apply frame-strong;
 }
 
-.service-book-passport-section .car-passport .passport-form,
-.service-book-passport-section .car-passport .passport-field,
-.service-book-passport-section .car-passport .passport-edit-row {
-  grid-template-columns: minmax(0, 1fr);
-  @apply min-w-0;
-}
-
-.service-book-passport-section .car-passport .passport-form {
-  @apply gap-3;
-}
-
 .service-book-passport-section .car-passport .passport-empty {
   padding: var(--space-3) var(--space-4);
   @apply gap-1 text-ui-row;
-}
-
-.service-book-passport-section .car-passport .passport-form-actions button {
-  flex: 1 1 9rem;
-}
-
-.service-book-passport-section .car-passport input,
-.service-book-passport-section .car-passport select {
-  @apply max-w-full;
 }
 
 .service-book-empty {
@@ -781,6 +765,20 @@ body:has(.service-book-page) {
   .service-book-share-section,
   .service-book-passport-section {
     display: none !important;
+  }
+
+  .service-book-private-print {
+    display: block;
+    border: 2px solid currentColor;
+    padding: 10pt;
+    margin-bottom: 12pt;
+    font: 11pt/1.45 system-ui;
+    break-inside: avoid;
+    break-after: avoid;
+  }
+
+  .service-book-private-print strong {
+    font-size: 15pt;
   }
 
   .service-book-readiness,

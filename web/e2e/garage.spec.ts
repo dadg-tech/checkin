@@ -14,7 +14,7 @@ async function signIn(page: Page, telegramId: number) {
 }
 
 async function openReceiptDetails(page: Page) {
-  const details = page.getByRole("dialog").getByRole("button", { name: /Комментарий и чек/ });
+  const details = page.getByRole("dialog").getByRole("button", { name: /^(Добавить чек или комментарий|Чек прикреплён\. Комментарий и чек)$/ });
   if ((await details.getAttribute("aria-expanded")) !== "true") await details.click();
 }
 
@@ -87,6 +87,8 @@ test("выбранная обложка уступает место личном
 test("мобильная навигация и Telegram держат разделы и быстрый ввод внизу экрана", { tag: "@smoke" }, async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Открыть демогараж" }).click();
+  await expect(page.getByText("Демогараж · учебные данные")).toBeVisible();
+  await page.reload();
   await expect(page.getByText("Демогараж · учебные данные")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
   const tabs = page.getByRole("tablist", { name: "Разделы гаража" });
@@ -310,7 +312,8 @@ test("подставляет данные с фото и сохраняет пр
 
   const dialog = await openExpense(page);
   await openReceiptDetails(page);
-  await expect(dialog.getByRole("button", { name: "Сканировать QR чека" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Сканировать QR чека" })).toBeEnabled();
+  await expect(page.getByRole("dialog", { name: "Сканировать QR чека" })).toHaveCount(0);
   expect(statusRequests).toBe(0);
   await attachExpenseReceipt(page, {
     name: "смета.png", mimeType: "image/png", buffer: receiptImage,
@@ -423,6 +426,7 @@ test("не подставляет весь чек при личных покуп
   await expect(save).toBeDisabled();
   await review.getByRole("button", { name: "Назад" }).click();
   await expect(expenseAmount(page)).toHaveValue("");
+  await expect(page.getByRole("dialog", { name: "Новый расход" }).getByRole("button", { name: "Заменить файл" })).toBeEnabled();
   await attachExpenseReceipt(page, upload);
   await expect(review.getByText(/Введите цены покупок/)).toBeVisible();
   await review.getByLabel("Сумма в рублях, Позиция 1").fill("2400");
@@ -655,6 +659,9 @@ test("форма расхода прокручивается целыми сек
     await expect.poll(() => dialog.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(height);
   };
 
+  await dialog.evaluate(async sheet => {
+    await Promise.allSettled(sheet.getAnimations().map(animation => animation.finished));
+  });
   const amountHeight = (await amount.boundingBox())!.height;
 
   await resizeForKeyboard(350);
@@ -701,12 +708,15 @@ test("открывает по ссылке из бота расход из др�
   const { id } = await created.json();
   try {
     await page.goto(`/?car=${car.id}&expense=${id}&tab=journal`);
-    await expect(page.getByRole("tab", { name: "Расходы" })).toHaveAttribute("aria-selected", "true");
     const record = page.getByRole("dialog", { name: "Изменить расход" });
     await expect(record).toBeVisible();
     await openReceiptDetails(page);
     await expect(expenseComment(page)).toHaveValue("Чек из Telegram");
     await expect(record.getByLabel("Дата расхода")).toHaveValue("2025-02-11");
+    await expect(page.locator("#tab-expenses")).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await expect(record).toBeHidden();
+    await expect(page.getByRole("tab", { name: "Расходы" })).toHaveAttribute("aria-selected", "true");
   } finally {
     await page.request.delete(`${path}/expenses/${id}`);
   }
@@ -810,10 +820,17 @@ test("редактирует запись из шаблона и безопас�
   await expect(page.getByRole("status").locator(".toast-message").filter({ hasText: /Сохранено на устройстве/ })).toBeVisible();
   await page.getByRole("button", { name: "Очередь", exact: true }).click();
   const queue = page.getByRole("dialog", { name: "Очередь отправки" });
-  const sendNow = queue.getByRole("button", { name: "Отправить сейчас" });
-  if (await sendNow.isVisible().catch(() => false)) {
-    await sendNow.click({ timeout: 5_000 }).catch(() => undefined);
+  const sendAll = queue.getByRole("button", { name: "Отправить все", exact: true });
+  const synced = queue.locator('.offline-queue-status[data-status="synced"]');
+  await expect(sendAll.or(synced).first()).toBeVisible();
+  if (!(await synced.isVisible())) {
+    try {
+      await sendAll.click({ timeout: 3_000 });
+    } catch (error) {
+      if (!(await synced.isVisible())) throw error;
+    }
   }
+  await expect(synced).toBeVisible();
   await expect.poll(() => statuses.length, { timeout: 8_000 }).toBeGreaterThan(0);
   expect(statuses.at(-1)).toBe(200);
   await expect.poll(() => page.request.get(`${path}/expenses?month=${editedDate.slice(0, 7)}`).then(r => r.json()))
@@ -902,6 +919,29 @@ test("сохраняет шаблон из расхода после потер�
   await expect(expenseAmount(page)).toHaveValue("850");
 });
 
+test("a missing offline tab keeps the garage reachable and retries after reconnecting", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await signIn(page, 743211039);
+  await expect(page.locator(".auto-id")).toBeVisible();
+  const service = page.locator("#tab-maintenance");
+  const tabs = page.getByRole("tablist", { name: "Разделы гаража" });
+  await page.context().setOffline(true);
+  await service.click();
+  const failure = page.locator("#mobile-view").getByRole("alert");
+  await expect(failure).toContainText("Этот раздел ещё не загружен");
+  await expect(tabs.getByRole("tab")).toHaveCount(5);
+  const retry = failure.getByRole("button", { name: "Повторить" });
+  await expect(retry).toBeDisabled();
+  await page.locator("#tab-overview").click();
+  await expect(page.locator(".auto-id")).toBeVisible();
+  await service.click();
+  await expect(retry).toBeDisabled();
+  await page.context().setOffline(false);
+  await expect(retry).toBeEnabled();
+  await retry.click();
+  await expect(page.getByRole("tablist", { name: "Разделы сервиса" })).toBeVisible();
+});
+
 test("догружает вкладки по клавиатуре и удерживает фокус в форме", async ({ page }) => {
   await page.route("**/api/v1/cars/*/reminders", (route) => route.fulfill({
     json: { botConfigured: true, publicUrlConfigured: true, recentDeliveries: [] },
@@ -954,6 +994,8 @@ test("догружает вкладки по клавиатуре и удерж�
   await expect(page.getByRole("region", { name: "Итог за месяц" })).toBeVisible();
   await expenses.press("Home");
   await expect(overview).toBeFocused();
+  await expect(overview).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("html")).not.toHaveAttribute("data-page-vt");
 
   await openTools(page, "overview");
   const manage = manageTemplates(page);
@@ -1019,9 +1061,18 @@ test("быстрые действия открывают нужную форму
   await page.getByRole("button", { name: "Предыдущий месяц" }).click();
   await expect(picker).toContainText("Февраль 2025");
   await overview.click();
-  await page.getByRole("button", { name: /^В среднем за день/ }).click();
+  const compact = await isMobileGarage(page);
+  const daily = page.getByRole("button", { name: /^В среднем за день/ });
+  if (compact) {
+    const total = page.getByRole("button", { name: /^Итог за месяц/ });
+    await expect(total).toContainText(/850\s₽/);
+    await expect(daily).toHaveCount(0);
+    await total.click();
+  } else {
+    await daily.click();
+  }
   await expect(expenses).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".m-head .m-sub")).toHaveText("Март 2025");
+  await expect(page.locator(compact ? ".spend-month > span" : ".m-head .m-sub")).toHaveText("Март 2025");
   await expect(page.getByRole("tabpanel", { name: "Расходы" })).toContainText(/850\s₽/);
 });
 
@@ -1054,4 +1105,22 @@ test("гараж загружает шаблоны на обзоре, а жур�
   const draft = await openExpense(page);
   await manageTemplates(page).click();
   await expect(draft.getByRole("group", { name: "Готовые шаблоны" })).toBeVisible();
+});
+
+test("a changed vehicle profile guards the transition to quick facts", async ({ page }) => {
+  await signIn(page, 743298000 + page.viewportSize()!.width);
+  await page.locator(".auto-id h1 button").click();
+  await page.getByRole("button", { name: "Паспорт машины", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "Автомобиль", exact: true });
+  const model = card.getByLabel("Модель", { exact: true });
+  await model.fill("Модель в черновике");
+  const quickFacts = card.getByRole("button", { name: "Шпаргалка по машине", exact: true });
+  await quickFacts.click();
+  const decision = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await decision.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(model).toHaveValue("Модель в черновике");
+  await quickFacts.click();
+  await decision.getByRole("button", { name: "Не сохранять" }).click();
+  await expect(page.getByRole("dialog", { name: "Шпаргалка по машине", exact: true })).toBeVisible();
+  await expect(card).toBeHidden();
 });

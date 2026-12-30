@@ -450,7 +450,8 @@ export interface TimelinePayload extends ToolPayload, Page<TimelineEvent> {
 export interface HostContext {
   theme?: unknown;
   colorScheme?: unknown;
-  hostContext?: { theme?: unknown };
+  locale?: unknown;
+  hostContext?: { theme?: unknown; locale?: unknown };
 }
 
 export interface ToolResult extends ToolPayload {
@@ -461,6 +462,7 @@ export interface ToolResult extends ToolPayload {
 }
 
 export interface ToolMetadata {
+  "openai/locale"?: unknown;
   attachmentPreviews?: Record<string, string>;
 }
 
@@ -484,6 +486,7 @@ export interface RpcMessage {
 }
 
 export type HostEvent =
+  | { kind: "locale"; language: import("./locale").WidgetLanguage }
   | { kind: "theme"; mode: "light" | "dark" }
   | { kind: "tool-name"; name: string }
   | { kind: "input"; args: unknown; name: unknown; resetNavigation: boolean }

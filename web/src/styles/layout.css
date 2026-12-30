@@ -64,15 +64,33 @@
   @apply rounded-ui-md;
 }
 
+.demo-notice {
+  @apply shrink-0 text-center text-ui-label text-secondary;
+  padding: var(--space-1) var(--page-gutter);
+}
+
+.demo-notice:first-child { padding-top: max(var(--space-1), var(--safe-top)); }
+.demo-notice ~ .screen { --safe-top: 0px; }
+
 /* Offline / network status banner */
 .offline-banner {
-  @apply surface-base text-content;
+  @apply surface-base text-content overflow-y-auto overscroll-contain;
+  align-items: safe center;
+  max-block-size: max(72px, 30dvh);
   border-bottom: 0.5px solid var(--line-strong);
   padding: calc(8px + var(--safe-top)) calc(var(--page-gutter) + var(--safe-right)) 8px calc(var(--page-gutter) + var(--safe-left));
   @apply text-ui-meta;
   line-height: 1.35;
   z-index: var(--layer-connection);
 }
+
+.offline-banner summary {
+  @apply list-none cursor-pointer;
+}
+
+.offline-banner summary::-webkit-details-marker { display: none; }
+.offline-banner details[open] summary svg { transform: rotate(180deg); }
+.offline-banner[data-status="offline"] { padding-block: max(4px, var(--safe-top)) 4px; }
 
 .offline-dot {
   @apply size-[8px] rounded-control;

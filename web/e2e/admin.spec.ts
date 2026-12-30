@@ -75,6 +75,34 @@ async function seedMembers(request: APIRequestContext, prefix = "", firstId = 60
   return login(request, firstId + 21, prefix + "Дмитрий Кириллица");
 }
 
+test("large admin counts stay under their labels at 320px with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.route("**/api/v1/admin/summary", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(),
+      users: 1023, clubMembers: 513, invitedGuests: 421, readOnlyUsers: 89 } });
+  });
+  const panel = await openAdmin(page);
+  const summary = panel.locator(".admin-stats");
+  await expect(summary.locator("dd")).toHaveText(["1023", "513", "421", "89"]);
+  for (const scale of [140, 200]) {
+    await page.evaluate(value => { document.documentElement.style.fontSize = value + "%"; }, scale);
+    await capture(page, `admin-summary-${scale}`);
+    await expect(panel.getByRole("button", { name: "В гараж" })).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("button", { name: "Обновить" })).toBeInViewport({ ratio: 1 });
+    const overflow = await summary.locator("dt, dd").evaluateAll(nodes => nodes.filter(node => {
+      const bounds = node.getBoundingClientRect();
+      return node.scrollWidth > node.clientWidth || bounds.left < 0 || bounds.right > innerWidth;
+    }).map(node => node.textContent));
+    expect(overflow, `Summary overflow at ${scale}%`).toEqual([]);
+    const cells = await summary.locator("dd").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    for (const [index, cell] of cells.entries()) {
+      const previous = cells[index - 1];
+      if (previous) expect(cell.top > previous.bottom || cell.left > previous.right).toBe(true);
+    }
+  }
+});
+
 test("админка из встроенного гаража открывается отдельным документом", async ({ page, context }) => {
   await login(page.request, 987654321, "Владелец");
   await page.route("**/embedded-garage", (route) => route.fulfill({
@@ -206,6 +234,13 @@ isolatedTest("ручной доступ не выдаёт приглашений
   await panel.getByRole("button", { name: "Создать приглашение", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Скопировать ссылку" })).toBeVisible();
   await expect(panel.getByRole("link", { name: "Поделиться в Telegram" })).toHaveAttribute("href", /^https:\/\/t.me\/share/);
+  await page.context().setOffline(true);
+  const createInvite = panel.getByRole("button", { name: "Создать приглашение", exact: true });
+  await expect(createInvite).toBeDisabled();
+  await expect(createInvite).toHaveAccessibleDescription("Подключитесь к интернету, чтобы создать приглашение.");
+  await expect(panel.getByRole("button", { name: "Скопировать ссылку" })).toBeEnabled();
+  await page.context().setOffline(false);
+  await expect(createInvite).toBeEnabled();
   const row = panel.getByRole("listitem").first();
   await row.getByRole("button", { name: "Отозвать", exact: true }).click();
   await expect(row).toContainText("Отзыв не возвращает приглашение");
@@ -266,9 +301,26 @@ isolatedTest("аналитика по сохранённому расходу, �
   await expect(day).toHaveValue(selected);
   await expect(actions).toHaveAttribute("aria-pressed", "true");
   if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
-  await report.getByLabel("Пользователи", { exact: true }).selectOption("returning");
+  const users = report.getByLabel("Пользователи", { exact: true });
+  const channel = report.getByLabel("Канал", { exact: true });
+  await channel.selectOption("web");
+  await users.selectOption("returning");
+  const presetResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/v1/admin/analytics" &&
+      url.searchParams.get("segment") === "all" && url.searchParams.get("source") === "all";
+  });
+  await report.getByRole("button", { name: "7 дней" }).click();
+  await presetResponse;
+  await expect(day.locator("option")).toHaveCount(7);
+  await expect(users).toHaveValue("returning");
+  await expect(channel).toHaveValue("web");
+  await expect(report.getByText(/Для группы «Зарегистрированы раньше»/)).toHaveCount(0);
   await report.getByRole("button", { name: "Применить" }).click();
   await expect(report.getByText(/Для группы «Зарегистрированы раньше» когорты по дате регистрации не строятся/)).toBeVisible();
+  await users.selectOption("all");
+  await report.getByRole("button", { name: "Применить" }).click();
+  await expect(report.getByText(/Для группы «Зарегистрированы раньше»/)).toHaveCount(0);
 });
 
 test("семейный доступ: ссылка открывает только выбранную машину до подтверждения исключения", async ({ page, browser, baseURL }) => {
@@ -297,6 +349,9 @@ test("семейный доступ: ссылка открывает тольк�
   await expect(sharing).not.toContainText("смогут записывать");
   await expect(profile.getByRole("form", { name: "Принять приглашение" })).toBeVisible();
   await role.selectOption("editor");
+  await page.route("**/api/v1/family", route => route.fulfill({
+    status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
+  }), { times: 1 });
   await profile.getByRole("button", { name: "Ссылка для семьи", exact: true }).click();
 
   const invite = profile.getByRole("list", { name: "Приглашения в семью" }).getByRole("listitem");
@@ -310,6 +365,12 @@ test("семейный доступ: ссылка открывает тольк�
   await expect(profile.getByRole("button", { name: "Скопировать", exact: true })).toBeVisible();
   await expect(profile.getByRole("link", { name: "Поделиться в Telegram" })).toBeVisible();
 
+  const retryList = profile.getByRole("button", { name: "Повторить", exact: true });
+  await expect(retryList).toBeVisible();
+  await expect(profile.getByRole("button", { name: "Ссылка для семьи", exact: true })).toBeDisabled();
+  await retryList.click();
+  await expect(retryList).toBeHidden();
+  await expect(urlEl).toHaveText(fullInviteUrl);
   await capture(page, "family");
   const revoke = profile.getByRole("button", { name: /Отозвать приглашение/ });
   await revoke.click();
@@ -334,6 +395,12 @@ test("семейный доступ: ссылка открывает тольк�
   await expect(spouseProfile.getByLabel("Ссылка или код семейного приглашения")).toHaveValue("");
   await expect(spouseProfile.getByLabel("Машина для приглашения").locator("option"))
     .toHaveText(spouse.cars!.map((own) => own.name));
+  const accepted = spouseProfile.getByRole("status").filter({ hasText: "Приглашение принято." });
+  await expect(accepted).toContainText(car.name);
+  await expect(accepted).toContainText("Редактор");
+  await accepted.getByRole("button", { name: `Открыть «${car.name}»` }).click();
+  await expect(spouseProfile).toBeHidden();
+  await expect(spousePage.locator(".auto-id")).toContainText(car.name);
   const spouseGarage = await openProfile(spousePage, "garage");
   const active = spouseGarage.getByRole("list", { name: "Активные машины" });
   await expect(active.getByRole("listitem")).toHaveCount(2);
@@ -347,6 +414,29 @@ test("семейный доступ: ссылка открывает тольк�
   await expect(memberItem).toContainText(car.name);
   await expect(memberItem.getByRole("combobox")).toHaveValue("editor");
   await expect(reloadedProfile.getByLabel("Роль по приглашению")).toHaveValue("viewer");
+  const pickerRole = memberItem.getByRole("combobox");
+  const applyRole = memberItem.getByRole("button", { name: "Применить роль" });
+  const roleRequests: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "PATCH" && request.url().endsWith(`/cars/${car.id}/family/members/${spouse.user!.id}`)) {
+      roleRequests.push(request.postDataJSON().role);
+    }
+  });
+  await pickerRole.selectOption("viewer");
+  await applyRole.click();
+  await expect(applyRole).toBeHidden();
+  await expect(pickerRole).toHaveValue("viewer");
+  await pickerRole.selectOption("editor");
+  await expect(pickerRole).toHaveAccessibleDescription("Может добавлять записи, редактировать свои записи и назначать задачи.");
+  await expect(memberItem).toContainText("Сейчас — Наблюдатель.");
+  await memberItem.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(pickerRole).toHaveValue("viewer");
+  expect(roleRequests).toEqual(["viewer"]);
+  await pickerRole.selectOption("editor");
+  await applyRole.click();
+  await expect(applyRole).toBeHidden();
+  await expect(pickerRole).toHaveValue("editor");
+  expect(roleRequests).toEqual(["viewer", "editor"]);
   await memberItem.getByRole("button", { name: /Исключить/ }).click();
   await memberItem.getByRole("button", { name: "Отмена", exact: true }).click();
   await expect(await spousePage.request.get(`/api/v1/cars/${car.id}`)).toBeOK();
@@ -531,6 +621,10 @@ test("участнику клуба недоступны кнопка профи
   });
   for (const path of ["/admin", "/admin/invites", "/admin/analytics", "/admin/ops"]) {
     await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Раздел доступен только администраторам" })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(path);
+    await expect(page.getByRole("navigation", { name: "Разделы управления" })).toHaveCount(0);
+    await page.getByRole("button", { name: "В гараж" }).click();
     await expect(page).toHaveURL(/\/$/);
     const profile = await openProfile(page);
     await expect(profile.getByRole("button", { name: "Управление бетой" })).toHaveCount(0);
@@ -586,11 +680,21 @@ test("после смены аккаунта ответ 403 закрывает �
   const panel = await openAdmin(page);
   await expect(panel.getByRole("listitem").first()).toBeVisible();
   await login(page.request, 987654322, "Другой аккаунт");
+  const denied = page.waitForResponse(response =>
+    response.status() === 403 && new URL(response.url()).pathname.startsWith("/api/v1/admin/"));
   await panel.getByRole("button", { name: "Обновить" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  const response = await denied;
+  expect((await response.json()).error.code).toBe("admin_required");
+  await expect(page.getByRole("heading", { name: "Раздел доступен только администраторам" })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin$/);
   await expect(panel).toHaveCount(0);
+  await expect(page.locator(".admin-page, .admin-detail")).toHaveCount(0);
+  await page.getByRole("button", { name: "В гараж" }).click();
+  await expect(page).toHaveURL(/\/$/);
   const profile = await openProfile(page);
   await expect(profile).toContainText("987654322");
+  await expect(profile).not.toContainText("987654321");
+  await expect(profile.getByText("Администратор", { exact: true })).toHaveCount(0);
   await expect(profile.getByRole("button", { name: "Управление бетой" })).toHaveCount(0);
 });
 
@@ -695,7 +799,7 @@ isolatedTest("система показывает только админист�
     const response = await route.fetch();
     const data = await response.json();
     const at = Math.floor(Date.parse(data.checkedAt) / 1000);
-    await route.fulfill({ json: { ...data, host: {
+    await route.fulfill({ json: { ...data, sqlite: { ...data.sqlite, journalMode: "postgres" }, host: {
       checkedAt: at - age, backupAt: at - 1000, backupOK: true, supportOK: true, monitorOK: true,
       diskPercent: 28, memoryPercent: 42, loadPerCore: 0.31, activeAlerts: 0, pendingAlerts: 0,
       history: Array.from({ length: 12 }, (_, i) => ({ at: at - age - (11-i)*300, requests: 150+i*100, errors: i })),
@@ -715,6 +819,8 @@ isolatedTest("система показывает только админист�
   });
   await page.reload();
   await captured;
+  await expect(page.getByText("База PostgreSQL")).toBeVisible();
+  await expect(page.getByText(/Журнал WAL/)).toHaveCount(0);
   await expect(page.getByText("Подтверждена")).toBeVisible();
   await expect(page.getByText(/Не удалось загрузить ошибки/)).toBeVisible();
   await page.locator(".sys-traffic summary").click();

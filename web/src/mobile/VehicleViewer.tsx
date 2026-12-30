@@ -36,19 +36,24 @@ export function VehicleViewer({ onClose }: { onClose: () => void }) {
   const hasSample = hasTelemetryReadings(reading);
   const electrical = zoneNames.electrical;
 
-  return <MobileSheet title={name} sub={t("VehicleViewer.liveTelemetry")}
+  return <MobileSheet title={name} sub={t("Home.latestReading")}
     className={"panel-viewer home-vehicle-viewer" + (platform === "mobile" ? " panel-phone-full" : "")} onClose={onClose}>
     <div className="viewer-sheet" data-sheet-drag="">
       <div className="viewer-info" data-viewer-info="" aria-live="polite">
         <span className="op-ico tint-teal"><Glyph name="link" /></span>
         <div className="home-viewer-info-copy">
           <div className="t">{t("VehicleViewer.obdPort")}</div>
-          {hasSample ? <HomeTelemetryReadings reading={reading} /> : <>
+          {hasSample ? <>
+            {(!isOnline || telemetry.isPaused || telemetry.isError) && <p className="home-viewer-details">
+              {t(!isOnline || telemetry.isPaused ? "RoadTripDetails.youAreOffline" : "VehicleViewer.couldNotLoadTheReading")} · {t("VehicleViewer.savedReading")}
+            </p>}
+            <HomeTelemetryReadings reading={reading} />
+          </> : <>
             <p className="home-viewer-details">{!isOnline || telemetry.isPaused ? t("VehicleViewer.readingUnavailableOffline")
               : telemetry.isError ? t("VehicleViewer.couldNotLoadTheReading")
               : telemetry.isPending ? t("VehicleViewer.loadingReading") : t("VehicleViewer.noOBDData")}</p>
-            {isOnline && telemetry.isError && <button className="btn-ghost" type="button" onClick={() => void telemetry.refetch()}>{t("VehicleViewer.retry")}</button>}
           </>}
+          {isOnline && telemetry.isError && <button className="btn-ghost" type="button" disabled={telemetry.isFetching} aria-busy={telemetry.isFetching} onClick={() => void telemetry.refetch()}>{t("VehicleViewer.retry")}</button>}
         </div>
       </div>
     </div>

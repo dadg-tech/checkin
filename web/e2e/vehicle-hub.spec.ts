@@ -82,7 +82,7 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
   const carDialog = page.getByRole("dialog", { name: "Автомобиль" });
   await carDialog.getByLabel("Текущий пробег в километрах").fill("64500");
   await carDialog.getByRole("button", { name: "Обновить", exact: true }).click();
-  await carDialog.getByRole("button", { name: "Готово", exact: true }).click();
+  await carDialog.getByRole("button", { name: page.viewportSize()!.width < 768 ? "Закрыть без сохранения" : "Готово", exact: true }).click();
   await expect(carDialog).toBeHidden();
 
   const healthBtn = card.getByRole("button", { name: /Индекс здоровья/ });
@@ -95,12 +95,16 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
   // Pillar 2: Tapping subsystem on Hero opens non-BMW adaptive List-Detail hub (no 3D/BMW assets) with summary + quick triage
   await subsystems.getByRole("button", { name: /Тормоза/ }).click();
   const map = card.getByRole("region", { name: "История по узлам" });
+  const diagram = map.getByRole("group", { name: "Карта систем автомобиля" });
+  await expect(diagram.getByRole("button", { name: "Тормоза" })).toHaveAttribute("aria-pressed", "true");
+  await map.getByRole("button", { name: "Все узлы списком" }).click();
   await expect(map.getByRole("group", { name: "Список узлов" })).toBeVisible();
   await expect(map.getByRole("button", { name: "3D-рентген" })).toHaveCount(0);
   await expect(map.getByRole("heading", { name: "Тормоза", exact: true })).toBeVisible();
   const summary = map.getByRole("region", { name: "Сводка по узлу Тормоза" });
   await expect(summary).toContainText("Замена передних колодок");
-  await expect(summary).toContainText("Скрип задних колодок");
+  await expect(summary).toContainText("Открытая проблема");
+  await expect(map.getByRole("article", { name: "Скрип задних колодок" })).toBeVisible();
   await expect(map.getByRole("button", { name: /Без узла/ })).toBeVisible();
   expect(bmwRequests).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -108,7 +112,7 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
   // Pillar 3: Unified Cost Screen (Realized TCO + 3/6/12-month LCCA Reserve)
   await openAnalytics(page);
   await chooseCostMode(page, "ownership");
-  await expect(page.getByText(/Фактический TCO/)).toBeVisible();
+  await expect(page.getByText("Стоимость владения за месяц", { exact: true })).toBeVisible();
   await expect(page.getByText(/Резерв на плановое ТО/)).toBeVisible();
   const horizon = page.getByRole("group", { name: "Период резерва ТО" });
   await expect(horizon.getByRole("button", { name: "3 мес" })).toBeVisible();

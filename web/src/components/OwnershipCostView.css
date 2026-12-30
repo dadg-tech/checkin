@@ -36,10 +36,6 @@
   line-height: 1.3;
 }
 
-.cost-surface-realized .cost-surface-tag {
-  @apply surface-group text-secondary;
-}
-
 .cost-realized-summary,
 .cost-surface .cost-layers {
   @apply min-w-0;

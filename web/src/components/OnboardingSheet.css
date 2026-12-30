@@ -178,7 +178,7 @@
 }
 
 .setup-tour-card {
-  @apply p-4;
+  @apply p-4 min-w-0 wrap-anywhere;
 }
 
 .setup-tour-card + .setup-tour-card {
@@ -198,7 +198,7 @@
 }
 
 .setup-tour-try {
-  @apply appearance-none frame-reset;
+  @apply appearance-none frame-reset min-w-0 max-w-full whitespace-normal wrap-anywhere text-start;
   justify-self: start;
   padding: 6px var(--space-3);
   @apply rounded-control surface-tinted text-content;

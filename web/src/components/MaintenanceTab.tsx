@@ -41,6 +41,7 @@ export interface MaintenanceTabProps {
   pilotBoard?: PilotBoard;
   onOrganize: () => void;
   onOpenOdometer: () => void;
+  onOpenTires: () => void;
   onAddItem: (kind: MaintenanceKind) => void;
   onOpenItem: (item: MaintenanceItem) => void;
   onComplete: (item: MaintenanceItem) => void;
@@ -64,7 +65,7 @@ export interface MaintenanceTabProps {
 export function MaintenanceTab(props: MaintenanceTabProps) {
   const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const [view, setView] = useTabFilter("maintenanceView", "plan");
-  const { readOnly } = useGarageAccess();
+  const { canWriteNonFuel } = useGarageAccess();
   const issuesButton = useRef<HTMLButtonElement>(null);
   const items = props.maintenance.data?.items ?? [];
   const planCount = items.filter((item) => item.status === "overdue" || item.status === "due_soon").length;
@@ -98,7 +99,7 @@ export function MaintenanceTab(props: MaintenanceTabProps) {
           {t("MaintenanceTab.history")}
         </button>
       </div>
-      {props.isOffline && !readOnly && !props.car?.archivedAt && view !== "history" && (
+      {props.isOffline && canWriteNonFuel && !props.car?.archivedAt && view !== "history" && (
         <p className="maintenance-meta" role="status">{t("MaintenanceTab.connectToUpdateService")}</p>
       )}
       {view === "plan" ? <MaintenancePlanView {...props} highIssueCount={highIssueCount} onShowIssues={() => {

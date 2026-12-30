@@ -5,7 +5,7 @@ test("long journals retain selection across windows and history reaches its olde
   test.skip(width >= 768, "Compact journal");
   await page.route("https://telegram.org/**", route => route.abort());
   await page.clock.setFixedTime(new Date("2026-12-29T12:00:00Z"));
-  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 783910000 + width } })).toBeOK();
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 783919000 + width } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   for (let index = 0; index < 64; index++) {
     await expect(await page.request.post(path + "/expenses", { data: {

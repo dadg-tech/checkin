@@ -15,7 +15,7 @@ type Props = Pick<MaintenanceTabProps, "maintenance" | "issues" | "isOffline" | 
 export function HealthIndex({
   maintenance, issues, isOffline, onOpenIssue, onOpenItem, onAddItem, onOpenOdometer, onOpenInspections,
 }: Props) {
-  const { readOnly } = useGarageAccess();
+  const { canWriteNonFuel } = useGarageAccess();
   const [expanded, setExpanded] = useState(false);
   if (!maintenance.data || !issues.data) return null;
   const index = healthIndex(maintenance.data, issues.data.items, todayIso());
@@ -30,7 +30,7 @@ export function HealthIndex({
         <span>{plan
           ? t("HealthIndex.setUpAServicePlanToSeeYour")
           : t("HealthIndex.addAnOdometerReadingFromTheLast30")}</span>
-        {!readOnly && (
+        {canWriteNonFuel && (
           <button type="button" className="section-action" onClick={plan ? () => onAddItem("service") : onOpenOdometer}>
             {plan ? t("HealthIndex.addTask") : t("HealthIndex.addReading")}
           </button>

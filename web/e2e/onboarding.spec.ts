@@ -93,10 +93,29 @@ test("прогрессивный календарь ТО рассчитывае�
   await expect(panel).toContainText("29 фев 2024 или 67 500 км");
   await expect(panel).toContainText("ТО просрочено");
 
-  await savePlan.click();
-  await expect(panel).toContainText("Плановое ТО");
-
   const { path } = await getActiveCar(page.request);
+  const historyKeys: string[] = [];
+  await page.route(`**${path}/service-logs`, async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    historyKeys.push(route.request().headers()["idempotency-key"] ?? "");
+    if (historyKeys.length !== 1) return route.continue();
+    await expect(await route.fetch()).toBeOK();
+    await route.abort("connectionreset");
+  });
+  await savePlan.click();
+  await expect(panel.getByText("План ТО сохранён. Осталось сохранить запись о последнем ТО.")).toBeVisible();
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await expect(panel).toContainText("Плановое ТО");
+  await expect(page.getByText("Календарь ТО настроен", { exact: true })).toHaveCount(0);
+
+  await page.reload();
+  const recovery = await openCalendarSettings(page);
+  const retry = recovery.getByRole("button", { name: "Повторить сохранение записи о ТО" });
+  await retry.click();
+  await expect(retry).toBeHidden();
+  expect(historyKeys).toHaveLength(2);
+  expect(historyKeys[0]).toBeTruthy();
+  expect(historyKeys[1]).toBe(historyKeys[0]);
   expect(await (await page.request.get(path + "/maintenance")).json()).toMatchObject({
     odometerKm: 65200,
     items: [{ dueDate: "2024-02-29", dueOdometerKm: 67500, intervalMonths: 1, intervalKm: 7500 }],
@@ -144,7 +163,7 @@ test("пропуск настройки сохраняется, а календ�
   expect(await (await page.request.get(path + "/service-logs")).json()).toMatchObject({ items: [] });
 });
 
-test("чек-лист активации обновляется по реальным событиям и скрывается после завершения", async ({ page }) => {
+test("чек-лист активации обновляется по реальным событиям и скрывается после завершения", async ({ page, context }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804004 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
@@ -171,6 +190,13 @@ test("чек-лист активации обновляется по реаль�
   await page.reload();
   await openActivationOverview(page);
   await expect(checklist).toContainText("2 из 3");
+  const plan = checklist.getByRole("button", { name: /Настроить план ТО/ });
+  await expect(plan).toBeEnabled();
+  await context.setOffline(true);
+  await expect(plan).toBeDisabled();
+  await expect(checklist.getByText(/Для остальных действий нужен интернет/)).toBeVisible();
+  await context.setOffline(false);
+  await expect(plan).toBeEnabled();
 
   await expect(await page.request.post(path + "/maintenance", {
     data: { kind: "service", title: "Плановое ТО", intervalMonths: 12, dueDate: "2027-06-15" },
@@ -214,6 +240,10 @@ test("существующий пользователь видит баннер 
   await banner.getByRole("button", { name: "Посмотреть" }).click();
   const tour = page.getByRole("dialog", { name: "Обновлённый Чек-ин" });
   await expect(tour.getByRole("heading", { name: "Что нового в интерфейсе" })).toBeVisible();
+  for (const name of ["Добавить по чеку", "Открыть план ТО", "Импорт выписки"]) {
+    await expect(tour.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await expect(tour.getByText(/Выберите файл выписки на этом устройстве/)).toBeVisible();
 
   const tourSaved = page.waitForResponse(
     (r) => r.url().endsWith("/api/v1/onboarding/tour") && r.request().method() === "PUT",
@@ -384,6 +414,10 @@ test("кнопка «Назад» в Telegram закрывает настрой�
   await installTelegramBackButton(page);
   const setup = await startSetup(page, 804005);
   await setup.getByLabel("Марка и модель").fill("Lada Vesta");
+  await page.keyboard.press("Escape");
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(setup.getByLabel("Марка и модель")).toHaveValue("Lada Vesta");
 
   const abandoned = page.waitForRequest((r) => {
     if (r.method() !== "POST" || !r.url().endsWith("/api/v1/onboarding/events")) return false;
@@ -391,6 +425,7 @@ test("кнопка «Назад» в Telegram закрывает настрой�
     return body?.step === "car_profile" && body?.outcome === "abandoned";
   });
   await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  await discard.getByRole("button", { name: "Не сохранять" }).click();
   await abandoned;
   await expect(setup).toBeHidden();
   await expect(page.getByRole("button", { name: /Настроить профиль авто/ })).toBeVisible();

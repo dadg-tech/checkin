@@ -8,13 +8,17 @@ export function isCurrency(code: unknown): code is typeof currencies[number] {
   return typeof code === "string" && currencies.some(c => c === code);
 }
 
+export function parseRateMicros(rate: string): number | null {
+  const normalized = rate.trim().replace(",", ".");
+  if (!/^\d{1,8}(\.\d{1,6})?$/.test(normalized)) return null;
+  const [whole, fraction = ""] = normalized.split(".");
+  return Number(whole + fraction.padEnd(6, "0")) || null;
+}
+
 export function readExchange(currency: string, amount: string, rate: string): ExpenseExchange | null {
   const amountMinor = parseRublesToKopecks(amount);
-  const normalized = rate.trim().replace(",", ".");
-  if (!isCurrency(currency) || !amountMinor || !/^\d{1,8}(\.\d{1,6})?$/.test(normalized)) return null;
-  const [whole, fraction = ""] = normalized.split(".");
-  const rateMicros = Number(whole + fraction.padEnd(6, "0"));
-  return rateMicros ? { currency, amountMinor, rateMicros } : null;
+  const rateMicros = parseRateMicros(rate);
+  return isCurrency(currency) && amountMinor && rateMicros ? { currency, amountMinor, rateMicros } : null;
 }
 
 export function convertedMinor(exchange: ExpenseExchange): number | null {

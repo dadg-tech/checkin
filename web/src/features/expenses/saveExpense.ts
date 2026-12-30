@@ -12,6 +12,7 @@ import {
 import type { OfflineOperation } from "../../lib/offline-queue-model.ts";
 
 export interface EnqueueExpenseInput {
+  replacementFor?: OfflineOperation;
   id: string;
   carId: number;
   carName: string;
@@ -42,6 +43,7 @@ export type SaveExpenseCommand =
       carName: string;
       file?: File | null;
       queueable?: boolean;
+      replacementFor?: OfflineOperation;
       confirmedAnomalySignature?: string | null;
       skipAnomalyCheck?: boolean;
       tankVolumeLiters?: number | null;
@@ -129,10 +131,12 @@ export async function executeSaveExpense(
     const offlineNow = !deps.isOnline || (typeof navigator !== "undefined" && navigator.onLine === false);
     const canQueue = (command.queueable ?? !command.file) && Boolean(deps.enqueueExpense);
 
-    if (offlineNow) {
-      if (canQueue && deps.enqueueExpense) {
+    // A correction must replace its rejected queue row before any network write.
+    if (offlineNow || command.replacementFor) {
+      if (canQueue && deps.enqueueExpense && !command.file) {
         try {
           const operation = await deps.enqueueExpense({
+            ...(command.replacementFor && { replacementFor: command.replacementFor }),
             id: command.idempotencyKey,
             carId: command.carId,
             carName: command.carName,

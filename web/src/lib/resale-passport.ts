@@ -92,7 +92,7 @@ function hasOwnershipDetails(passport?: CarPassport | null): boolean {
   );
 }
 
-function isVerifiedWork(work: ServiceBookResponse["works"][number]): boolean {
+function hasWorkEvidence(work: ServiceBookResponse["works"][number]): boolean {
   const kind = work.evidence ?? (work.attachments?.length ? "attachment" : "none");
   return kind !== "none";
 }
@@ -103,7 +103,7 @@ export function buildResalePassportReadModel(
   const vin = normalizeVin(passport?.vin || report?.car.vin || "");
   const works = report?.works ?? [];
   const totalWorks = works.length;
-  const verifiedWorks = works.filter(isVerifiedWork).length;
+  const verifiedWorks = works.filter(hasWorkEvidence).length;
   const odometerReadings = report?.readings.length ?? 0;
   const hasOwnership = hasOwnershipDetails(passport);
 

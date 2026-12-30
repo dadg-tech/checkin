@@ -73,10 +73,11 @@ function Host({ host, checkedAt }: AdminOpsResponse) {
 
 function Services({ sqlite, reminders: rem, telegramPoller: bot, operator: op, workers }: AdminOpsResponse) {
   const q = op.reminderQueue;
+  const postgres = sqlite.journalMode === "postgres";
   return <section className={card}>
     <h3 className={title}>{t("AdminSystem.services")}</h3>
-    <div className={line}>{t("AdminSystem.sqliteDatabase")}<Status ok={sqlite.status === "ok"} good={ms(sqlite.latencyMs)} /></div>
-    <p>{t("AdminSystem.wal")} {mb(op.sqliteWalBytes)}</p>
+    <div className={line}>{postgres ? t("AdminSystem.postgresDatabase") : t("AdminSystem.sqliteDatabase")}<Status ok={sqlite.status === "ok"} good={ms(sqlite.latencyMs)} /></div>
+    {!postgres && <p>{t("AdminSystem.wal")} {mb(op.sqliteWalBytes)}</p>}
     <div className={line}>{t("AdminSystem.mainBot")}<Status ok={bot.enabled && bot.running && !bot.stale && !bot.consecutiveErrors} bad={bot.enabled ? t("AdminSystem.needsAttention") : t("AdminSystem.disabled")} /></div>
     <p>{t("AdminSystem.lastPoll")} {date(bot.lastPollAt)}</p>
     <div className={line}>{t("AdminSystem.reminders")}<Status ok={rem.enabled && rem.running && !rem.stale && !rem.consecutiveErrors}

@@ -1,5 +1,41 @@
 import { chooseCostMode, expect, getActiveCar, openAnalytics, openCarTab, test } from "./garage.ts";
 
+test("ownership costs open price tracking and keep the report available after cancellation", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 782113000 + width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Kia Rio", odometerKm: 40_000 } })).toBeOK();
+  await expect(await page.request.post(path + "/expenses", {
+    data: { date: "2026-12-05", category: "parking", amountKopecks: 20_000 },
+  })).toBeOK();
+  await page.route("**" + path + "/market", route => route.fulfill({ json: { watch: null } }));
+  await page.route("**" + path + "/market/models", route => route.fulfill({
+    json: { items: [{ id: "kia/rio", make: "Kia", name: "Rio" }] },
+  }));
+  await page.goto("/");
+  await page.locator("#tab-expenses").click();
+  if (width < 768) await page.locator("[data-show-report]").click();
+  await page.getByRole("button", { name: "Аналитика и выписки" }).click();
+  await page.getByRole("dialog", { name: "Аналитика и выписки" }).getByRole("button", { name: "Стоимость владения" }).click();
+  const costs = page.getByRole("dialog", { name: "Стоимость владения" });
+  await expect(costs.getByRole("heading", { name: "Стоимость владения за месяц" })).toBeVisible();
+  await expect(costs).toContainText("распределяем по сроку или пробегу");
+  await expect(costs.getByRole("checkbox", { name: /Изменение цены авто/ })).toBeDisabled();
+  await costs.getByRole("button", { name: "Настроить мониторинг цен" }).click();
+  const editor = page.getByRole("dialog", { name: "Сравнение цен" });
+  await expect(editor.getByRole("combobox", { name: "Модель" })).toHaveValue("kia/rio");
+  await editor.getByRole("button", { name: "Отмена" }).click();
+  await expect(editor).toBeHidden();
+  await expect(costs).toBeVisible();
+  const repair = costs.locator(".repair-sell-card");
+  await repair.getByRole("button", { name: "Настроить цены объявлений" }).click();
+  await expect(editor.getByRole("combobox", { name: "Модель" })).toHaveValue("kia/rio");
+  await editor.getByRole("button", { name: "Отмена" }).click();
+  await expect(repair).toBeVisible();
+});
+
 test("износ шин заменяет покупку в TCO, а цены объявлений учитываются по выбору", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2025-04-28T12:00:00Z"));
   await page.route("https://telegram.org/**", route => route.abort());

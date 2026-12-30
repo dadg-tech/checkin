@@ -84,3 +84,7 @@
 [data-layout="compact"] #parking-start input {
   scroll-margin-block-end: calc(var(--tap-size) + var(--space-3));
 }
+
+[data-platform] #parking-start .parking-fields-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5em), 1fr));
+}

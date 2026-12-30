@@ -22,6 +22,7 @@ import {
   createBlankVoiceRow,
   createInitialVoiceSheetState,
   formatVoiceDuration,
+  hasUnsavedVoiceInput,
   hasVoiceConsent,
   pickSupportedAudioMimeType,
   rememberVoiceConsent,
@@ -51,6 +52,8 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
   const status = statusQuery.data;
   const create = useCreateReceiptExpensesMutation();
   const transcriptId = useId();
+  const discardTitle = useId();
+  const discardDialog = useRef<HTMLDialogElement>(null);
   const [state, dispatch] = useReducer(voiceSheetReducer, undefined, () => createInitialVoiceSheetState());
 
   const transcriptRef = useRef<HTMLTextAreaElement>(null);
@@ -140,10 +143,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
 
   useLayoutEffect(() => {
     if (!back) return;
-    back.current = () => {
-      if (closeBlocked) return;
-      onClose();
-    };
+    back.current = requestClose;
     return () => {
       back.current = null;
     };
@@ -289,6 +289,14 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
 
   function requestClose() {
     if (closeBlocked) return;
+    if (discardDialog.current?.open) {
+      discardDialog.current.close();
+      return;
+    }
+    if (hasUnsavedVoiceInput(state)) {
+      discardDialog.current?.showModal();
+      return;
+    }
     onClose();
   }
 
@@ -408,6 +416,14 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
       }
     >
       <div className="voice-sheet flex flex-col gap-4">
+        <dialog ref={discardDialog} className="record-discard" aria-labelledby={discardTitle}
+          onKeyDown={event => event.stopPropagation()}>
+          <h2 id={discardTitle}>{t("ExpenseSheet.closeWithoutSaving")}</h2>
+          <button type="button" onClick={() => discardDialog.current?.close()}>{t("ExpenseSheet.keepEditing")}</button>
+          <button type="button" data-discard onClick={() => { discardDialog.current?.close(); onClose(); }}>
+            {t("ExpenseSheet.discardChanges")}
+          </button>
+        </dialog>
         <section className="voice-capture flex flex-col gap-3" aria-label={t("VoiceBatchSheet.voiceInput")}>
           <div className="voice-mic-row flex items-center gap-4 min-w-0">
             <button

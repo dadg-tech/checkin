@@ -1495,8 +1495,32 @@ details.odo-history-row {
   @apply flex-wrap gap-2;
 }
 
-.automation-choice {
-  @apply grid grid-cols-3;
+.automation-panel {
+  container: integrations / inline-size;
+}
+
+.automation-panel .automation-choice {
+  @apply grid grid-cols-3 gap-1 rounded-field;
+}
+
+.automation-choice button {
+  @apply min-w-0 px-2 rounded-field;
+}
+
+@container integrations (width < 24rem) {
+  .automation-panel .automation-choice {
+    @apply grid-cols-2 surface-clear frame-reset p-0;
+  }
+  .automation-panel .automation-choice button {
+    @apply frame-outline rounded-field whitespace-normal px-1;
+  }
+  .automation-panel .automation-choice button[aria-pressed="true"] {
+    @apply surface-tinted text-action;
+  }
+}
+
+@container integrations (width < 14rem) {
+  .automation-panel .automation-choice { @apply grid-cols-1; }
 }
 
 .automation-panel .mcp-issued input[readonly] {
@@ -1693,8 +1717,8 @@ details.odo-history-row {
 }
 
 .supply-amount-fields {
-  @apply grid;
-  grid-template-columns: 2fr 3fr;
+  @apply grid gap-x-3;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   align-items: start;
   border-block: 0.5px solid var(--line-strong);
 }
@@ -1768,6 +1792,11 @@ details.odo-history-row {
   @apply absolute;
   inset: 6px calc(50% + 10px) auto calc(-50% + 10px);
   @apply h-[2px] rounded-control surface-raised;
+}
+
+@container maintenance (width < 22rem) {
+  .maintenance-visit-steps { @apply grid-cols-2 gap-y-3; }
+  .maintenance-visit-steps li:nth-child(3)::before { content: none; }
 }
 
 .maintenance-visit-dot {
@@ -2207,6 +2236,8 @@ details.odo-history-row {
   font: var(--fw-medium) var(--fs-13)/1.2 var(--font);
   @apply text-center whitespace-normal wrap-anywhere text-secondary frame-reset surface-none elevation-flat;
   border-radius: var(--selection-radius);
+}[data-layout="compact"] :is(.mobile-tools, .ios-sheet) .own-switch > button[aria-pressed] {
+  @apply min-h-tap;
 }[data-layout="compact"] :is(.mobile-tools, .ios-sheet) :is(.maintenance-tab > .mini-seg, .expenses-mode, .expenses-period, .bmw-tabs, .own-switch) > button[aria-pressed="true"] {
   background: var(--selection-fill);
   @apply text-action system-weight-semibold elevation-control;
@@ -2241,7 +2272,10 @@ details.odo-history-row {
   @apply min-h-tap min-w-0;
 }[data-layout="compact"] .ios-sheet:has(.maintenance-form) { background: var(--grouped-bg); }
 
-[data-layout="compact"] .mobile-tools .m-head.has-back .m-title { @apply text-title; }
+[data-layout="compact"] .mobile-tools .m-head.has-back .m-title {
+  font-size: min(var(--text-title), 8vw);
+  text-wrap: balance;
+}
 [data-layout="compact"] .mobile-tools .expenses-options { @apply grid; grid-template-columns: minmax(0, 1fr); @apply gap-2 p-0 frame-reset; }
 [data-layout="compact"] .mobile-tools .expenses-overview { @apply frame-reset elevation-flat p-0 surface-clear; }
 [data-layout="compact"] .mobile-tools .expenses-header-title { @apply hidden; }

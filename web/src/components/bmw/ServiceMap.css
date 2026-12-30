@@ -605,18 +605,18 @@
 }
 
 .map-zone-actions {
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  @apply flex flex-wrap;
 }
 
 .map-zone-action {
-  @apply inline-flex items-center justify-center min-w-0 min-h-tap;
+  @apply inline-flex items-center justify-center flex-auto min-h-tap;
   padding: 6px 8px;
   @apply gap-[5px] frame-outline rounded-ui-sm surface-group text-content;
   font: inherit;
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   line-height: 1.25;
-  @apply whitespace-nowrap cursor-pointer;
+  @apply cursor-pointer;
 }
 
 .map-zone-action.primary {
@@ -624,6 +624,9 @@
 }
 
 .map-zone-action > svg { @apply flex-none; }
+@container (width < 21rem) {
+  .map-zone-action { @apply px-1 gap-1; }
+}
 
 .map-telemetry {
   @apply grid;

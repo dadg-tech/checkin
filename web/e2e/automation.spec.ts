@@ -8,7 +8,7 @@ test("команда Apple Watch привязана к машине и доба�
   })).toBeOK();
   const { car, path } = await getActiveCar(page.request);
   await page.goto("/");
-  const settings = await openProfile(page, "mcp");
+  const settings = await openProfile(page, "shortcuts");
   await settings.getByRole("button", { name: "Быстрые команды и умный дом" }).click();
   const panel = settings.getByRole("region", { name: "Быстрые команды и умный дом" });
   await panel.getByRole("button", { name: "Apple Watch", exact: true }).click();
@@ -59,7 +59,7 @@ test("команда Apple Watch привязана к машине и доба�
   }
 
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /Пробег 91\s200 км/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Пробег (?:.* )?91\s200 км(?: |$)/ })).toBeVisible();
   await page.getByRole("tab", { name: "Расходы" }).click();
   await page.getByRole("button", { name: "Журнал операций" }).click();
   const garage = page.getByRole("main");
@@ -78,7 +78,7 @@ test("выдаёт файлы и отдельные ключи для запра
   })).toBeOK();
   const { car, path } = await getActiveCar(page.request);
   await page.goto("/");
-  const settings = await openProfile(page, "mcp");
+  const settings = await openProfile(page, "shortcuts");
   const toggle = settings.getByRole("button", { name: "Быстрые команды и умный дом" });
   const panel = settings.getByRole("region", { name: "Быстрые команды и умный дом" });
   await toggle.click();
@@ -160,7 +160,7 @@ test("выдаёт файлы и отдельные ключи для запра
   expect((await request.post(odometer, reading)).status()).toBe(201);
   expect((await request.post(endpoint, reading)).status()).toBe(403);
   await page.reload();
-  await openProfile(page, "mcp");
+  await openProfile(page, "shortcuts");
   await toggle.click();
   await expect(setup).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Отключить «Home Assistant»" })).toBeVisible();
@@ -181,7 +181,7 @@ test("выдаёт файлы и отдельные ключи для запра
   await garage.getByLabel("Название новой машины").fill("Вторая машина");
   await garage.getByRole("button", { name: "Добавить машину" }).click();
   await expect(garage).toBeHidden();
-  await openProfile(page, "mcp");
+  await openProfile(page, "shortcuts");
   await toggle.click();
   await expect(panel).toContainText("Вторая машина");
   await expect(panel.getByText("Активных подключений пока нет.")).toBeVisible();
@@ -202,7 +202,7 @@ test("Mini App передаёт в браузер только ссылку на
     data: { telegramId: 743210011 },
   })).toBeOK();
   await page.goto("/");
-  const settings = await openProfile(page, "mcp");
+  const settings = await openProfile(page, "shortcuts");
   await settings.getByRole("button", { name: "Быстрые команды и умный дом" }).click();
   await settings.getByRole("button", { name: "Создать ключ для заправок" }).click();
   await expect(settings.getByRole("textbox", { name: "Настройка для команды iOS" })).toBeVisible();

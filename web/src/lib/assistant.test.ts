@@ -2,6 +2,7 @@ import test from "node:test";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { garageAnswer, type AssistantReads } from "./assistant.ts";
+import { currentCurrency, setWorkspaceCurrency } from "./money.ts";
 
 const today = "2026-12-12";
 const signal = new AbortController().signal;
@@ -144,6 +145,22 @@ test("вопрос о прошлом месяце читает только св
   } } as unknown as AssistantReads;
   const answer = await garageAnswer("Сколько потратил за прошлый месяц?", reads, today, signal);
   assert.match(normalize(answer.text), /Топливо · 4 500 ₽/);
+});
+
+test("an answer keeps its originating currency when the user switches cars mid-request", async () => {
+  const before = currentCurrency();
+  try {
+    setWorkspaceCurrency("USD");
+    const reads = { async getSummary() {
+      setWorkspaceCurrency("RUB");
+      return { entryCount: 1, totalKopecks: 12300, byCategory: [{ category: "fuel", count: 1, totalKopecks: 12300 }] };
+    } } as unknown as AssistantReads;
+    const answer = await garageAnswer("Сколько потратил за прошлый месяц?", reads, today, signal);
+    assert.equal(answer.text.match(/USD|\$/g)?.length, 2);
+    assert.doesNotMatch(answer.text, /₽/);
+  } finally {
+    setWorkspaceCurrency(before);
+  }
 });
 
 test("слабые места зависят от модификации, есть ссылки и нет данных паспорта", async () => {

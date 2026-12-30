@@ -1,6 +1,45 @@
 import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 import type { CarsResponse, ServiceBookResponse, ServiceBookLink, SessionResponse, TransferOfferListResponse } from "../../shared/types.ts";
 
+for (const provider of ["dadgId", "localKey"] as const) test(`history copy returns to the offer after ${provider} sign-in`, async ({ page, request }) => {
+  const token = "h".repeat(43);
+  const signedIn = await (await request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 783942000 + page.viewportSize()!.width + Number(provider === "dadgId") },
+  })).json() as SessionResponse;
+  let verified = false;
+  const requests: string[] = [];
+  page.on("request", request => requests.push(request.url()));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.route("**/api/v1/auth/session", route => route.fulfill({
+    json: verified ? signedIn : {
+      authenticated: false, isAdmin: false, user: null,
+      authModes: { telegramOidc: false, telegramMiniApp: false, devBypass: false, [provider]: true },
+    } satisfies SessionResponse,
+  }));
+  await page.route("**/api/v1/history-transfers/preview", route => {
+    expect(route.request().postDataJSON()).toEqual({ token });
+    return route.fulfill({ json: verified ? { name: "Test car", records: [] } : { signIn: true } });
+  });
+  await page.route("**/api/v1/auth/dadg/login?transfer=1", route => {
+    verified = true;
+    return route.fulfill({ contentType: "text/html", body: '<script>location.replace("/?transfer=1")</script>' });
+  });
+  await page.route("**/api/v1/auth/local-login", route => {
+    verified = true;
+    return route.fulfill({ json: signedIn });
+  });
+  await page.goto("/#transfer=" + token);
+  await expect(page.getByRole("button", { name: "Войти через Telegram" })).toHaveCount(0);
+  if (provider === "dadgId") {
+    await page.getByRole("button", { name: "Войти через DADG ID" }).click();
+  } else {
+    await page.getByLabel("Ключ входа").fill("fixture");
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
+  }
+  await expect(page.getByRole("button", { name: "Принять историю" })).toBeVisible();
+  expect(requests.some(url => url.includes(token) || url.includes("/history-transfers/accept"))).toBe(false);
+});
+
 for (const admitted of [false, true]) test(`после входа через Telegram секрет остаётся во вкладке (${admitted ? "действующий аккаунт" : "гость"})`, async ({ page, request }) => {
   const token = "a".repeat(43);
   const existing = admitted
@@ -66,7 +105,9 @@ test("покупатель открывает досье без входа и п
   const book = `${path}/service-book`;
   const dossier: ServiceBookLink = await (await request.post(`${book}/share`)).json();
   const transfer: ServiceBookLink = await (await request.post(`${book}/transfer`)).json();
+  await page.setExtraHTTPHeaders({ "Accept-Language": "ru-RU" });
   await page.goto(dossier.path);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByRole("heading", { name: "BMW 320i" })).toBeVisible();
   await expect(page.getByText(/своевременные записи внесены в один день/)).toBeVisible();
   await expect(page.getByText("Замена рулевой рейки")).toBeVisible();
@@ -129,7 +170,13 @@ test("владелец отзывает ссылку или передаёт а�
   await expect(page.getByRole("button", { name: "Скопировать выбранные записи истории" })).toBeVisible();
   const scope = page.getByRole("group", { name: "Что передать" });
   await expect(scope.getByRole("checkbox", { checked: true })).toHaveCount(1);
-  await expect(scope.getByRole("checkbox", { name: "История обслуживания и замеры пробега" })).toBeChecked();
+  const historyScope = scope.getByRole("checkbox", { name: "История обслуживания и замеры пробега" });
+  await expect(historyScope).toBeChecked();
+  await historyScope.uncheck();
+  await open.click();
+  await open.click();
+  await expect(historyScope).not.toBeChecked();
+  await historyScope.check();
   const link = page.getByRole("textbox", { name: "Ссылка для передачи автомобиля" });
   const create = page.getByRole("button", { name: "Создать ссылку для передачи автомобиля" });
   async function createLink() {
@@ -141,6 +188,9 @@ test("владелец отзывает ссылку или передаёт а�
   }
 
   const revoked = await createLink();
+  await open.click();
+  await open.click();
+  await expect(link).toHaveValue(revoked.url);
   await expect(page.getByText("Действует", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Отозвать предложение" }).click();
   await expect(link).toBeVisible();
@@ -151,9 +201,10 @@ test("владелец отзывает ссылку или передаёт а�
   await expect(page.getByText(/Действует до /)).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await open.click();
+  await expect(link).toBeHidden();
   await open.click();
   await expect(page.getByText("Действует", { exact: true })).toBeVisible();
-  await expect(link).toHaveCount(0);
+  await expect(link).toHaveValue(active.url);
 
   const sellerPreview = await page.context().newPage();
   await sellerPreview.route("https://telegram.org/**", route => route.abort());

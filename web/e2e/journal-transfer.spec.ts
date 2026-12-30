@@ -43,20 +43,29 @@ test("owner journal moves between independent servers with preflight and safe re
     const destination = await browser.newPage({ baseURL, viewport: page.viewportSize(), isMobile, hasTouch: isMobile });
     try {
       const car = await prepare(destination, 804101000 + page.viewportSize()!.width);
-      await expect(await destination.request.post(car + "/expenses", {
-        data: { ...entries[2], ledgerCurrency: "EUR", liters: 10.124, odometerKm: 5002 },
-      })).toBeOK();
       const records = async () => (await (await destination.request.get(car + "/expenses/export/all")).json()).items;
       await openTransfer(destination);
       const picker = destination.getByLabel(/Check a file for this car/);
       await picker.setInputFiles(exportPath);
+      await expect(destination.getByText(/To add · 6/)).toBeVisible();
+      await expect(await destination.request.post(car + "/expenses", {
+        data: { ...entries[2], ledgerCurrency: "EUR", liters: 10.124, odometerKm: 5002 },
+      })).toBeOK();
+      const confirm = destination.getByRole("button", { name: "Import verified expenses" });
+      await confirm.click();
+      const refresh = destination.locator(".journal-transfer").getByRole("button", { name: "Check again", exact: true });
+      await expect(refresh).toBeVisible();
+      await expect(confirm).toHaveCount(0);
+      await refresh.click();
       await expect(destination.getByText(/To add · 5/)).toBeVisible();
       const matches = destination.getByText("Review possible matches · 1", { exact: true });
       await expect(matches).toBeVisible();
       expect(await records()).toHaveLength(1);
-      const confirm = destination.getByRole("button", { name: "Import verified expenses" });
       await confirm.click();
       await expect(destination.getByText("Entries added · 5")).toBeVisible();
+      await expect(destination.getByText(/To add ·/)).toHaveCount(0);
+      await expect(destination.getByRole("button", { name: "Import verified expenses" })).toHaveCount(0);
+      await expect(destination.getByRole("button", { name: "Open transactions" })).toBeVisible();
       const saved = await records();
       expect(saved.map((row: { comment: string }) => row.comment)).toEqual([
         "Service", "North", "South", "South", entries[0].comment, entries[2].comment,
@@ -65,6 +74,10 @@ test("owner journal moves between independent servers with preflight and safe re
       expect(saved[4]).toMatchObject(entries[0]);
       expect(saved[2].externalTransactionId).toBeNull();
       expect(saved[3].externalTransactionId).toBeNull();
+      await destination.getByRole("button", { name: "Open transactions" }).click();
+      await expect(destination.locator(".journal-transfer")).toHaveCount(0);
+      await expect(destination.locator(".op-row[data-op]").filter({ hasText: "Service" })).toBeVisible();
+      await openTransfer(destination);
       await picker.setInputFiles(exportPath);
       await expect(destination.getByText(/Duplicates skipped · 5/)).toBeVisible();
       await expect(confirm).toHaveCount(0);

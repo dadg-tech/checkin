@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createEmptyDraft, validateExpenseDraft } from "./draft.ts";
-import { convertedMinor, exchangeToKopecks, readExchange } from "./exchange.ts";
+import { convertedMinor, exchangeToKopecks, parseRateMicros, readExchange } from "./exchange.ts";
+
+test("rate guidance matches the currency converter's six-place precision and upper bound", () => {
+  assert.equal(parseRateMicros("0,000001"), 1);
+  assert.equal(parseRateMicros("99999999.999999"), 99_999_999_999_999);
+  for (const rate of ["", "0", "-1", "1e3", "100000000", "0.0000001", "1,2.3"]) {
+    assert.equal(parseRateMicros(rate), null);
+    assert.equal(readExchange("EUR", "10", rate), null);
+  }
+});
 
 test("manual exchange rounds once and accepts decimal commas", () => {
   assert.equal(exchangeToKopecks("1,25", "93.5"), 11688);

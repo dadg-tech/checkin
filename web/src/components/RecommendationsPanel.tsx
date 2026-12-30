@@ -1,3 +1,4 @@
+import { lazy, Suspense, useState } from "react";
 import { useCarScope } from "../lib/car-scope.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -7,6 +8,8 @@ import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { useRecommendationActionMutation, useRecommendationsQuery } from "../lib/queries.ts";
 import type { Recommendation } from "@shared/types";
 import "./RecommendationsPanel.css";
+
+const RecommendedWarranty = lazy(() => import("./WarrantyPanel.tsx").then(module => ({ default: module.RecommendedWarranty })));
 
 interface RecommendationsPanelProps {
   plannedIds?: ReadonlySet<number>;
@@ -117,6 +120,7 @@ export function RecommendationsPanel({
   const { manageCar, readOnly } = useGarageAccess();
   const query = useRecommendationsQuery();
   const action = useRecommendationActionMutation();
+  const [openWarranty, setOpenWarranty] = useState<string | null>(null);
   const items = query.data?.items ?? [];
   const reportCurrency = currency ?? scope.currency;
   // done/snooze/dismiss are owner-only server actions; editors only read.
@@ -147,7 +151,7 @@ export function RecommendationsPanel({
       case "tires":
         onOpenTires?.();
         return;
-      default:
+      case "insurance":
         onOpenPassport?.();
     }
   }
@@ -161,7 +165,6 @@ export function RecommendationsPanel({
       case "tires":
         return "?car=" + scope.carId + "&action=tires";
       case "insurance":
-      case "warranty":
         return "?car=" + scope.carId + "&action=passport";
       default:
         return null;
@@ -172,15 +175,25 @@ export function RecommendationsPanel({
     if (rec.targetType === "maintenance") return Boolean(rec.targetId && onOpenMaintenance);
     if (rec.targetType === "odometer") return Boolean(onOpenOdometer);
     if (rec.targetType === "tires") return Boolean(onOpenTires);
-    return Boolean(onOpenPassport);
+    return rec.targetType === "insurance" && Boolean(onOpenPassport);
   };
 
   function openControl(rec: Recommendation, inPlan: boolean) {
     const className = inPlan ? "recommendation-action primary" : "recommendation-action link";
     const label = inPlan ? t("RecommendationsPanel.openTask") : t("Recommendations.open");
-    if (canOpen(rec)) return <button type="button" className={className} onClick={() => openRecommendation(rec)}>{label}</button>;
+    if (rec.targetType === "warranty") {
+      if (!rec.targetKey) return null;
+      const expanded = openWarranty === rec.key;
+      return <button type="button" className={className} aria-expanded={expanded}
+        onClick={() => setOpenWarranty(expanded ? null : rec.key)}>{expanded ? t("Warranties.close") : label}</button>;
+    }
+    const opener = rec.targetType === "tires" ? "seasonal-tires" : undefined;
+    if (canOpen(rec)) return <button type="button" className={className} data-route-opener={opener} onClick={event => {
+      if (opener) event.currentTarget.focus({ preventScroll: true });
+      openRecommendation(rec);
+    }}>{label}</button>;
     const link = recommendationLink(rec);
-    return link ? <a className={className} href={link}>{label}</a> : null;
+    return link ? <a className={className} data-route-opener={opener} href={link}>{label}</a> : null;
   }
 
   const planned: Recommendation[] = [];
@@ -211,6 +224,10 @@ export function RecommendationsPanel({
           </>}
           {!inPlan && openControl(rec, false)}
         </div>
+        {rec.targetType === "warranty" && rec.targetKey && openWarranty === rec.key &&
+          <Suspense fallback={<p role="status">{t("Service.loading")}</p>}>
+            <RecommendedWarranty id={rec.targetKey} />
+          </Suspense>}
       </li>)}
     </ul>;
   }
@@ -224,7 +241,7 @@ export function RecommendationsPanel({
     </>}
     {planned.length > 0 && <details className="plan-recommendations">
       <summary>
-        <span>{t("Recommendations.title")} · {planned.length}
+        <span>{t("Recommendations.planTips")} <span className="inline-block tnum">· {planned.length}</span>
           <small>{planned.some(rec => rec.kind === "overdue") ? t("Home.serviceOverdue") : t("Home.serviceDueSoon")}</small>
         </span>
       </summary>

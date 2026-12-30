@@ -1,4 +1,5 @@
 import { errorMessage } from "../domain/format";
+import { setLanguage, t, type WidgetLanguage } from "../domain/locale";
 import type {
   ActionTrigger,
   McpBridgePort,
@@ -65,10 +66,26 @@ export function createController(
   makeRegistry: (actions: ViewActions) => ViewRegistry,
 ) {
   let state: Snapshot = { data: null, toolName: "", carId: null };
-  let history: Snapshot[] = [];
+  let history: { state: Snapshot; restore: () => boolean; trigger?: ActionTrigger }[] = [];
   const keys = new Map<string, string>();
+  let pendingLanguage: WidgetLanguage | undefined;
+  let pendingLoad: { trigger?: ActionTrigger } | undefined;
+
+  function cancelLoad() {
+    pendingLoad?.trigger?.setDisabled(false);
+    pendingLoad = undefined;
+  }
+
+  function applyLanguage() {
+    if (!pendingLanguage) return;
+    setLanguage(pendingLanguage);
+    surface.setLanguage(pendingLanguage);
+    surface.setCar(state.carId);
+    pendingLanguage = undefined;
+  }
 
   function render(data: unknown) {
+    applyLanguage();
     state = { ...state, data };
     surface.clearView();
     surface.setToast("");
@@ -76,9 +93,15 @@ export function createController(
       surface.showBack(() => {
         const previous = history.pop();
         if (!previous) return;
-        state = previous;
+        cancelLoad();
+        state = previous.state;
         surface.setCar(state.carId);
-        render(state.data);
+        surface.setToast("");
+        if (!previous.restore()) {
+          render(state.data);
+          surface.focusHeading();
+        } else if (previous.trigger) previous.trigger.focus();
+        else surface.focusHeading();
       });
     }
     registry.render(data, state.toolName);
@@ -90,21 +113,30 @@ export function createController(
     trigger: ActionTrigger | undefined,
     navigate: boolean,
   ) {
+    cancelLoad();
+    const request = { trigger };
+    pendingLoad = request;
     surface.setToast("");
     trigger?.setDisabled(true);
     try {
       const data = await bridge.callTool(tool, args);
+      if (pendingLoad !== request) return;
+      trigger?.setDisabled(false);
       if (navigate) {
-        history.push(state);
+        history.push({ state, restore: surface.rememberView(), trigger });
         state = { ...state, toolName: tool };
       }
       render(data);
+      surface.focusHeading();
+      pendingLoad = undefined;
     } catch (error) {
+      if (pendingLoad !== request) return;
+      cancelLoad();
       surface.setToast(
-        errorMessage(error, "Не удалось загрузить данные."),
+        errorMessage(error, t("Не удалось загрузить данные.", "Could not load data.")),
         "error",
       );
-      trigger?.setDisabled(false);
+      trigger?.focus();
     }
   }
 
@@ -137,16 +169,27 @@ export function createController(
 
   function onEvent(event: HostEvent) {
     switch (event.kind) {
+      case "locale":
+        pendingLanguage = event.language;
+        // A host language change must never discard a draft or confirmation.
+        if (surface.isEditing()) break;
+        cancelLoad();
+        applyLanguage();
+        if (state.data != null) render(state.data);
+        break;
       case "theme":
         surface.setTheme(event.mode);
         break;
       case "tool-name":
+        cancelLoad();
         state = { ...state, toolName: event.name };
         break;
       case "reset-navigation":
+        cancelLoad();
         history = [];
         break;
       case "input":
+        cancelLoad();
         if (event.resetNavigation) history = [];
         state = {
           ...state,
@@ -157,11 +200,14 @@ export function createController(
         surface.setCar(state.carId);
         break;
       case "result":
+        cancelLoad();
         history = [];
         render(event.data);
         break;
       case "error":
+        cancelLoad();
         history = [];
+        applyLanguage();
         surface.clearView();
         registry.hostError(event.text, state.toolName);
         state = { ...state, data: null };

@@ -98,14 +98,26 @@ export function CarHeroCard({
   const openOdometer = onOpenOdometer ?? (() => onOpenCarSheet("odometer"));
   const committedViewRef = useRef<GarageView>(view);
   const targetViewRef = useRef<GarageView>(view);
+  const subsystemOpener = useRef<HTMLButtonElement>(null);
+  const [onSystemReady, setOnSystemReady] = useState<(target: HTMLElement) => boolean>();
 
   useLayoutEffect(() => {
+    if (view === "overview" && committedViewRef.current !== view) {
+      const opener = subsystemOpener.current;
+      if (opener?.isConnected && document.activeElement?.matches(".garage-modes button:focus-visible")) {
+        opener.focus({ preventScroll: true });
+        opener.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+      subsystemOpener.current = null;
+    }
     committedViewRef.current = view;
   }, [view]);
 
   useLayoutEffect(() => {
     targetViewRef.current = committedViewRef.current;
     setPendingMode(null);
+    setOnSystemReady(undefined);
+    subsystemOpener.current = null;
     driveProgress.current = null;
     return () => {
       switchToken.current += 1;
@@ -124,12 +136,12 @@ export function CarHeroCard({
   const customCover = car.coverSource === "custom";
   const customStudio = car.studioCover && car.photoStyle === "studio" ? car.photoPreviewUrl ?? car.photoUrl : null;
   const studio = !!customStudio || (bmwVisuals && car.coverSource === "default" && !car.photoUrl);
-  const { manageCar: canManage, readOnly } = useGarageAccess();
-  const odometerAction = readOnly ? t("CarHeroCard.mileageHistory") : t("CarHeroCard.updateMileage");
+  const { manageCar: canManage, canWriteNonFuel } = useGarageAccess();
+  const odometerAction = canWriteNonFuel ? t("CarHeroCard.updateMileage") : t("CarHeroCard.mileageHistory");
   const hasReading = Boolean(car.odometerUpdatedAt || car.odometerKm);
   const odometerLabel = hasReading
     ? odometer
-    : readOnly ? t("CarHeroCard.mileageUnknown") : t("CarHeroCard.setMileage");
+    : canWriteNonFuel ? t("CarHeroCard.setMileage") : t("CarHeroCard.mileageUnknown");
   const canChooseBody = bmw && canManage && car.coverSource === "default";
   const coverLabel = home ? t("CarHeroCard.openCarTab")
     : bmwVisuals ? t("CarHeroCard.openBMWPartsMap") : service ? t("CarHeroCard.openCarParts") : t("CarHeroCard.openCarSettings");
@@ -187,6 +199,7 @@ export function CarHeroCard({
 
   async function switchMode(next: GarageView) {
     if (home || !service || (!bmwVisuals && next === "xray") || next === targetViewRef.current) return;
+    if (next !== "diagram") setOnSystemReady(undefined);
     targetViewRef.current = next;
     const token = ++switchToken.current;
     // A queued update may still run after skipTransition().
@@ -211,12 +224,20 @@ export function CarHeroCard({
     }
   }
 
-  function openSubsystem(zone: ServiceZone) {
+  function openSubsystem(zone: ServiceZone, opener: HTMLButtonElement, keyboard: boolean) {
     if (home) {
       onOpenCarTab?.();
       return;
     }
     if (!service) return;
+    subsystemOpener.current = keyboard ? opener : null;
+    // The map chunk and its records may arrive after the view transition.
+    setOnSystemReady(() => (target: HTMLElement) => {
+      setOnSystemReady(undefined);
+      if (keyboard && document.activeElement !== opener) return false;
+      if (keyboard) target.focus({ preventScroll: true });
+      return true;
+    });
     onSelect(zone);
     void switchMode("diagram");
   }
@@ -318,6 +339,7 @@ export function CarHeroCard({
               onView: (next: MapView) => switchMode(next),
               selected,
               onSelect,
+              onSystemReady,
               fromView: transitionMeta.from,
               transitionSeq: transitionMeta.seq,
             }}

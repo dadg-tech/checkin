@@ -50,6 +50,8 @@ test("гарантии на работу и запчасть делят чек �
   expect(await (await page.request.get(fileUrl!)).text()).toContain("receipt");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await vault.getByRole("button", { name: "Удалить гарантию" }).click();
+  await expect(vault.getByLabel("Запчасть или работа")).toBeDisabled();
+  await expect(vault.getByRole("button", { name: "Сохранить гарантию" })).toHaveCount(0);
   await vault.getByRole("button", { name: "Да, удалить" }).click();
   await expect(rack).toHaveCount(0);
   await expect(vault.getByText("Установка")).toBeVisible();

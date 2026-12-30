@@ -71,6 +71,84 @@ test("камера и документ открывают разные пике�
   }
 });
 
+test("при крупном тексте действия записи и уровень бака остаются доступны", async ({ page }) => {
+  await page.getByRole("button", { name: "Новая запись", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Новая запись" });
+  const category = editor.getByRole("combobox", { name: "Выбрать категорию" });
+  for (const percent of [150, 200]) {
+    await page.evaluate(value => { document.documentElement.style.fontSize = value + "%"; }, percent);
+    for (const action of [editor.getByRole("button", { name: /Снять чек/ }),
+      editor.getByRole("button", { name: /Прикрепить фото или PDF/ }), category,
+      editor.getByRole("button", { name: /Продиктовать/ })]) {
+      await action.click({ trial: true });
+      expect(await action.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })).toBe(true);
+    }
+    expect(await editor.locator("header").evaluate(header => {
+      const [cancel, title, next] = [...header.children].map(node => node.getBoundingClientRect());
+      if (!cancel || !title || !next) return false;
+      return title.bottom <= Math.min(cancel.top, next.top) || (cancel.right <= title.left && title.right <= next.left);
+    })).toBe(true);
+  }
+  await category.selectOption("fuel");
+  const tank = page.getByRole("dialog", { name: "Проверка" }).locator("select[name=tank]");
+  for (const value of ["partial", "full", "unknown"]) {
+    await tank.selectOption(value);
+    await expect(tank).toHaveValue(value);
+    expect(await tank.evaluate(node => {
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      const style = getComputedStyle(node);
+      ctx.font = style.fontSize + " " + style.fontFamily;
+      return ctx.measureText((node as HTMLSelectElement).selectedOptions[0]!.text).width + 20 <= node.clientWidth;
+    })).toBe(true);
+  }
+});
+
+test("возврат с проверки и прерванная диктовка сохраняют введённый текст", async ({ page }) => {
+  await page.evaluate(() => {
+    class LocalSpeech extends EventTarget {
+      static async available() { return "available"; }
+      onstart?: () => void;
+      onresult?: (event: { results: { 0: { transcript: string }; isFinal: boolean }[] }) => void;
+      start() {
+        this.onstart?.();
+        this.onresult?.({ results: [
+          { 0: { transcript: "650" }, isFinal: true },
+          { 0: { transcript: "рублей" }, isFinal: false },
+        ] });
+      }
+      abort() { document.body.dataset.speechStopped = "true"; }
+    }
+    Object.defineProperty(LocalSpeech.prototype, "processLocally", { value: true, writable: true });
+    Object.defineProperty(window, "SpeechRecognition", { value: LocalSpeech });
+  });
+  await page.getByRole("button", { name: "Новая запись", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Новая запись" });
+  const text = editor.getByRole("textbox", { name: "Текст записи" });
+  await text.fill("Мойка");
+  await expect(editor.getByRole("button", { name: "Камера · Снять чек", exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Файл · Прикрепить фото или PDF", exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Голос · Продиктовать", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Распознанный текст" })).toContainText("650 рублей");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator("body")).toHaveAttribute("data-speech-stopped", "true");
+  await expect(text).toHaveValue("Мойка 650 рублей");
+  await editor.getByRole("button", { name: "Далее", exact: true }).click();
+  const review = page.getByRole("dialog", { name: "Проверка" });
+  await expect(review.getByRole("spinbutton")).toHaveValue("650");
+  if (page.viewportSize()!.width < 768) await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  else await page.keyboard.press("Escape");
+  await expect(text).toHaveValue("Мойка 650 рублей");
+  await expect(review).toHaveCount(0);
+});
+
 test("диагональ одним жестом открывает только диктовку, при недоступном микрофоне можно печатать", async ({ page }) => {
   const add = page.getByRole("button", { name: "Новая запись", exact: true });
   await page.route("**/voice/status", route => route.fulfill({ json: { audioAvailable: true, aiParserAvailable: false } }));

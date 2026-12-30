@@ -28,8 +28,19 @@
   padding: 0 4px;
 }
 
-.notification-field {
-  @apply items-stretch gap-[4px];
+.notification-channel-form {
+  container: delivery-form / inline-size;
+}
+
+.notification-channel-form .notification-field {
+  @apply grid grid-cols-1 items-center gap-[4px] min-w-0;
+}
+
+@container delivery-form (min-width: 30rem) {
+  .notification-channel-form .notification-field {
+    grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
+    @apply gap-3;
+  }
 }
 
 .notification-field > span {
@@ -38,10 +49,11 @@
   @apply text-secondary;
 }
 
-.notification-field input {
+.notification-channel-form .notification-field input {
   @apply w-full min-w-0 min-h-tap;
   padding: 0 var(--space-3);
   @apply frame-strong rounded-field surface-raised text-content text-ui-body text-start;
+  font-size: max(16px, var(--text-body));
 }
 
 .notification-field input:focus-visible {

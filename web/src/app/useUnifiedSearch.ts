@@ -36,6 +36,8 @@ interface UnifiedSearchOptions {
 export interface UnifiedSearchState extends CommandSearchModel {
   searching: boolean;
   hasResults: boolean;
+  incomplete: "offline" | "error" | null;
+  retry: () => void;
 }
 
 function readCachedExpenses(
@@ -72,24 +74,25 @@ export function useUnifiedSearch({
   const records = useMobileRecordsQuery({ enabled: collectionReady, staleTime: 60_000 });
   const parts = usePartsQuery(collectionReady);
 
-  const cachedSearch = !isOnline && collectionReady
+  const current = collectionReady && debouncedTerm === term;
+  const cachedSearch = !isOnline && current
     ? queryClient.getQueryData<SearchResponse>(
       key(queryKeys.search({ q: debounced, limit: SEARCH_SERVER_LIMIT })) as readonly unknown[],
     )
     : undefined;
 
-  const expenses = isOnline
-    ? (serverReady ? searchQuery.data?.expenses ?? [] : [])
-    : cachedSearch?.expenses ?? readCachedExpenses(queryClient, key);
-  const serviceLogs = isOnline
-    ? (serverReady ? searchQuery.data?.serviceLogs ?? [] : [])
-    : cachedSearch?.serviceLogs
-      ?? queryClient.getQueryData<ServiceLogListResponse>(key(queryKeys.serviceLogs) as readonly unknown[])?.items
-      ?? [];
-
-  const searching = shouldRunServerSearch(query, isOnline)
-    && (!serverReady || searchQuery.isFetching || searchQuery.isPending);
-  const serverMatched = isOnline ? serverReady : cachedSearch !== undefined;
+  const matched = serverReady ? searchQuery.data : cachedSearch;
+  const local = !isOnline || (serverReady && searchQuery.isError);
+  const expenses = matched?.expenses ?? (local ? readCachedExpenses(queryClient, key) : []);
+  const serviceLogs = matched?.serviceLogs ?? (local
+    ? queryClient.getQueryData<ServiceLogListResponse>(key(queryKeys.serviceLogs) as readonly unknown[])?.items ?? []
+    : []);
+  const serverMatched = matched !== undefined;
+  const sources = [searchQuery, records, parts];
+  const searching = shouldRunServerSearch(query, isOnline) && (!current || sources.some(source => source.isFetching));
+  const incomplete = !shouldLoadSearchCollections(query) ? null
+    : !isOnline || (current && sources.some(source => source.isPaused)) ? "offline"
+    : current && sources.some(source => source.isError) ? "error" : null;
 
   const model = useMemo(() => buildCommandSearchModel({
     query,
@@ -103,9 +106,13 @@ export function useUnifiedSearch({
     serverMatched,
   }), [query, actions, recentActionIds, expenses, serviceLogs, maintenance, parts.data?.items, records.data?.notes, serverMatched]);
 
-  return useMemo(() => ({
+  return {
     ...model,
     searching,
+    incomplete,
+    retry: () => {
+      for (const source of sources) if (source.isError) void source.refetch();
+    },
     hasResults: model.flat.length > 0,
-  }), [model, searching]);
+  };
 }

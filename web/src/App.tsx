@@ -1,5 +1,6 @@
-import { Suspense, lazy, useLayoutEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LazyPanel } from "./components/ChunkBoundary.tsx";
+import { usePageEscape } from "./ui/usePageEscape.ts";
 import { CarWorkspace, type WorkspaceSessionProps } from "./app/CarWorkspace.tsx";
 import { GarageEmptyState, loadingShell } from "./app/GarageEmptyState.tsx";
 import type { ProfileSection } from "./components/UserProfile.tsx";
@@ -39,6 +40,20 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
   } = useGarageSelection({ user, access: props.access, startParam, tgReadyTick: props.tgReadyTick });
   const [tab, setTab] = useState<TabId | null>(null);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
+  const portfolioOrigin = useRef<"rail" | "garage" | null>(null);
+  useLayoutEffect(() => {
+    if (portfolioOpen || !portfolioOrigin.current) return;
+    const frame = requestAnimationFrame(() => {
+      const opener = portfolioOrigin.current === "rail" ? ".rail-portfolio"
+        : '.garage-portfolio-btn, [data-action="garage-list"], .rail-vehicle, #garage-content h1 button[aria-haspopup="dialog"]';
+      portfolioOrigin.current = null;
+      if (document.activeElement === document.body || document.activeElement?.id === "garage-content") {
+        (document.querySelector<HTMLElement>(opener) ?? document.getElementById("garage-content"))?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [portfolioOpen]);
+  usePageEscape(portfolioOpen ? () => setPortfolioOpen(false) : undefined);
   const sessionDrafts = useSessionDrafts();
   const currency = scope?.currency ?? "RUB";
   const selectedId = scope?.carId;
@@ -95,6 +110,11 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
         billingEnabled={props.billingEnabled}
         activeCar={activeCar}
         cars={cars}
+        onSelectCar={(id) => {
+          onClose?.();
+          setTab("overview");
+          selectCar(id);
+        }}
         onLoggedOut={onLoggedOut}
       >
         {carsQuery.data ? (
@@ -111,6 +131,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
               onSelectCar: selectCar,
               onOpenPortfolio: () => {
                 onClose?.();
+                portfolioOrigin.current = "garage";
                 setPortfolioOpen(true);
               },
             }}
@@ -129,6 +150,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
             cars={cars}
             onBack={() => setPortfolioOpen(false)}
             onSelectCar={(carId) => {
+              portfolioOrigin.current = null;
               selectCar(carId);
               setPortfolioOpen(false);
             }}
@@ -173,7 +195,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
           focusAfterSelection={focusAfterSelection}
           carDirection={carDirection}
           onSelectCar={selectCar}
-          onOpenPortfolio={() => setPortfolioOpen(true)}
+          onOpenPortfolio={() => { portfolioOrigin.current = "rail"; setPortfolioOpen(true); }}
           tab={tab ?? launchLink?.tab ?? "overview"}
           setTab={setTab}
         />

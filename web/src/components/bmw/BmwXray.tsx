@@ -50,7 +50,7 @@ export function BmwXray({
   enterSeq = 0,
 }: BmwXrayProps) {
   const host = useRef<HTMLDivElement>(null);
-  const { resetZoom } = usePinchZoom(host);
+  const { resetZoom, stepZoom, scale } = usePinchZoom(host);
   const stageEntry = useRef<{ canvas: HTMLCanvasElement; stage: StageController } | null>(null);
   const drag = useRef<Drag | null>(null);
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
@@ -163,7 +163,11 @@ export function BmwXray({
   });
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     switch (event.key) {
+      case "+":
+      case "=": stepZoom(0.25); break;
+      case "-": stepZoom(-0.25); break;
       case "ArrowLeft": stageEntry.current?.stage.rotate(-0.25, 0); break;
       case "ArrowRight": stageEntry.current?.stage.rotate(0.25, 0); break;
       case "ArrowUp": stageEntry.current?.stage.rotate(0, 0.15); break;
@@ -280,6 +284,31 @@ export function BmwXray({
           </svg>
         </button>
         <div ref={host} className="bmw-xray-canvas-host" />
+      </div>
+      <div className="bmw-xray-adjust" role="group" aria-label={t("BmwXray.adjustView")}>
+        <div className="flex">
+          <button type="button" aria-label={t("BmwXray.turnLeft")} onClick={() => stageEntry.current?.stage.rotate(-0.25, 0)}>
+            <Icon name="chevron-left" size={18} />
+          </button>
+          <button type="button" aria-label={t("BmwXray.tiltUp")} onClick={() => stageEntry.current?.stage.rotate(0, 0.15)}>
+            <Icon name="chevron-down" className="rotate-180" size={18} />
+          </button>
+          <button type="button" aria-label={t("BmwXray.tiltDown")} onClick={() => stageEntry.current?.stage.rotate(0, -0.15)}>
+            <Icon name="chevron-down" size={18} />
+          </button>
+          <button type="button" aria-label={t("BmwXray.turnRight")} onClick={() => stageEntry.current?.stage.rotate(0.25, 0)}>
+            <Icon name="chevron-right" size={18} />
+          </button>
+        </div>
+        <div className="flex">
+          <button type="button" aria-label={t("BmwXray.zoomOut")} aria-disabled={scale <= 1} onClick={() => stepZoom(-0.25)}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path d="M3 9h12" stroke="currentColor" strokeWidth="1.7" /></svg>
+          </button>
+          <output className="sr-only">{Math.round(scale * 100)}%</output>
+          <button type="button" aria-label={t("BmwXray.zoomIn")} aria-disabled={scale >= 3} onClick={() => stepZoom(0.25)}>
+            <Icon name="plus" size={18} />
+          </button>
+        </div>
       </div>
       <label className="bmw-xray-slider flex gap-3 items-center">
         {t("BmwXray.chassis")}

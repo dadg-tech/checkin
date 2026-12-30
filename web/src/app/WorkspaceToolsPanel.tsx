@@ -45,10 +45,10 @@ interface WorkspaceToolsPanelProps {
   openServiceBook: (opener?: HTMLElement, origin?: ServiceBookOrigin) => void;
   notify: (message: string) => void;
   navigation: Pick<ReturnType<typeof useWorkspaceNavigation>,
-    "filters" | "openHistory" | "openJournal" | "openMaintenanceView" | "handleTabChange" |
-    "autoOpenMaintenancePlan" | "pendingScrollTires" | "clearPendingScrollTires">;
+    "filters" | "openHistory" | "openJournal" | "openMaintenanceView" | "handleTabChange" | "back" | "journalOrigin" |
+    "autoOpenMaintenancePlan" | "pendingScrollTires" | "clearPendingScrollTires" | "openSeasonalTires">;
   journal: ReturnType<typeof useExpenseJournal>;
-  sheets: Pick<GarageSheetsState, "closeHistory" | "handleOpenCarSheet" | "handleOpenCheatSheet" | "handleOpenServiceLog" | "handleOpenWrapped">;
+  sheets: Pick<GarageSheetsState, "handleOpenCarSheet" | "handleOpenCheatSheet" | "handleOpenServiceLog" | "handleOpenWrapped">;
   maintenance: ReturnType<typeof useGarageMaintenance>;
   expenseForms: Pick<ExpenseForms, "freshId" | "handleOpenAddExpense" | "handleOpenEditExpense" | "handleOpenTemplatesSheet" | "pendingQuickTemplateId" | "handleQuickTemplateTap">;
   maintenanceForms: MaintenanceForms;
@@ -64,8 +64,8 @@ export function WorkspaceToolsPanel({
   const { filters, openHistory, openJournal, openMaintenanceView, handleTabChange,
     autoOpenMaintenancePlan, pendingScrollTires, clearPendingScrollTires } = navigation;
   const { month, setMonth, overviewMonth, maxMonth, journalCategory, setJournalCategory, showHistory,
-    isJournalTabOpen, expensesQuery, summaryQuery, overviewSummaryQuery, setLinkedExpenseId } = journal;
-  const { closeHistory, handleOpenCarSheet, handleOpenServiceLog } = sheets;
+    isJournalTabOpen, expensesQuery, summaryQuery, overviewSummaryQuery } = journal;
+  const { handleOpenCarSheet, handleOpenServiceLog } = sheets;
   const { maintenanceQuery, serviceLogsQuery, remindersQuery, passport, bmw, pilotBoard } = maintenance;
   const { freshId, handleOpenAddExpense, handleOpenEditExpense, handleOpenTemplatesSheet,
     pendingQuickTemplateId, handleQuickTemplateTap } = expenseForms;
@@ -180,6 +180,7 @@ export function WorkspaceToolsPanel({
                     pilotBoard={pilotBoard}
                     onOrganize={() => openMaintenanceSheet({ kind: "pilot" })}
                     onOpenOdometer={() => handleOpenCarSheet("odometer")}
+                    onOpenTires={navigation.openSeasonalTires}
                     onAddItem={(initialKind) => openMaintenanceSheet({ kind: "addItem", initialKind })}
                     onComplete={openCompletion}
                     onPostpone={openPostpone}
@@ -200,7 +201,8 @@ export function WorkspaceToolsPanel({
                   <CarHistory
                     carName={displayCarName(car.name)}
                     car={car}
-                    onBack={closeHistory}
+                    onBack={navigation.back}
+                    fromVehicle={navigation.journalOrigin === "garage"}
                     onEditExpense={handleOpenEditExpense}
                     onOpenServiceLog={handleOpenServiceLog}
                     onOpenIssue={serviceControls.onOpenIssue}
@@ -259,7 +261,7 @@ export function WorkspaceToolsPanel({
                     summaryError={summaryQuery.error}
                     isOffline={!isOnline}
                     onChangeMonth={setMonth}
-                    onOpenReportExpense={(id) => { openJournal(); setLinkedExpenseId(id); }}
+                    onOpenReportExpense={handleOpenEditExpense}
                     onRetry={onRetryConnection}
                   />
                 ) : null}

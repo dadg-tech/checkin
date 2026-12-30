@@ -1,12 +1,13 @@
 import { DisclosureList, Disclosure } from "../ui/Accordion.tsx";
 import { Checkbox } from "../ui/Checkbox.tsx";
 import { ProfileSwitch } from "../ui/Switch.tsx";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { NtfyChannelRequest } from "@shared/types";
 import { api } from "../lib/api.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { channelError, connectPushDevice, deliveryStatus, useNotificationChannels, usePushDevice } from "../lib/notification-channels.ts";
 import { isIosDevice, unsubscribeBrowserPush } from "../lib/web-push.ts";
+import { useProfileDraft } from "./ProfileDrafts.ts";
 import "./NotificationChannelsSection.css";
 
 const dayFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
@@ -17,6 +18,8 @@ function formatDay(value: string | null): string {
   return Number.isNaN(date.getTime()) ? "" : dayFormat.format(date);
 }
 
+type Channel = "telegram" | "webPush" | "ntfy" | "email";
+
 interface Props {
   userId: number;
   isOnline: boolean;
@@ -26,27 +29,43 @@ interface Props {
 
 export function NotificationChannelsSection({ userId, isOnline, readOnly, topicCount }: Props) {
   const headingId = useId();
-  const { channels, setChannels, loading, loadError } = useNotificationChannels(userId, isOnline);
+  const { channels, setChannels, loading, loadError, reload } = useNotificationChannels(userId, isOnline);
   const { support, currentDevice, canConnect, refresh } = usePushDevice(userId, isOnline, channels?.webPush);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [ntfyServer, setNtfyServer] = useState("");
-  const [ntfyTopic, setNtfyTopic] = useState("");
+  const [feedbackFor, setFeedbackFor] = useState<Channel>();
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  const topicRef = useRef<HTMLInputElement>(null);
+  const [topicMissing, setTopicMissing] = useState(false);
+  const topicErrorId = useId();
+  const [serverDraft, setNtfyServer] = useState<string>();
+  const [topicDraft, setNtfyTopic] = useState<string>();
   const [ntfyToken, setNtfyToken] = useState("");
   const [ntfyClearToken, setNtfyClearToken] = useState(false);
-  const [emailAddress, setEmailAddress] = useState("");
+  const [addressDraft, setEmailAddress] = useState<string>();
   const [emailCode, setEmailCode] = useState("");
+  const ntfyServer = serverDraft ?? channels?.ntfy.serverUrl ?? "";
+  const ntfyTopic = topicDraft ?? channels?.ntfy.topic ?? "";
+  const emailAddress = addressDraft ?? channels?.email.address ?? "";
+  useProfileDraft(Boolean(ntfyToken || ntfyClearToken || emailCode ||
+    ntfyServer !== (channels?.ntfy.serverUrl ?? "") || ntfyTopic !== (channels?.ntfy.topic ?? "") ||
+    emailAddress !== (channels?.email.address ?? "")));
 
   useEffect(() => {
-    if (!channels) return;
-    setNtfyServer(channels.ntfy.serverUrl);
-    setNtfyTopic(channels.ntfy.topic);
-    setEmailAddress(channels.email.address);
-  }, [channels?.ntfy.serverUrl, channels?.ntfy.topic, channels?.email.address]);
+    if (error || notice) feedbackRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error, notice, feedbackFor]);
 
-  async function run(key: string, action: () => Promise<void>) {
+  function feedback(channel: Channel) {
+    if (channel !== feedbackFor || (!error && !notice)) return null;
+    return <div ref={feedbackRef} className={error ? "sheet-error-box" : "sheet-section-note"}
+      role={error ? "alert" : "status"}>{error || notice}</div>;
+  }
+
+  async function run(channel: Channel, key: string, action: () => Promise<void>) {
     if (!isOnline || busy) return;
+    setFeedbackFor(channel);
+    if (channel === "ntfy") setTopicMissing(false);
     setBusy(key);
     setError("");
     setNotice("");
@@ -61,9 +80,9 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
 
   const locked = readOnly || !isOnline || busy !== "";
 
-  function patchChannel(key: "telegram" | "webPush" | "ntfy" | "email", value: boolean) {
+  function patchChannel(key: Channel, value: boolean) {
     if (!isOnline || readOnly || busy || !channels) return;
-    void run(`toggle-${key}`, async () => {
+    void run(key, `toggle-${key}`, async () => {
       setChannels(await api.updateNotificationChannels({ [key]: value }));
     });
   }
@@ -72,7 +91,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
     if (!isOnline || readOnly || busy || !channels) return;
     const key = channels.webPush.vapidPublicKey;
     if (!key) return;
-    void run("subscribe", async () => {
+    void run("webPush", "subscribe", async () => {
       try {
         setChannels(await connectPushDevice(key));
       } catch (err) {
@@ -87,7 +106,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
 
   function removeDevice(id: number) {
     if (!isOnline || readOnly || busy) return;
-    void run(`device-${id}`, async () => {
+    void run("webPush", `device-${id}`, async () => {
       const updated = await api.deleteWebPushSubscription(id);
       setChannels(updated);
       if (id === currentDevice?.id) {
@@ -101,7 +120,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
   function sendTest(kind: "webPush" | "ntfy" | "email") {
     if (!isOnline || readOnly || busy) return;
     const test = kind === "webPush" ? api.testWebPush : kind === "ntfy" ? api.testNtfyChannel : api.testEmailChannel;
-    void run(`test-${kind}`, async () => {
+    void run(kind, `test-${kind}`, async () => {
       await test();
       setNotice(t("NotificationChannelsSection.testSent"));
     });
@@ -112,7 +131,10 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
     if (!channels || !isOnline || readOnly || busy) return;
     const topic = ntfyTopic.trim();
     if (!topic) {
-      setError(t("NotificationChannelsSection.topicRequired"));
+      setFeedbackFor(undefined);
+      setTopicMissing(true);
+      topicRef.current?.focus({ preventScroll: true });
+      requestAnimationFrame(() => topicRef.current?.scrollIntoView({ block: "center" }));
       return;
     }
     const serverUrl = ntfyServer.trim();
@@ -121,9 +143,11 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
     if (serverUrl) payload.serverUrl = serverUrl;
     if (ntfyClearToken) payload.clearToken = true;
     else if (token) payload.token = token;
-    void run("save-ntfy", async () => {
+    void run("ntfy", "save-ntfy", async () => {
       const updated = await api.saveNtfyChannel(payload);
       setChannels(updated);
+      setNtfyServer(undefined);
+      setNtfyTopic(undefined);
       setNtfyToken("");
       setNtfyClearToken(false);
       setNotice(t("NotificationChannelsSection.ntfySaved"));
@@ -132,8 +156,10 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
 
   function removeNtfy() {
     if (!isOnline || readOnly || busy) return;
-    void run("delete-ntfy", async () => {
+    void run("ntfy", "delete-ntfy", async () => {
       setChannels(await api.deleteNtfyChannel());
+      setNtfyServer(undefined);
+      setNtfyTopic(undefined);
       setNtfyToken("");
       setNtfyClearToken(false);
       setNotice(t("NotificationChannelsSection.ntfyRemoved"));
@@ -145,12 +171,14 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
     if (!channels || !isOnline || readOnly || busy) return;
     const address = emailAddress.trim();
     if (!address) {
+      setFeedbackFor("email");
       setError(t("NotificationChannelsSection.emailRequired"));
       return;
     }
-    void run("email-code", async () => {
+    void run("email", "email-code", async () => {
       const updated = await api.requestEmailVerification({ address });
       setChannels(updated);
+      setEmailAddress(undefined);
       setEmailCode("");
       setNotice(t("NotificationChannelsSection.emailCodeSent"));
     });
@@ -161,12 +189,14 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
     if (!channels || !isOnline || readOnly || busy) return;
     const code = emailCode.trim();
     if (!/^[0-9]{6}$/.test(code)) {
+      setFeedbackFor("email");
       setError(t("NotificationChannelsSection.emailCodeInvalid"));
       return;
     }
-    void run("email-confirm", async () => {
+    void run("email", "email-confirm", async () => {
       const updated = await api.confirmEmailVerification({ code });
       setChannels(updated);
+      setEmailAddress(undefined);
       setEmailCode("");
       setNotice(t("NotificationChannelsSection.emailConfirmed"));
     });
@@ -174,8 +204,9 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
 
   function removeEmail() {
     if (!isOnline || readOnly || busy) return;
-    void run("delete-email", async () => {
+    void run("email", "delete-email", async () => {
       setChannels(await api.deleteEmailChannel());
+      setEmailAddress(undefined);
       setEmailCode("");
       setNotice(t("NotificationChannelsSection.emailRemoved"));
     });
@@ -183,7 +214,6 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
 
   const denied = support?.permission === "denied";
   const ios = isIosDevice(navigator);
-  const message = error || (loadError ? channelError(loadError) : "");
   const delivery = channels && deliveryStatus(channels);
 
   return (
@@ -200,8 +230,11 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
       {!isOnline && <p className="sheet-section-note" role="status">{t("NotificationChannelsSection.offline")}</p>}
       {readOnly && <p className="sheet-section-note">{t("NotificationChannelsSection.readOnly")}</p>}
       {!channels && loading && <p className="sheet-section-note" role="status">{t("App.loading")}</p>}
-      {notice && <p className="sheet-section-note" role="status">{notice}</p>}
-      {message && <div className="sheet-error-box" role="alert">{message}</div>}
+      {isOnline && loadError && <div className="sheet-error-box" role="alert">
+        <span>{t("NotificationChannelsSection.loadFailed")}</span>
+        <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={loading || !!busy}
+          onClick={() => void reload()}>{t("App.retry")}</button>
+      </div>}
       {channels && (
         <>
           <div className="auto-section notification-channel">
@@ -219,6 +252,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
             ) : (
               <p className="sheet-section-note">{t("NotificationChannelsSection.telegramUnavailable")}</p>
             )}
+            {feedback("telegram")}
           </div>
 
           <div className="auto-section notification-channel">
@@ -314,6 +348,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                 )}
               </>
             )}
+            {feedback("webPush")}
           </div>
 
           <DisclosureList>
@@ -348,16 +383,22 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                   <span>{t("NotificationChannelsSection.ntfyTopic")}</span>
                   <input
                     type="text"
+                    ref={topicRef}
                     value={ntfyTopic}
-                    required
+                    aria-required="true"
+                    aria-invalid={topicMissing || undefined}
+                    aria-describedby={topicMissing ? topicErrorId : undefined}
                     maxLength={64}
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
                     disabled={locked}
-                    onChange={(event) => setNtfyTopic(event.currentTarget.value)}
+                    onChange={(event) => { setNtfyTopic(event.currentTarget.value); setTopicMissing(false); }}
                   />
                 </label>
+                {topicMissing && <div id={topicErrorId} role="alert" className="sheet-error-box">
+                  {t("NotificationChannelsSection.topicRequired")}
+                </div>}
                 <label className="form-cell notification-field">
                   <span>{t("NotificationChannelsSection.ntfyToken")}</span>
                   <input
@@ -405,6 +446,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                   </button>
                 </div>
               </form>
+              {feedback("ntfy")}
             </div>
           </Disclosure>
 
@@ -511,6 +553,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                   )}
                 </>
               )}
+              {feedback("email")}
             </div>
           </Disclosure>
           </DisclosureList>

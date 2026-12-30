@@ -11,6 +11,7 @@ import {
   supplySchema,
 } from "./maintenance.ts";
 import { formatSupplyQuantity } from "./supplies.ts";
+import { supplyPart } from "./supply-match.ts";
 import { computeMaintenanceProgress } from "./maintenance-format.ts";
 
 test("service rules support mileage schedules and use service reminder defaults", () => {
@@ -103,6 +104,22 @@ test("a stock purchase charges the lot once and keeps the last milliliter", () =
   for (const quantity of ["", "0", "-1", "1,1", "1e3", "10000000"]) {
     assert.equal(supplySchema.safeParse({ ...filters, quantity }).success, false);
   }
+});
+
+test("a supply keeps an optional part number in the existing 120-character name", () => {
+  const form = {
+    name: "Фильтр", sku: " 00-47 / B ", unit: "pcs", location: "garage", quantity: "1",
+    purchaseDate: "2025-10-01", costRubles: "",
+  };
+  const supply = supplySchema.parse(form);
+  assert.equal(supply.name, "Фильтр SKU: 00-47 / B");
+  assert.deepEqual(supplyPart(supply.name), { name: "Фильтр", sku: "00-47 / B" });
+  assert.deepEqual(supplyPart("Фильтр Артикул: 01-2"), { name: "Фильтр", sku: "01-2" });
+  assert.deepEqual(supplyPart("Масло 5W-30"), { name: "Масло 5W-30", sku: "" });
+  assert.equal("sku" in supply, false);
+  assert.equal(supplySchema.parse({ ...form, sku: " " }).name, "Фильтр");
+  assert.equal(supplySchema.safeParse({ ...form, name: "a".repeat(119) }).success, false);
+  assert.equal(supplySchema.safeParse({ ...form, sku: "a".repeat(81) }).success, false);
 });
 
 test("resolution can either link an item or create an interval", () => {

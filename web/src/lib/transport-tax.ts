@@ -4,6 +4,12 @@ import { todayIso } from "./date.ts";
 export const TRANSPORT_TAX_MIN_HP = 30;
 export const TRANSPORT_TAX_MAX_HP = 1_500;
 
+export function parseManualHorsepower(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const hp = Number(value);
+  return hp >= TRANSPORT_TAX_MIN_HP && hp <= TRANSPORT_TAX_MAX_HP ? hp : null;
+}
+
 /** @deprecated Regional schedules use explicit bracket arrays. */
 export type TransportTaxRates = readonly [
   upTo100: number,

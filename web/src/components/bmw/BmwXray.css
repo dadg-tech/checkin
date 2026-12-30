@@ -36,7 +36,7 @@
 
 .bmw-xray-caption {
   z-index: 1;
-  inset: 12px auto auto 10px;
+  inset: 12px 48px auto 10px;
   @apply text-secondary text-ui-caption weight-medium;
 }
 
@@ -45,6 +45,20 @@
   @apply absolute text-action;
   inset: 0 0 auto auto;
   @apply grid place-items-center surface-clear rounded-circle;
+}
+
+.bmw-xray-adjust {
+  @apply flex flex-wrap justify-between;
+}
+
+.bmw-xray-adjust button {
+  @apply grid place-items-center surface-clear text-action p-0 rounded-ui-sm;
+}
+
+.bmw-xray-adjust button[aria-disabled="true"] { @apply opacity-35 cursor-default; }
+
+@container (width < 264px) {
+  .bmw-xray-adjust { @apply justify-center; }
 }
 
 .bmw-xray-slider {
@@ -109,6 +123,7 @@
 .bmw-xray-picker span[data-status="urgent"]::after { background: var(--danger); }
 
 @media (hover: hover) and (pointer: fine) {
+  .bmw-xray-adjust button:not([aria-disabled="true"]):hover,
   .bmw-xray-controls button:hover,
   .bmw-xray-reset:hover { @apply bg-group; }
 }

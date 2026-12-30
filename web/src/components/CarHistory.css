@@ -1,6 +1,7 @@
 @reference "../styles/utilities.css";
 
 .car-history {
+  container: history / inline-size;
   @apply grid gap-4 wrap-anywhere;
 }
 
@@ -14,6 +15,17 @@
 
 .history-heading h2 {
   @apply flex-1 text-center;
+  overflow-wrap: normal;
+}
+
+@container history (width < 24rem) {
+  .history-heading {
+    display: grid;
+    grid-template-columns: var(--tap-size) minmax(0, 1fr);
+  }
+  .history-heading .section-action span { @apply hidden; }
+  .history-heading h2 { @apply text-left; }
+  .history-heading select { @apply col-span-full w-full; }
 }
 
 .car-history select {
@@ -110,9 +122,14 @@
   @apply text-center px-2;
 }
 
-@container (max-width: 22rem) {
-  .history-months { @apply px-1; }
-  .history-months button span span { @apply hidden; }
+@container (width < max(552px, 34.5rem)) {
+  .history-months { @apply px-1 grid-cols-6; }
+}
+@container (width < max(272px, 17rem)) {
+  .history-months { @apply grid-cols-4; }
+}
+@container (width < 12rem) {
+  .history-months { @apply grid-cols-3; }
 }
 .history-options { @apply mt-2; }
 .history-group { @apply mt-5; }

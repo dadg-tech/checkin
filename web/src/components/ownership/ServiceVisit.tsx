@@ -17,6 +17,7 @@ import { ReadingInput } from "../ReadingInput.tsx";
 import { CopyField } from "../TokenControls.tsx";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
 import { OrderComparison } from "./OrderComparison.tsx";
+import { PaymentCheckStatus, paymentCheckReady } from "./PaymentCheckStatus.tsx";
 import { VisitWorks, useSuggestVisitWorks } from "./VisitWorks.tsx";
 import WorkOrderCommitSheet, { VisitRevisions } from "./WorkOrderCommitSheet.tsx";
 
@@ -120,7 +121,7 @@ function VisitEditor({ storageKey, estimate, onBusy, onClose }: VisitProps & { s
   const invalidEstimate = !!draft.estimateId && (!selected || selected.expenseId != null);
   const invalidAmount = !!amount && draft.works.reduce((sum, row) => sum + (row.amountKopecks ?? 0), 0) > amount;
   const canSubmit = !!map.data && !!amount && !invalidAmount && !invalidEstimate && (!draft.km || !!km) &&
-    (draft.paymentId ? !!existing : month.isSuccess && !month.isFetching) && (!duplicateKey || duplicateKey === draft.separatePayment);
+    (draft.paymentId ? !!existing : paymentCheckReady(month)) && (!duplicateKey || duplicateKey === draft.separatePayment);
   const brief = useMemo(() => {
     if (!briefOpen || !car.data) return "";
     return buildVisitBrief({
@@ -223,7 +224,9 @@ function VisitEditor({ storageKey, estimate, onBusy, onClose }: VisitProps & { s
         {symptomsQuery.isError && <p role="alert">{t("ServiceVisit.recordedSymptomsUnavailable")}{" "}
           <button type="button" onClick={() => void symptomsQuery.refetch()}>{t("ServiceVisit.retry")}</button>
         </p>}
-        {!symptomsQuery.data && symptomsQuery.isPending && <p className="own-note" role="status">{t("ServiceVisit.loadingRecordedSymptoms")}</p>}
+        {!symptomsQuery.data && symptomsQuery.isPending && <p className="own-note" role="status">
+          {symptomsQuery.isPaused ? t("ServiceVisit.recordedSymptomsOffline") : t("ServiceVisit.loadingRecordedSymptoms")}
+        </p>}
         {symptomsQuery.data && recordedSymptoms.length === 0 && <p className="own-note">{t("ServiceVisit.noRecordedSymptoms")}</p>}
         {recordedSymptoms.map(entry => <label key={entry.id}>
           <input type="checkbox" checked={selectedSymptomIds.includes(entry.id)}
@@ -240,7 +243,9 @@ function VisitEditor({ storageKey, estimate, onBusy, onClose }: VisitProps & { s
         {maintenanceQuery.isError && <p role="alert">{t("ServiceVisit.plannedTasksUnavailable")}{" "}
           <button type="button" onClick={() => void maintenanceQuery.refetch()}>{t("ServiceVisit.retry")}</button>
         </p>}
-        {!maintenanceQuery.data && maintenanceQuery.isPending && <p className="own-note" role="status">{t("ServiceVisit.loadingPlannedTasks")}</p>}
+        {!maintenanceQuery.data && maintenanceQuery.isPending && <p className="own-note" role="status">
+          {maintenanceQuery.isPaused ? t("ServiceVisit.plannedTasksOffline") : t("ServiceVisit.loadingPlannedTasks")}
+        </p>}
         {maintenanceQuery.data && plannedTasks.length === 0 && <p className="own-note">{t("ServiceVisit.noPlannedTasks")}</p>}
         {plannedTasks.map(item => <label key={item.id}>
           <input type="checkbox" checked={selectedTaskIds.includes(item.id)}
@@ -259,7 +264,9 @@ function VisitEditor({ storageKey, estimate, onBusy, onClose }: VisitProps & { s
           {briefOpen ? t("ServiceVisit.hideWorkshopBrief") : t("ServiceVisit.prepareWorkshopBrief")}
         </button>
         <p className="own-note">{t("ServiceVisit.briefPrivacyNote")}</p>
-        {briefOpen && car.isPending && <p className="own-note" role="status">{t("ServiceVisit.briefPreparing")}</p>}
+        {briefOpen && car.isPending && <p className="own-note" role="status">
+          {car.isPaused ? t("ServiceVisit.briefOffline") : t("ServiceVisit.briefPreparing")}
+        </p>}
         {briefOpen && car.isError && <p role="alert">{t("ServiceVisit.briefUnavailable")}{" "}
           <button type="button" onClick={() => void car.refetch()}>{t("ServiceVisit.retry")}</button>
         </p>}
@@ -343,10 +350,7 @@ function VisitEditor({ storageKey, estimate, onBusy, onClose }: VisitProps & { s
           onChange={event => change({ separatePayment: event.target.checked ? duplicateKey : undefined })} />
         {t("ServiceVisit.separatePayment")}
       </label>}
-      {checkingNewPayment && month.isFetching && <p className="own-note" role="status">{t("ServicePayment.checkingTheLogbookForThisPayment")}</p>}
-      {checkingNewPayment && month.isError && <p role="alert">{t("ServicePayment.couldNotCheckTheLogbook")}{" "}
-        <button type="button" onClick={() => void month.refetch()}>{t("ServicePayment.retry")}</button>
-      </p>}
+      {checkingNewPayment && <PaymentCheckStatus month={month} />}
       <label>{distanceLabel(t("WorkOrderCommitSheet.mileageAtVisitKm"))}
         <ReadingInput unit={regional.distance} inputMode="numeric" value={draft.km} onReading={km => change({ km })} />
       </label>

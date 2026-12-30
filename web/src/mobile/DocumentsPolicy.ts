@@ -1,16 +1,30 @@
 import type { InsurancePolicy } from "@shared/types";
 
 export function currentOsago(policies: readonly InsurancePolicy[] | undefined, today: string) {
-  let active: InsurancePolicy | undefined;
-  let future: InsurancePolicy | undefined;
-  let expired: InsurancePolicy | undefined;
+  let latest: InsurancePolicy | undefined;
   for (const policy of policies ?? []) {
-    if (policy.kind !== "osago") continue;
-    if (policy.startDate > today) {
-      if (!future || policy.startDate < future.startDate) future = policy;
-    } else if (policy.endDate < today) {
-      if (!expired || policy.endDate > expired.endDate) expired = policy;
-    } else if (!active || policy.endDate > active.endDate) active = policy;
+    if (policy.kind !== "osago" || policy.startDate > today) continue;
+    if (!latest || policy.endDate > latest.endDate) latest = policy;
   }
-  return active ?? future ?? expired;
+  return latest;
+}
+
+export function nextOsago(policies: readonly InsurancePolicy[] | undefined, today: string) {
+  let next: InsurancePolicy | undefined;
+  for (const policy of policies ?? []) {
+    if (policy.kind !== "osago" || policy.startDate <= today) continue;
+    if (!next || policy.startDate < next.startDate) next = policy;
+  }
+  return next;
+}
+
+export function documentOsagoCoverage(policies: readonly InsurancePolicy[] | undefined, legacyExpiry: string | null | undefined, today: string) {
+  const current = currentOsago(policies, today);
+  const upcoming = nextOsago(policies, today);
+  const endDate = current?.endDate ?? legacyExpiry;
+  return {
+    endDate,
+    primary: current ?? (endDate && endDate >= today ? undefined : upcoming),
+    afterGap: upcoming && (!endDate || endDate < today) ? upcoming : undefined,
+  };
 }

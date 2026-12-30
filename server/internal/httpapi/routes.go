@@ -623,6 +623,12 @@ func buildRootHandler(a *API, mux *http.ServeMux, authService *auth.Service, con
 				mux.ServeHTTP(w, r)
 				return
 			}
+			if strings.HasSuffix(r.URL.Path, "/service-book/share-preview") && acceptsBrowserPage(r) {
+				if _, pattern := mux.Handler(r); pattern == "GET "+prefix+"/cars/{carId}/service-book/share-preview" {
+					// Session and car checks can reject the request before previewDossier runs.
+					w = &previewErrorWriter{ResponseWriter: w, request: r}
+				}
+			}
 			withSession.ServeHTTP(w, r)
 			return
 		}

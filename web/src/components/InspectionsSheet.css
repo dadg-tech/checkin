@@ -36,7 +36,7 @@
 }
 
 .inspection-check {
-  @apply gap-[6px];
+  @apply gap-[6px] flex-wrap;
   padding: 9px 12px;
 }
 
@@ -66,7 +66,7 @@
   background: var(--danger-soft);
 }
 
-.inspection-footer .maintenance-progress {
+.maintenance-progress.inspection-progress {
   background: var(--line-strong);
 }
 
@@ -92,8 +92,32 @@
   @apply text-secondary rounded-ui-xs;
 }
 
+.inspection-seasonal {
+  container-type: inline-size;
+}
+
 .inspection-seasons {
-  @apply grid-cols-4;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@container (width < 20rem) {
+  .inspection-seasons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .inspection-seasonal .maintenance-row-main,
+  .inspection-row .maintenance-row-main {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .maintenance-row-main:has(.inspection-start) .maintenance-row-text {
+    flex-basis: 100%;
+  }
+
+  .inspection-check .maintenance-row-title {
+    flex-basis: 100%;
+  }
 }
 
 .inspection-seasons button {

@@ -1,5 +1,18 @@
 import type { CsvConfirmation, CsvPreviewResponse } from "@shared/types";
 
+export function retainedCsvDecisions(previous: CsvPreviewResponse, next: CsvPreviewResponse, decisions: CsvConfirmation["decisions"]) {
+  const retained: CsvConfirmation["decisions"] = {};
+  if (previous.carId !== next.carId) return retained;
+  const rows = new Map(previous.rows.map(row => [row.row, row]));
+  for (const row of next.rows) {
+    const decision = decisions[row.row];
+    if (row.status !== "possible" || !decision) continue;
+    // The server can change the match, the differences, or reconciliation for the same file row.
+    if (JSON.stringify(rows.get(row.row)) === JSON.stringify(row)) retained[row.row] = decision;
+  }
+  return retained;
+}
+
 // The server classifies rows. Only the user's choices can change the ready total.
 export function csvSelection(preview: CsvPreviewResponse, decisions: CsvConfirmation["decisions"]) {
   const months = new Set(preview.reconciledMonths);

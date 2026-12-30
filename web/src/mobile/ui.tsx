@@ -23,7 +23,7 @@ export function MobileAvatar() {
   const { platform, openProfile, profileRef } = useMobile();
   if (platform !== "mobile") return null;
   return (
-    <GlassButton ref={profileRef} className="avatar" type="button" onClick={openProfile} aria-label={t("ui.profileAndSettings")}>
+    <GlassButton ref={profileRef} className="avatar" data-route-opener="profile" type="button" onClick={openProfile} aria-label={t("ui.profileAndSettings")}>
       <AvatarImage />
     </GlassButton>
   );
@@ -53,17 +53,18 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
       </div>
       {action === undefined && !onBack ? <div className="m-actions">
         {platform === "mobile" && <GlassButton type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
-          title={t("WorkspaceChrome.searchTheApp")} onClick={openSearch}><Glyph name="search" /></GlassButton>}
+          title={t("WorkspaceChrome.searchTheApp")} data-route-opener="search" onClick={openSearch}><Glyph name="search" /></GlassButton>}
         {(page !== "more" || platform !== "mobile") && <MobileAvatar />}
       </div> : action}
     </header>
   );
 }
 
-export function MobileSheet({ title, sub, onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false, sharedOriginKey, sharedHeaderKey }: {
+export function MobileSheet({ title, sub, onClose, onBack = onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false, sharedOriginKey, sharedHeaderKey }: {
   title: string;
   sub?: string;
   onClose: () => void;
+  onBack?: () => void;
   children: ReactNode;
   footer?: ReactNode;
   submitAction?: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>> | false;
@@ -81,8 +82,8 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
     children: <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
   });
   const visible = useContext(SheetPresence)?.open ?? true;
-  const close = useRef(onClose);
-  useLayoutEffect(() => { close.current = onClose; }, [onClose]);
+  const close = useRef(onBack);
+  useLayoutEffect(() => { close.current = onBack; }, [onBack]);
   useLayoutEffect(() => {
     if (!visible) return;
     const trigger = document.activeElement;
@@ -98,7 +99,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
 
   return (
     <Sheet open title={title} mobilePanel={{ className, sub, footerClassName, registered, sharedHeaderKey }}
-      dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onClose} leftAction={save || headerAction}
+      dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onBack} leftAction={save || headerAction}
       bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
       rightAction={<GlassButton type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
         <Glyph name="xmark" className="sm" />

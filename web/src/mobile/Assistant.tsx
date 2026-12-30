@@ -64,10 +64,10 @@ export default function Assistant() {
 function Chat() {
   const mobile = useMobile();
   const wide = mobile.platform !== "mobile";
-  const { api } = useCarScope();
+  const { api, currency } = useCarScope();
   const { bmw } = useModuleFeatures();
   const provider = useAssistantProvider();
-  const starters = useAssistantStarters();
+  const starters = useAssistantStarters(mobile.demoGarage);
   const { session, read, update, updateTurn, run } = useAssistantSession();
   const { current, history } = session;
   const [question, setQuestion] = useState(session.draft);
@@ -132,15 +132,17 @@ function Chat() {
   function switchThread(index?: number) {
     const state = read();
     if (!state) return;
-    const next = index === undefined ? [] : state.history[index];
+    const next = index === undefined ? { turns: [], draft: "" } : state.history[index];
     if (!next) return;
-    if (index !== undefined || state.current.length) {
+    if (index !== undefined || state.current.length || state.draft.trim()) {
       following.current = true;
       setIsFollowing(true);
       const history = index === undefined ? state.history : state.history.filter((_, i) => i !== index);
-      setQuestion("");
-      update(previous => ({
-        current: next, draft: "", history: previous.current.length ? [previous.current, ...history] : history,
+      setQuestion(next.draft);
+      const previous = { id: state.current[0]?.id ?? generateIdempotencyKey(), turns: state.current, draft: state.draft };
+      update(() => ({
+        current: next.turns, draft: next.draft,
+        history: previous.turns.length || previous.draft.trim() ? [previous, ...history] : history,
       }));
     }
     setPanel(null);
@@ -150,14 +152,15 @@ function Chat() {
 
   async function answerTurn({ id, question, prompt }: ChatTurn) {
     try {
-      const answer = await run(id, signal => garageAnswer(prompt ?? question, api, todayIso(), signal, undefined, bmw));
+      const answer = await run(id, signal => garageAnswer(prompt ?? question, api, todayIso(), signal, undefined, bmw, currency));
       updateTurn(id, previous => ({ ...previous, answer }));
     } catch (reason) {
       updateTurn(id, previous => ({ ...previous, error: reason instanceof DOMException && reason.name === "AbortError" ? t("Assistant.responseStopped") : assistantRequestError(reason) }));
     }
   }
 
-  function ask(value: string, keyboardPrompt = false, label = value.trim()) {
+  function ask(value: string, { fromDraft = false, keyboard = false, label = value }:
+    { fromDraft?: boolean; keyboard?: boolean; label?: string } = {}) {
     const prompt = value.trim();
     const question = label.trim() || prompt;
     const state = read();
@@ -165,15 +168,15 @@ function Chat() {
     const turn: ChatTurn = { id: generateIdempotencyKey(), question, ...(question === prompt ? {} : { prompt }) };
     following.current = true;
     setIsFollowing(true);
-    if (wide || keyboardPrompt) focusInput();
-    setQuestion("");
-    update(previous => ({ ...previous, current: [...previous.current, turn], draft: "" }));
+    if (wide || keyboard) focusInput();
+    if (fromDraft) setQuestion("");
+    update(previous => ({ ...previous, current: [...previous.current, turn], draft: fromDraft ? "" : previous.draft }));
     void answerTurn(turn);
   }
 
   function retry(turn: ChatTurn) {
     const latest = read()?.current.at(-1);
-    if (latest?.id !== turn.id || !latest.error) return;
+    if (!mobile.isOnline || latest?.id !== turn.id || !latest.error) return;
     updateTurn(turn.id, previous => ({ ...previous, error: undefined }));
     void answerTurn(turn);
   }
@@ -240,7 +243,7 @@ function Chat() {
       {!wide && <MobileAvatar />}
       {wide ? <><h1 className="sr-only">{t("Assistant.assistantChat")}</h1>{carPicker}</> : <h1>{carPicker}</h1>}
       <div>
-        {(wide || current.length > 0) && <button type="button" data-chat-new aria-label={newChatTitle} title={newChatTitle} onClick={() => switchThread()}>
+        {(current.length > 0 || (wide && !!question.trim())) && <button type="button" data-chat-new aria-label={newChatTitle} title={newChatTitle} onClick={() => switchThread()}>
           <Glyph name="compose" />
           {wide && <span>{newChatTitle}</span>}
         </button>}
@@ -257,7 +260,7 @@ function Chat() {
         {!question.trim() && <button type="button" onClick={() => {
           changeQuestion(t("Assistant.forExampleWhenWereTheSparkPlugsChanged"));
           inputRef.current?.focus({ preventScroll: true });
-        }}>{t("Assistant.forExampleWhenWereTheSparkPlugsChanged")}</button>}
+        }}>{t("Assistant.insertExample", { question: t("Assistant.forExampleWhenWereTheSparkPlugsChanged") })}</button>}
       </div>}
       <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={current.length ? 0 : undefined}
         aria-label={t("Assistant.assistantChat")} onScroll={({ currentTarget }) => {
@@ -276,7 +279,9 @@ function Chat() {
             {turn.error && <div className="bubble bot">
               <span role="alert">{turn.error}</span>
               {latest && <div className="bubble-chips">
-                <button className="bubble-chip" type="button" onClick={() => retry(turn)}>{t("App.retry")}</button>
+                {mobile.isOnline
+                  ? <button className="bubble-chip" type="button" onClick={() => retry(turn)}>{t("App.retry")}</button>
+                  : <span role="status">{t("Assistant.retryWhenOnline")}</span>}
               </div>}
             </div>}
             {answer && <div className="bubble bot">
@@ -291,7 +296,7 @@ function Chat() {
                   {t("Assistant.openEstimate")}
                 </button>}
                 {suggest.map(prompt => <button type="button" className="bubble-chip" key={prompt} data-prompt={prompt} disabled={busy}
-                  onClick={event => ask(prompt, event.detail === 0)}>{prompt}</button>)}
+                  onClick={event => ask(prompt, { keyboard: event.detail === 0 })}>{prompt}</button>)}
               </div> : null}
             </div>}
             {turn.explanation && <div className="bubble bot">
@@ -315,24 +320,24 @@ function Chat() {
     </div>
     <div className="ask-ideas" role="group" aria-label={t("Assistant.quickQuestions")}>
       {starters.map(starter => <button type="button" key={starter.id} data-prompt={starter.prompt} disabled={busy}
-        onClick={event => ask(starter.prompt, event.detail === 0, starter.label)}><Glyph name={starter.icon} />{starter.label}</button>)}
+        onClick={event => ask(starter.prompt, { keyboard: event.detail === 0, label: starter.label })}><Glyph name={starter.icon} />{starter.label}</button>)}
     </div>
-    <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question); }}>
+    <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question, { fromDraft: true }); }}>
       <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"
         disabled={mobile.readOnly} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
       <div className="ask-field" data-pending={busy || undefined}>
+        {!busy && <button type="button" data-chat-voice aria-label={t("Assistant.dictateAQuestion")} aria-haspopup="dialog" onClick={() => setPanel("voice")}>
+          <Glyph name="waveform" />
+        </button>}
         <textarea id="chat-input" ref={inputRef} rows={1} enterKeyHint="send" maxLength={maxQuestionLength}
           placeholder={t("Assistant.askAboutYourCar")} aria-label={t("Assistant.messageForTheAssistant")}
           value={question} onChange={event => changeQuestion(event.target.value)}
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              ask(question);
+              ask(question, { fromDraft: true });
             }
           }} />
-        <button type="button" data-chat-voice aria-label={t("Assistant.dictateAQuestion")} aria-haspopup="dialog" onClick={() => setPanel("voice")}>
-          <Glyph name="waveform" />
-        </button>
         <button type={busy ? "button" : "submit"} className="send-btn"
           aria-label={busy ? t("Assistant.stopResponse") : t("Assistant.send")} disabled={!busy && !question.trim()}
           onClick={busy && last ? () => stopResponse(last.id) : undefined}>
@@ -347,8 +352,8 @@ function Chat() {
         <span>{current[0].question}</span>
         <small>{t("Assistant.current")}</small>
       </div>}
-      {history.map((thread, index) => <button type="button" className="auto-row" data-thread={index} key={thread[0]?.id} onClick={() => switchThread(index)}>
-        <Glyph name="clock" /><span>{thread[0]?.question}</span><Glyph name="chevron-right" />
+      {history.map((thread, index) => <button type="button" className="auto-row" data-thread={index} key={thread.id} onClick={() => switchThread(index)}>
+        <Glyph name="clock" /><span>{thread.turns[0]?.question ?? thread.draft}{thread.draft.trim() && <small>{t("Assistant.unsent")}</small>}</span><Glyph name="chevron-right" />
       </button>)}
       {!current.length && !history.length && <button type="button" className="auto-row" onClick={() => {
         // Restore the chat's interactivity before the tap ends so iOS can focus the field.
@@ -360,7 +365,9 @@ function Chat() {
       <p className="mobile-empty">{t("Assistant.historyClearsWhenYouReloadOrCloseThe")}</p>
     </MobileSheet>}
     {panel === "record" && <MobileSheet title={t("Assistant.addToJournal")} onClose={() => setPanel(null)}>
-      {recordOptions.map(([source, icon, russian, english]) => <button type="button" className="auto-row" data-entry={source} key={source} onClick={() => {
+      {!mobile.isOnline && <p className="own-note" role="status">{t("R5Capture.filesOffline")}</p>}
+      {recordOptions.map(([source, icon, russian, english]) => <button type="button" className="auto-row" data-entry={source}
+        key={source} disabled={source !== "text" && !mobile.isOnline} onClick={() => {
         setPanel(null);
         mobile.openComposer(source);
       }}><Glyph name={icon} /><span>{t(russian, english)}</span></button>)}

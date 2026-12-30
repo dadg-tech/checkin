@@ -1,15 +1,27 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCarScope } from "../lib/car-scope.ts";
 import { t } from "../lib/i18n.ts";
 import { distanceLabel, formatWrappableKopecks as money } from "../lib/money.ts";
 import { ownershipEstimate, parseEstimate, runningDefaults } from "../lib/ownership-comparison.ts";
 import { distanceFactor } from "../lib/regional.ts";
-import type { TcoSimulationResult } from "../lib/tco-simulator.ts";
+import type { TcoHorizonYears, TcoSimulationResult } from "../lib/tco-simulator.ts";
+import { AlertDialog } from "../ui/AlertDialog.tsx";
 import "./OwnershipComparison.css";
 
 type Props = { projection: TcoSimulationResult; plannedTotal?: number };
 type Inputs = Partial<Record<"value" | "resale" | "running" | "insurance" | "fees" | "balance" | "rate" | "term", string>> & { financed?: boolean };
 type Defaults = ReturnType<typeof runningDefaults>;
+
+function useScenario(years: TcoHorizonYears) {
+  const [draft, setDraft] = useState<Omit<Inputs, "resale"> & { resale?: Partial<Record<TcoHorizonYears, string>> }>({});
+  const inputs: Inputs = { ...draft, resale: draft.resale?.[years] };
+  function change({ resale, ...shared }: Inputs) {
+    setDraft({ ...shared, resale: { ...draft.resale, [years]: resale } });
+  }
+  const needsResale = !inputs.resale?.trim() && Object.values(draft.resale ?? {}).some(value => value?.trim());
+  const changed = needsResale || Object.values(inputs).some(Boolean);
+  return { inputs, change, needsResale, changed, reset: () => setDraft({}) };
+}
 
 function readInputs(inputs: Inputs, defaults?: Defaults) {
   const valueToday = parseEstimate(inputs.value ?? "");
@@ -75,14 +87,17 @@ function ScenarioFields({ inputs, onChange, defaults, invalid }: {
 }
 
 function ComparisonForm({ projection, plannedTotal }: Props) {
-  const [keep, setKeep] = useState<Inputs>({});
-  const [replace, setReplace] = useState<Inputs>({});
+  const currentCar = useScenario(projection.horizonYears);
+  const replacement = useScenario(projection.horizonYears);
+  const keep = currentCar.inputs;
   const [taxIncluded, setTaxIncluded] = useState(true);
   const [usePlan, setUsePlan] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const fields = useRef<HTMLDivElement>(null);
   const defaults = runningDefaults(usePlan && plannedTotal != null
     ? { ...projection, annualTotalKopecks: plannedTotal } : projection, taxIncluded);
   const left = readInputs(keep, defaults);
-  const right = readInputs(replace);
+  const right = readInputs(replacement.inputs);
   const calculate = (model: typeof left) => model.estimate &&
     ownershipEstimate(model.estimate, projection.horizonYears, projection.annualKm);
   const current = calculate(left);
@@ -113,9 +128,12 @@ function ComparisonForm({ projection, plannedTotal }: Props) {
         <label><input type="checkbox" checked={taxIncluded} onChange={event => setTaxIncluded(event.target.checked)} />
           {t("OwnershipComparison.taxIncluded")}
         </label>}
-      <div className="ownership-fields grid gap-3">
-        <ScenarioFields inputs={keep} onChange={setKeep} defaults={defaults} invalid={left.invalid} />
-        <ScenarioFields inputs={replace} onChange={setReplace} invalid={right.invalid} />
+      {(currentCar.needsResale || replacement.needsResale) && <p className="expenses-meta" role="status">
+        {t("OwnershipComparison.reviewResale", { months: projection.horizonYears * 12 })}
+      </p>}
+      <div ref={fields} className="ownership-fields grid gap-3">
+        <ScenarioFields inputs={keep} onChange={currentCar.change} defaults={defaults} invalid={left.invalid} />
+        <ScenarioFields inputs={replacement.inputs} onChange={replacement.change} invalid={right.invalid} />
       </div>
       {(!current || !alternative) && <p className="expenses-meta">
         {t("OwnershipComparison.fillInFieldsWithoutPlaceholdersEnterNonnegativeAmounts")}
@@ -125,14 +143,30 @@ function ComparisonForm({ projection, plannedTotal }: Props) {
         <thead><tr><th scope="col">{t("OwnershipComparison.item")}</th><th scope="col">{t("OwnershipComparison.keep")}</th><th scope="col">{t("OwnershipComparison.replace")}</th></tr></thead>
         <tbody>{rows.map(([key, label]) =>
           <tr key={key} className={key === "total" ? "ownership-total" : undefined}>
-            <th scope="row">{label}</th><td>{renderAmount(current, key)}</td><td>{renderAmount(alternative, key)}</td>
+            <th scope="row">{label}</th>
+            <td><span aria-hidden="true">{t("OwnershipComparison.keep")}</span>{renderAmount(current, key)}</td>
+            <td><span aria-hidden="true">{t("OwnershipComparison.replace")}</span>{renderAmount(alternative, key)}</td>
           </tr>)}</tbody>
       </table>}
       <output aria-live="polite">
         {delta !== null && (delta === 0 ? t("OwnershipComparison.bothOptionsCostTheSame") :
           <>{delta > 0 ? t("OwnershipComparison.savingsFromReplacing") : t("OwnershipComparison.savingsFromKeeping")} · {money(Math.abs(delta))}</>)}
       </output>
-      <button type="button" onClick={() => { setKeep({}); setReplace({}); setUsePlan(false); setTaxIncluded(true); }}>{t("OwnershipComparison.resetComparison")}</button>
+      <button type="button" disabled={!currentCar.changed && !replacement.changed && !usePlan && taxIncluded}
+        aria-haspopup="dialog" onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setConfirmReset(true);
+        }}>{t("OwnershipComparison.resetComparison")}</button>
+      {confirmReset && <AlertDialog title={t("OwnershipComparison.confirmReset")}
+        cancelLabel={t("TokenControls.cancel")} confirmLabel={t("OwnershipComparison.resetComparison")}
+        onCancel={() => setConfirmReset(false)} onConfirm={() => {
+          currentCar.reset();
+          replacement.reset();
+          setUsePlan(false);
+          setTaxIncluded(true);
+          setConfirmReset(false);
+          requestAnimationFrame(() => fields.current?.querySelector("input")?.focus());
+        }} />}
     </>
   );
 }
@@ -151,7 +185,7 @@ export function OwnershipComparison({ projection, plannedTotal }: Props) {
       <p className="expenses-meta">
         {t("OwnershipComparison.depreciationIsTodaySValueLessResaleOnly")}
       </p>
-      <ComparisonForm key={[userId, carId, currency, projection.horizonYears].join(":")} projection={projection} plannedTotal={plannedTotal} />
+      <ComparisonForm key={[userId, carId, currency].join(":")} projection={projection} plannedTotal={plannedTotal} />
     </details>
   );
 }

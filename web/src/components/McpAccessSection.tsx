@@ -23,6 +23,12 @@ const scopeOptions: { scope: McpScope; label: string; detail: string }[] = [
   { scope: "manage", label: t("McpAccessSection.manageTasks"), detail: t("McpAccessSection.rescheduleAndCompleteMaintenanceCloseIssuesAndCreate") },
 ];
 
+const vehicleScopes = new Set<McpScope>(["edit_car", "manage_cars", "passport", "edit_passport"]);
+const scopeGroups = [
+  { title: t("McpAccessSection.recordPermissions"), options: scopeOptions.filter(({ scope }) => scope !== "read" && !vehicleScopes.has(scope)) },
+  { title: t("McpAccessSection.vehiclePermissions"), options: scopeOptions.filter(({ scope }) => vehicleScopes.has(scope)) },
+];
+
 function scopeNames(scopes: McpScope[] = ["write"]) {
   return scopeOptions.filter(({ scope }) => scopes.includes(scope)).map(({ label }) => label).join(" · ");
 }
@@ -116,9 +122,10 @@ function TokenDetails({ item }: { item: McpToken }) {
   );
 }
 
-export function McpAccessSection({ readOnly }: { readOnly: boolean }) {
+export function McpAccessSection({ isOnline, readOnly }: { isOnline: boolean; readOnly: boolean }) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
+  const [opened, setOpened] = useState(false);
   return (
     <section className="form-group" aria-label={t("McpAccessSection.assistants")}>
       <button
@@ -126,13 +133,13 @@ export function McpAccessSection({ readOnly }: { readOnly: boolean }) {
         className="disclosure-btn mcp-toggle"
         aria-expanded={expanded}
         aria-controls={panelId}
-        onClick={() => setExpanded(!expanded)}
+        onClick={() => { setExpanded(!expanded); setOpened(true); }}
       >
         {t("McpAccessSection.chatAssistants")}
         <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
-        {expanded ? <McpTokenPanel readOnly={readOnly} /> : null}
+        {opened && <McpTokenPanel isOnline={isOnline} readOnly={readOnly} expanded={expanded} />}
       </div>
     </section>
   );
@@ -141,11 +148,13 @@ export function McpAccessSection({ readOnly }: { readOnly: boolean }) {
 // Server IDs start at 1, so no row in the list matches this one.
 const ALL_CONNECTIONS = 0;
 
-function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
+function McpTokenPanel({ isOnline, readOnly, expanded }: { isOnline: boolean; readOnly: boolean; expanded: boolean }) {
   const nameId = useId();
   const [client, setClient] = useState<Client>("ChatGPT");
   const oauth = client !== "ГигаЧат";
   const [list, setList] = useState<TokenListState<McpToken>>(null);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [issued, setIssued] = useState<CreateMcpTokenResponse | null>(null);
   const [chosenScopes, setScopes] = useState<McpScope[] | null>(null);
@@ -163,28 +172,61 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
   const chatGPT = items?.find(item => item.oauthClientId === "checkin-chatgpt-sites") ?? items?.find(item => item.oauthClientId === "checkin-chatgpt");
   const pending = action?.kind === "issue" || action?.kind === "revoke";
 
+  function permission({ scope, label, detail }: typeof scopeOptions[number]) {
+    return <label key={scope}>
+      <input type="checkbox" checked={scopes.includes(scope)} onChange={(event) => {
+        const updated = new Set(scopes);
+        if (event.target.checked) {
+          updated.add(scope);
+          if (scope === "edit_passport") updated.add("passport");
+        } else {
+          updated.delete(scope);
+          if (scope === "passport") updated.delete("edit_passport");
+        }
+        setScopes([...updated]);
+      }} />
+      <span><strong>{label}</strong><small>{detail}</small></span>
+    </label>;
+  }
+
   useEffect(() => {
+    if (!isOnline || !expanded) {
+      setLoading(false);
+      setAction(current => current?.kind === "confirm" ? null : current);
+      return;
+    }
     const controller = new AbortController();
+    setLoading(true);
     void api.getMcpTokens(controller.signal).then(
       (response) => {
-        if (!controller.signal.aborted) setList({ items: response.items.map(item =>
+        if (controller.signal.aborted) return;
+        setList({ items: response.items.map(item =>
           item.oauthClientId === "checkin-chatgpt-sites" ? { ...item, name: t("McpAccessSection.checkInInChatGPT") } : item,
         ) });
+        setLoadError("");
+        setLoading(false);
       },
       (err) => {
-        if (!controller.signal.aborted) setList({ error: getErrorMessage(err) });
+        if (controller.signal.aborted) return;
+        setLoadError(getErrorMessage(err));
+        setLoading(false);
       },
     );
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, expanded, isOnline]);
 
   useEffect(() => {
-    if (issued) issuedRef.current?.scrollIntoView({ block: "nearest" });
-  }, [issued]);
+    if (!issued) return;
+    if (expanded) issuedRef.current?.scrollIntoView({ block: "nearest" });
+    else {
+      setIssued(null);
+      setNotice("");
+    }
+  }, [issued, expanded]);
 
   async function issue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly || oauth || !items || action || !scopes.length) return;
+    if (!isOnline || loading || readOnly || oauth || !items || action || !scopes.length) return;
     const name = nameRef.current!.value.trim();
     if (!name) {
       setError(t("McpAccessSection.enterAConnectionName"));
@@ -208,7 +250,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
   }
 
   async function revoke(item: McpToken) {
-    if (!items || action?.kind !== "confirm" || action.id !== item.id) return;
+    if (!isOnline || loading || !items || action?.kind !== "confirm" || action.id !== item.id) return;
     setError("");
     setNotice("");
     setAction({ kind: "revoke", id: item.id });
@@ -226,7 +268,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
   }
 
   async function revokeAll() {
-    if (action?.kind !== "confirm" || action.id !== ALL_CONNECTIONS) return;
+    if (!isOnline || loading || !items?.length || action?.kind !== "confirm" || action.id !== ALL_CONNECTIONS) return;
     setError("");
     setNotice("");
     setAction({ kind: "revoke", id: ALL_CONNECTIONS });
@@ -252,15 +294,18 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
         }
       }} />
 
+      {!isOnline && <p role="status">{items ? t("R5Account.mcpOfflineCached") : t("R5Account.mcpOffline")}</p>}
+      {isOnline && loadError && <div role="alert" className="sheet-error-box">
+        <span>{items ? t("R5Account.mcpCached") : loadError}</span>
+        <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={loading || !!action}
+          onClick={() => setAttempt(value => value + 1)}>{t("TokenControls.retry")}</button>
+      </div>}
       {client === "ChatGPT" && items && (
         <div className="mcp-setup grid grid-cols-1 gap-2">
           <p role="status">{chatGPT
             ? chatGPT.lastUsedAt ? t("McpAccessSection.lastRequestFormatTokenDate", { formatTokenDate: formatTokenDate(chatGPT.lastUsedAt) }) : t("McpAccessSection.accessGrantedNoRequestsYet")
             : t("McpAccessSection.noChatGPTConnectionsYet")}</p>
-          <button type="button" className="sheet-nav-btn" disabled={!!action} onClick={() => {
-            setList(null);
-            setAttempt(n => n + 1);
-          }}>{t("McpAccessSection.refreshStatus")}</button>
+          <button type="button" className="sheet-nav-btn" disabled={!isOnline || loading || !!action} onClick={() => setAttempt(n => n + 1)}>{t("McpAccessSection.refreshStatus")}</button>
         </div>
       )}
       {readOnly ? <p>{t("McpAccessSection.inReadOnlyModeYouCanUseOr")}</p> : !oauth && <form onSubmit={(event) => void issue(event)} className="mcp-form">
@@ -269,25 +314,20 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
         <fieldset className="mcp-scopes" disabled={pending}>
           <legend>{t("McpAccessSection.permissions")}</legend>
           <p>{t("McpAccessSection.theSelectedPermissionsApplyToAllCarsIn")}</p>
-          {scopeOptions.map(({ scope, label, detail }) => (
-            <label key={scope}>
-              <input type="checkbox" checked={scopes.includes(scope)} onChange={(event) => {
-                const updated = new Set(scopes);
-                if (event.target.checked) {
-                  updated.add(scope);
-                  if (scope === "edit_passport") updated.add("passport");
-                } else {
-                  updated.delete(scope);
-                  if (scope === "passport") updated.delete("edit_passport");
-                }
-                setScopes([...updated]);
-              }} />
-              <span><strong>{label}</strong><small>{detail}</small></span>
-            </label>
-          ))}
+          {scopeOptions.filter(({ scope }) => scope === "read").map(permission)}
+          {scopeGroups.map(({ title, options }) => {
+            const enabled = options.filter(({ scope }) => scopes.includes(scope));
+            return <details key={title}>
+              <summary className="min-h-tap cursor-pointer py-3">
+                {title}
+                {enabled.length > 0 && <small>{enabled.map(({ label }) => label).join(" · ")}</small>}
+              </summary>
+              {options.map(permission)}
+            </details>;
+          })}
           {!scopes.length ? <p role="status">{t("McpAccessSection.selectAtLeastOnePermission")}</p> : null}
         </fieldset>
-        <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={!items || action !== null || !scopes.length}>
+        <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={!isOnline || loading || !items || action !== null || !scopes.length}>
           {action?.kind === "issue" ? t("McpAccessSection.creating") : t("McpAccessSection.createKey")}
         </button>
       </form>}
@@ -304,14 +344,12 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
       {error ? <div role="alert" className="sheet-error-box">{error}</div> : null}
 
       <h3 ref={headingRef} tabIndex={-1}>{t("McpAccessSection.yourConnections")}</h3>
-      <ActiveTokensList
+      {(items || (isOnline && !loadError)) && <ActiveTokensList
         connections
+        isOnline={isOnline && !loading}
         list={list}
         action={action}
-        onRetry={() => {
-          setList(null);
-          setAttempt((n) => n + 1);
-        }}
+        onRetry={() => setAttempt(n => n + 1)}
         onConfirmStart={(id) => {
           setError("");
           setAction({ kind: "confirm", id });
@@ -323,7 +361,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
         onRevoke={(item) => void revoke(item)}
         getConfirmText={(item) => t("McpAccessSection.disableNameTheAssistantWillLoseAccessTo", { name: item.name })}
         renderBadge={(item) => <TokenDetails item={item} />}
-      />
+      />}
       {items && items.length > 0 && (confirmingAll ? (
         <div className="mcp-confirm">
           <p>{t("McpAccessSection.disableAllConfirmation")}</p>
@@ -334,12 +372,12 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
             });
             revokeAllRef.current?.focus();
           }}>{t("TokenControls.cancel")}</button>
-          <button type="button" className="inline-danger-btn" disabled={pending} onClick={() => void revokeAll()}>
+          <button type="button" className="inline-danger-btn" disabled={pending || !isOnline || loading} onClick={() => void revokeAll()}>
             {pending ? t("TokenControls.disconnecting") : t("McpAccessSection.disableAll")}
           </button>
         </div>
       ) : (
-        <button ref={revokeAllRef} type="button" className="inline-danger-btn" disabled={pending} onClick={() => {
+        <button ref={revokeAllRef} type="button" className="inline-danger-btn" disabled={pending || !isOnline || loading} onClick={() => {
           setError("");
           setNotice("");
           setAction({ kind: "confirm", id: ALL_CONNECTIONS });

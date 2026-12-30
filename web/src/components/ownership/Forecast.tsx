@@ -12,7 +12,7 @@ import "./Forecast.css";
 
 interface ForecastProps {
   initial?: ForecastResult;
-  items: MaintenanceItem[];
+  items?: MaintenanceItem[];
   readings: OdometerReading[];
   today: string;
 }
@@ -34,8 +34,9 @@ function byMonth(entries: ForecastEntry[]) {
 
 export function Forecast({ initial, items, readings, today }: ForecastProps) {
   const { userId, carId, currency } = useCarScope();
-  const [months, setMonths] = useState<ForecastMonths>(3);
-  const plan = useMemo(() => months === 3 && initial ? initial : buildForecast(items, readings, today, months),
+  const [selectedMonths, setMonths] = useState<ForecastMonths>(3);
+  const months = items ? selectedMonths : 3;
+  const plan = useMemo(() => months === 3 && initial ? initial : buildForecast(items ?? [], readings, today, months),
     [initial, items, readings, today, months]);
   const groups = byMonth(plan.entries);
   const max = Math.max(0, ...groups.map(([, group]) => group.total));
@@ -43,10 +44,10 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
   const year = Number(today.slice(0, 4));
   return (
     <div className="own-stack">
-      <ChoiceGroup className="own-switch flex flex-wrap" label={t("Forecast.forecastPeriod")}
+      {items && <ChoiceGroup className="own-switch flex flex-wrap" label={t("Forecast.forecastPeriod")}
         choices={[3, 6, 12]} value={months} onChange={setMonths}>
         {n => <>{n} {t("Forecast.mo")}</>}
-      </ChoiceGroup>
+      </ChoiceGroup>}
       <div className="own-card own-stack" role="status" aria-atomic="true">
         <div>
           <div className="own-note">{t("Forecast.maintenanceAndDocuments")} {formatDateRu(today)} — {formatDateRu(plan.until, year)}</div>
@@ -58,7 +59,7 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
           ) : plan.entries.length ? (
             <strong>{t("Forecast.addJobCostsUnderMaintenance")}</strong>
           ) : (
-            <strong>{items.length === 0 ? t("Forecast.addTasksAndDocumentsUnderMaintenance") :
+            <strong>{items?.length === 0 ? t("Forecast.addTasksAndDocumentsUnderMaintenance") :
               plan.incomplete ? t("Forecast.insufficientDataForAForecast") : t("Forecast.noExpensesArePlannedForThisPeriod")}</strong>
           )}
         </div>

@@ -67,7 +67,7 @@ test("maintenance links ignore invalid IDs and preserve the requested tab", () =
 });
 
 test("parseGarageDeepLink parses action query params and normalizes bank and maintenance_plan", () => {
-  for (const action of ["setup", "receipt", "estimate", "forecast", "order", "passport", "tires", "tour"] as const) {
+  for (const action of ["setup", "receipt", "estimate", "forecast", "order", "passport", "tires", "tour", "calendar"] as const) {
     assert.deepEqual(parseGarageDeepLink(`?car=7&action=${action}`), {
       carId: 7,
       tab: null,

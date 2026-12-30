@@ -5,6 +5,14 @@ const MAX_AMOUNT_KOPECKS = 100_000_000_00;
 const MAX_ODOMETER_KM = 9_999_999;
 const MAX_LITERS = 9_999.999;
 
+export function isMoneyRefund(expense: { isRefund?: boolean; refundOfExpenseId?: number | null }) {
+  return Boolean(expense.isRefund || expense.refundOfExpenseId);
+}
+
+export function signedMoneyAmount(expense: { amountKopecks: number; isRefund?: boolean; refundOfExpenseId?: number | null }) {
+  return isMoneyRefund(expense) ? -Math.abs(expense.amountKopecks) : expense.amountKopecks;
+}
+
 export function parseRublesToKopecks(input: string): number | null {
   const cleaned = input
     .trim()

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Expense, RecordAuthor } from "@shared/types";
+import type { Expense } from "@shared/types";
 import {
   batchNeedsDeleteConfirmation,
   batchRecategorizeBody,
-  canInstantUndoDelete,
+  canInstantUndoDelete, mayEditExpense, volumeLossCount,
   isBatchSelectable,
   pruneBatchSelection,
   selectedBatchExpenses,
@@ -30,7 +30,7 @@ function expense(overrides: Partial<Expense> = {}): Expense {
   };
 }
 
-const ownerCanChange = (author?: RecordAuthor | null) => author?.id === 7;
+const ownerCanChange = (entry: Expense) => entry.createdBy?.id === 7;
 
 test("canInstantUndoDelete allows plain expenses and blocks irreversible ones", () => {
   assert.equal(canInstantUndoDelete(expense()), true);
@@ -112,4 +112,20 @@ test("batchRecategorizeBody clears liters when moving a fuel expense to another 
 
   const toFuel = batchRecategorizeBody(expense({ category: "wash", liters: null }), "fuel", "RUB");
   assert.equal(toFuel.liters, undefined);
+});
+
+test("fuel-only access requires own recorded fuel and a writable account", () => {
+  const ownFuel = expense();
+  const entries = [ownFuel, expense({ id: 2, createdBy: { id: 8, displayName: "Editor" } }),
+    expense({ id: 3, category: "wash" }), expense({ id: 4, createdBy: undefined })];
+  const canEdit = (entry: Expense) => mayEditExpense(entry, () => true, false, 7);
+  assert.deepEqual(selectedBatchExpenses(entries, new Set([1, 2, 3, 4]), canEdit), [ownFuel]);
+  assert.equal(mayEditExpense(ownFuel, () => false, false, 7), false);
+  assert.equal(mayEditExpense(entries[2]!, () => true, true, 7), true);
+});
+
+test("only recorded volumes are lost on non-fuel transitions", () => {
+  const entries = [expense(), expense({ liters: null }), expense({ liters: 40 })];
+  assert.equal(volumeLossCount(entries, "wash"), 2);
+  assert.equal(volumeLossCount(entries, "fuel"), 0);
 });

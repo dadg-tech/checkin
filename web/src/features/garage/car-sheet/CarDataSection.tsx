@@ -16,9 +16,10 @@ interface CarDataSectionProps {
   car: CarResponse;
   carLocked: boolean;
   onImportCsv: () => void;
+  onOpenJournal: (month: string) => void;
 }
 
-export function CarDataSection({ section, open, focusSection, car, carLocked, onImportCsv }: CarDataSectionProps) {
+export function CarDataSection({ section, open, focusSection, car, carLocked, onImportCsv, onOpenJournal }: CarDataSectionProps) {
   const { api } = useCarScope();
   const queue = useOfflineQueue();
   const [advancedDataOpen, setAdvancedDataOpen] = useState(false);
@@ -91,7 +92,7 @@ export function CarDataSection({ section, open, focusSection, car, carLocked, on
         </div>
       </div></>}
       {section !== "export" && <>
-      {!car.archivedAt && <JournalTransfer />}
+      {!car.archivedAt && <JournalTransfer onOpenJournal={onOpenJournal} />}
       <RecoveryGuide pending={queue.counts.pending + queue.counts.failed}
         onImport={carLocked || car.archivedAt ? undefined : onImportCsv} />
       </>}

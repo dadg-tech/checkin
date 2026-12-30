@@ -1,6 +1,7 @@
 import { lazy, useCallback } from "react";
 import { LazySheet } from "../../components/LazySheet.tsx";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { t } from "../../lib/i18n.ts";
 import type { TabId } from "../../lib/tab-memory.ts";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { useExpenseJournal } from "./useExpenseJournal.ts";
@@ -26,14 +27,19 @@ export function useExpenseImports({ sheets, journal, isArchived, closeCarSheet, 
     if (isArchived || !manageCar) return;
     rememberSheetOpener();
     handleCloseSheets();
-    handleTabChange("expenses");
     setBankSession({});
-  }, [handleCloseSheets, handleTabChange, isArchived, manageCar, rememberSheetOpener, setBankSession]);
+  }, [handleCloseSheets, isArchived, manageCar, rememberSheetOpener, setBankSession]);
 
   function handleImportCsv() {
     if (!manageCar || isArchived) return;
+    rememberSheetOpener();
     closeCarSheet();
     setCsvOpen(true);
+  }
+
+  function handleOpenExpenses() {
+    handleCloseSheets();
+    handleTabChange("expenses");
   }
 
   function handleImportedJournal(latestMonth: string) {
@@ -42,7 +48,7 @@ export function useExpenseImports({ sheets, journal, isArchived, closeCarSheet, 
   }
 
   return {
-    allowed: manageCar && !isArchived, handleOpenBank, handleImportCsv, handleImportedJournal, setMonth,
+    allowed: manageCar && !isArchived, handleOpenBank, handleImportCsv, handleImportedJournal, handleOpenExpenses, setMonth,
   };
 }
 
@@ -58,7 +64,7 @@ export function ImportSheets({ sheets, imports, carName, tgReadyTick }: ImportSh
   if (!imports.allowed) return null;
   return (
     <>
-      <LazySheet open={csvOpen} title="Загрузка из таблицы" onClose={handleCloseSheets}>
+      <LazySheet open={csvOpen} title={t("CsvImportSheet.importSpreadsheet")} onClose={handleCloseSheets}>
         <CsvImportSheet
           carName={carName}
           tgReadyTick={tgReadyTick}
@@ -69,7 +75,7 @@ export function ImportSheets({ sheets, imports, carName, tgReadyTick }: ImportSh
 
       <LazySheet
         open={bankSession !== null}
-        title={bankSession?.month ? "Сверить месяц" : "Выписка из банка"}
+        title={bankSession?.month ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.bankStatement")}
         onClose={handleCloseSheets}
       >
         {bankSession && (
@@ -78,6 +84,7 @@ export function ImportSheets({ sheets, imports, carName, tgReadyTick }: ImportSh
             carName={carName}
             tgReadyTick={tgReadyTick}
             onImported={imports.setMonth}
+            onOpenExpenses={imports.handleOpenExpenses}
             onClose={handleCloseSheets}
           />
         )}

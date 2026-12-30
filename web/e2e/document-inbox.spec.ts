@@ -1,4 +1,31 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import type { Page } from "@playwright/test";
+import { expect, getActiveCar, openCompactMore, test } from "./garage.ts";
+
+async function openInbox(page: Page) {
+  const more = page.locator("#tab-more");
+  if (await more.getAttribute("aria-selected") !== "true") await more.click();
+  await page.locator("[data-documents-inbox]").click();
+}
+
+test("cached inbox distinguishes offline sources from an empty list and recovers on reconnect", async ({ page, context }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786419000 + page.viewportSize()!.width } })).toBeOK();
+  await page.goto("/");
+  const inbox = page.getByRole("region", { name: "Входящие документы" });
+  const empty = inbox.getByText("Документов пока нет.");
+  await openInbox(page);
+  await expect(empty).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(inbox).toHaveCount(0);
+  await context.setOffline(true);
+  await openInbox(page);
+  await expect(inbox.getByRole("status")).toContainText(/Подключитесь к интернету.*чеки.*черновики из почты/);
+  await expect(empty).toHaveCount(0);
+  const retry = inbox.getByRole("button", { name: "Часть записей не загрузилась. Повторить" });
+  await expect(retry).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(empty).toBeVisible();
+});
 
 test("empty inbox opens the camera or a document picker without claiming a completed review", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -6,7 +33,7 @@ test("empty inbox opens the camera or a document picker without claiming a compl
   await page.goto("/");
   const inbox = page.getByRole("region", { name: "Входящие документы" });
   for (const name of ["Снять чек", "Выбрать файл"]) {
-    await page.locator("[data-documents-inbox]").click();
+    await openInbox(page);
     await expect(inbox.getByRole("status")).toHaveText("Документов пока нет.");
     const picker = page.waitForEvent("filechooser");
     await inbox.getByRole("button", { name, exact: true }).click();
@@ -37,7 +64,7 @@ test("document review groups uploads, survives reload and reopens on new evidenc
   await page.goto("/");
   const inbox = page.getByRole("region", { name: "Входящие документы" });
   const row = inbox.getByRole("button", { name: /Полировка/ });
-  await page.locator("[data-documents-inbox]").click();
+  await openInbox(page);
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(/1\s?000\s?₽/);
   const mark = inbox.getByRole("button", { name: "Отметить проверенным", exact: true });
@@ -46,18 +73,23 @@ test("document review groups uploads, survives reload and reopens on new evidenc
   await mark.click();
   await expect(row).toHaveCount(1);
   await inbox.getByRole("button", { name: "Отмена", exact: true }).click();
+  await page.route("**/mobile-records/events/read", route => route.fulfill({ status: 503 }), { times: 1 });
+  await mark.click();
+  await inbox.getByRole("button", { name: "Подтвердить", exact: true }).click();
+  await expect(inbox.locator(".mobile-inbox-item").filter({ hasText: "Полировка" }).getByRole("alert"))
+    .toContainText("Не удалось отметить запись как проверенную");
   await mark.click();
   await inbox.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect(row).toHaveCount(0);
   await expect(inbox.getByRole("status")).toHaveText("Все документы проверены.");
   await page.reload();
-  await page.locator("[data-documents-inbox]").click();
+  await openInbox(page);
   await inbox.getByRole("button", { name: "Показать проверенные записи" }).click();
   await expect(row).toHaveCount(1);
   await expect(mark).toHaveCount(0);
   await upload("three.pdf");
   await page.reload();
-  await page.locator("[data-documents-inbox]").click();
+  await openInbox(page);
   await expect(row).toHaveCount(1);
   await row.click();
   await expect(page.getByRole("dialog", { name: "Изменить расход" })).toBeVisible();
@@ -80,7 +112,9 @@ test("expiring warranty opens its supporting documents from events", async ({ pa
   await page.locator("[data-events-trigger]").click();
   await page.getByRole("button", { name: /Ремень.*Гарантия скоро закончится/ }).click();
   const inbox = page.getByRole("region", { name: "Входящие документы" });
-  await inbox.getByRole("button", { name: /Ремень/ }).click();
+  const warranty = inbox.getByRole("button", { name: /Ремень/ });
+  await expect(warranty).toHaveAttribute("aria-expanded", "true");
+  await expect(warranty).toBeFocused();
   await expect(inbox.getByText(/Найдите чек или заказ-наряд/)).toBeVisible();
   await expect(inbox.locator("input[type=file]")).toHaveCount(1);
   await expect(page.getByRole("dialog").locator(".mobile-documents-list")).toBeVisible();
@@ -97,7 +131,7 @@ test("opening a saved estimate in the inbox retains its identity", async ({ page
   await expect(result).toBeOK();
   const estimate = await result.json();
   await page.goto("/");
-  await page.locator("[data-documents-inbox]").click();
+  await openInbox(page);
   const inbox = page.getByRole("region", { name: "Входящие документы" });
   await inbox.getByRole("button", { name: /Замена масла/ }).click();
   await expect(page.getByLabel("Сохранённые сметы")).toHaveValue(String(estimate.id));
@@ -131,7 +165,7 @@ test("inbox reviews bank notice drafts alongside receipts with explicit linking,
     })).toBeOK();
   }
   await page.goto("/");
-  await page.locator("[data-documents-inbox]").click();
+  await openInbox(page);
   const inbox = page.getByRole("region", { name: "Входящие документы" });
   await expect(inbox.getByRole("button", { name: /Чек Татнефть/ })).toBeVisible();
   await expect(inbox.locator("details")).toHaveCount(2);
@@ -154,7 +188,8 @@ test("inbox reviews bank notice drafts alongside receipts with explicit linking,
 
   await page.keyboard.press("Escape");
   await expect(inbox).toBeHidden();
-  await page.locator("[data-documents-inbox]").click();
+  await expect(page.locator("#tab-more")).toHaveAttribute("aria-selected", "true");
+  await openInbox(page);
   const post = page.waitForResponse(response => response.url().endsWith("/inbound-email/confirm-drafts") && response.request().method() === "POST");
   await inbox.getByRole("button", { name: /Подтвердить выбранные черновики.*2/ }).click();
   const { results } = await (await post).json();
@@ -169,6 +204,32 @@ test("inbox reviews bank notice drafts alongside receipts with explicit linking,
   await expect(inbox.locator("summary").filter({ hasText: "Уведомление банка" })).toHaveCount(2);
   await expect(await page.request.get(path + "/expenses/" + receipt.id)).toBeOK();
   expect((await page.request.get(path + "/expenses/" + created.id)).status()).toBe(404);
+});
+
+test("opening a bank notice in the full expense editor keeps the selected category and mileage", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786409000 + page.viewportSize()!.width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const issued = await page.request.post(path + "/automation-tokens", { data: { name: "Inbox notices", scope: "notice" } });
+  await expect(issued).toBeOK();
+  const { token } = await issued.json();
+  await expect(await page.request.post("/api/v1/hooks/bank-notice", {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { text: "Оплата СБП 870 ₽ FIT SERVICE", date: "2026-04-05" },
+  })).toBeOK();
+  await page.goto("/");
+  await openInbox(page);
+  const inbox = page.getByRole("region", { name: "Входящие документы" });
+  const row = inbox.locator("details").filter({ hasText: /FIT SERVICE/i });
+  await row.locator("summary").click();
+  await row.getByLabel("Категория").selectOption("wash");
+  await row.getByLabel("Пробег, км (необязательно)").fill("84000");
+  await row.getByRole("button", { name: "Изменить", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Новый расход" });
+  await expect(inbox).toBeHidden();
+  await expect(form.getByRole("button", { name: "Мойка", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await openCompactMore(page);
+  await expect(form.getByLabel("Пробег, км")).toHaveValue("84000");
 });
 
 test("separate confirmations can each be undone after visiting Expenses", async ({ page }) => {
@@ -186,7 +247,7 @@ test("separate confirmations can each be undone after visiting Expenses", async 
   await page.goto("/");
   const opener = page.locator("[data-documents-inbox]");
   const inbox = page.getByRole("region", { name: "Входящие документы" });
-  await opener.click();
+  await openInbox(page);
   const confirmations = [];
   for (const merchant of [/Татнефть/i, /FIT SERVICE/i]) {
     const row = inbox.locator("details").filter({ hasText: merchant });
@@ -204,8 +265,7 @@ test("separate confirmations can each be undone after visiting Expenses", async 
   await expect(inbox).toBeHidden();
   await page.locator("#tab-expenses").click();
   await expect(opener).toHaveCount(0);
-  await page.locator("#tab-overview").click();
-  await opener.click();
+  await openInbox(page);
   await expect(inbox.getByRole("button", { name: /Отменить подтверждение/ })).toHaveCount(2);
 
   for (const { confirmationId, id, merchant } of confirmations) {
@@ -241,8 +301,14 @@ for (const role of ["viewer", "fuel_only", "editor"] as const) {
       await route.fulfill({ status: 403, json: { error: { code: "forbidden", message: "Owner only" } } });
     });
     await page.goto("/");
+    if (role === "viewer") {
+      const banner = page.locator(".access-banner");
+      await expect(banner).toContainText("попросите владельца изменить вашу роль");
+      await expect(banner.getByRole("button", { name: "Проверить доступ" })).toHaveCount(0);
+      await expect(banner).not.toContainText("подписк");
+    }
     const loaded = page.waitForResponse(`**${path}/mobile-records/inbox`);
-    await page.locator("[data-documents-inbox]").click();
+    await openInbox(page);
     expect((await loaded).status()).toBe(200);
     const inbox = page.getByRole("region", { name: "Входящие документы" });
     await expect(inbox).toBeVisible();
@@ -252,3 +318,32 @@ for (const role of ["viewer", "fuel_only", "editor"] as const) {
     expect(inboundRequests).toBe(0);
   });
 }
+
+test("closing a note returns to the same expanded inbox list and row", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786421000 + page.viewportSize()!.width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await page.route("**" + path + "/mobile-records", async route => {
+    const response = await route.fetch();
+    const records = await response.json();
+    const notes = Array.from({ length: 8 }, (_, index) => ({
+      id: index + 1, kind: "note", text: `Вложение ${index + 1}`, fileName: `note-${index + 1}.pdf`,
+      mimeType: "application/pdf", createdAt: "2026-04-05T10:00:00Z",
+    }));
+    await route.fulfill({ response, json: { ...records, notes } });
+  });
+  await page.goto("/");
+  await openInbox(page);
+  const inbox = page.getByRole("region", { name: "Входящие документы" });
+  const row = inbox.getByRole("button", { name: /note-8\.pdf/ });
+  await expect(row).toHaveCount(0);
+  await inbox.getByRole("button", { name: /Показать ещё/ }).click();
+  await row.click();
+  await expect(page.getByRole("dialog", { name: /Заметка/ })).toContainText("Вложение 8");
+  await expect(inbox).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeVisible();
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-documents-inbox]")).toBeFocused();
+});

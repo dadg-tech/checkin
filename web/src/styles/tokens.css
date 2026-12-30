@@ -209,6 +209,13 @@
   --cat-service: #69558f;
   --cat-other: var(--ink-3);
   --cat-fuel: var(--brand);
+  --plot-fuel: #3385ed;
+  --plot-service: #8965e5;
+  --plot-insurance: #12b5ae;
+  --plot-parking: #f58a50;
+  --plot-tires: #ec577b;
+  --plot-wash: #47b9df;
+  --plot-other: #8399ae;
   --money-bg: var(--accent);
   --money-ink: var(--on-accent);
   --chart-grid: var(--line);

@@ -1,10 +1,12 @@
 import type { TabId } from "../lib/tab-memory.ts";
-import type { MobilePage, ToolsPage } from "./context.ts";
+import type { MobilePage, Setting, ToolsPage } from "./context.ts";
 
 export interface MobileRoute {
   page: MobilePage;
+  setting?: Setting;
   tools?: ToolsPage;
   vehicleFirst?: boolean;
+  returnFocus?: string;
   previous?: MobileRoute;
 }
 

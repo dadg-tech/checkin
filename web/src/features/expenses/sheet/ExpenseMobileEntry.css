@@ -21,28 +21,6 @@
 .app-viewport[data-layout="compact"] .mobile-record-sheet #record-form #rec-amount[data-long] {
   font-size: clamp(var(--fs-17), 6.6vw, var(--fs-24));
 }
-[data-layout="compact"] .mobile-record-sheet #record-form { container: expense-entry / inline-size; }
-@container expense-entry (width < 17rem) {
-  [data-layout="compact"] .mobile-record-sheet .record-context,
-  [data-layout="compact"] .mobile-record-sheet .record-context:has(.field[hidden]) > .field:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@container expense-entry (width < 17rem) {
-  [data-layout="compact"] .mobile-record-sheet .cat-pick-row {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
-  }
-}
-@container expense-entry (width < 17rem) {
-  [data-layout="compact"] .mobile-record-sheet .cat-pick { @apply h-auto wrap-anywhere; }
-}
-@container expense-entry (width < 17rem) {
-  [data-layout="compact"] .mobile-record-sheet .cat-pick .ic { @apply hidden; }
-}
-@container expense-entry (width < 11rem) {
-  [data-layout="compact"] .mobile-record-sheet .record-fuel-fields { grid-template-columns: minmax(0, 1fr); }
-}
-
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick-row { @apply flex gap-[6px] flex-wrap; }
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick {
   @apply h-[34px];
@@ -55,10 +33,6 @@
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick.on { background: var(--ink-1); @apply border-content text-surface; transform: translateY(-1px); }
 @media (max-width: 360px) {
   [data-layout="compact"] .mobile-record-sheet .record-amount-head .chat-context > span:last-of-type:not(.ci) { @apply hidden; }
-}
-[data-layout="compact"] .mobile-record-sheet .record-amount-head .record-mic {
-  margin-block: -6px;
-  @apply text-action surface-none;
 }
 [data-layout="compact"] .mobile-record-sheet .record-context:has(.field[hidden]) > .field:not([hidden]) {
   @apply grid;
@@ -405,6 +379,8 @@
 .app-viewport[data-platform] .mobile-record-sheet {
   --record-inset: var(--space-4);
   max-height: calc(var(--app-height, 100dvh) - 48px);
+  /* Focus changes must scroll only .panel-body, keeping the header actions in view. */
+  @apply overflow-clip;
 }
 [data-platform] .mobile-record-sheet .panel-head {
   @apply items-center gap-[4px];
@@ -413,7 +389,8 @@
 [data-platform] .mobile-record-sheet .panel-head > div { @apply flex-1; }
 .app-viewport[data-platform] .mobile-record-sheet .panel-head h2 { @apply text-title; }
 [data-platform] .mobile-record-sheet .record-mic {
-  @apply flex-none grid place-items-center size-[44px] rounded-circle text-content surface-group;
+  @apply flex items-center justify-center gap-1 min-h-tap rounded-ui-sm text-action text-caption wrap-anywhere;
+  max-inline-size: min(45vw, 13rem);
 }
 [data-platform] .mobile-record-sheet .record-mic:active { @apply surface-group; }
 .app-viewport[data-platform] .mobile-record-sheet .panel-close { @apply size-[44px]; }
@@ -440,6 +417,7 @@
 [data-layout="compact"] .mobile-record-sheet .panel-head .sub { @apply mt-0; font-variant-numeric: tabular-nums; }
 
 [data-platform] .mobile-record-sheet #record-form {
+  container: expense-entry / inline-size;
   @apply grid;
   grid-template-columns: minmax(0, 1fr);
   @apply gap-[8px];
@@ -459,7 +437,7 @@
   margin: 0 0 2px;
   @apply min-w-0 h-auto p-0 gap-[5px] frame-reset surface-none text-size-11 whitespace-nowrap;
 }
-[data-platform] .mobile-record-sheet .record-amount-head .chat-context b { @apply overflow-hidden text-ellipsis text-secondary; }
+[data-platform] .mobile-record-sheet .record-amount-head .chat-context b { @apply min-w-0 whitespace-normal wrap-anywhere text-secondary; }
 [data-platform] .mobile-record-sheet .record-amount-head .chat-context .ci { @apply flex-none surface-none text-secondary; }
 .app-viewport[data-platform] .mobile-record-sheet #rec-amount {
   @apply h-[56px] surface-group caret-content;
@@ -474,10 +452,11 @@
   @apply grid grid-cols-3 gap-[2px] surface-group p-1 rounded-mobile-card;
 }
 [data-platform] .mobile-record-sheet .cat-pick {
-  @apply justify-center min-h-[44px];
+  @apply justify-center h-auto min-h-tap wrap-anywhere text-center;
   padding: 0 2px;
   @apply gap-[5px] text-caption frame-none rounded-ui-sm surface-none text-secondary;
 }
+[data-platform] .mobile-record-sheet .cat-pick:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 [data-platform] .mobile-record-sheet .cat-pick.on {
   @apply text-on-action surface-clear transform-none;
 }
@@ -488,6 +467,24 @@
 }
 [data-platform] .mobile-record-sheet #rec-day::-webkit-date-and-time-value { @apply text-start; }
 [data-platform] .mobile-record-sheet #rec-trip { @apply text-ellipsis; }
+@container expense-entry (width < 21rem) {
+  [data-platform] .mobile-record-sheet .record-amount-head .chat-context { @apply col-span-full row-start-2 flex-wrap; }
+  [data-platform] .mobile-record-sheet .record-amount-head .record-mic { grid-row: 1; }
+}
+@container expense-entry (width < 18rem) {
+  [data-platform] .mobile-record-sheet .record-context,
+  [data-platform] .mobile-record-sheet .record-context:has(.field[hidden]) > .field:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-platform] .mobile-record-sheet .record-amount-head .record-mic { max-inline-size: min(50vw, 11rem); }
+  [data-platform] .mobile-record-sheet .cat-pick-row { @apply grid-cols-2; }
+  [data-platform] .mobile-record-sheet .cat-pick .ic { @apply hidden; }
+  [data-platform] .mobile-record-sheet .cat-pick:last-child:nth-child(even) { grid-column: auto; }
+  [data-platform] .mobile-record-sheet .cat-pick:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container expense-entry (width < 10rem) {
+  [data-platform] .mobile-record-sheet .cat-pick-row { @apply grid-cols-1; }
+}
 [data-platform] .mobile-record-sheet .record-shortcuts:has(button[hidden]) { grid-template-columns: minmax(0, 1fr); }
 [data-platform] .mobile-record-sheet .record-shortcuts button {
   @apply min-h-[44px];
@@ -577,6 +574,29 @@
 
 [data-platform] .mobile-record-sheet .record-extra summary {
   @apply min-h-[44px] content-center text-secondary cursor-pointer text-caption;
+}
+
+.exchange-amount { container: exchange-amount / inline-size; }
+.exchange-amount .form-cell,
+.exchange-amount .form-cell :is(label, input, select, button) {
+  @apply min-w-0 max-w-full wrap-anywhere;
+}
+.exchange-amount .form-cell :is(input, select) {
+  @apply min-h-tap;
+  font-size: max(16px, var(--text-body));
+}
+.exchange-amount .exchange-rate { @apply grid grid-cols-1 gap-1; }
+.exchange-amount .exchange-rate label {
+  @apply grid items-center gap-1 w-full;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.exchange-amount .exchange-rate button { @apply w-full min-h-tap text-center; }
+@container exchange-amount (width < 18rem) {
+  .exchange-amount > label.form-cell,
+  .exchange-amount .exchange-rate label {
+    @apply grid grid-cols-1 gap-1;
+  }
+  .exchange-amount .form-cell :is(input, select) { @apply w-full text-start; }
 }
 
 [data-platform] .mobile-record-sheet button:focus-visible {

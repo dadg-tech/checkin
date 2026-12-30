@@ -4,6 +4,41 @@ const vin = "WVGZZZ5NZKW123456";
 const oil = "VW 504 00, 4,8 л";
 const policy = "А".repeat(120);
 
+test("policy dates and server errors return focus to the field that needs correction", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 786541000 + page.viewportSize()!.width },
+  })).toBeOK();
+  await page.goto("/");
+  const dialog = await openCarSettings(page);
+  const passport = dialog.getByRole("region", { name: "Паспорт машины" });
+  await passport.getByRole("button", { name: "Добавить полис" }).click();
+  const start = passport.getByLabel("Дата начала", { exact: true });
+  const end = passport.getByLabel("Дата окончания", { exact: true });
+  const number = passport.getByLabel("Номер полиса", { exact: true });
+  const save = passport.getByRole("button", { name: "Сохранить полис" });
+  await passport.getByLabel("Страховая компания", { exact: true }).fill("Тест");
+  await number.fill("A9");
+  await start.fill("2027-02-29");
+  await end.fill("2027-01-01");
+  await save.click();
+  await expect(start).toBeFocused();
+  await expect(start).toHaveAccessibleDescription(/ГГГГ-ММ-ДД/);
+  await start.fill("2027-02-28");
+  await save.click();
+  await expect(end).toBeFocused();
+  await expect(end).toHaveAccessibleDescription(/раньше даты начала/);
+  await end.fill("2027-02-28");
+  await page.route("**/insurance-policies", route => route.fulfill({
+    status: 400, json: { error: { code: "validation_error", field: "policyNumber", message: "Заполните поле." } },
+  }), { times: 1 });
+  await save.click();
+  await expect(number).toBeFocused();
+  await expect(number).toHaveAttribute("aria-invalid", "true");
+  await expect(number).toHaveAccessibleDescription(/Заполните поле/);
+  await expect(start).toHaveValue("2027-02-28");
+});
+
 test("паспорт сохраняет VIN и расходники, копирует значения и удаляет строки", async ({ browserName, page, context, isMobile }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");

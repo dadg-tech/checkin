@@ -90,7 +90,7 @@ export function useHorizontalSwipe(enabled: boolean, select: (step: number) => v
       if (!enabled || (touchOnly && event.pointerType !== "touch")) return;
       const target = event.target;
       if (!(target instanceof Element) || (!backGesture && target.closest("[data-swipe]") !== event.currentTarget) ||
-        target.closest("input, textarea, select:not([data-swipeable]), [contenteditable], [role=slider], .ask-form, .home-quick-carousel")) return;
+        target.closest("input, textarea, select:not([data-swipeable]), [contenteditable], [role=slider], .ask-form, .chart-plot, .deadline-rings, .home-quick-carousel")) return;
       if (!backGesture && event.clientX <= 42 && target.closest("[data-back-gesture]")) return;
       if (event.button !== 0 || (window.visualViewport?.scale ?? 1) > 1 || (backGesture ? event.clientX > 42 : event.clientX < 24) || event.clientX > window.innerWidth - 24) return;
       start.current = { node: event.currentTarget, locked: false, shift: 0 };

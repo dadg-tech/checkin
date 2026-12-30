@@ -93,7 +93,7 @@ export function VehicleInfoSection({
         <h2 className="section-title" id="car-info-heading">{t("CarTab.vehicleSection")}</h2>
       </div>
       <div className="ios-group">
-        <button type="button" className="ios-row maintenance-row-main" onClick={onOpenHistory}>
+        <button type="button" data-history-opener="" className="ios-row maintenance-row-main" onClick={onOpenHistory}>
           <span className="row-glyph"><Icon name="history" size={21} /></span>
           <span className="maintenance-row-text grid gap-1 min-w-0">
             <span className="maintenance-row-title">{t("OverviewTab.vehicleHistory")}</span>
@@ -203,19 +203,25 @@ export function SuppliesSection({
   );
 }
 
-export function TiresDeferredSection({ car, isOffline }: { car: CarResponse; isOffline: boolean }) {
+export function TiresDeferredSection({ car, isOffline, focusHeading, onFocused }: {
+  car: CarResponse; isOffline: boolean; focusHeading?: boolean; onFocused?: () => void;
+}) {
   const anchor = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(() => typeof IntersectionObserver === "undefined");
 
   useEffect(() => {
     const element = anchor.current;
     if (ready || !element) return;
+    if (focusHeading) {
+      setReady(true);
+      return;
+    }
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) setReady(true);
     }, { root: element.closest(".app-scroll"), rootMargin: "160px 0px" });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ready]);
+  }, [ready, focusHeading]);
 
   const headingId = "tires-heading";
   // Keep the deep-link scroll target mounted before the lazy chunk loads.
@@ -229,7 +235,7 @@ export function TiresDeferredSection({ car, isOffline }: { car: CarResponse; isO
     <div ref={anchor} data-section={headingId} tabIndex={ready ? undefined : 0} onFocus={() => setReady(true)}>
       {ready ? (
         <Suspense fallback={placeholder}>
-          <TireSets car={car} isOffline={isOffline} />
+          <TireSets car={car} isOffline={isOffline} focusHeading={focusHeading} onFocused={onFocused} />
         </Suspense>
       ) : placeholder}
     </div>

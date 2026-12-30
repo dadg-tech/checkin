@@ -42,8 +42,9 @@ export function GarageAccessProvider({ value, children }: { value: GarageAccessV
 
 export function useGarageAccess() {
   const value = useContext(GarageAccessContext);
-  const canAssignMaintenance = !value.readOnly && (value.manageCar || value.editor);
-  const { readOnly, fuelOnly, editor, userId } = value;
+  const canWriteNonFuel = !value.readOnly && (value.manageCar || value.editor);
+  const canAssignMaintenance = canWriteNonFuel;
+  const { readOnly, fuelOnly, manageCar, editor, userId } = value;
   const canCompleteMaintenance = useCallback(
     (item: MaintenanceItem) => canCompleteTask({ canAssignMaintenance, editor, userId }, item),
     [canAssignMaintenance, editor, userId],
@@ -51,10 +52,10 @@ export function useGarageAccess() {
   const canChangeRecord = useCallback(
     (author?: RecordAuthor | null) => {
       if (readOnly) return false;
-      if (!editor) return true;
+      if (manageCar) return true;
       return author?.id === userId;
     },
-    [readOnly, editor, userId],
+    [readOnly, manageCar, userId],
   );
   const canChangeExpense = useCallback(
     (expense: { category: ExpenseCategory; createdBy?: RecordAuthor | null }) =>
@@ -66,6 +67,7 @@ export function useGarageAccess() {
     ...value,
     canAddExpense: !readOnly || fuelOnly,
     canChangeExpense,
+    canWriteNonFuel,
     canAssignMaintenance,
     canCompleteMaintenance,
     canChangeRecord,

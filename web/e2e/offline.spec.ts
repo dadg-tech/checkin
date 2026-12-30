@@ -42,7 +42,11 @@ test("офлайн открывается минимальный гараж из
   expect(shell?.ok()).toBe(true);
   expect(await shell?.headerValue("content-type")).toContain("text/html");
   await expect(page.getByRole("button", { name: /^Пробег/ })).toBeVisible();
+  const summary = page.locator(".offline-banner summary");
+  await expect(summary).toHaveText("Нет интернета");
+  await summary.click();
   await expect(page.getByText(/Заправку, расход, пробег и симптом можно сохранить на устройстве/)).toBeVisible();
+  await summary.click();
   const form = await openExpense(page);
   await expect(form.getByRole("button", { name: "Топливо", exact: true })).toBeEnabled();
   await expect(form.getByRole("button", { name: "Мойка", exact: true })).toBeEnabled();

@@ -24,6 +24,10 @@ test("поездка переживает повтор старта и счит�
   await start.click();
   await expect(sheet.getByLabel("Пробег на старте, км")).toHaveValue(/80\s?500/);
   await sheet.getByLabel("Название поездки").fill(name);
+  await page.keyboard.press("Escape");
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(sheet.getByLabel("Название поездки")).toHaveValue(name);
   const budget = sheet.getByLabel("Бюджет, ₽");
   await budget.fill("1,234");
   await start.click();
@@ -147,8 +151,15 @@ test("new trip keeps the selected car name, distance unit and odometer together"
   await expect(field).toContainText("Одометр на старте, км");
   await expect(field.locator("input")).toHaveValue(/123\s456/);
   expect(await field.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const close = page.locator(".road-trip-form-sheet .panel-close");
+  await close.click();
+  await expect(field).toBeHidden();
+  await page.locator("[data-trip-new]").click();
   await field.locator("input").fill("123789");
   await page.locator('[name="budget"]').focus();
+  await close.click();
+  const confirm = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await confirm.getByRole("button", { name: "Продолжить ввод" }).click();
   await expect(field.locator("input")).toHaveValue(/123\s789/);
   await expect(field).toContainText(name);
   await page.locator('[name="route"]').fill("Казань — Самара");
@@ -168,6 +179,7 @@ test("road pencil keeps record sources before a trip and adds a trip expense aft
   await page.locator(".more-road").click();
   const pencil = page.locator(".tab-plus");
   await expect(pencil).toHaveAccessibleName("Новая запись");
+  await expect(pencil).toBeEnabled();
   await pencil.press("ArrowUp");
   await expect(page.getByRole("menuitem")).toHaveCount(3);
   await page.keyboard.press("Escape");
@@ -177,9 +189,19 @@ test("road pencil keeps record sources before a trip and adds a trip expense aft
   await composer.getByRole("button", { name: "Отмена" }).click();
   await page.locator("[data-trip-new]").click();
   await page.locator('[name="route"]').fill("Казань — Самара");
+  const saved = page.waitForResponse(r => r.url().endsWith(path + "/trips") && r.request().method() === "POST");
   await page.locator("[data-trip-form] button[type=submit]").click();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  const { id: tripId } = await response.json();
   await expect(pencil).toHaveAccessibleName("Расход в поездке");
-  await expect(page.locator(".mobile-trip-current [data-action=add-expense]")).toHaveCount(0);
-  await pencil.click();
-  await expect(page.getByRole("dialog", { name: "Новый расход" })).toContainText("Казань — Самара");
+  const trip = page.getByRole("region", { name: "Казань — Самара" });
+  const expense = page.getByRole("dialog", { name: "Новый расход" });
+  for (const opener of [pencil, trip.getByRole("button", { name: "Добавить расход" })]) {
+    await opener.click();
+    await expect(expense.getByRole("combobox", { name: "Поездка" })).toHaveValue(String(tripId));
+    await expect(expense).toContainText("Казань — Самара");
+    await page.keyboard.press("Escape");
+    await expect(expense).toBeHidden();
+  }
 });

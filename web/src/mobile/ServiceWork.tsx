@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type SubmitEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CreateServiceLogResponse, Expense, MaintenanceItem, WorkInput } from "@shared/types";
 import { ReadingInput } from "../components/ReadingInput.tsx";
 import { availablePayments } from "../components/WorkPaymentField.tsx";
@@ -11,6 +11,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { distanceLabel, formatKopecks, kopecksToInputString, parseOdometerKm, parseRublesToKopecks } from "../lib/money.ts";
 import { useCompleteMaintenanceItemMutation, useCreateRepairMutation, useServiceMapQuery, useTripsQuery, useUploadAttachmentMutation } from "../lib/queries.ts";
 import { regional } from "../lib/regional.ts";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { useMobile } from "./context.ts";
 import { hasFreshMileage, isPlanTask, serviceDay, taskLabels } from "./ServiceData.ts";
 import { ServiceForm, serviceField, serviceHint } from "./ServiceForm.tsx";
@@ -36,7 +37,8 @@ interface WorkProps {
 }
 
 type Payment = "" | "none" | "existing" | "new";
-type WorkSubmission = { title: string; taskId?: number; payment: Payment; body: WorkInput };
+type WorkSubmission = { title: string; taskId?: number; payment: Payment; body: WorkInput; file?: File | null; idempotencyKey: string };
+type Attachment = { result: CreateServiceLogResponse; payment: Payment; file: File; idempotencyKey: string };
 const genericWords = new Set([
   "сервис", "ремонт", "работа", "работы", "замена", "заменил", "заменила", "поменял", "поменяла", "расход", "обслуживание", "оплата",
   "service", "repair", "work", "replace", "replaced", "replacement", "expense", "payment",
@@ -71,8 +73,6 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const complete = useCompleteMaintenanceItemMutation();
   const create = useCreateRepairMutation();
   const upload = useUploadAttachmentMutation();
-  const [idempotencyKey] = useState(generateIdempotencyKey);
-  const [fileKey] = useState(generateIdempotencyKey);
   const today = todayIso();
   const [doneDate, setDoneDate] = useState(draft?.doneDate ?? today);
   const [reading, setReading] = useState<string>();
@@ -85,7 +85,8 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState<WorkSubmission>();
-  const [attachmentRetry, setAttachmentRetry] = useState<{ result: CreateServiceLogResponse; payment: Payment }>();
+  const [attachmentRetry, setAttachmentRetry] = useState<Attachment>();
+  const recovery = useRef<HTMLParagraphElement>(null);
   const submitting = useRef(false);
   const amountErrorId = useId();
   const readingErrorId = useId();
@@ -128,13 +129,21 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const linking = payment === "existing";
   const invalidTask = !!taskId && !selectedTask;
   const invalidPayment = payment === "" || (linking && !existing) || (creating && amountKopecks === null);
-  const dirty = Boolean(draft || doneDate !== today || reading !== undefined || name?.trim() || taskId || expenseId || amount || inTrip || payment !== initialPayment || retry || attachmentRetry);
+  const changedReading = reading !== undefined && (readingError || odometerKm !== (initialKm || null));
+  const dirty = Boolean(draft || doneDate !== today || changedReading || name?.trim() || taskId || expenseId || amount || inTrip || payment !== initialPayment || retry || attachmentRetry);
   const fixedLabels = fixedTask && taskLabels(fixedTask, currency, hasFreshMileage(car.odometerUpdatedAt));
+  const { requestClose, requestLeave, discardDialog } = useDiscardChanges({
+    dirty, busy, onClose: attachmentRetry ? () => onSaved(workSaved(attachmentRetry.payment)) : onClose,
+  });
+  useLayoutEffect(() => {
+    if (!error || busy) return;
+    recovery.current?.focus({ preventScroll: true });
+    recovery.current?.scrollIntoView({ block: "center" });
+  }, [busy, error]);
 
-  async function saveAttachment(result: CreateServiceLogResponse, choice: Payment) {
-    if (!draft?.file) return;
-    await upload.mutateAsync({ file: draft.file, idempotencyKey: fileKey,
-      target: choice === "new" && result.expense ? { expenseId: result.expense.id } : { serviceLogId: result.log.id },
+  async function saveAttachment({ result, payment, file, idempotencyKey }: Attachment) {
+    await upload.mutateAsync({ file, idempotencyKey,
+      target: payment === "new" && result.expense ? { expenseId: result.expense.id } : { serviceLogId: result.log.id },
     });
   }
 
@@ -146,21 +155,23 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
     let saved = attachmentRetry;
     try {
       if (!saved && work) {
-        const inlineFile = work.taskId && work.payment !== "new" ? draft?.file ?? null : null;
+        const { idempotencyKey, file } = work;
+        const inlineFile = work.taskId && work.payment !== "new" ? file ?? null : null;
         const result = work.taskId
           ? await complete.mutateAsync({ id: work.taskId, body: work.body, idempotencyKey, file: inlineFile })
           : await create.mutateAsync({ body: { ...work.body, title: work.title }, idempotencyKey });
         setRetry(undefined);
-        if (draft?.file && !inlineFile) saved = { result, payment: work.payment };
+        if (file && !inlineFile) saved = { result, payment: work.payment, file, idempotencyKey: generateIdempotencyKey() };
       }
-      if (saved) await saveAttachment(saved.result, saved.payment);
+      if (saved) await saveAttachment(saved);
       onSaved(workSaved(saved?.payment ?? work?.payment ?? "none"));
     } catch (err) {
       if (saved) {
         setAttachmentRetry(saved);
         setError(t("ServiceWork.theWorkWasSavedButTheAttachmentWas", { getErrorMessage: getErrorMessage(err) }));
       } else {
-        setRetry(isRetryableWriteError(err) ? work : undefined);
+        // A dropped acknowledgement can hide a committed payment. Reconcile only the original request.
+        setRetry(!(err instanceof ApiError) || isRetryableWriteError(err) ? work : undefined);
         setError(getErrorMessage(err));
         if (work?.payment === "existing" && err instanceof ApiError && [403, 404, 409].includes(err.status)) {
           void paymentMap.refetch();
@@ -191,7 +202,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
       body.expenseCategory = "service";
       if (activeTrip) body.tripId = inTrip ? activeTrip.id : 0;
     }
-    void save({ title: workTitle, taskId: selectedTask?.id, payment, body });
+    void save({ title: workTitle, taskId: selectedTask?.id, payment, body, file: draft?.file, idempotencyKey: generateIdempotencyKey() });
   }
 
   function option({ expense }: { expense: Expense }) {
@@ -202,8 +213,8 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
 
   return <ServiceForm title={fixedTask?.title ?? t("ServiceWork.recordWork")}
     sub={fixedLabels && [fixedLabels.rhythm, fixedLabels.estimate, fixedLabels.right].filter(Boolean).join(" · ")}
-    onClose={attachmentRetry ? () => onSaved(workSaved(attachmentRetry.payment)) : onClose} onSubmit={submit} busy={busy}
-    disabled={!isOnline || !writable || (!attachmentRetry && !retry && (invalidWork || invalidTask || invalidPayment))} dirty={dirty && !attachmentRetry}
+    onClose={requestClose} discardDialog={discardDialog} onSubmit={submit} busy={busy}
+    disabled={!isOnline || !writable || (!attachmentRetry && !retry && (invalidWork || invalidTask || invalidPayment))}
     submitLabel={attachmentRetry ? t("ServiceWork.retryUpload") : retry ? t("ServiceWork.retrySaving")
       : fixedTask ? t("ServiceWork.recordCompletion") : t("ServiceWork.saveWork")}>
     <div className="service-work-meta grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
@@ -297,18 +308,19 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
           <button type="button" className="btn-ghost min-h-tap" onClick={() => void trips.refetch()}>{t("ServiceWork.retry")}</button>
         </div>
       : <p className={serviceHint} role="status">{t("ServiceWork.checkingActiveTrips")}</p>)}
-    {retry && !busy && <button type="button" className="btn-ghost min-h-tap" onClick={() => { setRetry(undefined); setError(undefined); }}>{t("PendingDrafts.edit")}</button>}
     {draft?.file && <p className={serviceHint}>{t("ServiceWork.attachment")}: {draft.file.name}</p>}
     {!writable && <p className={serviceHint} role="status">{t("ServiceWork.yourAccessDoesNotAllowChangesToThis")}</p>}
     {writable && !isOnline && <p className={serviceHint} role="status">{t("ServiceWork.connectToTheInternetToRecordWork")}</p>}
-    {error && <p className={`${serviceHint} mobile-service-error`} role="alert">{error}</p>}
+    {error && <p ref={recovery} tabIndex={-1} className={`${serviceHint} mobile-service-error`} role="alert">
+      {error}{retry && <> {t("CompleteWorkSheet.resubmitToConfirmThatThisRecordWasSaved")}</>}
+    </p>}
     {attachmentRetry && <button type="button" className="btn-ghost" disabled={busy}
       onClick={() => onSaved(workSaved(attachmentRetry.payment))}>{t("ServiceWork.finishWithoutTheAttachment")}</button>}
     {fixedTask && (onEdit || (editable && onPostpone)) && <div className="service-task-tools flex flex-wrap items-center gap-2">
-      {onEdit && <button type="button" className="btn-ghost" disabled={busy} onClick={onEdit}>
+      {onEdit && <button type="button" className="btn-ghost" disabled={busy || !!retry || !!attachmentRetry} onClick={() => requestLeave(onEdit)}>
         {editable ? t("ServiceWork.edit") : t("MaintenanceAssigneeField.taskDetails")}
       </button>}
-      {editable && onPostpone && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onPostpone}>{t("ServiceWork.postpone")}</button>}
+      {editable && onPostpone && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={() => requestLeave(onPostpone)}>{t("ServiceWork.postpone")}</button>}
     </div>}
   </ServiceForm>;
 }

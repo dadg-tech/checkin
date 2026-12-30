@@ -12,13 +12,17 @@ export function inboundDraftComment(draft: InboundEmailDraft): string {
   return comment.toLocaleLowerCase().includes(merchant.toLocaleLowerCase()) ? comment : `${comment} · ${merchant}`;
 }
 
-export function inboundDraftToExpenseDraft(draft: InboundEmailDraft): ExpenseDraft {
+export type InboundDraftEdits = { category?: InboundEmailDraft["category"]; mileage?: string };
+
+export function inboundDraftToExpenseDraft(draft: InboundEmailDraft, edits?: InboundDraftEdits): ExpenseDraft {
+  const category = edits?.category ?? draft.category;
   return {
-    ...createEmptyDraft(draft.category, isValidIsoDate(draft.date) ? draft.date : todayIso()),
+    ...createEmptyDraft(category, isValidIsoDate(draft.date) ? draft.date : todayIso()),
     amountInput: kopecksToInputString(draft.amountKopecks),
     comment: inboundDraftComment(draft),
-    ...(draft.category === "fuel" && { isFullTank: false, tankStatus: "unknown" }),
-    litersInput: draft.category === "fuel" && draft.liters !== null ? String(draft.liters) : "",
+    odometerInput: edits?.mileage ?? "",
+    ...(category === "fuel" && { isFullTank: false, tankStatus: "unknown" }),
+    litersInput: category === "fuel" && draft.liters !== null ? String(draft.liters) : "",
   };
 }
 

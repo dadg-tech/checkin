@@ -54,5 +54,37 @@ test("compare keeping and replacing in EUR, including loan interest and miles", 
   await page.getByRole("button", { name: "2 years", exact: true }).click();
   await expect(usePlan).toHaveCount(0);
   await expect(table).toHaveCount(0);
+  await expect(keep.getByLabel("Sale value today")).toHaveValue("10000");
+  await expect(replace.getByLabel("Purchase price")).toHaveValue("15000");
+  await expect(replace.getByLabel("Amount borrowed")).toHaveValue("10000");
+  await expect(replace.getByLabel("Remaining months")).toHaveValue("24");
+  await expect(page.getByText(/Enter the resale values for 24 months/)).toBeVisible();
+  for (const side of [keep, replace]) {
+    await expect(side.getByLabel("Resale at period end")).toHaveValue("");
+    await expect(side.getByLabel("Annual running costs and tax")).toHaveValue("2000");
+    await expect(side.getByLabel("Annual insurance and documents")).toHaveValue("500");
+  }
+  await keep.getByLabel("Resale at period end").fill("6500");
+  await replace.getByLabel("Resale at period end").fill("9500");
+  await expect(table.getByRole("row", { name: /Total for period/ })).toContainText("8,500 EUR");
+  await page.getByRole("button", { name: "1 year", exact: true }).click();
+  await expect(keep.getByLabel("Resale at period end")).toHaveValue("8000");
+  await expect(replace.getByLabel("Resale at period end")).toHaveValue("12000");
+  await expect(page.getByText(/Savings from keeping/)).toContainText("1,946.98 EUR");
+  await page.getByRole("button", { name: "2 years", exact: true }).click();
+  await expect(keep.getByLabel("Resale at period end")).toHaveValue("6500");
+  await expect(replace.getByLabel("Resale at period end")).toHaveValue("9500");
+  const reset = page.getByRole("button", { name: "Reset comparison" });
+  await reset.click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(keep.getByLabel("Resale at period end")).toHaveValue("6500");
+  await expect(replace.getByLabel("Resale at period end")).toHaveValue("9500");
+  await reset.click();
+  await confirmation.getByRole("button", { name: "Reset comparison" }).click();
+  await page.getByRole("button", { name: "1 year", exact: true }).click();
+  await expect(keep.getByLabel("Resale at period end")).toHaveValue("");
+  await expect(replace.getByLabel("Include loan interest")).not.toBeChecked();
   await expect(keep.getByLabel("Sale value today")).toHaveValue("");
 });

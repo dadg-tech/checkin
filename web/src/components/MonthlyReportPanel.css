@@ -28,7 +28,8 @@
   @apply text-ui-meta text-secondary;
 }
 .monthly-report-picker select {
-  @apply min-h-tap frame-outline rounded-ui-sm surface-group text-content;
+  @apply box-border min-w-0 min-h-tap frame-outline rounded-ui-sm surface-group text-content;
+  font-size: max(16px, var(--text-row));
   padding: 0 var(--space-2);
   @apply max-w-full;
 }

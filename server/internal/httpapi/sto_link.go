@@ -15,6 +15,7 @@ import (
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/photopreview"
+	"checkin/server/internal/readerlanguage"
 	"checkin/server/internal/store"
 )
 
@@ -26,78 +27,78 @@ var stoEntryTemplate = template.Must(template.New("sto-entry").Parse(stoEntryHTM
 //go:embed sto_link.html
 var stoLinkHTML string
 
-var stoZoneLabels = map[domain.ServiceZone]string{
-	"engine": "Мотор", "transmission": "Коробка", "front": "Передняя подвеска",
-	"rear": "Задняя подвеска", "brakes": "Тормоза", "wheels": "Колёса",
-	"body": "Кузов", "electrical": "Электрика",
+var stoZoneLabels = map[domain.ServiceZone][2]string{
+	"engine": {"Мотор", "Engine"}, "transmission": {"Коробка", "Transmission"},
+	"front": {"Передняя подвеска", "Front suspension"}, "rear": {"Задняя подвеска", "Rear suspension"},
+	"brakes": {"Тормоза", "Brakes"}, "wheels": {"Колёса", "Wheels"},
+	"body": {"Кузов", "Body"}, "electrical": {"Электрика", "Electrical"},
 }
 
 var stoLinkTemplate = template.Must(template.New("sto-link").Funcs(template.FuncMap{
-	"date": domain.FormatDateRU,
-	"km":   domain.FormatOdometerRU,
-	"zone": func(z domain.ServiceZone) string {
+	"zone": func(lang readerlanguage.Language, z domain.ServiceZone) string {
 		if label, ok := stoZoneLabels[z]; ok {
-			return label
+			return lang.Text(label[0], label[1])
 		}
 		return string(z)
 	},
-	"status": func(status string) string {
+	"status": func(lang readerlanguage.Language, status string) string {
 		switch status {
 		case "planned":
-			return "В планах"
+			return lang.Text("В планах", "Planned")
 		case "in_progress":
-			return "В работе"
+			return lang.Text("В работе", "In progress")
 		case "completed":
-			return "Завершён"
+			return lang.Text("Завершён", "Completed")
 		}
 		return status
 	},
-	"logKind": func(kind domain.ServiceLogKind) string {
+	"logKind": func(lang readerlanguage.Language, kind domain.ServiceLogKind) string {
 		if kind == "repair" {
-			return "Ремонт"
+			return lang.Text("Ремонт", "Repair")
 		}
-		return "ТО"
+		return lang.Text("ТО", "Service")
 	},
-	"itemKind": func(kind string) string {
+	"itemKind": func(lang readerlanguage.Language, kind string) string {
 		if kind == "work" {
-			return "Работа"
+			return lang.Text("Работа", "Work")
 		}
-		return "Деталь"
+		return lang.Text("Деталь", "Part")
 	},
-	"fitment": func(side, axle string) string {
+	"fitment": func(lang readerlanguage.Language, side, axle string) string {
 		var parts []string
 		if axle == "front" {
-			parts = append(parts, "передняя ось")
+			parts = append(parts, lang.Text("передняя ось", "front axle"))
 		} else if axle == "rear" {
-			parts = append(parts, "задняя ось")
+			parts = append(parts, lang.Text("задняя ось", "rear axle"))
 		}
 		if side == "left" {
-			parts = append(parts, "слева")
+			parts = append(parts, lang.Text("слева", "left"))
 		} else if side == "right" {
-			parts = append(parts, "справа")
+			parts = append(parts, lang.Text("справа", "right"))
 		}
 		return strings.Join(parts, " · ")
 	},
 	"isImage": func(contentType string) bool { return strings.HasPrefix(contentType, "image/") },
 	"isVideo": func(contentType string) bool { return strings.HasPrefix(contentType, "video/") },
-	"mediaLabel": func(contentType string) string {
+	"mediaLabel": func(lang readerlanguage.Language, contentType string) string {
 		switch {
 		case strings.HasPrefix(contentType, "image/"):
-			return "фото"
+			return lang.Text("фото", "Photo")
 		case strings.HasPrefix(contentType, "video/"):
-			return "видео"
+			return lang.Text("видео", "Video")
 		default:
-			return "аудио"
+			return lang.Text("аудио", "Audio")
 		}
 	},
 }).Parse(stoLinkHTML))
 
 func stoEntry(w http.ResponseWriter, r *http.Request) {
 	nonce := rand.Text()
+	lang := readerLanguage(w, r, "")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; img-src 'self'; media-src 'self'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	if r.Method != http.MethodHead {
-		_ = stoEntryTemplate.Execute(w, nonce)
+		_ = stoEntryTemplate.Execute(w, shareEntryPage{Nonce: nonce, Language: lang})
 	}
 }
 
@@ -137,10 +138,12 @@ func (a *sharingAPI) revokeStoLink(w http.ResponseWriter, r *http.Request) {
 type stoPage struct {
 	store.StoDossier
 	Nonce, Origin, Today string
+	Language             readerlanguage.Language
 }
 
 func (a *sharingAPI) publicStoLink(publicURL string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		lang := readerLanguage(w, r, "")
 		token := ""
 		if values := r.Header.Values("X-Sto-Token"); len(values) == 1 {
 			token = values[0]
@@ -148,12 +151,12 @@ func (a *sharingAPI) publicStoLink(publicURL string) http.HandlerFunc {
 		today := domain.Today()
 		d, err := a.store.StoDossier(r.Context(), token)
 		if errors.Is(err, store.ErrNotFound) {
-			http.Error(w, "Ссылка для СТО недоступна. Проверьте срок действия или запросите новую у владельца.", http.StatusNotFound)
+			http.Error(w, lang.Text("Ссылка для СТО недоступна. Проверьте срок действия или запросите новую у владельца.", "The workshop link is unavailable. Check when it expires or ask the owner for a new link."), http.StatusNotFound)
 			return
 		}
 		if err != nil {
 			slog.Error("load workshop link", "error", err)
-			http.Error(w, "Не удалось загрузить подборку для СТО.", http.StatusInternalServerError)
+			http.Error(w, lang.Text("Не удалось загрузить подборку для СТО.", "The workshop brief could not be loaded."), http.StatusInternalServerError)
 			return
 		}
 		origin, err := url.Parse(publicURL)
@@ -164,13 +167,13 @@ func (a *sharingAPI) publicStoLink(publicURL string) http.HandlerFunc {
 			}
 		}
 		page := stoPage{
-			StoDossier: d, Nonce: rand.Text(), Today: today,
+			StoDossier: d, Language: lang, Nonce: rand.Text(), Today: today,
 			Origin: origin.Scheme + "://" + origin.Host,
 		}
 		var buf bytes.Buffer
 		if err := stoLinkTemplate.Execute(&buf, page); err != nil {
 			slog.Error("render workshop link", "error", err)
-			http.Error(w, "Не удалось показать подборку для СТО.", http.StatusInternalServerError)
+			http.Error(w, lang.Text("Не удалось показать подборку для СТО.", "The workshop brief could not be displayed."), http.StatusInternalServerError)
 			return
 		}
 		// The media cookie is scoped to the selected media endpoint only. The

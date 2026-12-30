@@ -259,6 +259,7 @@ type Summary struct {
 	ServiceVisitCount int64             `json:"serviceVisitCount"`
 	TotalLiters       float64           `json:"totalLiters"`
 	DistanceKm        *int64            `json:"distanceKm"`
+	DistanceCoverage  PeriodCoverage    `json:"distanceCoverage"`
 	CostPerKmKopecks  *big.Int          `json:"costPerKmKopecks"`
 	CostPerDayKopecks *big.Int          `json:"costPerDayKopecks"`
 	TrackingStartedOn *string           `json:"trackingStartedOn"`

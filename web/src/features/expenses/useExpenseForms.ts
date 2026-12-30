@@ -15,6 +15,8 @@ import { expenseRestoreRequest } from "../../lib/expense-restore.ts";
 import { formatKopecks } from "../../lib/money.ts";
 import { useCreateExpenseMutation, useDeleteExpenseMutation } from "../../lib/queries.ts";
 import { voiceRecordsWord } from "../../lib/voice.ts";
+import type { OfflineOperation } from "../../lib/offline-queue-model.ts";
+import { canCorrectExpense, correctionDraft } from "./sheet/expenseSheetHelpers.ts";
 
 // Closing the form can retain a receipt in memory, never in persistent storage.
 export function useSessionDrafts() {
@@ -25,11 +27,20 @@ export function useExpenseForms(
   sheets: GarageSheetsState, journal: ReturnType<typeof useExpenseJournal>,
   [drafts, setDrafts]: ReturnType<typeof useSessionDrafts>,
 ) {
-  const { readOnly, fuelOnly, canAddExpense } = useGarageAccess();
+  const { canAddExpense, canWriteNonFuel } = useGarageAccess();
   const { userId, carId, currency } = useCarScope();
   const { expenseSheet, setExpenseSheet, sheetOpenerRef, rememberSheetOpener, handleCloseSheets } = sheets;
   const { month, setMonth, openTemplates, linkedExpenseId, setLinkedExpenseId, linkedExpenseQuery } = journal;
   const receiptPicker = useRef<HTMLInputElement>(null);
+  function repairAction(operation: OfflineOperation) {
+    if (!canCorrectExpense(operation, { userId, carId, currency, canAddExpense, canWriteNonFuel })) return null;
+    return () => {
+      const correction = correctionDraft(operation);
+      if (!correction) return;
+      sheets.setQueueOpen(false);
+      setExpenseSheet(correction);
+    };
+  }
   const draftKey = `${userId}:${carId}:${currency}`;
   const pausedExpense = drafts.get(draftKey) ?? null;
   const setPausedExpense = useCallback((expense: PausedExpense) => {
@@ -56,7 +67,7 @@ export function useExpenseForms(
       preset: ExpensePreset = "full",
       tripId?: number,
     ) => {
-      if (!canAddExpense || (fuelOnly && (template?.category ?? category) !== "fuel")) return;
+      if (!canAddExpense || (!canWriteNonFuel && (category !== "fuel" || template || initialReceiptFile))) return;
       rememberSheetOpener();
       // iOS needs the mounted input to receive focus inside the tap.
       flushSync(() => {
@@ -73,7 +84,7 @@ export function useExpenseForms(
         });
       });
     },
-    [handleCloseSheets, canAddExpense, fuelOnly, rememberSheetOpener, setExpenseSheet],
+    [handleCloseSheets, canAddExpense, canWriteNonFuel, rememberSheetOpener, setExpenseSheet],
   );
 
   const handleSelectTemplate = useCallback(
@@ -84,10 +95,11 @@ export function useExpenseForms(
   );
 
   const handleOpenTemplatesSheet = useCallback((opener?: HTMLButtonElement) => {
+    if (!canWriteNonFuel) return;
     rememberSheetOpener(opener);
     handleCloseSheets();
     openTemplates();
-  }, [handleCloseSheets, openTemplates, rememberSheetOpener]);
+  }, [canWriteNonFuel, handleCloseSheets, openTemplates, rememberSheetOpener]);
 
   const handleOpenEditExpense = useCallback((expense: Expense | FuelCompletion, fuelHeading?: HTMLElement) => {
     rememberSheetOpener(fuelHeading);
@@ -105,7 +117,7 @@ export function useExpenseForms(
 
   const handleQuickTemplateTap = useCallback(
     async (template: ExpenseTemplate) => {
-      if (readOnly || pendingQuickTemplateId !== null || quickSaveInFlight.current) return;
+      if (!canWriteNonFuel || pendingQuickTemplateId !== null || quickSaveInFlight.current) return;
       const amountKopecks = template.amountKopecks;
       if (amountKopecks == null || amountKopecks <= 0) {
         handleSelectTemplate(template);
@@ -167,7 +179,7 @@ export function useExpenseForms(
     },
     [
       carId, currency, createExpenseMutation, deleteExpenseMutation, handleSelectTemplate,
-      pendingQuickTemplateId, readOnly, setMonth, showToast,
+      pendingQuickTemplateId, canWriteNonFuel, setMonth, showToast,
     ],
   );
 
@@ -240,7 +252,7 @@ export function useExpenseForms(
     pausedExpense, setPausedExpense, receiptPicker, recovery, freshId, feedback, showToast,
     pendingQuickTemplateId, handleOpenAddExpense, handleOpenEditExpense, handleSelectTemplate,
     handleOpenTemplatesSheet, handleQuickTemplateTap, handleExpenseSaved, handleVoiceSaved,
-    handleExpenseDeleted,
+    handleExpenseDeleted, repairAction,
   };
 }
 

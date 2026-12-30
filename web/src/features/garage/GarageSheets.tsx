@@ -80,7 +80,7 @@ export function GarageSheets({
     noteSheet, setNoteSheet,
     cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
   } = sheets;
-  const { car, carSheetEverOpened, carSheetOpen, carSheetFocus, odometerQuery, closeCarSheet } = details;
+  const { car, carSheetEverOpened, carSheetOpen, carSheetFocus, odometerQuery, finishCarSheet } = details;
   const { templatesSheetEverOpened, templatesSheetOpen, templatesQuery, templateEditId, closeTemplates } = journal;
   const { showToast, handleSelectTemplate } = expenses;
   const { userId, carId } = useCarScope();
@@ -132,7 +132,7 @@ export function GarageSheets({
       <ImportSheets sheets={sheets} imports={imports} carName={carName} tgReadyTick={tgReadyTick} />
       {profileOpen ? renderProfile(handleCloseSheets) : null}
 
-      {queueOpen ? <OfflineQueueSheet open={queueOpen} onClose={() => setQueueOpen(false)} /> : null}
+      {queueOpen && <OfflineQueueSheet open onClose={() => setQueueOpen(false)} repairAction={expenses.repairAction} />}
 
       {sheets.voiceSheetOpen && car ? (
         <LazySheet open title={t("VoiceBatchSheet.voiceExpenses")} onClose={() => sheets.setVoiceSheetOpen(false)}>
@@ -222,7 +222,7 @@ export function GarageSheets({
       </LazySheet>
 
       {car && carSheetEverOpened && (
-        <LazySheet open={carSheetOpen} keepMounted title={t("GarageSheets.car")} onClose={closeCarSheet}>
+        <LazySheet open={carSheetOpen} keepMounted title={t("GarageSheets.car")} onClose={finishCarSheet}>
           <CarSheet
             open={carSheetOpen}
             focusSection={carSheetFocus}
@@ -231,13 +231,14 @@ export function GarageSheets({
             readingLinks={{ openExpense: expenses.handleOpenEditExpense, openService: sheets.handleOpenServiceLog }}
             onOpenCheatSheet={handleOpenCheatSheet}
             onImportCsv={imports.handleImportCsv}
+            onOpenJournal={imports.handleImportedJournal}
             onOpenGuide={() => {
               handleCloseSheets();
               setOnboarding("tour");
             }}
             themePref={themePref}
             onChangeTheme={onChangeTheme}
-            onClose={closeCarSheet}
+            onClose={finishCarSheet}
             onNotify={(message) => showToast({ message })}
           />
         </LazySheet>

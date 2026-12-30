@@ -1,6 +1,7 @@
 import { createContext, createElement, useContext, type ReactNode, type RefObject } from "react";
 import type { ExpenseCategory, ExpenseTemplate, ServiceZone } from "@shared/types";
 import type { GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
+import type { ProfileSection } from "../components/UserProfile.tsx";
 import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
 import type { GarageSheetsState } from "../features/garage/useGarageSheets.ts";
@@ -19,6 +20,7 @@ export type MobilePage = "garage" | "service" | "assistant" | "expenses" | "jour
 export type ComposeSource = WorkspaceComposeSource;
 export type ToolsPage = "overview" | "expenses" | "journal" | "maintenance";
 export type ServiceTab = "plan" | "history" | "diag";
+export type Setting = Exclude<ProfileSection, "garage"> | "goal" | "telegram" | "export" | "backup" | "install";
 
 export interface ServiceTabRequest {
   tab: ServiceTab;
@@ -38,9 +40,13 @@ export interface WorkspaceNavigation {
   back: () => void;
   openHistory: () => void;
   openJournal: (category?: ExpenseCategory) => void;
+  openImportedJournal: (month: string) => void;
   openTools: (section: ToolsPage) => void;
+  openSeasonalTires: () => void;
   openVehicleView: (view: "xray" | "diagram", zone: ServiceZone | null) => void;
   openProfile: () => void;
+  setting?: Setting;
+  openSetting: (setting?: Setting) => void;
   openGarage: () => void;
   openParking: () => void;
   openServiceBook: () => void;
@@ -59,6 +65,9 @@ export interface WorkspaceNavigation {
 }
 
 export interface WorkspaceFeatures {
+  billingEnabled: boolean;
+  showInstall: boolean;
+  canChooseGoal: boolean;
   journal: ReturnType<typeof useExpenseJournal>;
   expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense" | "showToast">;
   maintenance: ReturnType<typeof useGarageMaintenance>;

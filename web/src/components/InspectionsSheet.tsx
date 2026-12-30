@@ -1,16 +1,18 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useMediaQuery } from "usehooks-ts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import type { Inspection, InspectionTemplate, InspectionTemplateInput } from "@shared/types";
-import { getErrorMessage } from "../lib/api.ts";
+import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { inspectionPresets, inspectionTemplateSchema } from "../lib/inspections.ts";
 import { formatOdometerKm } from "../lib/money.ts";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import {
   useCarQuery,
   useCreateInspectionMutation,
@@ -23,6 +25,7 @@ import {
 import { currentSeason, seasonalPresets, seasons, tirePreparation, type Season } from "../lib/seasonal-preparation.ts";
 import { Sheet } from "../ui/Sheet.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { useDiscardChanges, useSheetTelegramBack } from "../ui/useDiscardChanges.tsx";
 import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import "./InspectionsSheet.css";
 
@@ -48,24 +51,28 @@ interface SheetProps {
 }
 
 export function InspectionsSheet({ onClose, onSaved, draft }: SheetProps & { draft?: InspectionTemplateInput }) {
+  const { manageCar } = useGarageAccess();
   const [view, setView] = useState<View>(draft ? { kind: "edit", draft } : { kind: "list" });
   const [season, setSeason] = useState(currentSeason);
+  useSheetTelegramBack(onClose, !manageCar || view.kind === "list");
   const toList = () => setView({ kind: "list" });
   const start = (template: InspectionTemplate) => setView({ kind: "run", template });
   const edit = (draft: Draft) => setView({ kind: "edit", draft });
 
-  if (view.kind === "run") {
+  if (manageCar && view.kind === "run") {
     return <RunInspection template={view.template} onClose={toList} onSaved={onSaved} />;
   }
-  if (view.kind === "edit") {
+  if (manageCar && view.kind === "edit") {
     return <TemplateEditor draft={view.draft} onClose={toList} onStart={start} />;
   }
   return (
     <Sheet open formLayout focusOnOpen title={t("InspectionsSheet.inspections")} onClose={onClose}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("InspectionsSheet.close")}</button>}
-      rightAction={<button className="sheet-nav-btn right" type="button" onClick={() => edit({ name: "", items: [] })}>{t("InspectionsSheet.new")}</button>}>
-      <SeasonalPreparation season={season} onSelect={setSeason} onEdit={edit} onStart={start} />
-      <InspectionTemplates onEdit={edit} onStart={start} />
+      rightAction={manageCar && <button className="sheet-nav-btn right" type="button" onClick={() => edit({ name: "", items: [] })}>{t("InspectionsSheet.new")}</button>}>
+      {manageCar ? <>
+        <SeasonalPreparation season={season} onSelect={setSeason} onEdit={edit} onStart={start} />
+        <InspectionTemplates onEdit={edit} onStart={start} />
+      </> : <p className="maintenance-meta">{t("R5Service.inspectionHistoryOnly")}</p>}
       <InspectionHistory />
     </Sheet>
   );
@@ -100,7 +107,7 @@ function SeasonalPreparation({ season, onSelect, onEdit, onStart }: TemplateActi
   const last = inspections.data?.items.find((item) => item.name === preset.name);
 
   return (
-    <section className="section-block" aria-label={t("InspectionsSheet.seasonalPreparation")}>
+    <section className="section-block inspection-seasonal" aria-label={t("InspectionsSheet.seasonalPreparation")}>
       <h3 className="section-title inspection-heading">{t("InspectionsSheet.seasonalPreparation")}</h3>
       <div className="inspection-seasons grid gap-1" role="group" aria-label={t("InspectionsSheet.season")}>
         {seasons.map((option) => (
@@ -191,23 +198,31 @@ function TemplateEditor({ draft, onClose, onStart }: {
   onStart: (template: InspectionTemplate) => void;
 }) {
   const { id } = draft;
-  const [idempotencyKey] = useState(generateIdempotencyKey);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const save = useSaveInspectionTemplateMutation();
   const remove = useDeleteInspectionTemplateMutation();
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const { isOnline } = useOfflineQueue();
+  const { register, handleSubmit, formState: { errors, isSubmitting, isDirty } } = useForm({
     resolver: zodResolver(inspectionTemplateSchema),
     defaultValues: { name: draft.name, items: draft.items.join("\n") },
   });
   const busy = isSubmitting || save.isPending || remove.isPending;
+  const retry = !id && save.isError && isRetryableWriteError(save.error) ? save.variables : null;
+  const { requestClose, discardDialog } = useDiscardChanges({ dirty: isDirty || !!retry, busy, onClose });
+  function back() {
+    if (busy) return;
+    if (confirmDelete) setConfirmDelete(false);
+    else requestClose();
+  }
   const submit = (start: boolean) => handleSubmit((body) => {
-    if (busy || confirmDelete) return;
-    save.mutate({ id, body, idempotencyKey }, { onSuccess: (saved) => start ? onStart(saved) : onClose() });
+    if (busy || confirmDelete || !isOnline) return;
+    save.mutate(retry ?? { id, body, idempotencyKey: generateIdempotencyKey() }, { onSuccess: (saved) => start ? onStart(saved) : onClose() });
   });
   return (
-    <MaintenanceFormSheet title={id ? t("InspectionsSheet.template") : t("InspectionsSheet.newTemplate")} busy={busy} onClose={onClose}
-      saveDisabled={confirmDelete} onSubmit={submit(false)} error={confirmDelete ? remove.error : save.error}>
-      <fieldset className="form-group maintenance-fields" disabled={busy || confirmDelete}>
+    <MaintenanceFormSheet title={id ? t("InspectionsSheet.template") : t("InspectionsSheet.newTemplate")} busy={busy} onClose={back}
+      saveDisabled={confirmDelete || !isOnline} onSubmit={submit(false)} error={confirmDelete ? remove.error : save.error}>
+      {retry && <p className="maintenance-note">{t("CompleteWorkSheet.resubmitToConfirmThatThisRecordWasSaved")}</p>}
+      <fieldset className="form-group maintenance-fields" disabled={busy || confirmDelete || !!retry}>
         <MaintenanceInput label={t("InspectionsSheet.name")} registration={register("name")} error={errors.name?.message} placeholder={t("InspectionsSheet.beforeATrip")} />
         <MaintenanceField label={t("InspectionsSheet.items")} error={errors.items?.message}>
           {(attrs) => (
@@ -217,36 +232,54 @@ function TemplateEditor({ draft, onClose, onStart }: {
         </MaintenanceField>
         <p className="maintenance-note">{t("InspectionsSheet.oneItemPerLineUpTo50Items")}</p>
       </fieldset>
+      {!isOnline && <p className="maintenance-note" role="status">{t("api.youReOfflineCheckYourConnectionAndTry")}</p>}
       {!id ? (
-        <button className="sheet-primary-btn" type="button" disabled={busy} onClick={submit(true)}>{t("InspectionsSheet.saveAndStart")}</button>
+        <button className="sheet-primary-btn" type="button" disabled={busy || !isOnline} onClick={submit(true)}>{t("InspectionsSheet.saveAndStart")}</button>
       ) : confirmDelete ? (
         <div className="maintenance-confirm">
           <p>{t("InspectionsSheet.deleteTemplate")}{draft.name}{t("InspectionsSheet.inspectionHistoryAndOpenIssuesWillRemain")}</p>
           <div className="maintenance-actions">
             <button type="button" className="maintenance-action" disabled={busy} onClick={() => setConfirmDelete(false)}>{t("InspectionsSheet.keep")}</button>
-            <button type="button" className="maintenance-action danger" disabled={busy}
+            <button type="button" className="maintenance-action danger" disabled={busy || !isOnline}
               onClick={() => remove.mutate(id, { onSuccess: onClose })}>{t("InspectionsSheet.delete")}</button>
           </div>
         </div>
       ) : (
-        <button type="button" className="destructive-cell" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("InspectionsSheet.deleteTemplate2")}</button>
+        <button type="button" className="destructive-cell" disabled={busy || !isOnline} onClick={() => setConfirmDelete(true)}>{t("InspectionsSheet.deleteTemplate2")}</button>
       )}
+      {discardDialog}
     </MaintenanceFormSheet>
   );
 }
 
 function RunInspection({ template, onClose, onSaved }: SheetProps & { template: InspectionTemplate }) {
-  const [idempotencyKey] = useState(generateIdempotencyKey);
   const [answers, setAnswers] = useState<Record<number, boolean>>({});
+  const short = useMediaQuery("(max-height: 480px)");
+  const errorRef = useRef<HTMLDivElement>(null);
+  const lastAnswer = useRef<HTMLButtonElement>(null);
   const create = useCreateInspectionMutation();
   const { id, name, items } = template;
   const checked = Object.keys(answers).length;
   const failedIndexes = items.flatMap((_, index) => answers[index] === false ? [index] : []);
   const complete = checked === items.length;
+  const retry = create.isError && isRetryableWriteError(create.error) ? create.variables : null;
+  const { requestClose, discardDialog } = useDiscardChanges({
+    dirty: checked > 0, busy: create.isPending, onClose, telegram: true,
+    onKeepEditing: () => {
+      const target = retry ? errorRef.current : lastAnswer.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center", behavior: "instant" });
+    },
+  });
+  useLayoutEffect(() => {
+    if (!create.error) return;
+    errorRef.current?.focus({ preventScroll: true });
+    errorRef.current?.scrollIntoView({ block: "center" });
+  }, [create.error]);
 
   function finish() {
     if (!complete || create.isPending) return;
-    create.mutate({ body: { templateId: id, name, items, failedIndexes }, idempotencyKey }, {
+    create.mutate(retry ?? { body: { templateId: id, name, items, failedIndexes }, idempotencyKey: generateIdempotencyKey() }, {
       onSuccess: (result) => {
         const count = result.createdIssueIds.length;
         if (!result.failedIndexes.length) onSaved(t("InspectionsSheet.inspectionCompletedWithNoIssues"));
@@ -256,40 +289,44 @@ function RunInspection({ template, onClose, onSaved }: SheetProps & { template: 
     });
   }
 
+  const submit = <button type="button" className="sheet-primary-btn" disabled={!complete || create.isPending} onClick={finish}>
+    {create.isPending ? t("InspectionsSheet.saving") : t("InspectionsSheet.completeInspection")}
+  </button>;
   return (
-    <Sheet open formLayout focusOnOpen title={t("InspectionsSheet.inspection")} onClose={onClose} dismissDisabled={create.isPending}
-      leftAction={<button className="sheet-nav-btn left" type="button" disabled={create.isPending} onClick={onClose}>{t("InspectionsSheet.back")}</button>}
-      bottomAction={
-        <div className="inspection-footer grid gap-2">
-          <div className="maintenance-detail maintenance-meta tnum" role="status">
-            <span>{t("InspectionsSheet.checked")} {checked} {t("InspectionsSheet.of")} {items.length}</span>
-            <span>{t("InspectionsSheet.failed")} {failedIndexes.length}</span>
-          </div>
-          <span className="maintenance-progress" aria-hidden="true"><span style={{ width: `${100 * checked / items.length}%` }} /></span>
-          {create.error && <div className="sheet-error-box" role="alert">{getErrorMessage(create.error)}</div>}
-          <button type="button" className="sheet-primary-btn" disabled={!complete || create.isPending} onClick={finish}>
-            {create.isPending ? t("InspectionsSheet.saving") : t("InspectionsSheet.completeInspection")}
-          </button>
-        </div>
-      }>
+    <Sheet open formLayout focusOnOpen title={t("InspectionsSheet.inspection")} onClose={requestClose} dismissDisabled={create.isPending}
+      leftAction={<button className="sheet-nav-btn left" type="button" disabled={create.isPending} onClick={requestClose}>{t("InspectionsSheet.back")}</button>}
+      bottomAction={!short && submit}>
       <div className="section-block">
         <h3 className="section-title inspection-heading">{name}</h3>
         <p className="maintenance-meta">{t("InspectionsSheet.rateEachItemFailedChecksWillAppearIn")}</p>
+        <div className="maintenance-detail maintenance-meta tnum flex-wrap" role="status">
+          <span>{t("InspectionsSheet.checked")} {checked} {t("InspectionsSheet.of")} {items.length}</span>
+          <span>{t("InspectionsSheet.failed")} {failedIndexes.length}</span>
+        </div>
+        <span className="maintenance-progress inspection-progress" aria-hidden="true"><span style={{ width: `${100 * checked / items.length}%` }} /></span>
       </div>
       <div className="form-group">
         {items.map((item, index) => (
           <div className="maintenance-row inspection-row inspection-check" key={item} role="group" aria-label={item}>
             <span className="maintenance-row-title">{item}</span>
             {[true, false].map((ok) => (
-              <button type="button" className="maintenance-action" key={String(ok)} disabled={create.isPending}
+              <button type="button" className="maintenance-action" key={String(ok)} disabled={create.isPending || !!retry}
                 data-result={ok ? "ok" : "failed"} aria-pressed={answers[index] === ok}
-                onClick={() => setAnswers((previous) => ({ ...previous, [index]: ok }))}>
+                onClick={event => {
+                  lastAnswer.current = event.currentTarget;
+                  setAnswers((previous) => ({ ...previous, [index]: ok }));
+                }}>
                 {ok ? t("InspectionsSheet.pass") : t("InspectionsSheet.fail")}
               </button>
             ))}
           </div>
         ))}
       </div>
+      {create.error && <div className="sheet-error-box" role="alert" ref={errorRef} tabIndex={-1}>
+        {getErrorMessage(create.error)}{retry && <> {t("CompleteWorkSheet.resubmitToConfirmThatThisRecordWasSaved")}</>}
+      </div>}
+      {short && submit}
+      {discardDialog}
     </Sheet>
   );
 }

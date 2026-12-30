@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 import type { CreateExpenseRequest, ExpenseCategory } from "@shared/types";
 import { ApiError, getErrorMessage, NetworkError, isRetryableWriteError } from "./api.ts";
@@ -96,6 +97,63 @@ async function enqueuePayload(
     payload,
   });
 }
+
+test("stored queue errors and both device confirmations follow the current English language", () => {
+  const result = spawnSync(process.execPath, ["--input-type=module", "--eval", `
+    Object.defineProperty(globalThis, "localStorage", { value: { getItem: key => key === "checkin.language" ? "en" : null } });
+    const { queueFailureMessage } = await import("${new URL("./offline-queue.ts", import.meta.url).href}");
+    const { t } = await import("${new URL("./i18n.ts", import.meta.url).href}");
+    console.log(queueFailureMessage({ status: "failed", code: "unauthorized", message: "Войдите снова", failedAt: 1 }));
+    console.log(queueFailureMessage({ status: "failed", code: "validation_error", message: "Проверьте сумму", httpStatus: 400, failedAt: 1 }));
+    console.log(t("R5Capture.savedRetry"), t("R5Capture.savedOffline"));
+  `], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Sign in again/);
+  assert.doesNotMatch(result.stdout, /[А-Яа-я]|undefined/);
+  assert.equal(result.stdout.match(/Saved on this device/g)?.length, 2);
+});
+
+test("repair replaces only the original rejected expense, with a fresh key and the same queue slot", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => { throw new ApiError(400, "validation_error", "Проверьте"); }, () => 1000);
+  await enqueuePayload(engine, expensePayload());
+  await engine.drain();
+  const [original] = await engine.list();
+  assert.ok(original && original.state.status === "failed");
+  const repair = {
+    id: generateIdempotencyKey(), carId: original.carId, carName: original.carName,
+    date: original.date, payload: expensePayload("wash"), replacementFor: original,
+  };
+  await assert.rejects(engine.enqueue({ ...repair, id: original.id }));
+  await assert.rejects(engine.enqueue({ ...repair, carId: 99 }));
+  await assert.rejects(engine.enqueue({ ...repair, payload: { kind: "fuel", body: { ...fuelBody, amountKopecks: -1 } } }));
+  await assert.rejects(engineFor(storage, 8, async () => {}, () => 1000).enqueue(repair));
+  assert.deepEqual(await engine.list(), [original]);
+  const replacement = await engine.enqueue(repair);
+  assert.equal(replacement.state.status, "pending");
+  assert.equal(replacement.seq, original.seq);
+  assert.equal(replacement.payload.kind, "expense");
+  assert.equal(replacement.id, repair.id);
+  await assert.rejects(engine.enqueue({ ...repair, id: generateIdempotencyKey() }));
+  assert.deepEqual(await engine.list(), [replacement]);
+  await engine.drain();
+  assert.equal(await engine.retry(original.seq, original.id), null);
+  assert.equal((await engine.list())[0]?.state.status, "failed");
+});
+
+test("repair cannot overwrite a retry started by another tab", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => { throw new ApiError(422, "validation_error", "Проверьте"); }, () => 1000);
+  await enqueuePayload(engine, expensePayload());
+  await engine.drain();
+  const [original] = await engine.list();
+  assert.ok(original && original.state.status === "failed");
+  const retry = await engine.retry(original.seq);
+  await assert.rejects(engine.enqueue({
+    ...original, payload: expensePayload("wash"), id: generateIdempotencyKey(), replacementFor: original,
+  }));
+  assert.deepEqual(await engine.list(), [retry]);
+});
 
 test("queued expenses retain explicit trip membership and exclusion", () => {
   for (const tripId of [24, 0]) {
@@ -350,6 +408,19 @@ test("removing a queued op while another is in flight prevents sending or resurr
   assert.deepEqual(remaining.map((operation) => operation.seq), [first.seq]);
   assert.equal(remaining[0]?.state.status, "synced");
   assert.deepEqual(sent, [1]);
+});
+
+test("confirming deletion cannot remove another operation or one already synced", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => ({ resultId: 10 }), () => 5_000);
+  const operation = await enqueuePayload(engine, expensePayload());
+
+  assert.equal(await engine.remove(operation.seq, "a-different-operation"), false);
+  await engine.drain();
+
+  assert.equal(await engine.remove(operation.seq, operation.id), false);
+  assert.equal(await storage.remove(operation, true), false);
+  assert.equal((await engine.list())[0]?.state.status, "synced");
 });
 
 test("next retry timer waits for each car's head operation", () => {

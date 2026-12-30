@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { annualReport } from "./annual-report.ts";
 
 const summary = {
+  distanceCoverage: { complete: true, fromDate: "2025-01-01", toDate: "2025-12-31" },
   month: "2025-03", distanceKm: 1500, totalLiters: 70, fuelCount: 2, entryCount: 3,
   totalKopecks: 125000, serviceVisitCount: 1, trackingStartedOn: "2025-03-26",
   byCategory: [{ category: "fuel" as const, count: 2, totalKopecks: 100000, sharePercent: 80 }],
@@ -40,4 +41,13 @@ test("English report uses miles, US gallons, and the selected currency", () => {
   assert.match(result.stdout, /US gal/);
   assert.match(result.stdout, /Per mile · 1\.34\sUSD/);
   assert.doesNotMatch(result.stdout, /PRIVATE|₽|[А-Яа-я]/);
+});
+
+test("partial and legacy mileage cannot produce a full-year rate", () => {
+  for (const distanceCoverage of [undefined, { complete: false, fromDate: "2025-05-12", toDate: "2025-05-19" }]) {
+    const { text } = annualReport({ ...summary, distanceCoverage }, "RUB", true);
+    assert.match(text, /Пробег за часть года/);
+    if (distanceCoverage) assert.match(text, /12–19 мая/);
+    assert.doesNotMatch(text, /На километр/);
+  }
 });

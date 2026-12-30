@@ -3,7 +3,9 @@ import type { MaintenanceItem } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
+import { distanceLabel } from "../lib/money.ts";
 import { useCreateMaintenanceItemMutation, useUpdateMaintenanceItemMutation } from "../lib/queries.ts";
+import { regional } from "../lib/regional.ts";
 import { useMobile } from "./context.ts";
 import {
   buildServicePlanSubmission,
@@ -11,7 +13,9 @@ import {
   type ServicePlanPreset,
 } from "./empty-states.ts";
 import { MaintenanceAssigneeField } from "../components/MaintenanceAssigneeField.tsx";
+import { ReadingInput } from "../components/ReadingInput.tsx";
 import { Glyph } from "../ui/Icon.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { ServiceForm, serviceField, serviceHint } from "./ServiceForm.tsx";
 
 export type { ServicePlanPreset };
@@ -39,7 +43,8 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
   const [km, setKm] = useState(initialKm);
   const [months, setMonths] = useState(initialMonths);
   const [unknownHistory, setUnknownHistory] = useState(preset?.unknownHistory ?? defaultUnknownHistory);
-  const [dueDate, setDueDate] = useState("");
+  const [onceDate, setOnceDate] = useState("");
+  const [calendarDate, setCalendarDate] = useState("");
   const firstDue = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -49,19 +54,20 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
   const showCalendar = period === "months" || period === "both";
   const showMileage = period === "km" || period === "both";
   const needsMileage = showMileage && !car.odometerKm;
+  const { requestClose, discardDialog } = useDiscardChanges({
+    dirty: title !== (task?.title ?? preset?.title ?? "") || period !== initialPeriod || months !== initialMonths ||
+      km !== initialKm || Boolean(onceDate || calendarDate) || assignmentChanged || unknownHistory !== (preset?.unknownHistory ?? defaultUnknownHistory),
+    busy: saving, onClose,
+  });
 
   function handlePeriodChange(next: ServicePlanPeriod) {
     setPeriod(next);
     setError(undefined);
-    if (period === "once" || (next !== "months" && next !== "both")) {
-      setDueDate("");
-    }
   }
 
   function handleUnknownHistoryChange(checked: boolean) {
     setUnknownHistory(checked);
     setError(undefined);
-    if (!checked) setDueDate("");
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -74,7 +80,7 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
       months,
       km,
       unknownHistory: showCalendar && unknownHistory,
-      dueDate,
+      dueDate: period === "once" ? onceDate : showCalendar && unknownHistory ? calendarDate : "",
       carOdometerKm: car.odometerKm,
     });
     if (!prepared.ok) {
@@ -98,10 +104,9 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
   }
 
   return <ServiceForm title={task ? t("ServicePlan.editTask") : t("ServicePlan.addTask")}
-    onClose={onClose} onSubmit={event => void submit(event)}
+    onClose={requestClose} discardDialog={discardDialog} onSubmit={event => void submit(event)}
     submitLabel={task ? t("ServicePlan.saveTask") : t("ServicePlan.addToPlan")}
-    busy={saving} disabled={locked || needsMileage || !title.trim()}
-    dirty={title !== (task?.title ?? preset?.title ?? "") || period !== initialPeriod || months !== initialMonths || km !== initialKm || Boolean(dueDate) || assignmentChanged || unknownHistory !== (preset?.unknownHistory ?? defaultUnknownHistory)}>
+    busy={saving} disabled={locked || needsMileage || !title.trim()}>
     <label className={serviceField}>{t("ServicePlan.name")}
       <input className="input" name="taskName" maxLength={80} value={title} required pattern={".*\\S.*"}
         placeholder={t("ServicePlan.forExampleReplaceTheWipers")}
@@ -111,13 +116,13 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
       {period === "once" && <div className="service-first-due grid grid-cols-[minmax(0,1fr)_auto] items-end">
         <label className={serviceField}>{t("ServicePlan.firstDueDate")}
           <span className="service-work-date grid min-w-0">
-            <input ref={firstDue} className="input" name="dueDate" type="date" value={dueDate} disabled={saving}
-              onChange={event => { setDueDate(event.target.value); setError(undefined); }} />
-            {!dueDate && <span>{t("ServiceData.noDeadline")}</span>}
+            <input ref={firstDue} className="input" name="dueDate" type="date" value={onceDate} disabled={saving}
+              onChange={event => { setOnceDate(event.target.value); setError(undefined); }} />
+            {!onceDate && <span>{t("ServiceData.noDeadline")}</span>}
           </span>
         </label>
-        {dueDate && <button type="button" disabled={saving} aria-label={t("ServicePlan.clearDueDate")}
-          onClick={() => { setDueDate(""); setError(undefined); firstDue.current?.focus(); }}>
+        {onceDate && <button type="button" disabled={saving} aria-label={t("ServicePlan.clearDueDate")}
+          onClick={() => { setOnceDate(""); setError(undefined); firstDue.current?.focus(); }}>
           <Glyph name="xmark" className="sm" />
         </button>}
       </div>}
@@ -129,10 +134,10 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
           <option value="both">{t("ServicePlan.byCalendarAndMileage")}</option>
         </select>
       </label>
-      {showMileage && <label className={serviceField}>{t("ServicePlan.intervalKm")}
-        <input className="input" name="km" type="number" inputMode="numeric" min={100} max={500_000} step={1}
+      {showMileage && <label className={serviceField}>{distanceLabel(t("ServicePlan.intervalKm"))}
+        <ReadingInput className="input" name="km" unit={regional.distance}
           value={km} required readOnly={saving} aria-describedby={needsMileage ? mileageHintId : undefined}
-          onChange={event => { setKm(event.target.value); setError(undefined); }} />
+          onReading={value => { setKm(value); setError(undefined); }} />
       </label>}
       {showCalendar && <>
         <label className={serviceField}>{t("ServicePlan.intervalMonths")}
@@ -146,8 +151,8 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
         </label>
         {unknownHistory && <>
           <label className={serviceField}>{t("ServicePlan.nextDueDateOptional")}
-            <input className="input" name="dueDate" type="date" value={dueDate} disabled={saving} aria-describedby={historyHintId}
-              onChange={event => { setDueDate(event.target.value); setError(undefined); }} />
+            <input className="input" name="dueDate" type="date" value={calendarDate} disabled={saving} aria-describedby={historyHintId}
+              onChange={event => { setCalendarDate(event.target.value); setError(undefined); }} />
           </label>
           <p id={historyHintId} className={serviceHint}>{t("ServicePlan.unknownHistoryHint")}</p>
         </>}

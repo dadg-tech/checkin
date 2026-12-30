@@ -1,6 +1,7 @@
 import { t } from "./i18n.ts";
-import type { OnboardingEventRequest, RetentionEventRequest } from "@shared/types";
+import type { CreateServiceLogRequest, OnboardingEventRequest, RetentionEventRequest } from "@shared/types";
 import { api } from "./api.ts";
+import { generateIdempotencyKey } from "./draft.ts";
 import type { GarageDeepLinkAction } from "./garage-link.ts";
 
 export const INTERFACE_TOUR_VERSION = "v1";
@@ -24,6 +25,34 @@ export interface ActivationGoalState {
   skipped: boolean;
   resumed: boolean;
   unknownHistory: boolean;
+}
+
+type PreviousService = { doneDate: string; odometerKm: number | null; title: string };
+
+export type PendingServiceHistory = PreviousService & { maintenanceItemId: number; idempotencyKey: string };
+
+export type MaintenanceSetupSubmission =
+  | { createSchedule: () => Promise<{ id: number }>; previousService: PreviousService | null }
+  | { history: PendingServiceHistory };
+
+export async function saveMaintenanceSetup(
+  submission: MaintenanceSetupSubmission,
+  createLog: (request: { body: CreateServiceLogRequest; idempotencyKey: string }) => Promise<unknown>,
+  rememberHistory: (history: PendingServiceHistory | null) => void,
+): Promise<void> {
+  let history: PendingServiceHistory;
+  if ("history" in submission) {
+    history = submission.history;
+  } else {
+    const { id } = await submission.createSchedule();
+    if (!submission.previousService) return;
+    history = { ...submission.previousService, maintenanceItemId: id, idempotencyKey: generateIdempotencyKey() };
+    rememberHistory(history);
+  }
+
+  const { idempotencyKey, ...body } = history;
+  await createLog({ body: { ...body, kind: "service" }, idempotencyKey });
+  rememberHistory(null);
 }
 
 export type ChecklistAction =
@@ -57,6 +86,7 @@ export interface ActivationGoalOption {
 }
 
 export interface ActivationGoalContext {
+  hasExpenses?: boolean;
   role: OnboardingRole;
   isOnline: boolean;
   currency: string;
@@ -108,8 +138,8 @@ export const INTERFACE_TOUR_HIGHLIGHTS: readonly InterfaceTourHighlight[] = [
   },
   {
     id: "unified_links",
-    title: t("onboarding.botMiniAppAndWebLinks"),
-    description: t("onboarding.sendReceiptsAndStatementsToTheTelegramBot"),
+    title: t("OnboardingSheet.bankStatement"),
+    description: t("onboarding.statementFromDevice"),
     actionLabel: t("onboarding.importStatement"),
     action: "bank",
   },
@@ -311,7 +341,7 @@ export function skipActivationGoal(state: ActivationGoalState): ActivationGoalSt
 }
 
 export function resumeActivationGoal(state: ActivationGoalState): ActivationGoalState {
-  return { ...state, goal: null, skipped: false, resumed: true };
+  return state.goal ? state : { ...state, skipped: false, resumed: true };
 }
 
 export function setActivationUnknownHistory(
@@ -368,7 +398,7 @@ export function buildActivationGoalOptions(
       icon: "receipt",
       primaryAction: {
         action: "expense",
-        label: t("onboarding.goalExpensesCta"),
+        label: context.hasExpenses ? t("R5Account.addExpense") : t("onboarding.goalExpensesCta"),
         offlineDisabled: false,
       },
       secondaryActions: expensesSecondary,

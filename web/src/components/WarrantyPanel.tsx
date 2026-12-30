@@ -2,7 +2,7 @@ import { ReadingInput } from "./ReadingInput.tsx";
 import { regional } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
 import { t } from "../lib/i18n.ts";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useRef, useState } from "react";
 import type { Warranty, WarrantyTarget } from "@shared/types";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { getErrorMessage } from "../lib/api.ts";
@@ -36,7 +36,9 @@ function sourceFor(w: Warranty): Source {
 function WarrantyPicker({ onPick, warranties }: { onPick: (source: Source) => void; warranties?: Warranty[] }) {
   const [documentsOnly, setDocumentsOnly] = useState(false);
   const [query, setQuery] = useState("");
-  const results = useSearchQuery({ q: useDeferredValue(query.trim()) }, true);
+  const search = useRef<HTMLInputElement>(null);
+  const term = useDeferredValue(query.trim());
+  const results = useSearchQuery({ q: term }, true);
   const choices = [
     ...(results.data?.serviceLogs ?? []).map((log) => ({
       target: { serviceLogId: log.id }, title: log.title, date: log.doneDate, km: log.odometerKm,
@@ -50,11 +52,12 @@ function WarrantyPicker({ onPick, warranties }: { onPick: (source: Source) => vo
   const pending = warranties && documentsWithoutWarranty(choices, warranties);
   const filtering = documentsOnly && !!pending;
   const visible = filtering ? pending : choices;
+  const searching = results.isPending || term !== query.trim();
 
   return (
     <div className="warranty-panel">
       <label>{t("Warranties.chooseAnExpenseOrService")}
-        <input type="search" placeholder={t("Warranties.searchByNameOrNote")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input ref={search} type="search" placeholder={t("Warranties.searchByNameOrNote")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       {pending && (documentsOnly || pending.length > 0) && (
         <button type="button" className="section-action" onClick={() => setDocumentsOnly(!documentsOnly)}>
@@ -76,9 +79,17 @@ function WarrantyPicker({ onPick, warranties }: { onPick: (source: Source) => vo
           </button>
         ))}
       </div>
-      {!choices.length && <p className="maintenance-meta" role="status">
-        {results.isError ? getErrorMessage(results.error) : results.isPending ? t("Warranties.searching") : t("Warranties.noRecordsAddAnExpenseOrCompletedService")}
-      </p>}
+      {!choices.length && <>
+        <p className="maintenance-meta" role="status">
+          {searching ? t("Warranties.searching") : results.isError ? getErrorMessage(results.error)
+            : term ? t("Warranties.noResults") : t("Warranties.noRecordsAddAnExpenseOrCompletedService")}
+        </p>
+        {term && results.isSuccess && !searching &&
+          <button type="button" className="section-action min-h-tap" onClick={() => {
+            setQuery("");
+            search.current?.focus();
+          }}>{t("Warranties.clearSearch")}</button>}
+      </>}
     </div>
   );
 }
@@ -103,7 +114,7 @@ function WarrantyEditor({ source, item, onClose }: {
     (!distance || (/^\d{1,7}$/.test(km) && Number(distance) > 0 && Number(distance) <= 1000000));
 
   function submit() {
-    if (!valid || busy) return;
+    if (!valid || busy || confirm) return;
     save.mutate({ id, body: {
       ...source.target, title: title.trim(), startDate: date, months: Number(months),
       distanceKm: distance ? Number(distance) : null, startKm: distance ? Number(km) : null,
@@ -118,22 +129,22 @@ function WarrantyEditor({ source, item, onClose }: {
       }
     }}>
       <label>{t("Warranties.partOrService")}
-        <input maxLength={120} placeholder={t("Warranties.eGBattery")} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input disabled={busy || confirm} maxLength={120} placeholder={t("Warranties.eGBattery")} value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <div className="warranty-fields grid gap-3">
         <label>{t("Warranties.warrantyStart")}
-          <input type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
+          <input disabled={busy || confirm} type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label>{t("Warranties.durationMonths")}
-          <input inputMode="numeric" maxLength={3} placeholder="1–120" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ""))} />
+          <input disabled={busy || confirm} inputMode="numeric" maxLength={3} placeholder="1–120" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ""))} />
         </label>
       </div>
       <div className="warranty-fields grid gap-3">
         <label>{distanceLabel(t("Warranties.limitKm"))}
-          <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("Warranties.noLimit")} value={distance} onReading={setDistance} />
+          <ReadingInput disabled={busy || confirm} unit={regional.distance} inputMode="numeric" placeholder={t("Warranties.noLimit")} value={distance} onReading={setDistance} />
         </label>
         {distance && <label>{distanceLabel(t("Warranties.startingMileageKm"))}
-          <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("Warranties.required")} value={km} onReading={setKm} />
+          <ReadingInput disabled={busy || confirm} unit={regional.distance} inputMode="numeric" placeholder={t("Warranties.required")} value={km} onReading={setKm} />
         </label>}
       </div>
       <p className="maintenance-meta" aria-live="polite">
@@ -162,6 +173,26 @@ function WarrantyAction({ item }: { item: Warranty }) {
   return <p className="warranty-panel maintenance-meta">
     {action === "reviewTerms" ? t("Warranties.reviewTerms") : action === "findReceipt" ? t("Warranties.findReceipt") : t("Warranties.attachReceipt")}
   </p>;
+}
+
+export function RecommendedWarranty({ id }: { id: string }) {
+  const query = useWarrantiesQuery();
+  const { manageCar } = useGarageAccess();
+  if (query.isError) return <div role="alert" className="maintenance-query-state">
+    {getErrorMessage(query.error)}
+    <button type="button" className="section-action" onClick={() => void query.refetch()}>{t("Warranties.retry")}</button>
+  </div>;
+  if (query.isPending) return <p role="status">{query.isPaused ? t("Service.offlineUnavailable") : t("Service.loading")}</p>;
+  const item = query.data.items.find(warranty => warranty.id === id);
+  if (!item) return <p role="status">{t("Warranties.noWarrantiesFound")}</p>;
+  return <section aria-label={t("Warranties.warrantyTerms")} className="grid gap-2 min-w-0">
+    <strong>{t("Warranties.warrantyTerms")}</strong>
+    <p className="maintenance-meta">{t("Warranties.from")} {formatDateRu(item.startDate, 0)} · {item.months} {t("Warranties.mo")}</p>
+    <p className="maintenance-meta">{t("Warranties.until")} {warrantyEnd(item)}</p>
+    {item.expired && <p className="maintenance-meta">{t("Warranties.expired")}</p>}
+    {manageCar && <WarrantyAction item={item} />}
+    <AttachmentSection target={sourceFor(item).target} />
+  </section>;
 }
 
 export function Warranties({ source, onNotify, reminders }: {

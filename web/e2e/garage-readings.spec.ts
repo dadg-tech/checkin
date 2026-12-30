@@ -35,8 +35,16 @@ test("matching mileage readings keep both sources and closing discards edits", a
     data: { date: "2026-12-12", category: "fuel", liters: 31, amountKopecks: 208000, odometerKm: 84312 },
   })).toBeOK();
   await page.goto("/");
-  await expect(page.locator(".last-refuel strong")).toContainText(/2\s080\s₽/);
-  await expect(page.locator(".last-refuel small")).toContainText(/31\sл · 67,10\s₽\/л/);
+  await page.locator("#tab-expenses").click();
+  await expect(page.locator(".mobile-month-total strong")).toContainText(/2\s080\s₽/);
+  const fuel = page.locator(".money-fuel-stats");
+  await expect(fuel).toContainText(/31\sл/);
+  await expect(fuel).toContainText(/67,10\s₽/);
+  await fuel.click();
+  const stats = page.getByRole("dialog", { name: "Статистика топлива" });
+  await expect(stats).toBeVisible();
+  await stats.locator(".panel-close").click();
+  await page.locator("#tab-overview").click();
   await page.locator(".auto-mileage").click();
   const dialog = page.getByRole("dialog", { name: "Автомобиль" });
   await expect(dialog.locator(".odo-history-row").filter({ hasText: /84\s312/ })).toHaveCount(2);
@@ -51,7 +59,14 @@ test("matching mileage readings keep both sources and closing discards edits", a
   await expect(dialog.getByRole("button", { name: "Вручную" })).toHaveCount(0);
   await input.fill("84320");
   await expect(dialog.locator(".odo-source-link")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Закрыть без сохранения", exact: true }).click();
+  const close = dialog.getByRole("button", { name: "Закрыть без сохранения", exact: true });
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await close.click();
+  await discard.getByRole("button", { name: "Продолжить ввод", exact: true }).click();
+  await expect(input).toHaveValue("84320");
+  await expect(input).toBeFocused();
+  await close.click();
+  await discard.getByRole("button", { name: "Не сохранять", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".auto-mileage strong")).toContainText(/84\s312/);
   await page.locator(".auto-mileage").click();
@@ -78,6 +93,54 @@ test("OSAGO date preview distinguishes expired, today and upcoming dates before 
   await expect(status).toHaveText("Срок истекает через 12 дней");
   await date.fill("");
   await expect(status).toBeHidden();
+});
+
+test("a future OSAGO policy alone does not imply cover today", async ({ page }) => {
+  const path = await prepareGarage(page, 747532101);
+  await expect(await page.request.post(path + "/insurance-policies", { data: {
+    kind: "osago", company: "Тест", policyNumber: "01", startDate: "2026-12-16", endDate: "2027-12-15", premiumKopecks: null, notes: "",
+  } })).toBeOK();
+  await page.goto("/");
+  const card = page.locator('.deadline-ring[data-kind="osago"]');
+  await expect(card).toContainText("Нет записи о действующем полисе");
+  await expect(card).toContainText("16.12.2026");
+  await card.click();
+  await expect(page.getByRole("dialog", { name: "ОСАГО" })).toContainText("Нет записи о действующем полисе");
+});
+
+test("dismissing a document task restores the policy list and the originating row", async ({ page }) => {
+  const path = await prepareGarage(page, 747532102);
+  const title = "Продлить диагностическую карту";
+  await expect(await page.request.post(path + "/maintenance", { data: {
+    title, kind: "document", dueDate: "2026-12-21",
+  } })).toBeOK();
+  await page.goto("/");
+  const opener = page.locator("[data-documents]");
+  await opener.click();
+  const list = page.getByRole("dialog", { name: "Полисы и сроки" });
+  const row = list.getByRole("button", { name: new RegExp(title) });
+  await row.click();
+  await expect(list).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Задача", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
+test("an OSAGO coverage gap shows the next start date and keeps the previous expiry event", async ({ page }) => {
+  const path = await prepareGarage(page, 747537000);
+  for (const [startDate, endDate] of [["2025-12-12", "2026-12-11"], ["2026-12-15", "2027-12-14"]]) {
+    await expect(await page.request.post(path + "/insurance-policies", { data: {
+      kind: "osago", company: "Тест", policyNumber: startDate, startDate, endDate, premiumKopecks: null, notes: "",
+    } })).toBeOK();
+  }
+  await page.goto("/");
+  const card = page.locator('.deadline-ring[data-kind="osago"]');
+  await expect(card).toContainText("Нет записи о действующем полисе");
+  await expect(card).toContainText("15.12.2026");
+  await page.locator(".events-trigger").click();
+  await expect(page.locator(".notif-item").filter({ hasText: "ОСАГО" })).toContainText("Срок истёк · 11 дек.");
 });
 
 test("garage search keeps the old vehicle commands and opens the intended destination", async ({ page }) => {

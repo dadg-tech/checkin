@@ -3,7 +3,7 @@ import "../styles/secondary.css";
 import { displayCarName } from "../lib/car-name.ts";
 import { t } from "../lib/i18n.ts";
 import { writeClipboard } from "../lib/clipboard.ts";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { CarCheatSheet, CarCheatSheetBatteryType, CarResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -37,6 +37,7 @@ import {
   useTiresQuery,
 } from "../lib/queries.ts";
 import { Sheet } from "../ui/Sheet.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import "./CarCheatSheet.css";
 
@@ -61,6 +62,11 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<CarCheatSheet | null>(null);
+  const openingDraft = useRef<CarCheatSheet | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const lastField = useRef<HTMLElement | null>(null);
+  const wasEditing = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>(null);
   const [cacheVersion, setCacheVersion] = useState(0);
@@ -71,6 +77,16 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
 
   const canEdit = manageCar && !readOnly && !car.archivedAt && isOnline && cheatSheetQuery.isSuccess;
   const saving = saveCheatSheet.isPending;
+  const { requestClose, discardDialog } = useDiscardChanges({
+    open, dirty: editing && JSON.stringify(draft) !== JSON.stringify(openingDraft.current),
+    busy: saving, onClose: editing ? cancelEditing : closeSheet, telegram: true,
+    onKeepEditing: () => lastField.current?.focus({ preventScroll: true }),
+  });
+  useLayoutEffect(() => {
+    if (open && editing) form.current?.querySelector<HTMLElement>("input, select")?.focus();
+    else if (open && wasEditing.current) editButton.current?.focus({ preventScroll: true });
+    wasEditing.current = open && editing;
+  }, [open, editing]);
   const cached = useMemo(
     () => loadOfflineCheatSheet(userId, carId),
     [userId, carId, open, cacheVersion],
@@ -150,6 +166,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
     resetExport();
     const nextDraft = cloneCarCheatSheet(serverSheet);
     nextDraft.updatedAt = serverSheet.updatedAt ?? "";
+    openingDraft.current = nextDraft;
     setDraft(nextDraft);
     setSaveError(null);
     setCopyStatus(null);
@@ -304,14 +321,15 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
       open={open}
       formLayout={editing}
       title={t("CarCheatSheet.carCheatSheet")}
-      onClose={closeSheet}
+      onClose={requestClose}
+      dismissDisabled={saving}
       leftAction={(
-        <button type="button" onClick={editing ? cancelEditing : closeSheet}>
+        <button type="button" onClick={requestClose} disabled={saving}>
           {editing ? t("CarCheatSheet.cancel") : t("CarCheatSheet.close")}
         </button>
       )}
       rightAction={!editing && canEdit ? (
-        <button type="button" onClick={startEditing}>{t("CarCheatSheet.edit")}</button>
+        <button type="button" className="sheet-nav-btn" ref={editButton} onClick={startEditing}>{t("CarCheatSheet.edit")}</button>
       ) : undefined}
       bottomAction={editing ? (
         <button
@@ -390,10 +408,14 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
 
         {editing && draft ? (
           <form
+            ref={form}
             id={`${baseId}-form`}
             className="cheat-form grid gap-4 min-w-0"
             onSubmit={(event) => void submitEdit(event)}
             onChange={() => setSaveError(null)}
+            onFocusCapture={event => {
+              if (event.target.matches("input, select, textarea")) lastField.current = event.target;
+            }}
           >
             {!isOnline ? (
               <p className="cheat-form-note" role="status">{t("CarCheatSheet.savingRequiresAnInternetConnection")}</p>
@@ -574,6 +596,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
           </>
         )}
       </div>
+      {discardDialog}
     </Sheet>
   );
 }

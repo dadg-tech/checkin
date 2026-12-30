@@ -1,6 +1,6 @@
-import { ledgerLabel } from "../../lib/money.ts";
+import { isMoneyRefund, ledgerLabel, signedMoneyAmount } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Expense, RetrofitItem, RetrofitProject, RetrofitProjectInput } from "@shared/types";
 import { ApiError, getErrorMessage, isConnectionError } from "../../lib/api.ts";
 import { getCategoryMeta } from "../../lib/categories.ts";
@@ -11,15 +11,16 @@ import { formatWrappableKopecks as money, kopecksToInputString, parseRublesToKop
 import { useExpensesQuery } from "../../lib/queries.ts";
 import { retrofitStatuses, retrofitTotals } from "../../lib/retrofits.ts";
 import { Icon } from "../../ui/Icon.tsx";
+import { useDiscardChanges } from "../../ui/useDiscardChanges.tsx";
 import { MonthPicker } from "../MonthPicker.tsx";
 
 export function ExpenseInfo({ expense }: { expense: Expense }) {
   const category = getCategoryMeta(expense.category).label;
   return <>
     <span>{expense.comment || category}
-      <small>{formatDateRu(expense.date, 0)}{expense.comment && " · " + category}</small>
+      <small>{isMoneyRefund(expense) && <>{t("ExpenseRow.refund")} · </>}{formatDateRu(expense.date, 0)}{expense.comment && " · " + category}</small>
     </span>
-    <strong>{Number.isSafeInteger(expense.amountKopecks) ? money(expense.amountKopecks) : t("RetrofitEditor.amountIsTooLarge")}</strong>
+    <strong>{Number.isSafeInteger(expense.amountKopecks) ? money(signedMoneyAmount(expense)) : t("RetrofitEditor.amountIsTooLarge")}</strong>
   </>;
 }
 
@@ -33,7 +34,8 @@ function ExpensePicker({ selected, taken, onChange }: {
   const [month, setMonth] = useState(currentMonthIso);
   const query = useExpensesQuery(month, open);
   const selectedIds = new Set(selected.map(e => e.id));
-  const options = query.data?.items.filter(e => !taken.has(e.id) && canChangeRecord(e.createdBy)) ?? [];
+  const loading = query.isPending || query.isPlaceholderData;
+  const options = loading || query.isError ? [] : query.data?.items.filter(e => !taken.has(e.id) && canChangeRecord(e.createdBy)) ?? [];
   const visible = new Set(open ? options.map(e => e.id) : []);
   const otherSelected = selected.filter(e => !visible.has(e.id));
   function row(e: Expense) {
@@ -53,7 +55,7 @@ function ExpensePicker({ selected, taken, onChange }: {
       <p className="own-note">{t("RetrofitEditor.choosePaymentsAlreadyInTheLogbookEachExpense")}</p>
       {query.isError ? <p role="alert" className="own-error">{getErrorMessage(query.error)}{" "}
         <button type="button" onClick={() => void query.refetch()}>{t("RetrofitEditor.retry")}</button>
-      </p> : query.isPending ? <p role="status">{t("RetrofitEditor.loadingExpenses")}</p> : !options.length
+      </p> : loading ? <p role="status">{query.isPaused ? t("App.waitingForConnection") : t("RetrofitEditor.loadingExpenses")}</p> : !options.length
         ? <p className="own-note">{t("RetrofitEditor.noExpensesAreAvailableThisMonthChooseAnother")}</p>
         : <div className="retrofit-options">{options.map(row)}</div>}
       {selected.length >= 100 && <p role="status">{t("RetrofitEditor.100ExpensesSelectedUncheckOneToAddAnother")}</p>}
@@ -95,9 +97,10 @@ type Props = {
   error: unknown;
   onSave: (body: RetrofitProjectInput, key: string) => void;
   onCancel: () => void;
+  onDirty: (dirty: boolean) => void;
 };
 
-export function RetrofitEditor({ initial, projects, busy, error, onSave, onCancel }: Props) {
+export function RetrofitEditor({ initial, projects, busy, error, onSave, onCancel, onDirty }: Props) {
   const [requestKey] = useState(generateIdempotencyKey);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [status, setStatus] = useState(initial?.status ?? "planned");
@@ -108,6 +111,14 @@ export function RetrofitEditor({ initial, projects, busy, error, onSave, onCance
   })) ?? []);
   const nextKey = useRef(lines.length);
   const [expenses, setExpenses] = useState(initial?.expenses ?? []);
+  const snapshot = JSON.stringify([title, status, budget, notes, lines, expenses.map(e => e.id).sort((a, b) => a - b)]);
+  const [original] = useState(snapshot);
+  const dirty = snapshot !== original;
+  useLayoutEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
+  const { requestClose, discardDialog } = useDiscardChanges({ dirty, busy, onClose: onCancel });
   const taken = new Set(projects.filter(p => p.id !== initial?.id).flatMap(p => p.expenses.map(e => e.id)));
   const items = lines.map(({ kind, title, sku, done, price }) => ({
     kind, title: title.trim(), sku: sku.trim(), done, plannedKopecks: parseRublesToKopecks(price),
@@ -186,7 +197,8 @@ export function RetrofitEditor({ initial, projects, busy, error, onSave, onCance
       {!stale && <button className="own-primary" type="submit" disabled={busy}>
         {busy ? t("RetrofitEditor.saving") : retry ? t("RetrofitEditor.retrySaving") : t("RetrofitEditor.saveProject")}
       </button>}
-      <button type="button" disabled={busy} onClick={onCancel}>{stale ? t("RetrofitEditor.backToProjects") : t("RetrofitEditor.cancel")}</button>
+      <button type="button" disabled={busy} onClick={requestClose}>{stale ? t("RetrofitEditor.backToProjects") : t("RetrofitEditor.cancel")}</button>
     </div>
+    {discardDialog}
   </form>;
 }

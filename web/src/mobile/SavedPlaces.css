@@ -200,7 +200,17 @@
 }
 
 [data-platform] .saved-places-sheet .saved-place-form {
-  @apply gap-[14px];
+  @apply grid-cols-1 min-w-0 gap-[14px] wrap-anywhere;
+  container-type: inline-size;
+}
+
+[data-platform] .saved-place-form :is(label, .saved-place-address, .saved-place-category-field, .saved-place-coordinates, .saved-place-map-request) {
+  @apply grid-cols-1 min-w-0;
+}
+
+[data-platform] .saved-places-sheet .saved-place-form .input {
+  @apply min-w-0;
+  font-size: max(16px, var(--text-body));
 }
 
 [data-platform] .saved-place-address-hint[role="alert"] {
@@ -215,11 +225,21 @@
   @apply gap-1;
 }
 
-[data-platform] .saved-place-category-field .segmented button {
-  flex: 1 1 0;
-  @apply justify-center;
+[data-platform] .saved-place-category-field .segmented {
+  @apply grid grid-cols-3 min-w-0;
+}
+
+[data-platform] .saved-place-form .saved-place-category-field .segmented button {
+  @apply min-w-0 justify-center;
   padding-inline: 2px;
   @apply text-caption;
+}
+
+@container (width < 18em) {
+  [data-platform] .saved-place-category-field .segmented,
+  [data-platform] .saved-place-coordinate-fields {
+    @apply grid-cols-1;
+  }
 }
 
 @media (max-width: 359px) {

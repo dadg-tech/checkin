@@ -114,6 +114,19 @@ test("annual service is annualized over the realized period and bar clamps at 10
   assert.equal(huge?.verdict, "consider_sell");
 });
 
+test("a short period may project a high share, but cannot trigger a replacement verdict", () => {
+  for (const days of [1, 30, 364]) {
+    const result = calculateRepairVsSell({
+      cost: { days, serviceKopecks: 40_000_000 },
+      watch: watch([["2026-01", 100_000_000]]),
+      upcomingReserveKopecks: 0,
+    });
+    assert.ok(result && result.sharePercent > 30);
+    assert.equal(result.verdict, null);
+    assert.equal(result.verdictLabel, null);
+  }
+});
+
 test("index is unavailable without a positive market price", () => {
   const cost = { days: 365, serviceKopecks: 10_000_000 };
   assert.equal(calculateRepairVsSell({ cost, watch: null, upcomingReserveKopecks: 0 }), null);

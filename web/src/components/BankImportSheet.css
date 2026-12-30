@@ -37,7 +37,7 @@
 }
 
 .bank-chips button {
-  @apply min-h-[40px] rounded-field text-secondary text-ui-label system-weight-semibold surface-clear frame-reset;
+  @apply min-h-tap max-w-full wrap-anywhere rounded-field text-secondary text-ui-label system-weight-semibold surface-clear frame-reset;
 }
 
 .bank-all > .bank-card {

@@ -28,12 +28,14 @@ interface LazyPanelProps<P extends object> {
   componentProps: P;
   loading: ReactNode;
   errorMessage: string;
+  renderError?: (alert: ReactNode) => ReactNode;
+  retryDisabled?: boolean;
   onClose?: () => void;
   closeLabel?: string;
 }
 
 export function LazyPanel<P extends object>({
-  load, componentProps, loading, errorMessage, onClose, closeLabel = t("LazySheet.close"),
+  load, componentProps, loading, errorMessage, renderError, retryDisabled, onClose, closeLabel = t("LazySheet.close"),
 }: LazyPanelProps<P>) {
   "use no memo";
   const [state, setState] = useState(() => ({ attempt: 0, load, Chunk: lazy(load) }));
@@ -42,23 +44,15 @@ export function LazyPanel<P extends object>({
   }
   const { attempt, Chunk } = state;
   const retry = () => setState((prev) => ({ attempt: prev.attempt + 1, load, Chunk: lazy(load) }));
+  const alert = <div className="sheet-error-box" role="alert">
+    <span>{errorMessage}</span>
+    <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={retryDisabled} onClick={retry}>
+      {t("App.retry")}
+    </button>
+    {onClose && <button type="button" className="sheet-retry-btn min-h-tap shrink-0" onClick={onClose}>{closeLabel}</button>}
+  </div>;
   return (
-    <ChunkErrorBoundary
-      key={attempt}
-      fallback={(
-        <div className="sheet-error-box" role="alert">
-          <span>{errorMessage}</span>
-          <button type="button" className="sheet-retry-btn min-h-tap shrink-0" onClick={retry}>
-            {t("App.retry")}
-          </button>
-          {onClose && (
-            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" onClick={onClose}>
-              {closeLabel}
-            </button>
-          )}
-        </div>
-      )}
-    >
+    <ChunkErrorBoundary key={attempt} fallback={renderError ? renderError(alert) : alert}>
       <Suspense fallback={loading}>
         <Chunk {...componentProps} />
       </Suspense>

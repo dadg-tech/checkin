@@ -213,10 +213,11 @@ func (a *garageAPI) symptomReport(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+symptomreport.Filename+`"`)
+	lang := readerLanguage(w, r, r.URL.Query().Get("lang"))
 	if r.Method == http.MethodHead {
 		return
 	}
-	if err := symptomreport.Write(r.Context(), w, a.media, car.Name, entries); err != nil {
+	if err := symptomreport.WriteLocalized(r.Context(), w, a.media, car.Name, entries, lang); err != nil {
 		// The response may already contain media. Never finish a partial download.
 		panic(http.ErrAbortHandler)
 	}

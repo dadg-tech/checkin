@@ -1,7 +1,7 @@
 import { expect, getActiveCar, openQuickActions, openTools, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
 
-test("a workshop visit resumes and records one payment after a lost response", async ({ page }) => {
+test("a workshop visit resumes and records one payment after a lost response", async ({ page, browserName }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   const telegramId = 783860000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
@@ -17,7 +17,19 @@ test("a workshop visit resumes and records one payment after a lost response", a
       notes: "личная заметка", expectedAmountKopecks: 500000,
     },
   })).toBeOK();
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  if (browserName === "webkit") {
+    await page.addInitScript(() => {
+      let text = "";
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          async writeText(value: string) { text = value; },
+          async readText() { return text; },
+        },
+      });
+    });
+  } else {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
   await page.goto("/");
   const open = async () => {
     await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();

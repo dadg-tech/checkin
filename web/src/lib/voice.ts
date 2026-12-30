@@ -103,6 +103,10 @@ function previousReviewPhase(state: VoiceSheetState): "review" | "idle" {
   return state.parser !== null ? "review" : "idle";
 }
 
+export function hasUnsavedVoiceInput(state: VoiceSheetState) {
+  return Boolean(state.transcript.trim() || state.rows.length || state.pendingAudio || state.pendingSubmission);
+}
+
 export function voiceSheetReducer(state: VoiceSheetState, action: VoiceSheetAction): VoiceSheetState {
   switch (action.type) {
     case "start_recording":

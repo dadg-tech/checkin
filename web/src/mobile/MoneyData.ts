@@ -1,5 +1,7 @@
 import type { ExpenseCategory } from "@shared/types";
+import { getCategoryMeta } from "../lib/categories.ts";
 import { formatExpenseDateRu } from "../lib/date.ts";
+import { formatKopecks } from "../lib/money.ts";
 import { locale, t } from "../lib/i18n.ts";
 
 export const moneyCategories = {
@@ -7,7 +9,7 @@ export const moneyCategories = {
   service: { key: "service", label: t("MoneyData.service"), glyph: "wrench", color: "var(--cat-service)" },
   wash: { key: "wash", label: t("MoneyData.carWash"), glyph: "drop", color: "var(--cat-wash)" },
   parking: { key: "parking", label: t("MoneyData.parking"), glyph: "parking", color: "var(--cat-parking)" },
-  insurance: { key: "insurance", label: t("MoneyData.insurance"), glyph: "shield", color: "var(--cat-insurance)" },
+  insurance: { key: "insurance", label: getCategoryMeta("insurance").label, glyph: "shield", color: "var(--cat-insurance)" },
   tires: { key: "tires", label: t("MoneyData.tires"), glyph: "tires", color: "var(--cat-tires)" },
   other: { key: "expense", label: t("MoneyData.other"), glyph: "tag", color: "var(--cat-other)" },
 } as const satisfies Record<ExpenseCategory, { key: string; label: string; glyph: string; color: string }>;
@@ -33,12 +35,11 @@ export function moneyOperationCount(count: number) {
   return `${countFormat.format(count)} ${word === "one" ? t("MoneyData.operation") : word === "few" ? t("MoneyData.operations") : t("MoneyData.operations2")}`;
 }
 
-export function isMoneyRefund(expense: { isRefund?: boolean; refundOfExpenseId?: number | null }) {
-  return Boolean(expense.isRefund || expense.refundOfExpenseId);
-}
+export { isMoneyRefund, signedMoneyAmount } from "../lib/money.ts";
 
-export function signedMoneyAmount(expense: { amountKopecks: number; isRefund?: boolean; refundOfExpenseId?: number | null }) {
-  return isMoneyRefund(expense) ? -Math.abs(expense.amountKopecks) : expense.amountKopecks;
+export function formatLedgerFlow(spend: number, currency: string) {
+  const sign = spend === 0 ? "" : spend > 0 ? "−" : "+";
+  return sign + formatKopecks(Math.abs(spend), { currency });
 }
 
 export function normalizeMoneySearch(value: string) {

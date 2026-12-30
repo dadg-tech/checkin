@@ -41,6 +41,7 @@ import type {
   TransferOfferAcceptResponse,
   TransferOfferPreview,
   SessionResponse,
+  User,
   SetWhitelistRequest,
   TelegramMiniAppLoginRequest
 } from "@shared/types";
@@ -225,9 +226,13 @@ export const api = {
     });
   },
 
-  devLogin(): Promise<SessionResponse> {
+  devLogin(currentUser?: Pick<User, "telegramId" | "displayName">): Promise<SessionResponse> {
     return request<SessionResponse>("/api/v1/auth/dev-login", {
       method: "POST",
+      ...(currentUser && {
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({ telegramId: currentUser.telegramId, displayName: currentUser.displayName }),
+      }),
       skipAuthRedirect: true,
     });
   },

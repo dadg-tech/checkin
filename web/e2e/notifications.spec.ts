@@ -91,16 +91,33 @@ test("blocked permission shows recovery immediately and channel forms expand on 
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   const profile = await openProfile(page, "reminders");
   await expect(profile.getByRole("heading", { name: "О чём напоминать" })).toBeVisible();
+  await expect(profile.getByRole("switch", { name: /Погодные напоминания/ }))
+    .toHaveAccessibleDescription("Сначала выберите город для прогноза.");
   await expect(profile.getByText(/Уведомления запрещены/)).toBeVisible();
   await expect(profile.getByText("Подключить это устройство")).toHaveCount(0);
   await expect(profile.getByLabel("Тема", { exact: true })).toBeHidden();
   await profile.getByRole("button", { name: /ntfy/ }).click();
-  await expect(profile.getByLabel("Тема", { exact: true })).toBeVisible();
+  const topic = profile.getByLabel("Тема", { exact: true });
+  await topic.fill("   ");
+  await profile.locator(".notification-channel-form").filter({ has: page.getByLabel("Тема", { exact: true }) })
+    .getByRole("button", { name: "Сохранить" }).click();
+  await expect(topic).toBeFocused();
+  await expect(topic).toHaveAttribute("aria-invalid", "true");
+  await expect(topic).toHaveAccessibleDescription("Укажите тему ntfy.");
+  await expect(profile.getByText("Укажите тему ntfy.")).toBeInViewport();
+  await topic.fill("demo");
+  await expect(topic).not.toHaveAttribute("aria-invalid", "true");
   const email = profile.locator(".notification-channel").filter({ hasText: "Почта" });
   await expect(email.locator("p").first()).toBeHidden();
   await email.getByRole("button", { name: /Почта/ }).click();
   await expect(email.locator("p").first()).toBeVisible();
   await page.keyboard.press("Escape");
+  const confirmation = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await confirmation.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(topic).toHaveValue("demo");
+  await page.keyboard.press("Escape");
+  await confirmation.getByRole("button", { name: "Не сохранять" }).click();
+  await expect(profile).toBeHidden();
   await expect(page.getByText(offer)).toHaveCount(0);
 });
 
@@ -151,7 +168,7 @@ test("the English status lists only channels ready to deliver", async ({ page })
     await route.fulfill({ response, json: state });
   });
   await page.getByRole("button", { name: "Profile and settings" }).click();
-  await expect(page.getByRole("button", { name: "Reminders", exact: true })).toHaveAccessibleDescription("Telegram · ntfy");
+  await expect(page.locator('[data-report="reminders"]')).toHaveAccessibleName("Reminders Telegram · ntfy");
 });
 
 test("removing a device does not revive an install offer", async ({ page }) => {

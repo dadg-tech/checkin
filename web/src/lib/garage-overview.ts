@@ -87,6 +87,22 @@ export function computeSubsetRatioOfSums(cars: readonly GarageCarTcoBenchmark[])
   };
 }
 
+export function toggleComparisonCar(
+  carIds: readonly number[],
+  excludedIds: ReadonlySet<number>,
+  carId: number,
+): Set<number> {
+  const excluded = new Set(excludedIds);
+  if (!carIds.includes(carId)) return excluded;
+  if (excluded.has(carId)) {
+    excluded.delete(carId);
+    return excluded;
+  }
+  if (carIds.filter((id) => !excluded.has(id)).length <= 1) return excluded;
+  excluded.add(carId);
+  return excluded;
+}
+
 export function computeSharedSparklineMax(cars: readonly GarageCarTcoBenchmark[]): number {
   let maxVal = 0;
   for (const car of cars) {

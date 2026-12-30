@@ -6,6 +6,7 @@ import {
   computeSharedSparklineMax,
   computeSubsetRatioOfSums,
   sharedPortfolioCurrency,
+  toggleComparisonCar,
 } from "./garage-overview.ts";
 
 function makeCar(overrides: Partial<GarageCarTcoBenchmark>): GarageCarTcoBenchmark {
@@ -86,6 +87,20 @@ test("garage-overview computes non-additive ratio-of-sums across subset", () => 
     maxYear: 2026,
     nominalWarning: true,
   });
+});
+
+test("comparison selection never excludes the last selected car", () => {
+  const carIds = [1, 2, 3];
+  const oneExcluded = toggleComparisonCar(carIds, new Set(), 2);
+  assert.deepEqual([...oneExcluded], [2]);
+  const twoExcluded = toggleComparisonCar(carIds, oneExcluded, 3);
+  assert.deepEqual([...twoExcluded].sort(), [2, 3]);
+  const stillTwo = toggleComparisonCar(carIds, twoExcluded, 1);
+  assert.deepEqual([...stillTwo].sort(), [2, 3]);
+  const reIncluded = toggleComparisonCar(carIds, stillTwo, 2);
+  assert.deepEqual([...reIncluded], [3]);
+  const unknown = toggleComparisonCar(carIds, stillTwo, 99);
+  assert.deepEqual([...unknown].sort(), [2, 3]);
 });
 
 test("garage-overview determines the shared currency for the selected cars", () => {

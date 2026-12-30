@@ -118,6 +118,7 @@ export function FuelStationsPanel({ expenses }: { expenses?: Expense[] }) {
       <div className="fuel-stations-head flex flex-wrap items-center justify-between min-w-0">
         <div className="fuel-stations-heading grid min-w-0">
           <h4 id={headingId} className="fuel-stations-title">{t("FuelStationsPanel.stationAndFuelAnalysis")}</h4>
+          <p className="fuel-stations-caption">{t("Expenses.stationsPeriod")}</p>
           <p className="fuel-stations-caption tnum">
             {analytics.overallAvgPricePerLiterKopecks !== null
               ? `${t("FuelStationsPanel.averagePrice")} ${formatKopecks(Math.round(analytics.overallAvgPricePerLiterKopecks * volumeFactor), { alwaysShowKopecks: true })}/${volumeUnit()}`

@@ -23,7 +23,7 @@ export type MaintenanceSheetState =
   | { kind: "pilot"; source?: { kind: "maintenance" | "issue"; id: number } }
   | { kind: "guide"; section?: "engine" | "transmission" }
   | { kind: "inspections"; draft?: InspectionTemplateInput }
-  | { kind: "symptoms"; initialZone?: ServiceZone; startAdding?: boolean }
+  | { kind: "symptoms"; initialZone?: ServiceZone; startAdding?: boolean; entryId?: number }
   | { kind: "trips" }
   | { kind: "work"; target: WorkTarget; idempotencyKey: string }
   | { kind: "postpone"; item: MaintenanceItem };

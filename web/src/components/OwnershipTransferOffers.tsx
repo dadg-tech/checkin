@@ -19,17 +19,17 @@ const statusLabels = {
 
 export function OwnershipTransferOffers({ archived, isOffline }: { archived: boolean; isOffline: boolean }) {
   const { carId } = useCarScope();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<boolean>();
   const panelId = useId();
   return (
     <div className="service-book-transfer">
-      <button type="button" className="service-book-disclosure flex justify-between items-center min-h-tap" aria-expanded={open} aria-controls={panelId}
+      <button type="button" className="service-book-disclosure flex justify-between items-center min-h-tap gap-2 wrap-anywhere" aria-expanded={!!open} aria-controls={panelId}
         onClick={() => setOpen(!open)}>
         {t(archived ? "OwnershipTransfer.offers" : "OwnershipTransfer.title")}
-        <Icon name="next" size={16} />
+        <Icon name="next" size={16} className="shrink-0" />
       </button>
       <div id={panelId} hidden={!open}>
-        {open && <OffersPanel key={carId} archived={archived} isOffline={isOffline} />}
+        {open !== undefined && <OffersPanel key={carId} archived={archived} isOffline={isOffline} />}
       </div>
     </div>
   );

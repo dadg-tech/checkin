@@ -102,7 +102,7 @@ function splitName(value: string, tire: boolean): Draft {
   return part;
 }
 
-type CartColumns = { name: number; brand: number; sku: number; quantity: number; price: number };
+type CartColumns = { name: number; brand: number; sku: number; quantity: number; price: number; priceIsTotal?: boolean };
 
 const defaultColumns: CartColumns = { name: 2, brand: 0, sku: 1, quantity: 3, price: 4 };
 const cells = (raw: string) => raw.split(/\t|\|/).map(clean);
@@ -117,7 +117,10 @@ function tableHeader(fields: string[]): CartColumns | null {
     else if (/^(артикул|код|sku)/.test(label)) columns.sku = index;
     else if (/^(производитель|бренд|марка)$/.test(label)) columns.brand = index;
     else if (label.startsWith("кол")) columns.quantity = index;
-    else if (/^(цена|стоимость|сумма)/.test(label)) columns.price = index;
+    else if (/^(цена|стоимость|сумма)/.test(label)) {
+      columns.price = index;
+      columns.priceIsTotal = /^(стоимость|сумма)/.test(label);
+    }
   }
   return columns.name >= 0 && (columns.brand >= 0 || columns.sku >= 0 || columns.quantity >= 0 || columns.price >= 0)
     ? columns : null;
@@ -135,6 +138,7 @@ function parseRow(raw: string, header: CartColumns | null, tire: boolean): Draft
     part.sku = safeSku(sku);
     part.quantity = readQuantity(fields[columns.quantity]?.match(/^\d+(?=\s*(?:шт\.?|ед\.?)?$)/i)?.[0] ?? "");
     part.amountKopecks = readPrice(fields[columns.price] ?? "");
+    if (columns.priceIsTotal) part.priceIsTotal = true;
     return part;
   }
 

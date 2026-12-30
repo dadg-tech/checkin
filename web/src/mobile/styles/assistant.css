@@ -29,7 +29,7 @@
 [data-platform] .ask-head button { @apply inline-flex items-center justify-center min-w-[44px] min-h-[44px]; }
 [data-platform] .ask-head .avatar { justify-self: start; @apply surface-tinted text-content frame-reset rounded-circle text-label-copy elevation-flat; }
 [data-platform] .ask-head h1 { @apply text-body-copy; line-height: 1.25; letter-spacing: -.025em; @apply weight-bold; }
-[data-layout="compact"] .ask-head { grid-template-columns: 88px minmax(0, 1fr) 88px; }
+[data-layout="compact"] .ask-head { grid-template-columns: 44px minmax(0, 1fr) auto; }
 [data-layout="compact"] .ask-head h1 { @apply text-center; }
 [data-platform] .ask-head h1 button { @apply gap-[4px] max-w-full; }
 [data-platform] .ask-head h1 button span { @apply overflow-hidden whitespace-nowrap text-ellipsis; }
@@ -82,12 +82,11 @@
 [data-platform] .ask-form { @apply flex flex-none gap-[8px] items-end min-h-[50px] mb-[3px]; }
 [data-platform] .ask-form button { @apply flex-none grid place-items-center size-[44px] rounded-circle; }
 [data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { @apply frame-strong rounded-control surface-base; }
-[data-platform] .ask-form [data-chat-add] { @apply h-[50px]; }
 [data-platform] .ask-form [data-chat-add] { @apply size-[50px]; }
 [data-platform] .ask-form [data-chat-add] .ic { @apply size-[29px]; }
 [data-platform] .ask-field { @apply flex-1 flex min-w-0 min-h-[50px] items-end; padding: 0 2px 0 var(--space-4); }
 [data-platform] .ask-field:focus-within { @apply border-action; }
-[data-platform] .ask-field textarea { @apply flex-1 min-w-0 min-h-[24px] max-h-[120px]; padding: 13px 0; @apply resize-none overflow-y-auto surface-clear; font: inherit; font-size: max(16px, var(--fs-15)); line-height: 1.35; @apply frame-reset text-content; }
+[data-platform] .ask-field textarea { @apply flex-1 min-w-0 max-h-[120px]; min-height: calc(1.35em + 26px); padding: 13px 0; @apply resize-none overflow-y-auto surface-clear; font: inherit; font-size: max(16px, var(--fs-15)); line-height: 1.35; @apply frame-reset text-content; }
 .app-viewport[data-platform] .screen .ask-field textarea:focus { outline: none; @apply elevation-flat; }
 .app-viewport[data-layout="wide"] .screen .ask-field:has(textarea:focus-visible) { @apply elevation-focus; }
 [data-layout="compact"] .ask-field textarea:placeholder-shown { @apply text-ellipsis; }
@@ -102,14 +101,14 @@
   @apply h-auto gap-[2px] p-[3px] frame-strong rounded-control surface-base;
 }
 [data-layout="compact"] .ask-form:has(textarea:focus) { @apply border-action; box-shadow: 0 0 0 1px var(--brand); }
-.app-viewport[data-layout="compact"] .screen .ask-form .ask-field textarea:focus-visible { @apply elevation-flat; }
+.app-viewport[data-platform] .screen .ask-form .ask-field textarea:focus-visible { @apply elevation-flat; }
 [data-layout="compact"] .ask-form :is([data-chat-add], .ask-field) {
   @apply frame-reset surface-clear p-0;
 }
 [data-layout="compact"] .ask-field { @apply min-h-tap; }
-[data-layout="compact"] .ask-field textarea { padding: 11px 0; }
-[data-layout="compact"] .ask-form [data-chat-add] { @apply h-tap; }
-[data-layout="compact"] .ask-form [data-chat-add] { @apply w-[44px] text-content; }
+[data-layout="compact"] .ask-field textarea { padding: 11px 0; min-height: calc(1.35em + 22px); }
+[data-layout="compact"] .ask-form [data-chat-add] { @apply size-tap self-center text-content; }
+[data-layout="compact"] .ask-form [data-chat-voice] { @apply ml-0; }
 [data-layout="compact"] .ask-form [data-chat-add] .ic { @apply size-[24px]; }
 @media (max-width: 355px) {
   [data-platform] .ask-head h1 { @apply text-label-copy; }

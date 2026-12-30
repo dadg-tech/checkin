@@ -5,6 +5,8 @@ import type { TabId } from "../lib/tab-memory.ts";
 import { useMobile, type MobilePage } from "../mobile/context.ts";
 import { moneyMonth } from "../mobile/MoneyData.ts";
 import { Glyph, MobileSheet } from "../mobile/ui.tsx";
+import { GlassButton } from "../ui/GlassSurface.tsx";
+import { LazyPanel } from "../components/ChunkBoundary.tsx";
 
 export type PrimaryTabId = Exclude<TabId, "journal" | "car">;
 
@@ -33,18 +35,22 @@ function Shortcut({ label, keys }: { label: string; keys: string }) {
   </div>;
 }
 
-const SearchPanel = lazy(() => import("../ui/CommandSearch.tsx"));
+const loadSearch = () => import("../ui/CommandSearch.tsx");
+const SettingsTheme = lazy(() => import("../mobile/More.tsx").then(m => ({ default: m.SettingsTheme })));
 
 export function CommandSearch({ close }: { close: () => void }) {
-  return <Suspense fallback={null}><SearchPanel close={close} /></Suspense>;
+  const frame = (body: ReactNode) => <MobileSheet title={t("WorkspaceChrome.searchTheApp")} onClose={close}>{body}</MobileSheet>;
+  return <LazyPanel load={loadSearch} componentProps={{ close }}
+    loading={frame(<p role="status">{t("LazySheet.loading")}</p>)}
+    errorMessage={t("WorkspaceChrome.searchLoadError")} renderError={frame} />;
 }
 
 export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; disabled: boolean }) {
-  const { platform, page, onChangeTheme, journal, navigate, openComposer, openExpense, canAddExpense } = useMobile();
+  const { platform, page, onChangeTheme, journal, navigate, back, openComposer, openExpense, canAddExpense } = useMobile();
   const [search, setSearch] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const mac = platform === "mac";
-  const title = sections.find(item => item.page === sectionFor(page))!.name;
+  const title = page === "profile" ? t("More.settings") : sections.find(item => item.page === sectionFor(page))!.name;
   useEffect(() => {
     if (disabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -72,19 +78,25 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [disabled, mac, canAddExpense, shortcuts, navigate, openComposer, openExpense]);
   return <header className="workspace-toolbar">
-    <div><h1>{title}</h1>{page === "expenses" && <p>{moneyMonth(journal.month, "heading")}</p>}</div>
-    <button type="button" className="workspace-find" title={t("WorkspaceChrome.searchTheApp")}
+    <div className={page === "profile" ? "m-title-row" : undefined}>
+      {page === "profile" && <GlassButton className="m-back icon-only" type="button" aria-label={t("ui.back")} onClick={back}>
+        <Glyph name="back" className="sm" />
+      </GlassButton>}
+      <h1>{title}</h1>{page === "expenses" && <p>{moneyMonth(journal.month, "heading")}</p>}
+    </div>
+    <button type="button" className="workspace-find" data-route-opener="search" title={t("WorkspaceChrome.searchTheApp")}
       aria-keyshortcuts={mac ? "Meta+k" : "Control+k"} onClick={event => {
         event.currentTarget.focus({ preventScroll: true });
         setSearch(true);
       }}>
-      <Glyph name="search" /><span>{t("WorkspaceChrome.search")}</span><kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
+      <Glyph name="search" /><span>{t("WorkspaceChrome.searchTheApp")}</span><kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
+    {page === "profile" ? <Suspense fallback={null}><SettingsTheme /></Suspense> :
     <button type="button" className="workspace-theme" title={t("WorkspaceChrome.switchTheme")}
       aria-label={t("WorkspaceChrome.switchTheme")}
       onClick={() => onChangeTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}>
       <Glyph name="moon" /><Glyph name="sun" />
-    </button>
+    </button>}
     {page === "garage" && <div id="toolbar-events" />}
     {children}
     {search && <CommandSearch close={() => setSearch(false)} />}

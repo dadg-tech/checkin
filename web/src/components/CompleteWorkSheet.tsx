@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 import type { CarIssue, MaintenanceItem, Supply, SupplyUse } from "@shared/types";
-import { ApiError, getErrorMessage } from "../lib/api.ts";
+import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -26,7 +26,7 @@ import { WorkPaymentField } from "./WorkPaymentField.tsx";
 
 type WorkForm = z.input<typeof completeWorkSchema>;
 type WorkValues = z.output<typeof completeWorkSchema>;
-type WorkSubmission = { values: WorkValues; file: File | null; supplies: SupplyUse[]; expenseId?: number };
+type WorkSubmission = { values: WorkValues; file: File | null; supplies: SupplyUse[]; expenseId?: number; idempotencyKey: string };
 type SelectedSupply = { supply: Supply; input: string };
 
 export type WorkTarget =
@@ -68,7 +68,7 @@ export function CompleteWorkSheet({
   const [error, setError] = useState<unknown>(null);
   const [retry, setRetry] = useState<WorkSubmission | null>(null);
   const submitting = useRef(false);
-  const { control, register, getValues, setValue, clearErrors, handleSubmit, formState: { errors, dirtyFields, isSubmitting } } =
+  const { control, register, getValues, setValue, clearErrors, handleSubmit, formState: { errors, dirtyFields, isSubmitting, isDirty } } =
     useForm<WorkForm, unknown, WorkValues>({
       resolver: zodResolver(completeWorkSchema),
       defaultValues: {
@@ -155,10 +155,10 @@ export function CompleteWorkSheet({
     const [cost, date] = getValues(["costRubles", "doneDate"]);
     void receipt.select(file, (fields) => {
       if (!expenseId && !needsReceiptSplit(fields) && fields.amountKopecks !== null && getValues("costRubles") === cost) {
-        setValue("costRubles", kopecksToInputString(fields.amountKopecks), { shouldValidate: true });
+        setValue("costRubles", kopecksToInputString(fields.amountKopecks), { shouldValidate: true, shouldDirty: true });
       }
       if (fields.date !== null && getValues("doneDate") === date) {
-        setValue("doneDate", fields.date, { shouldValidate: true });
+        setValue("doneDate", fields.date, { shouldValidate: true, shouldDirty: true });
       }
     });
   }
@@ -167,7 +167,7 @@ export function CompleteWorkSheet({
     if (submitting.current || readingReceipt || blockedLink) {
       return;
     }
-    const { values, file } = submission;
+    const { values, file, idempotencyKey } = submission;
     submitting.current = true;
     setError(null);
     const common = {
@@ -204,7 +204,7 @@ export function CompleteWorkSheet({
       setError(err);
       if (submission.supplies.length && err instanceof ApiError && err.status < 500) void stock.refetch();
       // Without confirmation, replay exactly the same operation with the same key.
-      setRetry(!(err instanceof ApiError) || err.status >= 500 ? submission : null);
+      setRetry(!(err instanceof ApiError) || isRetryableWriteError(err) ? submission : null);
     } finally {
       submitting.current = false;
     }
@@ -218,12 +218,14 @@ export function CompleteWorkSheet({
       event.preventDefault();
     } else {
       const supplies = rows.flatMap(({ supply, quantity }) => quantity === null ? [] : [{ supplyId: supply.id, quantity }]);
-      void handleSubmit((values) => save({ values, file: receipt.file, supplies, expenseId }))(event);
+      void handleSubmit((values) => save({
+        values, file: receipt.file, supplies, expenseId, idempotencyKey: complete.isError || resolve.isError ? generateIdempotencyKey() : idempotencyKey,
+      }))(event);
     }
   }
 
   function toggleInterval(checked: boolean) {
-    setValue("createInterval", checked);
+    setValue("createInterval", checked, { shouldDirty: true });
     if (checked) {
       setValue("maintenanceItemId", "");
     } else {
@@ -237,6 +239,7 @@ export function CompleteWorkSheet({
     <MaintenanceFormSheet
       title={item ? t("CompleteWorkSheet.recordWork") : t("CompleteWorkSheet.closeIssue")}
       busy={busy}
+      dirty={isDirty || !!expenseId || selected.length > 0 || !!retry || !!receipt.file || readingReceipt || receipt.status.kind === "unverified"}
       error={error}
       saveLabel={retry ? t("CompleteWorkSheet.retry") : t("CompleteWorkSheet.save")}
       saveDisabled={readingReceipt || blockedLink || (!retry && invalidStock)}

@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{.Language}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Name}} — сервисная книжка Чек-ин</title>
-  <meta property="og:locale" content="ru_RU">
+  <title>{{.Name}} — {{$.Language.Text "сервисная книжка Чек-ин" "Check-in service book"}}</title>
+  <meta property="og:locale" content="{{.Language.Text "ru_RU" "en_GB"}}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Чек-ин">
-  <meta property="og:title" content="{{.Name}} — сервисная книжка">
-  <meta property="og:description" content="ТО, ремонты и пробег. {{.Measurements}} · {{.Receipts}}.{{if .Period}} Период наблюдений — {{.Period}}{{end}}">
+  <meta property="og:site_name" content="{{$.Language.Text "Чек-ин" "Check-in"}}">
+  <meta property="og:title" content="{{.Name}} — {{$.Language.Text "сервисная книжка" "service book"}}">
+  <meta property="og:description" content="{{$.Language.Text "ТО, ремонты и пробег." "Service, repairs and mileage."}} {{.Measurements}} · {{.Receipts}}.{{if .Period}} {{printf ($.Language.Text "Период наблюдений — %s" "Recorded period: %s") .Period}}{{end}}">
   <meta property="og:url" content="{{.Origin}}{{.Path}}">
   <meta property="og:image" content="{{.Origin}}/icons/icon-512.png">
-  <meta property="og:image:alt" content="Чек-ин">
+  <meta property="og:image:alt" content="{{$.Language.Text "Чек-ин" "Check-in"}}">
   <link rel="icon" href="/favicon.svg">
   <style nonce="{{.Nonce}}">
     * {box-sizing:border-box}
-    :root {--ink:#111b2e; --muted:#526179; --blue:#005bc5; --green:#116149; --line:#dce3ed; --amber:#93500a}
+    :root {--ink:#111b2e; --muted:#526179; --blue:#005bc5; --green:#116149; --line:#dce3ed; --amber:#93500a; --surface:white}
     body {margin:0; color:var(--ink); background:#edf0f5; font:16px/1.48 system-ui,sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
     main {width:min(980px,100%); margin:24px auto; padding:0 clamp(18px,5vw,60px); border-radius:22px; background:white}
     header, .identity, .row, .axis, footer {display:flex; align-items:center; justify-content:space-between; gap:12px}
@@ -98,6 +98,17 @@
       td:last-child {width:39%}
     }
     @page {size:A4; margin:14mm}
+    @media screen and (prefers-color-scheme: dark) {
+      :root {color-scheme:dark; --ink:#fafafa; --muted:#b6bfcb; --blue:#a2d4ff; --green:#4ade80; --line:#364354; --soft:#1c222a; --surface:#13171d; --amber:#fbbf24}
+      body {background:#000}
+      main, button {background:var(--surface)}
+      button:hover, summary:hover {color:var(--ink)}
+      .seal {background:#123528}
+      .seal.neutral {background:var(--soft)}
+      .timeline > li:not(:last-child) {border-color:var(--line)}
+      .timeline > li::before {border-color:var(--surface)}
+      .timeline > li.old::before {background:var(--surface)}
+    }
     @media print {
       body {font-size:11pt; background:white}
       main {margin:0; padding:0}
@@ -112,10 +123,10 @@
 <body>
 <main>
   <header>
-    <div class="brand"><img src="/favicon.svg" width="36" height="36" alt="">Чек-ин</div>
+    <div class="brand"><img src="/favicon.svg" width="36" height="36" alt="">{{$.Language.Text "Чек-ин" "Check-in"}}</div>
     <button id="print" type="button">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6z"/></svg>
-      Печать / PDF
+      {{$.Language.Text "Печать / PDF" "Print / PDF"}}
     </button>
   </header>
   <div class="identity">
@@ -124,110 +135,106 @@
       {{with .Spec}}<p>{{.}}</p>{{end}}
       {{with .MaskedVIN}}<p class="meta">VIN {{.}}</p>{{end}}
     </div>
-    {{if .OdometerKm}}<div><div class="meta">Последний пробег</div><strong class="reading">{{km .OdometerKm}}</strong></div>{{end}}
+    {{if .OdometerKm}}<div><div class="meta">{{$.Language.Text "Последний пробег" "Latest odometer reading"}}</div><strong class="reading">{{$.Language.Odometer .OdometerKm}}</strong></div>{{end}}
   </div>
   <div class="seal{{if not .Period}} neutral{{end}}">
     {{if .Period}}
     <strong>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z"/><path d="m8 11 3 3 5-5"/></svg>
-      Хроника Чек-ин по датам записей
+      {{$.Language.Text "Хроника Чек-ин по датам записей" "Check-in history by record date"}}
     </strong>
-    <p>Период наблюдений — {{.Period}} · с {{date .LiveSince}} по {{date .LiveUntil}}</p>
+    <p>{{printf ($.Language.Text "Период наблюдений — %s · с %s по %s" "Recorded period: %s · %s to %s") .Period ($.Language.Date .LiveSince) ($.Language.Date .LiveUntil)}}</p>
     {{else if .LiveCount}}
-    <strong>Хроника Чек-ин</strong>
-    <p>Пока все своевременные записи внесены в один день — {{date .LiveSince}}.</p>
-    {{else if .Total}}<strong>Из архива владельца</strong>{{else}}<strong>Хроника пока пуста</strong>{{end}}
-    {{if .Total}}<p>В срок до 30 дней внесено {{.LiveCount}} из {{.Total}}.</p>{{end}}
+    <strong>{{$.Language.Text "Хроника Чек-ин" "Check-in history"}}</strong>
+    <p>{{printf ($.Language.Text "Пока все своевременные записи внесены в один день — %s." "All timely records so far were entered on %s.") ($.Language.Date .LiveSince)}}</p>
+    {{else if .Total}}<strong>{{$.Language.Text "Из архива владельца" "From the owner’s archive"}}</strong>{{else}}<strong>{{$.Language.Text "Хроника пока пуста" "No history yet"}}</strong>{{end}}
+    {{if .Total}}<p>{{printf ($.Language.Text "В срок до 30 дней внесено %d из %d." "%d of %d records were entered within 30 days.") .LiveCount .Total}}</p>{{end}}
     <p class="counts"><span>{{.Measurements}}</span><span>{{.Receipts}}</span>{{with .Attachments}}<span>{{.}}</span>{{end}}</p>
-    {{if .TransparencyIndex.Total}}<p>Индекс прозрачности — {{.TransparencyIndex.Score}} из 100. Подтверждено записей: {{.TransparencyIndex.Verified}} из {{.TransparencyIndex.Total}}, своевременных — {{.TransparencyIndex.Timely}}.</p>{{end}}
-    {{if .Works}}<p>Работы с отметкой о чеке, QR-коде или файле — {{.RecordedEvidence}} из {{len .Works}}. Сами документы скрыты. Чек-ин не проверяет выполнение работ.</p>{{end}}
+    {{if .TransparencyIndex.Total}}<p>{{printf ($.Language.Text "Индекс прозрачности — %d из 100. Подтверждено записей: %d из %d, своевременных — %d." "Transparency score: %d out of 100. %d of %d records are verified, and %d were entered on time.") .TransparencyIndex.Score .TransparencyIndex.Verified .TransparencyIndex.Total .TransparencyIndex.Timely}}</p>{{end}}
+    {{if .Works}}<p>{{printf ($.Language.Text "Работы с отметкой о чеке, QR-коде или файле — %d из %d. Сами документы скрыты. Чек-ин не проверяет выполнение работ." "%d of %d jobs reference a receipt, QR code or file. The documents are private. Check-in does not verify that the work was performed.") .RecordedEvidence (len .Works)}}</p>{{end}}
     <details>
-      <summary>Как проверяется хроника</summary>
-      <p>Чек-ин сравнивает дату работы или замера с датой добавления на сервере.
-        В зачёт идут записи, сделанные в день события или в следующие 30 дней.
-        Остальные отмечены как архивные. Чек и QR обозначают источник записи в журнале.
-        Один заказ-наряд с несколькими работами учитывается один раз.
-        Чек-ин не сверяет документы с ФНС и не проверяет фактический пробег.</p>
+      <summary>{{$.Language.Text "Как проверяется хроника" "How the history is checked"}}</summary>
+      <p>{{$.Language.Text "Чек-ин сравнивает дату работы или замера с датой добавления на сервере. В зачёт идут записи, сделанные в день события или в следующие 30 дней. Остальные отмечены как архивные. Чек и QR обозначают источник записи в журнале. Один заказ-наряд с несколькими работами учитывается один раз. Чек-ин не сверяет документы с ФНС и не проверяет фактический пробег." "Check-in compares the date of the work or reading with the date it was saved. Records entered on the day of the event or within 30 days count as timely. Records entered after that window are marked as archived. A receipt or QR code identifies the source. A work order with multiple jobs counts once. Check-in does not verify tax records or actual mileage."}}</p>
     </details>
   </div>
   <section>
-    <h2>История пробега</h2>
+    <h2>{{$.Language.Text "История пробега" "Mileage history"}}</h2>
     {{with .Graph}}
     <div class="chart">
-      {{if eq .Min .Max}}<span class="level same">{{km .Min}}</span>
-      {{else}}<span class="level high">{{km .Max}}</span><span class="level low">{{km .Min}}</span>{{end}}
-      <svg role="img" aria-label="Пробег с {{date .First}} по {{date .Last}}. Значения приведены в таблице ниже.">
-        <line x1="0" x2="100%" y1="50%" y2="50%" stroke="#dce3ed" stroke-dasharray="4 4"/>
+      {{if eq .Min .Max}}<span class="level same">{{$.Language.Odometer .Min}}</span>
+      {{else}}<span class="level high">{{$.Language.Odometer .Max}}</span><span class="level low">{{$.Language.Odometer .Min}}</span>{{end}}
+      <svg role="img" aria-label="{{printf ($.Language.Text "Пробег с %s по %s. Значения приведены в таблице ниже." "Mileage from %s to %s. Readings are listed in the table below.") ($.Language.Date .First) ($.Language.Date .Last)}}">
+        <line x1="0" x2="100%" y1="50%" y2="50%" stroke="var(--line)" stroke-dasharray="4 4"/>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-          <polyline points="{{.Points}}" fill="none" stroke="#005bc5" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+          <polyline points="{{.Points}}" fill="none" stroke="var(--blue)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
         </svg>
-        {{range .Markers}}<circle cx="{{.X}}%" cy="{{.Y}}%" r="4" stroke-width="2" {{if .Archived}}stroke="#93500a" fill="white"{{else}}stroke="white" fill="#005bc5"{{end}}/>{{end}}
+        {{range .Markers}}<circle cx="{{.X}}%" cy="{{.Y}}%" r="4" stroke-width="2" {{if .Archived}}stroke="var(--amber)" fill="var(--surface)"{{else}}stroke="var(--surface)" fill="var(--blue)"{{end}}/>{{end}}
       </svg>
     </div>
-    <div class="axis{{if eq .First .Last}} single{{end}}"><span>{{shortDate .First}}</span>{{if ne .First .Last}}<span>{{shortDate .Last}}</span>{{end}}</div>
-    {{if .HasArchive}}<p class="meta archive"><span class="dot"></span>Из архива владельца</p>{{end}}
+    <div class="axis{{if eq .First .Last}} single{{end}}"><span>{{$.Language.ShortDate .First}}</span>{{if ne .First .Last}}<span>{{$.Language.ShortDate .Last}}</span>{{end}}</div>
+    {{if .HasArchive}}<p class="meta archive"><span class="dot"></span>{{$.Language.Text "Из архива владельца" "From the owner’s archive"}}</p>{{end}}
     <details class="readings">
-      <summary>Все замеры ({{len $.Readings}})</summary>
+      <summary>{{printf ($.Language.Text "Все замеры (%d)" "All readings (%d)") (len $.Readings)}}</summary>
       <table>
-        <thead><tr><th>Дата замера</th><th>Пробег</th><th>Источник</th><th>Внесено</th></tr></thead>
+        <thead><tr><th>{{$.Language.Text "Дата замера" "Reading date"}}</th><th>{{$.Language.Text "Пробег" "Mileage"}}</th><th>{{$.Language.Text "Источник" "Source"}}</th><th>{{$.Language.Text "Внесено" "Entered"}}</th></tr></thead>
         <tbody>{{range $.Readings}}
           <tr>
-            <td>{{shortDate .RecordedDate}}</td><td>{{km .OdometerKm}}</td>
-            <td>{{if eq .Source "expense"}}Из расхода{{else if eq .Source "service"}}Из записи о работе{{else if eq .Source "home_assistant"}}Home Assistant{{else}}Ручной замер{{end}}{{if ne .Verification "self_reported"}} · подтверждено: {{verification .Verification}}{{end}}</td>
-            <td>{{with .CreatedDate}}{{shortDate .}}{{end}}{{if .Archived}}<span class="archive">Из архива владельца</span>{{end}}</td>
+            <td>{{$.Language.ShortDate .RecordedDate}}</td><td>{{$.Language.Odometer .OdometerKm}}</td>
+            <td>{{if eq .Source "expense"}}{{$.Language.Text "Из расхода" "From an expense"}}{{else if eq .Source "service"}}{{$.Language.Text "Из записи о работе" "From a service record"}}{{else if eq .Source "home_assistant"}}Home Assistant{{else}}{{$.Language.Text "Ручной замер" "Manual reading"}}{{end}}{{if ne .Verification "self_reported"}} · {{$.Language.Text "подтверждено:" "verified:"}} {{verification $.Language .Verification}}{{end}}</td>
+            <td>{{with .CreatedDate}}{{$.Language.ShortDate .}}{{end}}{{if .Archived}}<span class="archive">{{$.Language.Text "Из архива владельца" "From the owner’s archive"}}</span>{{end}}</td>
           </tr>
         {{end}}</tbody>
       </table>
     </details>
-    {{else}}<p class="meta">Замеров пробега пока нет.</p>{{end}}
+    {{else}}<p class="meta">{{$.Language.Text "Замеров пробега пока нет." "No odometer readings yet."}}</p>{{end}}
   </section>
   <div class="body">
     <section>
-      <h2>ТО и ремонты</h2>
+      <h2>{{$.Language.Text "ТО и ремонты" "Service and repairs"}}</h2>
       <ol class="timeline">
         {{range .Works}}
         <li{{if .Archived}} class="old"{{end}}>
-          <p class="meta"><time datetime="{{.DoneDate}}">{{date .DoneDate}}</time> · {{if eq .Kind "repair"}}Ремонт{{else}}ТО{{end}}{{with .OdometerKm}} · {{km .}}{{end}}</p>
+          <p class="meta"><time datetime="{{.DoneDate}}">{{$.Language.Date .DoneDate}}</time> · {{if eq .Kind "repair"}}{{$.Language.Text "Ремонт" "Repair"}}{{else}}{{$.Language.Text "ТО" "Service"}}{{end}}{{with .OdometerKm}} · {{$.Language.Odometer .}}{{end}}</p>
           <h3>{{.Title}}</h3>
           {{if .Parts}}
           <ul class="parts">{{range .Parts}}
-            <li>{{.Name}}{{with .SKU}} <span>· арт. {{.}}</span>{{end}}</li>
+            <li>{{.Name}}{{with .SKU}} <span>· {{$.Language.Text "арт." "part no."}} {{.}}</span>{{end}}</li>
           {{end}}</ul>
           {{end}}
           <p class="meta">
-            {{with .PublishedAmount}}<span>{{rubles .}}</span> · {{end}}
-            {{if eq .Evidence "qr"}}<span class="proof">Указан QR чека</span>
-            {{else if eq .Evidence "receipt"}}<span class="proof">Из чека или заказ-наряда</span>
-            {{else if eq .Evidence "attachment"}}Файл прикреплён
-            {{else}}Без подтверждения{{end}}
-            {{if ne .Verification "self_reported"}} · подтверждено: {{verification .Verification}}{{end}}
-            {{with .CreatedDate}} · внесено {{shortDate .}}{{end}}
+            {{with .PublishedAmount}}<span>{{$.Language.Rubles .}}</span> · {{end}}
+            {{if eq .Evidence "qr"}}<span class="proof">{{$.Language.Text "Указан QR чека" "Receipt QR code listed"}}</span>
+            {{else if eq .Evidence "receipt"}}<span class="proof">{{$.Language.Text "Из чека или заказ-наряда" "From a receipt or work order"}}</span>
+            {{else if eq .Evidence "attachment"}}{{$.Language.Text "Файл прикреплён" "File attached"}}
+            {{else}}{{$.Language.Text "Без подтверждения" "Unverified"}}{{end}}
+            {{if ne .Verification "self_reported"}} · {{$.Language.Text "подтверждено:" "verified:"}} {{verification $.Language .Verification}}{{end}}
+            {{with .CreatedDate}} · {{printf ($.Language.Text "внесено %s" "entered %s") ($.Language.ShortDate .)}}{{end}}
           </p>
-          {{if .Archived}}<p class="tag archive">Из архива владельца</p>{{end}}
+          {{if .Archived}}<p class="tag archive">{{$.Language.Text "Из архива владельца" "From the owner’s archive"}}</p>{{end}}
         </li>
-        {{else}}<li class="meta">Записей о работах пока нет.</li>{{end}}
+        {{else}}<li class="meta">{{$.Language.Text "Записей о работах пока нет." "No service records yet."}}</li>{{end}}
       </ol>
     </section>
     <aside>
       <section>
-        <h2>Действующие гарантии</h2>
+        <h2>{{$.Language.Text "Действующие гарантии" "Active warranties"}}</h2>
         <ul>{{range .Warranties}}
-          <li><strong>{{.Title}}</strong><p>До {{date .EndDate}}{{with .EndKm}} или {{km .}}{{end}}</p></li>
-        {{else}}<li class="meta">Нет активных гарантий.</li>{{end}}</ul>
+          <li><strong>{{.Title}}</strong><p>{{printf ($.Language.Text "До %s" "Until %s") ($.Language.Date .EndDate)}}{{with .EndKm}} {{printf ($.Language.Text "или %s" "or %s") ($.Language.Odometer .)}}{{end}}</p></li>
+        {{else}}<li class="meta">{{$.Language.Text "Нет активных гарантий." "No active warranties."}}</li>{{end}}</ul>
       </section>
       <section>
-        <h2>Комплекты шин</h2>
+        <h2>{{$.Language.Text "Комплекты шин" "Tyre sets"}}</h2>
         <ul>{{range .TireSets}}
           <li>
-            <div class="row"><strong>{{if eq .Season "winter"}}Зимние{{else}}Летние{{end}}</strong>{{if .Installed}}<span class="proof meta">На машине</span>{{end}}</div>
+            <div class="row"><strong>{{if eq .Season "winter"}}{{$.Language.Text "Зимние" "Winter"}}{{else}}{{$.Language.Text "Летние" "Summer"}}{{end}}</strong>{{if .Installed}}<span class="proof meta">{{$.Language.Text "На машине" "Fitted"}}</span>{{end}}</div>
             {{with .Model}}<p>{{.}}</p>{{end}}{{with .Size}}<p>{{.}}</p>{{end}}
-            {{with .PurchaseDate}}<p>Куплены {{date .}}</p>{{end}}
+            {{with .PurchaseDate}}<p>{{printf ($.Language.Text "Куплены %s" "Bought on %s") ($.Language.Date .)}}</p>{{end}}
           </li>
-        {{else}}<li class="meta">Комплекты не указаны.</li>{{end}}</ul>
+        {{else}}<li class="meta">{{$.Language.Text "Комплекты не указаны." "No tyre sets listed."}}</li>{{end}}</ul>
       </section>
     </aside>
   </div>
-  <footer><a href="/" rel="noreferrer">Собрано в Чек-ине</a><span>Данные на {{date .Today}}</span></footer>
+  <footer><a href="/" rel="noreferrer">{{$.Language.Text "Собрано в Чек-ине" "Made with Check-in"}}</a><span>{{printf ($.Language.Text "Данные на %s" "Current as of %s") ($.Language.Date .Today)}}</span></footer>
 </main>
 {{if .Preview}}<script nonce="{{.Nonce}}">
   document.getElementById("print").addEventListener("click", () => window.print());

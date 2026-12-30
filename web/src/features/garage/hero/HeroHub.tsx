@@ -1,5 +1,6 @@
 import type { CarIssue, MaintenanceItem, ServiceZone } from "@shared/types";
 import { t } from "../../../lib/i18n.ts";
+import { useGarageAccess } from "../../../lib/garage-access.tsx";
 import { formatOdometerKm } from "../../../lib/money.ts";
 import {
   healthToneLabels, subsystemStatusLabels,
@@ -30,12 +31,13 @@ export function HeroHub({
   onOpenOdometer: () => void;
   onOpenIssue?: (issue: CarIssue) => void;
   onOpenMaintenanceItem?: (item: MaintenanceItem) => void;
-  onOpenSubsystem: (zone: ServiceZone) => void;
+  onOpenSubsystem: (zone: ServiceZone, opener: HTMLButtonElement, keyboard: boolean) => void;
   nextEventMeta: (event: NonNullable<VehicleHeroEvent>) => string;
   onOpenNextEvent: (event: NonNullable<VehicleHeroEvent>) => void;
   onOpenServiceBook?: (opener?: HTMLElement) => void;
   onOpenCheatSheet?: () => void;
 }) {
+  const { canWriteNonFuel } = useGarageAccess();
   return (
     <div className="hero-hub col-span-full mt-2 grid min-w-0 gap-3 px-4 py-3">
           <div className="hero-health grid min-w-0 gap-2" data-kind={health.kind} data-tone={health.kind === "score" ? health.tone : undefined}>
@@ -94,7 +96,9 @@ export function HeroHub({
                     {health.ageDays !== null ? t("CarHeroCard.agedaysDAgo", { ageDays: health.ageDays }) : ""}.
                   </small>
                 </span>
-                <button type="button" className="hero-health-action min-h-tap max-w-full flex-none wrap-anywhere" onClick={onOpenOdometer}>{t("CarHeroCard.updateMileage")}</button>
+                <button type="button" className="hero-health-action min-h-tap max-w-full flex-none wrap-anywhere" onClick={onOpenOdometer}>
+                  {canWriteNonFuel ? t("CarHeroCard.updateMileage") : t("CarHeroCard.mileageHistory")}
+                </button>
               </div>
             )}
             {health.kind === "missing_schedule" && (
@@ -137,11 +141,14 @@ export function HeroHub({
                 className="hero-subsystem relative grid min-h-[62px] min-w-0 content-start justify-items-center gap-1 px-1 pt-2 pb-[6px] text-center"
                 data-status={item.status}
                 aria-label={`${item.label}: ${subsystemStatusLabels[item.status]}`}
-                onClick={() => onOpenSubsystem(item.zone)}
+                onClick={event => onOpenSubsystem(item.zone, event.currentTarget, event.detail === 0)}
               >
                 <span className="hero-subsystem-icon grid place-items-center text-secondary"><ZoneSymbol zone={item.zone} /></span>
                 <span className="hero-subsystem-label min-w-0 max-w-full wrap-anywhere">{item.label}</span>
-                <span className="hero-subsystem-dot absolute top-[5px] right-[5px] box-border size-2 rounded-full" data-status={item.status} aria-hidden="true" />
+                <span className="hero-subsystem-dot absolute top-1 right-1 grid size-[14px] place-items-center justify-self-center rounded-full"
+                  data-status={item.status} aria-hidden="true" title={subsystemStatusLabels[item.status]}>
+                  {item.status !== "no_data" && <Icon name={item.status === "urgent" ? "alert" : item.status === "soon" ? "clock" : "check"} size={14} />}
+                </span>
               </button>
             ))}
           </div>

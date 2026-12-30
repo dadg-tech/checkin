@@ -50,6 +50,24 @@ async function openQueue(page: Page) {
   return dialog;
 }
 
+test("offline status leaves More reachable at twice the text size", async ({ page, context }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact navigation");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openGarage(page, 742636000);
+  const more = page.getByRole("tab", { name: "Ещё", exact: true });
+  await more.click();
+  await expect(page.locator(".more-grid")).toBeVisible();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await goOffline(page, context);
+  const summary = page.locator(".offline-banner summary");
+  await expect(summary).toBeInViewport();
+  await summary.click();
+  await expect(more).toBeInViewport();
+  await more.click();
+  await expect(more).toHaveAttribute("aria-selected", "true");
+});
+
 test.describe("офлайн-очередь с service worker", () => {
   test.use({ serviceWorkers: "allow" });
 
@@ -202,8 +220,9 @@ test("потерянный ответ не дублирует запись: оч
   await expect(form).toBeHidden();
   await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
   const queue = await openQueue(page);
-  const sendNow = queue.getByRole("button", { name: "Отправить сейчас" });
-  if (await sendNow.isVisible().catch(() => false)) await sendNow.click();
+  const sendAll = queue.getByRole("button", { name: "Отправить все" });
+  await expect(queue.locator(".offline-queue-row").getByRole("button", { name: /^Отправить/ })).toHaveCount(0);
+  if (await sendAll.isVisible().catch(() => false)) await sendAll.click();
   await expect.poll(() => keys.length, { timeout: 8_000 }).toBe(2);
   await expect.poll(() => statuses.at(-1), { timeout: 8_000 }).toBe(200);
   expect(keys[0]).toBeTruthy();
@@ -273,8 +292,21 @@ test.describe("отказ сервера с service worker", () => {
   await expect(row).toHaveCount(1);
   await expect(row.locator(".offline-queue-status")).toHaveText("Не отправлено");
   await expect(row).toContainText("Проверьте сумму");
-  await expect(row.getByRole("button", { name: "Повторить" })).toBeVisible();
-  await expect(row.getByRole("button", { name: "Удалить" })).toBeVisible();
+  await expect(row.getByRole("button", { name: /^Повторить.*Мойка.*700\s*₽/ })).toBeVisible();
+  await expect(row.getByRole("button", { name: /^Удалить.*Мойка.*700\s*₽/ })).toBeVisible();
+
+  const repair = row.getByRole("button", { name: /^Исправить.*Мойка.*700\s*₽/ });
+  await repair.click();
+  const correction = page.getByRole("dialog", { name: "Исправить запись" });
+  await expect(correction).toBeVisible();
+  await expect(expenseAmount(page)).toHaveValue("700");
+  await expenseAmount(page).fill("740");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Закрыть без сохранения?" }).getByRole("button", { name: "Не сохранять" }).click();
+  await expect(correction).toBeHidden();
+  await openQueue(page);
+  await expect(repair).toBeVisible();
+  expect(await rejected.evaluate(count => count())).toBe(1);
 
   await row.getByRole("button", { name: "Повторить" }).click();
   await expect.poll(() => rejected.evaluate(count => count()), { timeout: 8_000 }).toBe(2);
@@ -282,7 +314,21 @@ test.describe("отказ сервера с service worker", () => {
   expenses = await (await page.request.get(`${path}/expenses?month=2026-12`)).json();
   expect(expenses.items).toEqual([]);
 
+  await repair.click();
+  await expenseAmount(page).fill("740");
+  await expenseSave(page).click();
+  await expect(correction).toBeHidden();
+  await expect.poll(() => rejected.evaluate(count => count()), { timeout: 8_000 }).toBe(3);
+  await openQueue(page);
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(/Мойка.*740\s*₽/);
   await row.getByRole("button", { name: "Удалить" }).click();
+  const confirmation = page.getByRole("alertdialog", { name: /Удалить неотправленную запись.*Мойка.*740\s*₽/ });
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole("button", { name: "Оставить запись" }).click();
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button", { name: "Удалить" }).click();
+  await confirmation.getByRole("button", { name: "Удалить" }).click();
   await expect(queue.locator(".offline-queue-row")).toHaveCount(0);
   await expect(queue.getByText(/Очередь пуста/)).toBeVisible();
   expenses = await (await page.request.get(`${path}/expenses?month=2026-12`)).json();
@@ -296,6 +342,11 @@ test.describe("офлайн-симптомы с service worker", () => {
   test("офлайн симптом с аудио не теряет файл и просит подключение", async ({ page, context }) => {
   await openGarage(page, 742630000, 0, true);
   await goOffline(page, context);
+  const offline = page.locator(".offline-banner");
+  await offline.locator("summary").click();
+  await expect(offline.getByText(/Заправку, расход, пробег и симптом можно сохранить на устройстве/)).toBeVisible();
+  await expect(offline.getByRole("button", { name: "Обновить" })).toBeVisible();
+  await offline.locator("summary").click();
   await openServiceSection(page, "Проблемы");
   await page.getByRole("button", { name: /Дневник симптомов/ }).click();
   const symptoms = page.getByRole("dialog", { name: "Симптомы" });
@@ -312,7 +363,6 @@ test.describe("офлайн-симптомы с service worker", () => {
   await expect(form.getByText("voice.wav")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(form).toBeHidden();
-  await expect(page.locator(".offline-banner")).toContainText("Заправку, расход, пробег и симптом можно сохранить на устройстве");
   await expect(page.locator(".offline-banner")).not.toContainText("Ждёт отправки");
   });
 });

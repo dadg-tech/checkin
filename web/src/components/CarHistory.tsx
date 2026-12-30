@@ -8,7 +8,7 @@ import { getErrorMessage } from "../lib/api.ts";
 import { buildHistory, filterHistory, historyKinds, type HistoryEntry, type HistoryFilter } from "../lib/car-history.ts";
 import { formatDateRu, formatMonthRu } from "../lib/date.ts";
 import { LOG_LABELS } from "../lib/maintenance-format.ts";
-import { formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
+import { formatOdometerKm, formatWrappableKopecks, signedMoneyAmount } from "../lib/money.ts";
 import { useCarHistoryQuery } from "../lib/queries.ts";
 import { isBmw, recordCount } from "../lib/service-map.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
@@ -27,6 +27,7 @@ interface CarHistoryProps extends EntryActions {
   carName: string;
   car?: CarResponse;
   onBack: () => void;
+  fromVehicle: boolean;
   onAddExpense?: () => void;
 }
 
@@ -50,7 +51,7 @@ function Months({ year, selected, counts, onSelect }: {
           <button type="button" key={month} disabled={!count && month !== selected} title={label} aria-label={label}
             aria-pressed={month === selected} onClick={() => onSelect(month === selected ? "" : month)}>
             <span className="history-bar" style={{ height: `${Math.round(52 * count / peak)}px` }} />
-            <span>{name[0]}<span>{name.slice(1, 3)}</span></span>
+            <span>{name.slice(0, 3)}</span>
           </button>
         );
       })}
@@ -93,7 +94,7 @@ function TimelineEntry({ item, actions, measurement, expanded, toggle }: {
         </span>
         <strong>{item.title}</strong>
         <span className="history-values tnum">
-          {expense && <b>{formatWrappableKopecks(expense.amountKopecks)}</b>}
+          {expense && <b>{formatWrappableKopecks(signedMoneyAmount(expense))}</b>}
           {item.km !== null && <span>{formatOdometerKm(item.km)}</span>}
         </span>
         <RecordByline author={author} />
@@ -148,7 +149,8 @@ function TimelineEntry({ item, actions, measurement, expanded, toggle }: {
   );
 }
 
-export default function CarHistory({ car, carName, onBack, onAddExpense, ...actions }: CarHistoryProps) {
+export default function CarHistory({ car, carName, onBack, fromVehicle, onAddExpense, ...actions }: CarHistoryProps) {
+  const backLabel = fromVehicle ? t("CarHistory.backToVehicle") : t("CarHistory.backToTransactions");
   const [filter, setFilter] = useTabFilter("history", initial);
   const search = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(() => new Set<string>());
@@ -185,8 +187,8 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
   return (
     <section className="car-history" aria-labelledby="history-heading">
       <header className="history-heading">
-        <button type="button" className="section-action" aria-label={t("CarHistory.backToTransactions")} onClick={onBack}>
-          <Icon name="back" size={18} /><span>{t("CarHistory.backToTransactions")}</span>
+        <button type="button" className="section-action" aria-label={backLabel} onClick={onBack}>
+          <Icon name="back" size={18} /><span>{backLabel}</span>
         </button>
         <h2 id="history-heading" className="desktop-page-title">{t("CarHistory.vehicleHistory")}</h2>
         <select aria-label={t("CarHistory.historyYear")} value={year} onChange={event => update({ year: event.target.value, month: "" })}>
@@ -226,7 +228,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
               ) : <Icon name="car" size={40} />}
             </div>
             <div className="history-totals" role="status">
-              <span>{recordCount(items.length)}</span>
+              <span>{recordCount(items.length)}<small className="block text-secondary">{t("CarHistory.netSpending")}</small></span>
               <strong className="tnum">{formatWrappableKopecks(totalKopecks)}</strong>
             </div>
             <Months year={year} counts={counts} selected={month} onSelect={month => update({ month })} />

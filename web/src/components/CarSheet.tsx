@@ -24,6 +24,7 @@ import {
 import type { ThemePreference } from "../lib/theme.ts";
 import "./CarSheet.css";
 import { Sheet } from "../ui/Sheet.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { CarAppearanceSection } from "../features/garage/car-sheet/CarAppearanceSection.tsx";
 import { CarCoverSection } from "../features/garage/car-sheet/CarCoverSection.tsx";
@@ -43,6 +44,7 @@ interface CarSheetProps {
   onOpenGuide: () => void;
   onOpenCheatSheet?: () => void;
   onImportCsv: () => void;
+  onOpenJournal: (month: string) => void;
   themePref: ThemePreference;
   onChangeTheme: (pref: ThemePreference) => void;
   onClose: () => void;
@@ -58,12 +60,13 @@ export function CarSheet({
   onOpenGuide,
   onOpenCheatSheet,
   onImportCsv,
+  onOpenJournal,
   themePref,
   onChangeTheme,
   onClose,
   onNotify,
 }: CarSheetProps) {
-  const { readOnly, manageCar, editor } = useGarageAccess();
+  const { readOnly, manageCar, editor, canWriteNonFuel } = useGarageAccess();
   const { currency } = useCarScope();
   const queue = useOfflineQueue();
   const compact = useContext(SheetHost)?.viewport?.dataset.layout === "compact";
@@ -80,9 +83,13 @@ export function CarSheet({
   const [studioPreview, setStudioPreview] = useState<StudioCoverPreviewResponse | null>(null);
   const [previewLights, setPreviewLights] = useState<StudioLight[]>([]);
   const [odometerBusy, setOdometerBusy] = useState(false);
+  const [odometerDirty, setOdometerDirty] = useState(false);
+  const [passportDirty, setPassportDirty] = useState(false);
+  const [passportBusy, setPassportBusy] = useState(false);
 
   const odoInputRef = useRef<HTMLInputElement | null>(null);
   const passportSectionRef = useRef<HTMLDivElement | null>(null);
+  const passportField = useRef<HTMLElement | null>(null);
   const photoSectionRef = useRef<HTMLDivElement | null>(null);
   const coverSectionRef = useRef<HTMLDivElement | null>(null);
   const { bmw } = useModuleFeatures();
@@ -103,6 +110,15 @@ export function CarSheet({
     plate.trim() !== syncedRef.current.plate.trim();
   const profileDirtyRef = useRef(profileDirty);
   profileDirtyRef.current = profileDirty;
+  const profileBusy = updateCar.isPending || savingProfile;
+  const busy = profileBusy || passportBusy || odometerBusy;
+  const { requestClose, requestLeave, discardDialog } = useDiscardChanges({
+    open, dirty: odometerDirty || !mileageOnly && (profileDirty || passportDirty), busy, onClose, telegram: true,
+    onKeepEditing: () => {
+      if (passportDirty && passportField.current?.isConnected) passportField.current.focus({ preventScroll: true });
+      else if (odometerDirty) odoInputRef.current?.focus({ preventScroll: true });
+    },
+  });
 
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -168,13 +184,14 @@ export function CarSheet({
       formLayout={!mileageOnly}
       focusOnOpen
       title={t("CarSheet.car")}
-      onClose={onClose}
-      rightAction={compact && <button type="button" className="sheet-nav-btn sheet-glass-btn" onClick={onClose}
+      onClose={requestClose}
+      dismissDisabled={busy}
+      rightAction={compact && <button type="button" className="sheet-nav-btn sheet-glass-btn" disabled={busy} onClick={requestClose}
         aria-label={mileageOnly ? t("CarSheet.closeWithoutSaving") : t("CarSheet.done")}>
         <Icon name="close" size={18} />
       </button>}
       bottomAction={!compact &&
-        <button type="button" className="sheet-primary-btn" onClick={onClose}>
+        <button type="button" className="sheet-primary-btn" disabled={busy} onClick={requestClose}>
           {t("CarSheet.done")}
         </button>
       }
@@ -182,8 +199,12 @@ export function CarSheet({
       <div className="car-settings grid grid-cols-1 gap-5 wrap-anywhere">
         <header className="car-settings-identity">
           <h2 dir="auto">{displayCarName(car.name)}</h2>
-          <p>{t(car.archivedAt ? "CarSheet.archivedAccess" : readOnly ? "UserProfile.readOnly" : editor ? "CarSheet.familyEditor" : "CarSheet.ownerAccess")}</p>
-          {!queue.isOnline && !carReadOnly && <p role="status">{t("CarSheet.offlineEditingHint")}</p>}
+          <p>{t(car.archivedAt ? "CarSheet.archivedAccess" : car.accessRole === "viewer" ? "FamilyAccessSection.roleViewer"
+            : readOnly ? "UserProfile.readOnly" : car.accessRole === "fuel_only" ? "FamilyAccessSection.roleFuelOnly"
+            : editor ? "CarSheet.familyEditor" : "CarSheet.ownerAccess")}</p>
+          {!carReadOnly && car.accessRole === "fuel_only" && <p>{t("R5Service.fuelMileage")}</p>}
+          {!car.archivedAt && car.accessRole === "viewer" && <p>{t("FamilyAccessSection.roleViewerDescription")}</p>}
+          {!queue.isOnline && canWriteNonFuel && !car.archivedAt && <p role="status">{t("CarSheet.offlineEditingHint")}</p>}
         </header>
 
         <CarOdometerSection
@@ -191,12 +212,16 @@ export function CarSheet({
           focusSection={focusSection}
           car={car}
           odometerQuery={odometerQuery}
-          readingLinks={mileageOnly ? readingLinks : undefined}
-          readOnly={carReadOnly}
+          readingLinks={mileageOnly ? {
+            openExpense: expense => requestLeave(() => readingLinks.openExpense(expense)),
+            openService: log => requestLeave(() => readingLinks.openService(log)),
+          } : undefined}
+          readOnly={carReadOnly || !canWriteNonFuel}
           inputRef={odoInputRef}
           createOdometer={createOdometer}
           odometerBusy={odometerBusy}
           setOdometerBusy={setOdometerBusy}
+          onDirtyChange={setOdometerDirty}
           onNotify={onNotify}
         />
 
@@ -221,13 +246,18 @@ export function CarSheet({
           }}
         />
 
-        <div ref={passportSectionRef} className="car-passport-anchor scroll-mt-2 rounded-card" tabIndex={-1}>
+        <div ref={passportSectionRef} className="car-passport-anchor scroll-mt-2 rounded-card" tabIndex={-1}
+          onFocusCapture={event => {
+            if (event.target.matches("input, select, textarea")) passportField.current = event.target;
+          }}>
           <Suspense fallback={<div aria-busy="true" className="min-h-tap" />}>
             <CarPassportSection
               open={open}
               save={savePassport}
               profilePlate={plate}
               onEditingChange={setEditingPassport}
+              onDirtyChange={setPassportDirty}
+              onBusyChange={setPassportBusy}
               onPlateSaved={(savedPlate) => {
                 syncedRef.current.plate = savedPlate;
                 setPlate(savedPlate);
@@ -284,7 +314,8 @@ export function CarSheet({
           focusSection={focusSection}
           car={car}
           carLocked={carLocked}
-          onImportCsv={onImportCsv}
+          onImportCsv={() => requestLeave(onImportCsv)}
+          onOpenJournal={month => requestLeave(() => onOpenJournal(month))}
         />}
 
         {!compact && <CarAppearanceSection themePref={themePref} onChangeTheme={onChangeTheme} />}
@@ -295,7 +326,7 @@ export function CarSheet({
               type="button"
               className="pwa-install-row car-cheat-entry"
               aria-haspopup="dialog"
-              onClick={onOpenCheatSheet}
+              onClick={() => requestLeave(onOpenCheatSheet)}
             >
               <span className="car-cheat-entry-label inline-flex min-w-0 items-center gap-2">
                 <Icon name="bookmark" size={17} />
@@ -306,13 +337,14 @@ export function CarSheet({
           </div>
         ) : null}
         <div className="form-group">
-          <button type="button" className="pwa-install-row car-guide-entry" onClick={onOpenGuide}>
+          <button type="button" className="pwa-install-row car-guide-entry" onClick={() => requestLeave(onOpenGuide)}>
             <span className="car-cheat-entry-label inline-flex min-w-0 items-center gap-2"><Icon name="layers" size={17} /> {t("CarSheet.updatedInterface")}</span>
             <Icon name="next" size={16} />
           </button>
         </div>
         </>}
       </div>
+      {discardDialog}
     </Sheet>
   );
 }

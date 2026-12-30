@@ -1,18 +1,21 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{.Language}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Контекст для СТО · Чек-ин</title>
+  <title>{{.Language.Text "Контекст для СТО · Чек-ин" "Workshop brief · Check-in"}}</title>
+  <style nonce="{{.Nonce}}">
+    :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+    body { max-width: 36rem; margin: 8vh auto; padding: 0 1.25rem; }
+    button { font: inherit; min-height: 44px; padding-inline: 1rem; cursor: pointer; }
+  </style>
 </head>
 <body>
-  <p role="status">Открываем подборку для СТО…</p>
-  <noscript>Чтобы открыть подборку, включите JavaScript.</noscript>
-  <script nonce="{{.}}">
-    async function openStoLink() {
-      const nonce = document.currentScript.nonce;
-      const token = location.hash.slice(1);
-      history.replaceState(null, "", "/sto/");
+  <p role="status">{{.Language.Text "Открываем подборку для СТО…" "Opening the workshop brief…"}}</p>
+  <button type="button" hidden>{{.Language.Text "Повторить" "Try again"}}</button>
+  <noscript>{{.Language.Text "Чтобы открыть подборку, включите JavaScript." "Enable JavaScript to open the workshop brief."}}</noscript>
+  <script nonce="{{.Nonce}}">
+    async function openStoLink(token, nonce) {
       if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return false;
       const response = await fetch("/api/v1/sto-share", {
         headers: { "X-Sto-Token": token },
@@ -26,11 +29,35 @@
       document.getElementById("print").addEventListener("click", () => window.print());
       return true;
     }
-    openStoLink().then(opened => {
-      if (!opened) document.querySelector("p").textContent = "Ссылка для СТО недоступна. Проверьте срок действия или запросите новую у владельца.";
-    }).catch(() => {
-      document.querySelector("p").textContent = "Не удалось загрузить подборку. Проверьте подключение и откройте ссылку ещё раз.";
-    });
+    {
+      const nonce = document.currentScript.nonce;
+      const token = location.hash.slice(1);
+      history.replaceState(null, "", "/sto/");
+      const status = document.querySelector("p");
+      const loading = status.textContent;
+      const retry = document.querySelector("button");
+      const load = async () => {
+        retry.setAttribute("aria-disabled", "true");
+        status.textContent = loading;
+        try {
+          if (!await openStoLink(token, nonce)) {
+            status.textContent = {{.Language.Text "Ссылка для СТО недоступна. Проверьте срок действия или запросите новую у владельца." "The workshop link is unavailable. Check when it expires or ask the owner for a new link."}};
+            if (document.activeElement === retry) {
+              status.tabIndex = -1;
+              status.focus();
+            }
+            retry.hidden = true;
+          }
+        } catch {
+          status.textContent = {{.Language.Text "Не удалось загрузить подборку. Проверьте подключение и попробуйте ещё раз." "The workshop brief could not be loaded. Check your connection and try again."}};
+          retry.hidden = false;
+          retry.removeAttribute("aria-disabled");
+          retry.addEventListener("click", load, { once: true });
+        }
+      };
+      if (token) load();
+      else status.textContent = {{.Language.Text "Чтобы снова открыть подборку для СТО, перейдите по исходной ссылке из сообщения владельца." "To reopen the workshop brief, follow the original link from the owner’s message."}};
+    }
   </script>
 </body>
 </html>

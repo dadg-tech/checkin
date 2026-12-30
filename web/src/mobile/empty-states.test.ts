@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ExpenseTemplate } from "@shared/types";
+import { fromMetric, toMetric } from "../lib/regional.ts";
 import {
   buildEmptyExpenseTemplates,
   buildServicePlanPreset,
@@ -189,6 +190,19 @@ test("a one-time task can have a first deadline without a recurring interval", (
   assert.deepEqual(buildServicePlanSubmission(input), { ok: true, body: { ...task, dueDate: input.dueDate } });
   assert.deepEqual(buildServicePlanSubmission({ ...input, dueDate: "" }), { ok: true, body: { ...task, unscheduled: true } });
   assert.equal(buildServicePlanSubmission({ ...input, dueDate: "2027-02-30" }).ok, false);
+});
+
+test("a service interval entered in miles respects the metric limits after conversion", () => {
+  const submit = (miles: string) => buildServicePlanSubmission({
+    title: "Oil", isEdit: false, period: "km", months: "", km: toMetric(miles, "mi"),
+    unknownHistory: false, carOdometerKm: 84_312, dueDate: "",
+  });
+  for (const intervalKm of [100, 10_000, 500_000]) {
+    assert.deepEqual(submit(fromMetric(String(intervalKm), "mi")), {
+      ok: true, body: { kind: "service", title: "Oil", intervalKm },
+    });
+  }
+  for (const miles of ["61", "310686", "invalid"]) assert.equal(submit(miles).ok, false);
 });
 
 test("service plan presets preserve mileage intervals and omit custom dueDate unless unknownHistory is active", () => {

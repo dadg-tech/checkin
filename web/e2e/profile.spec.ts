@@ -47,7 +47,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(opener).toContainText("А");
   await opener.press("Enter");
   const profile = page.getByRole("dialog", { name: "Напоминания", exact: true });
-  const reminders = page.getByRole("button", { name: "Напоминания", exact: true });
+  const reminders = page.getByRole("button", { name: /^Напоминания(?: |$)/ });
   const security = page.getByRole("dialog", { name: "Вход и сессии", exact: true });
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Приложения и помощники/ })).toBeVisible();
@@ -100,7 +100,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(reminders).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(opener).toBeVisible();
-  await expect(page.getByRole("main")).toBeFocused();
+  await expect(opener).toBeFocused();
   await page.reload();
   await openProfile(page, "reminders");
   await expect(monthly).toBeChecked();
@@ -136,7 +136,7 @@ test("в Mini App без сети переключатели недоступн�
   await page.goto("/");
   await page.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
   await expect(page.getByRole("button", { name: /^Приложения и помощники/ })).toBeVisible();
-  await page.getByRole("button", { name: "Напоминания", exact: true }).press("Enter");
+  await page.getByRole("button", { name: /^Напоминания(?: |$)/ }).press("Enter");
   const profile = page.getByRole("dialog", { name: "Напоминания", exact: true });
   const soon = profile.getByRole("switch", { name: "Ближайшие сроки" });
   await expect(soon).toBeChecked();
@@ -165,8 +165,82 @@ test("выход на всех устройствах завершает обе 
   await page.goto("/");
   await openProfile(page);
   await page.getByRole("button", { name: "Выйти на всех устройствах" }).click();
+  await expect(page.getByRole("alert")).toContainText("на этом и всех остальных устройствах");
+  await page.getByRole("button", { name: "Отменить выход" }).click();
+  for (const device of [page.request, request]) {
+    expect(await (await device.get("/api/v1/auth/session")).json()).toMatchObject({ authenticated: true });
+  }
+  await page.getByRole("button", { name: "Выйти на всех устройствах" }).click();
+  await expect(page.getByRole("alert")).toContainText("на этом и всех остальных устройствах");
+  await page.getByRole("button", { name: "Завершить все сеансы" }).click();
   await expect(page.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
   for (const device of [page.request, request]) {
     expect(await (await device.get("/api/v1/auth/session")).json()).toMatchObject({ authenticated: false });
   }
+});
+
+test("a subscription exposes its personal end date and removes it after status refresh", async ({ page }) => {
+  const telegramId = 743215000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  await page.route("**/api/v1/auth/session", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), billingEnabled: true } });
+  });
+  let active = true;
+  await page.route("**/api/v1/billing", route => route.fulfill({
+    json: { linked: true, premiumUntil: active ? "2099-06-16T14:00:00Z" : undefined },
+  }));
+  await page.goto("/");
+  const profile = await openProfile(page, "subscription");
+  await expect(profile).toHaveAccessibleName("Подписка");
+  const status = profile.getByRole("region", { name: "DADG Pay" }).getByRole("status");
+  await expect(status).toHaveText(/активен до .*2099/);
+  active = false;
+  await profile.getByRole("button", { name: "Проверить цены и доступ Pro" }).click();
+  await expect(status).toHaveText("Check-in Pro");
+});
+
+
+test("subscription status checks can be retried without starting a checkout", async ({ page }) => {
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 743211194 } })).toBeOK();
+  await page.route("**/api/v1/auth/session", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), billingEnabled: true } });
+  });
+  let available = false;
+  const calls: string[] = [];
+  await page.route("**/api/v1/billing", route => {
+    calls.push(route.request().method());
+    return available ? route.fulfill({ json: { linked: true } }) : route.fulfill({
+      status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
+    });
+  });
+  await page.goto("/");
+  const profile = await openProfile(page, "subscription");
+  const billing = profile.getByRole("region", { name: "DADG Pay" });
+  await expect(billing.getByText("Статус подписки неизвестен")).toBeVisible();
+  await expect(billing.getByText("Не удалось проверить подписку.")).toBeVisible();
+  available = true;
+  await billing.getByRole("button", { name: "Повторить" }).click();
+  await expect(billing.getByText("Check-in Pro", { exact: true })).toBeVisible();
+  expect(calls).toEqual(["GET", "GET"]);
+});
+
+test("calendar reauthentication without a sign-in method offers recovery", async ({ page }) => {
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 743211195 } })).toBeOK();
+  await page.route("**/api/v1/auth/session", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), dadgLinked: false,
+      authModes: { dadgId: true, localKey: false, telegramOidc: false, telegramMiniApp: false, devBypass: false },
+    } });
+  });
+  await page.route("**/api/v1/calendar/feed", route => route.request().method() === "POST"
+    ? route.fulfill({ status: 403, json: { error: { code: "reauth_required", message: "Sign in again" } } })
+    : route.fulfill({ json: { active: false } }));
+  await page.goto("/");
+  const profile = await openProfile(page, "calendar");
+  await profile.getByRole("button", { name: "Подключить календарь", exact: true }).click();
+  await expect(profile.getByRole("alert")).toContainText("Войдите заново");
+  await expect(profile.getByText(/Обратитесь в поддержку или к администратору сервера/)).toBeVisible();
+  await expect(profile.getByRole("button", { name: "Подключить календарь", exact: true })).toBeDisabled();
 });

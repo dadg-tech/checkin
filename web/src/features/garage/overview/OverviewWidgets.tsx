@@ -250,7 +250,7 @@ export function QuickControlsSection({
     <>
       <div className="quick-actions-row flex min-w-0 items-start gap-[2px]" data-compact={compact || undefined}>
         <div className="quick-actions grid min-w-0 flex-auto grid-cols-4 gap-[2px] p-1" role="group" aria-label={t("OverviewTab.quickActions")}
-          style={compact ? undefined : { gridTemplateColumns: `repeat(${quickSelection.length}, minmax(0, 1fr))` }}>
+          style={compact ? undefined : { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 6rem), 1fr))" }}>
           {quickSelection.map(id => <Fragment key={id}>{quickButtons[id]}</Fragment>)}
         </div>
         {showTemplates && (

@@ -15,7 +15,10 @@
   @apply pbs-3;
 }
 
-.trip-split .form-cell input { @apply text-left min-w-0 flex-1; }
+.trip-split .form-cell input {
+  @apply text-left min-w-0 flex-1 min-h-tap;
+  scroll-margin-block: var(--space-3);
+}
 .trip-split .form-cell button { @apply flex-none min-w-tap; }
 .trip-split .section-block { @apply grid gap-2; grid-template-columns: minmax(0, 1fr); }
 

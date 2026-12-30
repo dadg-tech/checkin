@@ -14,6 +14,11 @@ const test = base.extend<{}, { reports: { baseURL: string } }>({
   },
 });
 
+async function openReports(page: Page) {
+  await page.getByRole("tab", { name: /^(Расходы|Expenses)$/ }).click();
+  if (page.viewportSize()!.width < 768) await page.locator("[data-show-report]").click();
+}
+
 function isoMonth(date: Date) {
   return date.toISOString().slice(0, 7);
 }
@@ -70,11 +75,15 @@ test("monthly report opens the authoritative complete month and keeps newer hist
 
   const reports = recordReportMonths(page);
   await page.goto("/?car=" + car.id);
-  await page.getByRole("tab", { name: /^(Расходы|Expenses)$/ }).click();
+  await openReports(page);
   const panel = page.locator(".monthly-report");
   await expect(panel).toBeVisible();
   const picker = panel.getByRole("combobox", { name: /История отчётов|Report history/ });
   await expect(picker).toHaveValue(latest);
+  const overview = page.locator(".expense-month");
+  const overviewMonth = await overview.inputValue();
+  const latestLabel = panel.getByText(/Последний завершённый месяц|Last completed month/);
+  await expect(latestLabel).toBeVisible();
   const heading = panel.locator("#monthly-report-heading");
   const expectPeriod = async () => {
     if (page.viewportSize()!.width >= 768) return;
@@ -97,13 +106,72 @@ test("monthly report opens the authoritative complete month and keeps newer hist
   }
   await expect(explanation).toBeVisible();
 
+  const status = panel.locator(".monthly-report-status");
+  await page.context().setOffline(true);
+  await expect(status).toContainText(/сохранённый отчёт|saved report/);
+  await expect(picker).toHaveValue(latest);
+  await expect(panel.locator(".monthly-report-total")).toContainText(/2\s500/);
+  await page.context().setOffline(false);
+  await expect(status).toHaveCount(0);
+
+  const failOlder = (url: URL) => url.pathname.endsWith("/monthly-report") && url.searchParams.get("month") === older;
+  await page.route(failOlder, route => route.fulfill({ status: 503 }));
   await picker.selectOption(older);
+  await expect(status).toContainText(/Не удалось загрузить отчёт|Could not load the report/);
+  await expect(picker).toHaveValue(latest);
+  await expect(panel.locator(".monthly-report-total")).toContainText(/2\s500/);
+  await page.unroute(failOlder);
+  await status.getByRole("button", { name: /Повторить|Retry/ }).click();
   await expect(page.locator(".monthly-report select")).toHaveValue(older);
+  await expect(status).toHaveCount(0);
+  await expect(overview).toHaveValue(overviewMonth);
+  await expect(latestLabel).toHaveCount(0);
   await expectPeriod();
   await expect(panel.locator(".monthly-report-total")).toContainText(/1\s500/);
   await expect(page.locator(".monthly-report select").locator('option[value="' + latest + '"]')).toHaveCount(1);
   await expect(page.locator(".monthly-report").getByText(/Предстоящие работы|Upcoming tasks/)).toHaveCount(0);
   expect(reports).toContain(older);
+  if (await details.count()) await details.press("Enter");
+  const source = panel.getByRole("button", { name: /Открыть запись.*Мойка.*1\s?500/ });
+  await source.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(source).toBeFocused();
+  await expect(source).toBeInViewport();
+  await expect(picker).toHaveValue(older);
+  await expect(overview).toHaveValue(overviewMonth);
+});
+
+test("monthly report prices each mile and explains an unavailable maintenance source", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await login(page.request, 910008, "Владелец");
+  const { car, path } = await getActiveCar(page.request);
+  const latest = await completedMonth(page, path);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "wash", amountKopecks: 100000, date: dateInMonth(latest, 12) },
+  })).toBeOK();
+  await page.addInitScript(() => localStorage.setItem("checkin.region.v1", JSON.stringify({ distance: "mi" })));
+  await page.route("**" + path + "/monthly-report*", async route => {
+    const response = await route.fetch();
+    const report = await response.json();
+    report.distanceKm = 100;
+    report.distanceCoverage.complete = true;
+    report.plan.items = [{ date: report.plan.asOf, title: "Проверка колёс", targetType: "maintenance", targetId: 895233 }];
+    await route.fulfill({ response, json: report });
+  });
+  await page.goto("/?car=" + car.id);
+  await openReports(page);
+  const panel = page.locator(".monthly-report");
+  const metrics = panel.locator(".monthly-report-metrics");
+  await expect(metrics).toContainText("Стоимость мили");
+  await expect(metrics).toContainText(/16,09\s₽/);
+  const details = panel.locator(".monthly-report-details > summary");
+  if (await details.count()) await details.click();
+  const source = panel.getByRole("listitem").filter({ hasText: "Проверка колёс" });
+  const request = page.waitForRequest(url => url.url().endsWith(path + "/maintenance"));
+  await source.getByRole("button", { name: /Открыть запись.*Проверка колёс/ }).click();
+  await request;
+  await expect(source.getByRole("status")).toContainText("В плане ТО больше нет этой работы");
 });
 
 test("an empty month collapses the report and keeps older reports reachable", async ({ page }) => {
@@ -116,12 +184,12 @@ test("an empty month collapses the report and keeps older reports reachable", as
     data: { category: "wash", amountKopecks: 150000, date: dateInMonth(older, 12) },
   })).toBeOK();
   await page.goto("/?car=" + car.id);
-  await page.getByRole("tab", { name: "Расходы" }).click();
+  await openReports(page);
   const panel = page.locator(".monthly-report");
   await expect(panel.getByText("За этот месяц расходов нет", { exact: true })).toBeVisible();
   await expect(panel.locator(".monthly-report-summary, .monthly-report-metrics")).toHaveCount(0);
   expect(await page.locator(".m-chart").evaluate((chart) =>
-    Boolean(chart.compareDocumentPosition(document.querySelector(".monthly-report")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    Boolean(chart.compareDocumentPosition(document.querySelector(".monthly-report")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(page.viewportSize()!.width >= 768);
   await panel.getByRole("combobox", { name: "История отчётов" }).selectOption(older);
   await expect(panel.locator(".monthly-report-total")).toContainText(/1\s500/);
 });
@@ -137,7 +205,7 @@ async function assertAuthoritativeMonth(page: Page, telegramId: number, name: st
   await page.clock.setFixedTime(fixedNow(completed));
   const reports = recordReportMonths(page);
   await page.goto("/?car=" + car.id);
-  await page.getByRole("tab", { name: /^(Расходы|Expenses)$/ }).click();
+  await openReports(page);
   const picker = page.locator(".monthly-report").getByRole("combobox", { name: /История отчётов|Report history/ });
   await expect(picker).toHaveValue(completed);
   expect(reports[0]).toBe("");

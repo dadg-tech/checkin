@@ -129,10 +129,21 @@ export async function isMobileGarage(page: Page) {
   return await viewport.getAttribute("data-platform") === "mobile";
 }
 
-type Section = "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
+type Section = "subscription" | "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
+
+async function dismissGaragePicker(page: Page) {
+  const picker = page.getByRole("dialog").and(page.locator(".more-garage-sheet"));
+  if (!await picker.isVisible()) return false;
+  await picker.getByRole("button", { name: /^(Закрыть|Close)$/ }).click();
+  await expect(picker).toBeHidden();
+  return true;
+}
 
 async function openMobileMore(page: Page) {
-  if (await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) await page.keyboard.press("Escape");
+  const dismissedPicker = await dismissGaragePicker(page);
+  if (!dismissedPicker && await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) {
+    await page.keyboard.press("Escape");
+  }
   if (await page.locator('.app-viewport[data-route="profile"]').isVisible()) {
     await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
   }
@@ -156,7 +167,7 @@ export async function openProfile(page: Page, section: Section = "security") {
 }
 
 export async function closeProfile(page: Page) {
-  await page.keyboard.press("Escape");
+  if (!await dismissGaragePicker(page)) await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   if (await page.locator('.app-viewport[data-route="profile"]').isVisible()) {
     await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
@@ -176,6 +187,7 @@ export async function openCarSettings(page: Page) {
 export async function openTools(page: Page, tab: "overview" | "maintenance" | "journal" | "expenses") {
   const panel = page.locator(`.mobile-tools .tab-panel[data-tab="${tab}"]`);
   if (await panel.isVisible()) return;
+  await expect(page.locator(".app-viewport #mobile-view")).toBeAttached();
   // A launch link can still be switching tabs, which closes tools opened too early.
   await expect(async () => {
     await page.evaluate(tools => {

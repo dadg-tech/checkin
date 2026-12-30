@@ -1,13 +1,28 @@
+import { t } from "./locale";
 import type { ExpenseRecord, ImportRow } from "./types";
 
 export const expenseDate = (item?: ExpenseRecord | null) =>
   item?.datePrecision === "month" ? String(item.date).slice(0, 7) : item?.date;
 export const refundLabel = (item?: ExpenseRecord | null) =>
-  item?.refundOfExpenseId ? "Возврат к расходу №" + item.refundOfExpenseId : "";
-export const fmt = (v: unknown) => Number(v).toLocaleString("ru-RU");
-export const km = (v: unknown) => (v == null ? "" : fmt(v) + " км");
-export const date = (v: unknown) =>
-  v ? String(v).slice(0, 10).split("-").reverse().join(".") : "";
+  item?.refundOfExpenseId
+    ? t("Возврат к расходу №", "Refund for expense #") + item.refundOfExpenseId
+    : "";
+const locale = () => t("ru-RU", "en-GB");
+export const fmt = (v: unknown) => Number(v).toLocaleString(locale());
+export const km = (v: unknown) => (v == null ? "" : fmt(v) + t(" км", " km"));
+export function date(v: unknown) {
+  if (!v) return "";
+  const raw = String(v).slice(0, 10);
+  const month = /^\d{4}-\d\d$/.test(raw);
+  const iso = month ? raw + "-01" : raw;
+  if (!dateValid(iso)) return raw;
+  return new Date(iso + "T00:00:00Z").toLocaleDateString(locale(), {
+    timeZone: "UTC",
+    year: "numeric",
+    month: month ? "long" : locale() === "en-GB" ? "short" : "2-digit",
+    day: month ? undefined : "2-digit",
+  });
+}
 export const join = (...v: unknown[]) => v.filter(Boolean).join(" · ");
 export function money(v: unknown, currency = "RUB") {
   if (v == null) return "";
@@ -16,18 +31,21 @@ export function money(v: unknown, currency = "RUB") {
   const digits = s.replace(/^-/, "").padStart(3, "0");
   return (
     (s.startsWith("-") ? "−" : "") +
-    BigInt(digits.slice(0, -2)).toLocaleString("ru-RU") +
-    (digits.endsWith("00") ? "" : "," + digits.slice(-2)) +
+    BigInt(digits.slice(0, -2)).toLocaleString(locale()) +
+    (digits.endsWith("00") ? "" : t(",", ".") + digits.slice(-2)) +
     (currency === "RUB" ? " ₽" : " " + currency)
   );
 }
 export function bytes(n: unknown) {
   const value = Number(n);
   if (!Number.isFinite(value) || value < 0) return "";
-  if (value < 1024) return fmt(value) + " Б";
-  if (value < 1024 * 1024)
-    return (value / 1024).toFixed(1).replace(".", ",") + " КБ";
-  return (value / (1024 * 1024)).toFixed(1).replace(".", ",") + " МБ";
+  if (value < 1024) return fmt(value) + t(" Б", " B");
+  const kb = value < 1024 * 1024;
+  const units = value / (kb ? 1024 : 1024 * 1024);
+  return units.toLocaleString(locale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }) + (kb ? t(" КБ", " KB") : t(" МБ", " MB"));
 }
 export function dateValid(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -98,12 +116,12 @@ export function summaryValue(
 
 export function formatChangeValue(value: unknown) {
   if (value == null || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Да" : "Нет";
+  if (typeof value === "boolean") return value ? t("Да", "Yes") : t("Нет", "No");
   if (typeof value === "object") {
     try {
       return JSON.stringify(value);
     } catch {
-      return "[данные]";
+      return t("[данные]", "[data]");
     }
   }
   const text = String(value);

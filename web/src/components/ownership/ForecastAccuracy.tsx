@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { formatDateRu, todayIso } from "../../lib/date.ts";
 import {
@@ -11,6 +11,7 @@ import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { locale, t } from "../../lib/i18n.ts";
 import { formatWrappableKopecks } from "../../lib/money.ts";
 import { expensesOptions } from "../../lib/queries.ts";
+import { AlertDialog } from "../../ui/AlertDialog.tsx";
 
 type Props = { budget: ReturnType<typeof buildSpendingBudget> | null };
 
@@ -23,7 +24,10 @@ export function ForecastAccuracy({ budget }: Props) {
   const [snapshots, setSnapshots] = useState(() => loadBudgetSnapshots(scope));
   const [selected, select] = useState("");
   const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState<"saved" | "error" | null>(null);
+  const [message, setMessage] = useState<"saved" | "removed" | "error" | null>(null);
+  const [removing, setRemoving] = useState<string>();
+  const summary = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     const update = (event: StorageEvent) => {
@@ -79,17 +83,19 @@ export function ForecastAccuracy({ budget }: Props) {
   }
 
   function remove(id: string) {
+    setRemoving(undefined);
     try {
       removeBudgetSnapshot(scope, id);
       setSnapshots(loadBudgetSnapshots(scope));
-      setMessage(null);
+      setMessage("removed");
+      requestAnimationFrame(() => (picker.current ?? summary.current)?.focus());
     } catch {
       setMessage("error");
     }
   }
 
   return <details className="own-card" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{t("ForecastAccuracy.title")}</summary>
+    <summary ref={summary}>{t("ForecastAccuracy.title")}</summary>
     <div className="own-stack">
       <p className="own-note">{t("ForecastAccuracy.retention", { count: budgetSnapshotLimit })}</p>
       {!readOnly && <div>
@@ -97,12 +103,12 @@ export function ForecastAccuracy({ budget }: Props) {
         {!canSave && <p className="own-note">{t("ForecastAccuracy.completeFirst")}</p>}
       </div>}
       {message && <p role="status" className="own-note">
-        {message === "saved" ? t("ForecastAccuracy.saved") : t("ForecastAccuracy.storageError")}
+        {message === "saved" ? t("ForecastAccuracy.saved") : message === "removed" ? t("ForecastAccuracy.removed") : t("ForecastAccuracy.storageError")}
       </p>}
       {snapshot ? <>
         <label>
           {t("ForecastAccuracy.snapshot")}
-          <select value={snapshot.id} onChange={event => select(event.target.value)}>
+          <select ref={picker} value={snapshot.id} onChange={event => { select(event.target.value); setMessage(null); }}>
             {snapshots.map(item => <option key={item.id} value={item.id}>
               {t("ForecastAccuracy.option", {
                 time: savedTime.format(item.savedAt), count: item.periods.length,
@@ -129,7 +135,14 @@ export function ForecastAccuracy({ budget }: Props) {
             loading ? t("ForecastAccuracy.loading") : t("ForecastAccuracy.unavailable")
           }</div>}
         </div>)}
-        <button type="button" onClick={() => remove(snapshot.id)}>{t("ForecastAccuracy.remove")}</button>
+        <button type="button" aria-haspopup="dialog" onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setRemoving(snapshot.id);
+        }}>{t("ForecastAccuracy.remove")}</button>
+        {removing === snapshot.id && <AlertDialog title={t("ForecastAccuracy.confirmRemove", {
+          from: formatDateRu(periods[0]!.from, 0), until: formatDateRu(periods.at(-1)!.until, 0),
+        })} cancelLabel={t("TokenControls.cancel")} confirmLabel={t("ForecastAccuracy.remove")}
+          onCancel={() => setRemoving(undefined)} onConfirm={() => remove(snapshot.id)} />}
       </> : <p className="own-note">{t("ForecastAccuracy.empty")}</p>}
     </div>
   </details>;

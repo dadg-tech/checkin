@@ -56,14 +56,16 @@ export function InboundEmailSection(props: Props) {
   const status = statusQuery.data ?? null;
 
   useEffect(() => {
-    if (statusQuery.error) setError(getErrorMessage(statusQuery.error));
-  }, [statusQuery.error]);
-
-  useEffect(() => {
     if (expanded) sectionRef.current?.scrollIntoView({ block: "start" });
   }, [expanded]);
 
   if (car.accessRole !== "owner") return null;
+
+  if (statusQuery.isError && isOnline) return <div role="alert" className="sheet-error-box">
+    <span>{t("More.receiptEmailLoadFailed")}</span>
+    <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={statusQuery.isFetching}
+      onClick={() => void statusQuery.refetch()}>{t("App.retry")}</button>
+  </div>;
 
   if (!status || (!status.available && status.pendingDrafts.length === 0)) return null;
 

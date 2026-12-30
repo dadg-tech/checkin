@@ -40,7 +40,7 @@ export function useNotificationChannels(userId: number, enabled: boolean) {
     client.setQueryData(queryKey, state);
   }
 
-  return { channels: query.data, loading: query.isLoading, loadError: query.error, setChannels };
+  return { channels: query.data, loading: query.isFetching, loadError: query.error, reload: query.refetch, setChannels };
 }
 
 export function usePushDevice(userId: number, enabled: boolean, push?: NotificationChannelsState["webPush"]) {

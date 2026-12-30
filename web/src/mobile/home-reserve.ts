@@ -22,6 +22,7 @@ export interface HomeReserveModel {
   until: string;
   entries: HomeReserveEntry[];
   totalKopecks: number;
+  nextPayment?: { date: string; amountKopecks: number };
   pricedCount: number;
   unknownCount: number;
   monthlyReserveKopecks: number;
@@ -87,10 +88,13 @@ export function buildHomeReserve({ serverForecast, items, readings, templates, t
     }
   }
   const entries = datedEntries.filter(entry => !countedAsMaintenance.has(entry.key));
+  let nextPayment: HomeReserveModel["nextPayment"];
   let totalKopecks = 0;
   let pricedCount = 0;
   for (const entry of entries) {
     if (entry.amountKopecks == null) continue;
+    nextPayment ??= { date: entry.date, amountKopecks: 0 };
+    if (entry.date === nextPayment.date) nextPayment.amountKopecks += entry.amountKopecks;
     pricedCount += 1;
     totalKopecks += entry.amountKopecks;
   }
@@ -106,6 +110,7 @@ export function buildHomeReserve({ serverForecast, items, readings, templates, t
     until,
     entries,
     totalKopecks,
+    nextPayment,
     pricedCount,
     unknownCount,
     monthlyReserveKopecks: totalKopecks > 0 ? Math.ceil(totalKopecks / 3) : 0,

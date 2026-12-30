@@ -160,7 +160,7 @@ function AdminContent({ userId, isOnline, invitationsEnabled, section, onNavigat
         <div>{t("AdminPanel.checkIn")}<span>{t("AdminPanel.betaManagement")}</span></div>
       </div>
       <button type="button" className="admin-exit" onClick={onExit}>
-        <Icon name="back" size={18} /> {t("AdminPanel.backToGarage")}
+        <Icon name="back" size={18} /> <span>{t("AdminPanel.backToGarage")}</span>
       </button>
       <nav className="admin-nav flex justify-evenly [grid-area:nav]" aria-label={t("AdminPanel.adminSections")}>
         {adminSections.map((item) => (
@@ -181,7 +181,7 @@ function AdminContent({ userId, isOnline, invitationsEnabled, section, onNavigat
       </h1>
       <button type="button" className="admin-refresh" aria-label={t("AdminPanel.refresh")} aria-busy={refreshing}
         aria-disabled={!isOnline || refreshing} onClick={() => { if (isOnline && !refreshing) refresh(); }}>
-        <Icon name="repeat" size={17} /> {refreshing ? t("AdminPanel.refreshing") : t("AdminPanel.refresh")}
+        <Icon name="refresh" size={18} /> <span>{refreshing ? t("AdminPanel.refreshing") : t("AdminPanel.refresh")}</span>
       </button>
       <main className="admin-panel [grid-area:panel] flex min-h-0 min-w-0 flex-col bg-canvas">
         {!isOnline && <p className="admin-offline px-gutter py-[10px] bg-(--accent-soft) text-center text-content text-[length:var(--text-label)]" role="status">{t("AdminPanel.connectToTheInternetToManageTheBeta")}</p>}
@@ -209,7 +209,7 @@ function Summary({ view, data, busy }: { view: AdminSection["id"]; data?: AdminS
     ? { [t("AdminPanel.total")]: data?.users, [t("AdminPanel.club")]: data?.clubMembers, [t("AdminPanel.guests")]: data?.invitedGuests, [t("AdminPanel.readOnly")]: data?.readOnlyUsers }
     : { [t("AdminPanel.active")]: data?.activeInvites, [t("AdminPanel.accepted")]: data?.redeemedInvites, [t("AdminPanel.revoked")]: data?.revokedInvites };
   return (
-    <dl className="admin-stats tnum grid grid-cols-[repeat(auto-fit,minmax(72px,1fr))] py-[5px] text-center" aria-label={t("AdminPanel.summary")} aria-busy={busy || undefined}>
+    <dl className="admin-stats tnum grid py-[5px] text-center" aria-label={t("AdminPanel.summary")} aria-busy={busy || undefined}>
       {Object.entries(stats).map(([label, value]) => (
         <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>
       ))}
@@ -248,18 +248,20 @@ function Members({ userId, enabled }: ViewProps) {
 
   return (
     <>
-      <div className="admin-search flex min-h-[46px] items-center gap-2 px-[14px] rounded-field bg-(--surface-3) [border:1px_solid_var(--line-strong)] text-secondary cursor-text">
-        <Icon name="search" size={18} />
-        <input
-          ref={searchInput}
-          type="search"
-          value={search}
-          readOnly={!enabled}
-          autoComplete="off"
-          aria-label={t("AdminPanel.nameOrTelegramID")}
-          placeholder={t("AdminPanel.nameOrTelegramID")}
-          onChange={(event) => setSearch(Array.from(event.target.value).slice(0, 100).join(""))}
-        />
+      <div className="admin-search flex min-h-[46px] items-center rounded-field bg-(--surface-3) [border:1px_solid_var(--line-strong)] text-secondary cursor-text">
+        <label className="flex min-h-tap min-w-0 flex-1 cursor-text items-center gap-2 self-stretch px-[14px]">
+          <Icon name="search" size={18} />
+          <input
+            ref={searchInput}
+            type="search"
+            value={search}
+            readOnly={!enabled}
+            autoComplete="off"
+            aria-label={t("AdminPanel.nameOrTelegramID")}
+            placeholder={t("AdminPanel.nameOrTelegramID")}
+            onChange={(event) => setSearch(Array.from(event.target.value).slice(0, 100).join(""))}
+          />
+        </label>
         {search && (
           <button
             type="button"

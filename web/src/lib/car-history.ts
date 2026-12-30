@@ -4,7 +4,7 @@ import type {
 } from "@shared/types";
 import { getCategoryMeta } from "./categories.ts";
 import { LOG_LABELS } from "./maintenance-format.ts";
-import { formatKopecks, formatLiters } from "./money.ts";
+import { formatKopecks, formatLiters, isMoneyRefund, signedMoneyAmount } from "./money.ts";
 import { formatUsedSupplies } from "./supplies.ts";
 
 export const historyKinds = {
@@ -67,7 +67,8 @@ export function buildHistory(data: CarHistoryResponse): HistoryEntry[] {
     const logs = visits.get(expense.id) ?? [];
     const category = getCategoryMeta(expense.category).label;
     const title = logs[0]?.title || expense.comment.trim() || category;
-    const label = logs[0] ? LOG_LABELS[logs[0].kind] : title === category ? t("car-history.expense") : category;
+    const label = isMoneyRefund(expense) ? t("ExpenseRow.refund")
+      : logs[0] ? LOG_LABELS[logs[0].kind] : title === category ? t("car-history.expense") : category;
     entries.push({
       key: `expense-${expense.id}`, kind: "operation", expense, logs, date: expense.date,
       title: logs.length > 1 ? t("car-history.titleAndValueMore", { title: title, value: logs.length - 1 }) : title,
@@ -131,7 +132,7 @@ function matchesSearch(entry: HistoryEntry, query: string) {
   const tokens = [entry.title, entry.label, entry.date, entry.km?.toString()];
   if (entry.kind === "operation") {
     const { expense } = entry;
-    if (expense) tokens.push(expense.comment, getCategoryMeta(expense.category).label, formatKopecks(expense.amountKopecks));
+    if (expense) tokens.push(expense.comment, getCategoryMeta(expense.category).label, formatKopecks(signedMoneyAmount(expense)));
     for (const log of entry.logs) {
       tokens.push(log.title, LOG_LABELS[log.kind], log.comment, log.odometerKm?.toString(), formatUsedSupplies(log.supplies));
     }
@@ -153,7 +154,7 @@ export function filterHistory(entries: HistoryEntry[], filter: HistoryFilter) {
     counts[index] = counts[index]! + 1;
     if (filter.month && month !== filter.month) continue;
     items.push(entry);
-    if (entry.kind === "operation" && entry.expense) totalKopecks += entry.expense.amountKopecks;
+    if (entry.kind === "operation" && entry.expense) totalKopecks += signedMoneyAmount(entry.expense);
   }
   if (filter.oldestFirst) items.reverse();
   return { items, counts, totalKopecks };

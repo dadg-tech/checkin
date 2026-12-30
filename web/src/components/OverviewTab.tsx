@@ -1,5 +1,5 @@
 import "../styles/hero.css";
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type {
   CarIssue,
@@ -152,11 +152,11 @@ export function OverviewTab({
   onScrollToTiresDone,
   onRetry,
 }: OverviewTabProps) {
-  const { readOnly: accessReadOnly, userId } = useGarageAccess();
+  const { canWriteNonFuel, readOnly: accessReadOnly, userId } = useGarageAccess();
   const { bmw } = useModuleFeatures();
   const { useBottomNav: compact } = useWorkspaceViewport(isTelegramMiniApp());
   const archived = car.archivedAt !== null;
-  const readOnly = accessReadOnly || archived;
+  const readOnly = !canWriteNonFuel || archived;
   const bmwVisuals = bmw && Boolean(isBmw || showBmwVisuals);
   const [quickSelection, setQuickSelection] = useState<QuickControl[]>(readQuickControls);
   const [customizingQuick, setCustomizingQuick] = useState(false);
@@ -168,14 +168,6 @@ export function OverviewTab({
     setQuickSelection(next);
     saveQuickControls(next);
   }
-
-  useEffect(() => {
-    if (!scrollToTires) return;
-    const heading = document.getElementById("tires-heading");
-    if (!heading) return;
-    heading.scrollIntoView({ block: "start" });
-    onScrollToTiresDone?.();
-  }, [scrollToTires, onScrollToTiresDone]);
 
   const monthSummary = summary?.month === month ? summary : undefined;
   // The site and API deploy independently. Older servers return just the total.
@@ -226,7 +218,11 @@ export function OverviewTab({
   );
 
   const setup = readOnly || (firstLaunch && !showTourPrompt) ? undefined : onSetup;
-  const quickControls = !readOnly && (
+  const quickControls = !accessReadOnly && !archived && (readOnly ? (
+    <button type="button" className="overview-row" onClick={onQuickRefuel}>
+      <Icon name="fuel" size={20} />{t("MoneyData.fuel")}
+    </button>
+  ) : (
     <QuickControlsSection
       showTemplates={compact || !firstLaunch}
       compact={compact}
@@ -245,7 +241,7 @@ export function OverviewTab({
       onToggleQuickControl={toggleQuickControl}
       onToggleCustomizingQuick={() => setCustomizingQuick(open => !open)}
     />
-  );
+  ));
   const hero = (
     <div className="vehicle-panel">
       <CarHeroCard
@@ -367,6 +363,7 @@ export function OverviewTab({
         {compact && readOnly && (
           <OverviewDisclosure label={t("OverviewTab.homeOrder")} icon="checklist">{orderControl}</OverviewDisclosure>
         )}
+        {compact && readOnly && quickControls}
         <OwnershipEntry bmw={bmwVisuals} showCatalogLinks={false} onOpen={onOwnership} />
         {compact && (onVehicleBack ? health :
           <OverviewDisclosure label={t("CarHeroCard.carView")} icon="car">
@@ -377,7 +374,7 @@ export function OverviewTab({
         <SuppliesSection isOffline={isOffline} onAddSupply={onAddSupply} onOwnership={onOwnership} />
       </div>
 
-      <TiresDeferredSection car={car} isOffline={isOffline} />
+      <TiresDeferredSection car={car} isOffline={isOffline} focusHeading={scrollToTires} onFocused={onScrollToTiresDone} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CarResponse, Expense, OdometerListResponse, OdometerReading, ServiceLog } from "@shared/types";
 import { getErrorMessage, isRetryableWriteError } from "../../../lib/api.ts";
@@ -84,6 +84,7 @@ interface CarOdometerSectionProps {
   createOdometer: ReturnType<typeof useCreateOdometerMutation>;
   odometerBusy: boolean;
   setOdometerBusy: Dispatch<SetStateAction<boolean>>;
+  onDirtyChange: (dirty: boolean) => void;
   onNotify: (message: string) => void;
 }
 
@@ -98,18 +99,20 @@ export function CarOdometerSection({
   createOdometer,
   odometerBusy,
   setOdometerBusy,
+  onDirtyChange,
   onNotify,
 }: CarOdometerSectionProps) {
   const { carId } = useCarScope();
   const queue = useOfflineQueue();
   const { data: lastCapture } = useLatestMileageCapture(open && queue.isOnline);
   const [draftMileage, setDraftMileage] = useState<string | null>(null);
+  const [queuedMileage, setQueuedMileage] = useState<number | null>(null);
   const odometerInput = draftMileage ?? (car.odometerKm > 0 ? String(car.odometerKm) : "");
   const [odometerError, setOdometerError] = useState<string | null>(null);
   const odometerSaving = createOdometer.isPending || odometerBusy;
 
   useEffect(() => {
-    if (!open) setDraftMileage(null);
+    if (!open) { setDraftMileage(null); setQueuedMileage(null); }
   }, [open]);
 
   useEffect(() => {
@@ -119,6 +122,11 @@ export function CarOdometerSection({
 
   const parsedOdo = parseOdometerKm(odometerInput);
   const invalidOdometer = odometerInput.trim() !== "" && parsedOdo === null;
+  const dirty = draftMileage !== null && (invalidOdometer || parsedOdo !== (queuedMileage ?? (car.odometerKm || null)));
+  useLayoutEffect(() => {
+    onDirtyChange(open && dirty);
+    return () => onDirtyChange(false);
+  }, [open, dirty, onDirtyChange]);
   const readings = odometerQuery.data?.items;
   const currentYear = Number(todayIso().slice(0, 4));
 
@@ -134,6 +142,7 @@ export function CarOdometerSection({
       if (offlineNow) {
         try {
           await queue.enqueueOdometer({ id, carId, carName: car.name, body });
+          setQueuedMileage(parsedOdo);
           onNotify(t("CarSheet.mileageSavedOnThisDeviceFormatOdometerKm", { formatOdometerKm: formatOdometerKm(parsedOdo) }));
         } catch (err) {
           setOdometerError(getErrorMessage(err));
@@ -143,11 +152,13 @@ export function CarOdometerSection({
       try {
         await createOdometer.mutateAsync({ body, idempotencyKey: id });
         setDraftMileage(null);
+        setQueuedMileage(null);
         onNotify(t("CarSheet.mileageUpdatedFormatOdometerKm", { formatOdometerKm: formatOdometerKm(parsedOdo) }));
       } catch (err) {
         if (isRetryableWriteError(err)) {
           try {
             await queue.enqueueOdometer({ id, carId, carName: car.name, body, afterFailure: err });
+            setQueuedMileage(parsedOdo);
             onNotify(t("CarSheet.mileageSavedOnThisDeviceFormatOdometerKm", { formatOdometerKm: formatOdometerKm(parsedOdo) }));
             return;
           } catch (queueError) {

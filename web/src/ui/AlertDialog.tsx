@@ -15,7 +15,7 @@ export function AlertDialog({ title, cancelLabel, confirmLabel, onCancel, onConf
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   useFocusScopeBranch(portal);
   return <Base.Root open onOpenChange={open => { if (!open) onCancel(); }}>
-    <Base.Portal ref={setPortal} container={viewport}>
+    <Base.Portal ref={setPortal} container={viewport} data-platform={viewport ? undefined : "standalone"}>
       <Base.Backdrop className="discard-backdrop" />
       <Base.Viewport className="discard-viewport">
         <Base.Popup className="record-discard" data-sheet-child="" initialFocus={cancel}>

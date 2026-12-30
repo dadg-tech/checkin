@@ -4,10 +4,10 @@
   inset: var(--vv-offset-top, 0px) 0 auto;
   height: var(--app-height, 100dvh);
   grid-template:
-    "exit title refresh" 50px
+    "exit title refresh" minmax(50px, auto)
     "nav nav nav" auto
     "panel panel panel" minmax(0, 1fr)
-    / 1fr auto 1fr;
+    / auto minmax(0, 1fr) auto;
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
 }
 
@@ -57,8 +57,13 @@
   @apply surface-panel text-content;
 }
 
-.admin-stats > div + div {
-  border-left: 1px solid var(--line-strong);
+.admin-panel .admin-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  @apply gap-2;
+}
+
+.admin-stats > div {
+  @apply min-w-0 wrap-anywhere;
 }
 
 .admin-stats dt,
@@ -75,7 +80,7 @@
 .admin-search input::-webkit-search-decoration { @apply hidden; }
 .admin-search input::-webkit-search-cancel-button { @apply hidden; }
 .admin-search input {
-  @apply w-full min-w-0 frame-reset text-content surface-clear;
+  @apply w-full min-w-0 min-h-tap self-stretch frame-reset text-content surface-clear;
 }
 
 .admin-search input::placeholder {
@@ -175,6 +180,8 @@
 }
 
 @media (max-width: 959px) {
+  .admin-page { container: admin / inline-size; }
+  .admin-title { @apply text-center wrap-anywhere; }
   .admin-section-title {
     @apply absolute size-px overflow-hidden;
     clip-path: inset(50%);
@@ -185,7 +192,6 @@
   .admin-refresh, .admin-exit { @apply text-ui-meta; padding-inline: 6px; }
   .admin-mobile-title { @apply text-ui-meta; }
   .admin-nav a { @apply text-ui-caption; }
-  .admin-stats { grid-template-columns: repeat(auto-fit, minmax(65px, 1fr)); }
   .admin-stats dt { @apply text-ui-caption; }
 }
 
@@ -273,6 +279,18 @@
 
 @media (max-width: 420px) {
   .admin-nav a { padding-inline: 2px; font-size: clamp(11px, 3.25vw, 13px); }
+}
+
+@container admin (width < 22rem) {
+  .admin-exit, .admin-refresh { @apply min-w-tap; }
+  .admin-exit span, .admin-refresh span { @apply sr-only; }
+  .admin-refresh svg { @apply block; }
+  .admin-heading { @apply flex-wrap; }
+}
+
+@container admin (width < 20rem) {
+  .admin-nav { @apply grid grid-cols-2; }
+  .admin-nav a { font-size: min(var(--text-meta), 6cqi); }
 }
 
 .sys-status::before { content: ""; @apply size-[7px]; background: currentColor; @apply rounded-circle; }

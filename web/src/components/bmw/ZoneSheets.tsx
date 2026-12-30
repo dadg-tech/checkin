@@ -5,12 +5,14 @@ import { t } from "../../lib/i18n.ts";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { CreateServiceLogRequest, ServiceZone } from "@shared/types";
-import { ApiError } from "../../lib/api.ts";
+import { ApiError, isRetryableWriteError } from "../../lib/api.ts";
 import { isValidIsoDate, todayIso } from "../../lib/date.ts";
+import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { parseOdometerKm, parseRublesToKopecks } from "../../lib/money.ts";
 import { useCreateRepairMutation, useSetZonesMutation } from "../../lib/queries.ts";
+import { regional } from "../../lib/regional.ts";
 import { zoneIds, zoneNames, type ZoneSheetState } from "../../lib/service-map.ts";
-import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "../MaintenanceFormSheet.tsx";
+import { DistanceInput, MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "../MaintenanceFormSheet.tsx";
 import { WorkPaymentField } from "../WorkPaymentField.tsx";
 import "./ZoneSheets.css";
 
@@ -71,7 +73,7 @@ function AssignZones({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<
 
   return (
     <MaintenanceFormSheet title={t("ZoneSheets.systemsForThisRecord")} busy={save.isPending} error={save.error} onClose={onClose}
-      saveDisabled={unchanged && !save.isError}
+      dirty={!unchanged} saveDisabled={unchanged && !save.isError}
       onSubmit={(event) => {
         event.preventDefault();
         if (save.isPending) return;
@@ -93,20 +95,22 @@ function NewRepair({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<Zo
   const [zones, setZones] = useState<ServiceZone[]>([sheet.zone]);
   const [expenseId, setExpenseId] = useState<number>();
   const create = useCreateRepairMutation();
-  const { register, handleSubmit, setValue, clearErrors, formState: { errors, dirtyFields, isSubmitting } } = useForm({
+  const { control, register, handleSubmit, setValue, clearErrors, formState: { errors, dirtyFields, isSubmitting, isDirty } } = useForm({
     defaultValues: {
       title: "", cost: "", doneDate: todayIso(), comment: "",
       km: sheet.odometerKm > 0 ? String(sheet.odometerKm) : "",
     },
   });
   const busy = isSubmitting || create.isPending;
-  const retry = create.isError && (!(create.error instanceof ApiError) || create.error.status >= 500)
-    ? create.variables.body
+  const retry = create.isError && (!(create.error instanceof ApiError) || isRetryableWriteError(create.error))
+    ? create.variables
     : null;
 
   function submit(body: CreateServiceLogRequest) {
     if (busy || !zones.length) return;
-    create.mutate({ body, idempotencyKey: sheet.idempotencyKey }, { onSuccess: () => onSaved(t("ZoneSheets.repairLogged")) });
+    const idempotencyKey = retry?.idempotencyKey ?? (create.isError ? generateIdempotencyKey() : sheet.idempotencyKey);
+    create.mutate({ body, idempotencyKey },
+      { onSuccess: () => onSaved(t("ZoneSheets.repairLogged")) });
   }
 
   const save = handleSubmit(({ title, cost, doneDate, km, comment }) => submit({
@@ -117,8 +121,9 @@ function NewRepair({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<Zo
 
   return (
     <MaintenanceFormSheet title={t("ZoneSheets.logARepair")} busy={busy} error={create.error} onClose={onClose}
+      dirty={isDirty || !!expenseId || zones.length !== 1 || zones[0] !== sheet.zone || !!retry}
       saveLabel={retry ? t("ZoneSheets.retry") : t("ZoneSheets.save")} saveDisabled={!zones.length}
-      onSubmit={retry ? (event) => { event.preventDefault(); submit(retry); } : save}>
+      onSubmit={retry ? (event) => { event.preventDefault(); submit(retry.body); } : save}>
       {retry && <p className="maintenance-note">{t("ZoneSheets.retrySubmittingToCheckWhetherTheRepairWas")}</p>}
       <fieldset className="form-group maintenance-fields" disabled={busy || !!retry}>
         <MaintenanceInput label={t("ZoneSheets.workTitle")} placeholder={t("ZoneSheets.forExampleReplaceBrakePads")} maxLength={120}
@@ -135,6 +140,7 @@ function NewRepair({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<Zo
           registration={register("cost", {
             validate: (value) => !value.trim() || parseRublesToKopecks(value) !== null || t("ZoneSheets.enterAnAmountGreaterThanZeroWithUp"),
           })} error={errors.cost?.message} />}
+        {!expenseId && <p className="maintenance-note">{t("CompleteWorkSheet.aPositiveAmountWillBeAddedToExpenses")}</p>}
       </fieldset>
       <ZonePicker zones={zones} onChange={setZones} disabled={busy || !!retry} showCostHint />
       {!zones.length && <p className="maintenance-field-error" role="alert">{t("ZoneSheets.selectAtLeastOneSystem")}</p>}
@@ -145,10 +151,11 @@ function NewRepair({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<Zo
             if (!dirtyFields.km && event.target.value !== todayIso()) setValue("km", "");
           },
         })} error={errors.doneDate?.message} />
-        <MaintenanceInput label={t("ZoneSheets.odometerKm")} inputMode="numeric" placeholder={t("ZoneSheets.optional")}
-          registration={register("km", {
-            validate: (value) => !value.trim() || parseOdometerKm(value) !== null || t("ZoneSheets.enterAWholeNumberFrom1To9"),
-          })} error={errors.km?.message} />
+        <DistanceInput label={t("ZoneSheets.odometerKm")} control={control} name="km" placeholder={t("ZoneSheets.optional")}
+          rules={{
+            validate: (value) => !value.trim() || parseOdometerKm(value) !== null ||
+              (regional.distance === "mi" ? t("draft.checkTheOdometerReadingInMiles") : t("ZoneSheets.enterAWholeNumberFrom1To9")),
+          }} error={errors.km?.message} />
         <MaintenanceField label={t("ZoneSheets.note")}>
           {(attrs) => <textarea {...attrs} {...register("comment")} maxLength={500} rows={2} />}
         </MaintenanceField>

@@ -1,5 +1,5 @@
-import { t } from "../lib/i18n.ts";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { locale, t } from "../lib/i18n.ts";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { StudioLight } from "@shared/types";
 import {
   clampStudioPoint,
@@ -10,6 +10,8 @@ import {
 } from "../lib/studio-lights.ts";
 import { StudioFloor, StudioLights } from "./CarHeroCard.tsx";
 
+const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+
 interface StudioLightsEditorProps {
   src: string;
   alt: string;
@@ -19,6 +21,10 @@ interface StudioLightsEditorProps {
 
 export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsEditorProps) {
   const [lit, setLit] = useState(true);
+  const [active, setActive] = useState<number>();
+  const selected = active === undefined ? undefined : lights[active];
+  const hintId = useId();
+  const tap = useRef<{ id: number; x: number; y: number } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ pointerId: number; index: number; offsetX: number; offsetY: number; rect: DOMRect } | null>(null);
   const lightsRef = useRef(lights);
@@ -56,6 +62,7 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
     if (!light || !rect || rect.width <= 0 || rect.height <= 0) return;
     event.preventDefault();
     event.stopPropagation();
+    setActive(index);
     event.currentTarget.setPointerCapture(event.pointerId);
     const pointerPoint = studioPointFromClient(event.clientX, event.clientY, rect);
     dragRef.current = {
@@ -108,10 +115,20 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
     event.preventDefault();
     const light = lights[index];
     if (!light) return;
+    setActive(index);
     moveLight(index, clampStudioPoint(light.x + delta.dx, light.y + delta.dy));
   }
 
+  function placeSelected(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = tap.current;
+    tap.current = null;
+    if (active === undefined || !start || event.pointerId !== start.id ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return;
+    moveLight(active, studioPointFromClient(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()));
+  }
+
   function toggleStarterLights() {
+    setActive(undefined);
     if (lights.length > 0) {
       onChange([]);
       return;
@@ -123,7 +140,12 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
   return (
     <div className="studio-lights-editor grid gap-2 min-w-0">
       <div className="hero-studio studio-lights-preview" data-lit={lit}>
-        <div ref={stageRef} className="hero-stage studio-lights-stage">
+        <div ref={stageRef} className="hero-stage studio-lights-stage" data-placing={!!selected || undefined}
+          onPointerDown={event => {
+            tap.current = selected && event.isPrimary && event.button === 0
+              ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+          }}
+          onPointerCancel={() => { tap.current = null; }} onPointerUp={placeSelected}>
           <span className="studio-frame">
             <StudioFloor />
             <img
@@ -149,6 +171,9 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
                     top: `${(light.y / STUDIO_STAGE_HEIGHT) * 100}%`,
                   }}
                   aria-label={t("StudioLightsEditor.headlightValue", { value: index + 1 })}
+                  aria-pressed={index === active}
+                  aria-describedby={hintId}
+                  onClick={() => setActive(index)}
                   onPointerDown={(event) => handlePointerDown(event, index)}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerEnd}
@@ -162,7 +187,12 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
         </div>
       </div>
       <div className="studio-lights-toolbar flex items-center flex-wrap gap-2 min-w-0">
-        {lights.length > 0 && <span className="studio-lights-hint min-w-0 wrap-anywhere">{t("StudioLightsEditor.dragTheDotsOntoTheHeadlights")}</span>}
+        {lights.length > 0 && <div className="studio-lights-hint grid gap-1 min-w-0 wrap-anywhere">
+          <span id={hintId}>{t("StudioLightsEditor.dragTheDotsOntoTheHeadlights")}</span>
+          <output>{selected && active !== undefined && t("StudioLightsEditor.position", {
+            number: active + 1, x: percent.format(selected.x / STUDIO_STAGE_WIDTH), y: percent.format(selected.y / STUDIO_STAGE_HEIGHT),
+          })}</output>
+        </div>}
         <div className="studio-lights-actions flex flex-wrap gap-2">
           <button
             type="button"

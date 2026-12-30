@@ -1,6 +1,6 @@
 import { language, locale, t } from "./i18n.ts";
 import type { ExpenseSummaryPeriod, MonthlySummaryResponse } from "@shared/types";
-import { formatMonthRu } from "./date.ts";
+import { formatDateRangeRu, formatMonthRu } from "./date.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "./money.ts";
 
 interface Metric {
@@ -50,7 +50,12 @@ export function buildWrapped(
   const yearly = period === "year";
   const washes = summary.byCategory.find((item) => item.category === "wash")?.count ?? 0;
   const cost = { label: t("wrapped.expenses"), value: formatKopecks(totalKopecks) };
-  const distance = distanceKm ? { label: t("wrapped.distance"), value: formatOdometerKm(distanceKm) } : null;
+  const coverage = summary.distanceCoverage;
+  const distanceLabel = coverage?.complete ? t("wrapped.distance")
+    : yearly ? t("R5Journal.partialDistance") : t("MonthlyReportPanel.partialMonthDistance");
+  const distance = distanceKm ? { label: distanceLabel, value: formatOdometerKm(distanceKm) } : null;
+  const measuredWindow = coverage?.fromDate && coverage.toDate
+    ? " · " + formatDateRangeRu(coverage.fromDate, coverage.toDate, Number(year)) : "";
   const comparison = distanceKm ? distanceComparison(distanceKm) : null;
   const fuel = totalLiters > 0
     ? { label: t("wrapped.fuel"), value: formatLiters(totalLiters) }
@@ -66,7 +71,7 @@ export function buildWrapped(
   const text = [
     yearly ? `${title} ${t("wrapped.in")} ${year}${language === "ru" ? " году" : ""}` : `${title} · ${formatMonthRu(month)}`,
     "",
-    ...(distance ? [`🛣 ${t("wrapped.distanceTraveled")} ${distance.value}`] : []),
+    ...(distance ? [`🛣 ${coverage?.complete ? t("wrapped.distanceTraveled") : distanceLabel} ${distance.value}${measuredWindow}`] : []),
     `⛽ ${totalLiters > 0 ? `${fuel.value} ${t("wrapped.ofFuel")}` : counted(fuelCount, t("wrapped.fillUp"), t("wrapped.fillUps2"), t("wrapped.fillUps3"))}`,
     `🧽 ${counted(washes, t("wrapped.wash"), t("wrapped.washes2"), t("wrapped.washes3"))}`,
     `🔧 ${counted(serviceVisitCount, t("wrapped.serviceVisit"), t("wrapped.serviceVisits2"), t("wrapped.serviceVisits3"))}`,

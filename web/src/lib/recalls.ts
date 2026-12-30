@@ -3,6 +3,7 @@ import type { RadarCarInput } from "@shared/radar/schema.ts";
 import type { lookupBMW } from "./bmw-catalog.ts";
 import { bmwEngineFamily, matchesBmwEngine } from "./bmw-engine-code.ts";
 import { detectRadarFamily, matchesRadarTerm } from "./radar-router.ts";
+import type { Language } from "./i18n.ts";
 
 type CatalogModule = { default: unknown };
 const catalogLoaders = {
@@ -42,9 +43,15 @@ export function recallCatalog(car: RecallCar, bmw = true): Catalog | undefined {
   return chinaBrands.find(([, aliases]) => aliases.some((alias) => matchesRadarTerm(text, alias)))?.[0];
 }
 
-export async function loadRecallCatalog(catalog: Catalog): Promise<RecallCampaign[]> {
-  const modules = await Promise.all(catalogLoaders[catalog].map((load) => load()));
-  return modules.flatMap((module) => module.default as RecallCampaign[]);
+export async function loadRecallCatalog(catalog: Catalog, language: Language = "ru"): Promise<RecallCampaign[]> {
+  const [modules, translations] = await Promise.all([
+    Promise.all(catalogLoaders[catalog].map((load) => load())),
+    language === "en" ? import("./locales/recalls.en.json", { with: { type: "json" } }) : undefined,
+  ]);
+  const campaigns = modules.flatMap((module) => module.default as RecallCampaign[]);
+  if (!translations) return campaigns;
+  const english: Record<string, Pick<RecallCampaign, "title" | "scope" | "check"> & Partial<Pick<RecallCampaign, "campaignCode" | "source">>> = translations.default;
+  return campaigns.map(campaign => ({ ...campaign, ...english[`R5Parts.${campaign.id}`] }));
 }
 
 export function matchRecallCampaigns(campaigns: readonly RecallCampaign[], car: RecallCar, decoded?: ReturnType<typeof lookupBMW>) {

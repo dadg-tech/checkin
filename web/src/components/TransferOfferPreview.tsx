@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { TransferOfferPreview as Offer } from "@shared/types";
 import { api, ApiError, getErrorMessage } from "../lib/api.ts";
-import { rememberTransferConfirmation, storeTransferOIDCResume, transferConfirmed } from "../lib/history-transfer-location.ts";
+import { rememberTransferConfirmation, transferConfirmed } from "../lib/history-transfer-location.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatOdometerKm } from "../lib/money.ts";
 import { transferExpiry, transferScopeFields, transferScopeLabels } from "../lib/ownership-transfer.ts";
-import { leaveTransfer, TransferScreen, type TransferScreenProps } from "./HistoryTransfer.tsx";
-import { TelegramIcon } from "../ui/Icon.tsx";
-import { LocalLogin } from "./LocalLogin.tsx";
+import { leaveTransfer, TransferScreen, TransferSignIn, type TransferScreenProps } from "./HistoryTransfer.tsx";
 
 function OfferSummary({ offer }: { offer: Offer }) {
   const included = transferScopeFields.filter(field => offer.scope[field]);
@@ -36,50 +34,6 @@ function OfferSummary({ offer }: { offer: Offer }) {
         score: evidence.score, total: evidence.total, timely: evidence.timely, verified: evidence.verified,
       })}</p>}
       <p><time dateTime={offer.expiresAt}>{transferExpiry(offer.expiresAt)}</time></p>
-    </>
-  );
-}
-
-function OfferSignIn({
-  token, session, isOnline, inMiniApp, busy, error, onMiniAppLogin, onDevLogin,
-}: TransferScreenProps) {
-  const [storageBlocked, setStorageBlocked] = useState(false);
-  const modes = session.authModes;
-  const canTelegram = inMiniApp ? modes.telegramMiniApp : modes.telegramOidc;
-  const canDadg = !inMiniApp && modes.dadgId;
-  const canSignIn = canTelegram || canDadg || modes.localKey || modes.devBypass;
-
-  function login(provider: "telegram" | "dadg") {
-    try {
-      storeTransferOIDCResume(token, "ownership");
-    } catch {
-      setStorageBlocked(true);
-      return;
-    }
-    window.location.assign(`/api/v1/auth/${provider}/login?transfer=1`);
-  }
-
-  return (
-    <>
-      <p className="auth-subtitle">{t(session.transferPending ? "OwnershipTransfer.accountRequired" : "OwnershipTransfer.signIn")}</p>
-      {error != null && <p className="auth-error" role="alert">{getErrorMessage(error)}</p>}
-      {storageBlocked && <p className="auth-error" role="alert">{t("HistoryTransfer.openTheLinkInABrowserWithSession")}</p>}
-      {canTelegram && (
-        <button type="button" className="auth-primary-btn" disabled={busy || !isOnline}
-          onClick={inMiniApp ? onMiniAppLogin : () => login("telegram")}>
-          <TelegramIcon />{t(busy ? "HistoryTransfer.signingIn" : "HistoryTransfer.signInWithTelegram")}
-        </button>
-      )}
-      {canDadg && (
-        <button type="button" className="auth-secondary-btn" disabled={busy || !isOnline}
-          onClick={() => login("dadg")}>{t("AuthScreen.signInWithDadgId")}</button>
-      )}
-      {modes.localKey && isOnline && <LocalLogin />}
-      {modes.devBypass && (
-        <button type="button" className="auth-secondary-btn" disabled={busy || !isOnline}
-          onClick={onDevLogin}>{t("HistoryTransfer.localSignInDev")}</button>
-      )}
-      {!canSignIn && <p role="alert">{t("OwnershipTransfer.signInUnavailable")}</p>}
     </>
   );
 }
@@ -162,7 +116,7 @@ export function TransferOfferPreview(props: TransferScreenProps) {
               )}
             </>
           )}
-          {preview.data && !verified && <OfferSignIn {...props} />}
+          {preview.data && !verified && <TransferSignIn kind="ownership" {...props} />}
         </div>
       )}
       <button type="button" className="auth-secondary-btn" disabled={pending} onClick={() => leaveTransfer()}>

@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function OwnershipEntry({ bmw, onOpen, showCatalogLinks = true }: Props) {
-  const { readOnly } = useGarageAccess();
+  const { canWriteNonFuel } = useGarageAccess();
   const open = (section: OwnershipAction["section"]) => onOpen({ kind: "ownership", section });
   return (
     <section className="ownership-entry" aria-label={t("OwnershipEntry.assistantAndService")}>
@@ -46,7 +46,7 @@ export function OwnershipEntry({ bmw, onOpen, showCatalogLinks = true }: Props) 
         <button type="button" aria-haspopup="dialog" onClick={() => open("workshops")}>
           <Icon name="service" size={21} />{t("OwnershipEntry.myWorkshops")}
         </button>
-        {!readOnly && <button type="button" aria-haspopup="dialog" onClick={() => open("planVisit")}>
+        {canWriteNonFuel && <button type="button" aria-haspopup="dialog" onClick={() => open("planVisit")}>
           <Icon name="checklist" size={21} />{t("ServiceVisit.open")}
         </button>}
       </div>

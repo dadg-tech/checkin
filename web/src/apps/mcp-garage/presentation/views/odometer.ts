@@ -1,3 +1,4 @@
+import { t } from "../../domain/locale";
 import {
   km,
   date,
@@ -28,9 +29,9 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
   const { el } = viewElements(root);
 
   function renderOdometerHistory(d: Page<OdometerReading>) {
-    el("h1", "История пробега");
+    el("h1", t("История пробега", "Odometer history"));
     const items = Array.isArray(d.items) ? d.items : [];
-    if (!items.length) el("p", "Показаний пробега пока нет.");
+    if (!items.length) el("p", t("Показаний пробега пока нет.", "No odometer readings yet."));
     for (const x of items) {
       const box = el("div", "", root, "card");
       const head = el("div", "", box, "row-head");
@@ -42,22 +43,22 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
       const add = kvList(box);
       const source =
         x.source === "manual"
-          ? "Вручную"
+          ? t("Вручную", "Manual entry")
           : x.source === "expense"
-            ? "Из расхода"
+            ? t("Из расхода", "From expense")
             : x.source === "service"
-              ? "Из обслуживания"
+              ? t("Из обслуживания", "From service entry")
               : x.source;
-      add("Источник", source);
-      if (x.expenseId != null) add("Расход", "#" + x.expenseId);
-      if (x.serviceLogId != null) add("Работа", "#" + x.serviceLogId);
+      add(t("Источник", "Source"), source);
+      if (x.expenseId != null) add(t("Расход", "Expense"), "#" + x.expenseId);
+      if (x.serviceLogId != null) add(t("Работа", "Service entry"), "#" + x.serviceLogId);
       const id = Number(x.id);
       if (ctx.carId && Number.isInteger(id) && id > 0) {
         const actions = el("div", "", box, "actions");
         const panel = el("div", "", box);
         if (x.source === "manual") {
           button(
-            "Исправить",
+            t("Исправить", "Edit"),
             actions,
             () => {
               renderOdometerReadingEditForm(panel, x, ctx.carId);
@@ -66,7 +67,7 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
           );
         }
         button(
-          "История",
+          t("История", "History"),
           actions,
           (trigger) => {
             ctx.openTool(
@@ -79,7 +80,7 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
         );
       }
     }
-    if (d.hasMore) el("p", "Показана часть истории. Уточните запрос.");
+    if (d.hasMore) el("p", t("Показана часть истории. Уточните запрос.", "Only part of the history is shown. Narrow your search."));
     mountOdometerAction(root);
   }
 
@@ -87,7 +88,7 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
     if (!ctx.carId) {
       el(
         "p",
-        "Добавление пробега недоступно: в аргументах инструмента не передан carId.",
+        t("Добавление пробега недоступно: в аргументах инструмента не передан carId.", "Select a car before adding an odometer reading."),
         parent,
         "muted",
       );
@@ -96,7 +97,7 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
     const actions = el("div", "", parent, "actions");
     const panel = el("div", "", parent);
     button(
-      "Добавить пробег",
+      t("Добавить пробег", "Add odometer reading"),
       actions,
       () => {
         renderOdometerForm(panel, ctx.carId);
@@ -109,8 +110,8 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
     clear(panel);
     const form = el("form", "", panel, "card form");
     form.noValidate = true;
-    form.setAttribute("aria-label", "Добавление показания пробега");
-    el("h3", "Новое показание пробега", form);
+    form.setAttribute("aria-label", t("Добавление показания пробега", "Add odometer reading"));
+    el("h3", t("Новое показание пробега", "New odometer reading"), form);
     const grid = el("div", "", form, "grid");
     const dateInput = textInput(todayString(), { type: "date" });
     const odoInput = textInput("", {
@@ -120,19 +121,19 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
       max: 9999999,
       step: 1,
     });
-    field(grid, "Дата записи", dateInput);
-    field(grid, "Пробег, км", odoInput, "Целое число от 1 до 9 999 999.");
-    setupReview(form, panel, "Проверить", (review, feedback) => {
+    field(grid, t("Дата записи", "Reading date"), dateInput);
+    field(grid, t("Пробег, км", "Odometer, km"), odoInput, t("Целое число от 1 до 9 999 999.", "A whole number from 1 to 9,999,999."));
+    setupReview(form, panel, t("Проверить", "Review"), (review, feedback) => {
       const recordedDate = dateInput.value.trim();
       if (!dateValid(recordedDate)) {
-        el("p", "Укажите дату в формате ГГГГ-ММ-ДД.", feedback, "error");
+        el("p", t("Укажите дату в формате ГГГГ-ММ-ДД.", "Enter a date as YYYY-MM-DD."), feedback, "error");
         return;
       }
       const odometerKm = positiveInt(odoInput.value, 1, 9999999);
       if (odometerKm == null) {
         el(
           "p",
-          "Укажите пробег целым числом от 1 до 9 999 999 км.",
+          t("Укажите пробег целым числом от 1 до 9 999 999 км.", "Enter a whole number from 1 to 9,999,999 km."),
           feedback,
           "error",
         );
@@ -141,17 +142,17 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
       const args = { carId, recordedDate, odometerKm };
       confirmWrite(ctx.write, review, {
         tool: "add_odometer_reading",
-        title: "Подтвердить показание пробега",
+        title: t("Подтвердить показание пробега", "Confirm odometer reading"),
         summary: [
-          { label: "Машина", value: "#" + carId },
-          { label: "Дата", value: date(recordedDate) },
-          { label: "Пробег", value: km(odometerKm) },
+          { label: t("Машина", "Car"), value: "#" + carId },
+          { label: t("Дата", "Date"), value: date(recordedDate) },
+          { label: t("Пробег", "Odometer"), value: km(odometerKm) },
         ],
         args,
         keyPart: args,
-        confirmLabel: "Записать пробег",
-        successTitle: "Пробег записан",
-        successText: () => "Показание пробега сохранено.",
+        confirmLabel: t("Записать пробег", "Save reading"),
+        successTitle: t("Пробег записан", "Reading saved"),
+        successText: () => t("Показание пробега сохранено.", "The odometer reading has been saved."),
       });
     });
   }
@@ -164,7 +165,7 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
     clear(panel);
     const readingId = Number(reading.id);
     if (!Number.isInteger(readingId) || readingId <= 0) {
-      el("p", "Не удалось определить ID показания.", panel, "error");
+      el("p", t("Не удалось определить ID показания.", "Could not identify the odometer reading."), panel, "error");
       return;
     }
     const orig = {
@@ -173,11 +174,11 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
     };
     const form = el("form", "", panel, "card form");
     form.noValidate = true;
-    form.setAttribute("aria-label", "Исправление показания пробега");
-    el("h3", "Исправить показание пробега", form);
+    form.setAttribute("aria-label", t("Исправление показания пробега", "Edit odometer reading"));
+    el("h3", t("Исправить показание пробега", "Edit odometer reading"), form);
     const grid = el("div", "", form, "grid");
     const dateInput = textInput(orig.recordedDate, { type: "date" });
-    field(grid, "Дата записи", dateInput);
+    field(grid, t("Дата записи", "Reading date"), dateInput);
     const odoInput = textInput(orig.odometerKm, {
       type: "number",
       inputmode: "numeric",
@@ -185,20 +186,20 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
       max: 9999999,
       step: 1,
     });
-    field(grid, "Пробег, км", odoInput);
-    setupReview(form, panel, "Проверить изменения", (review, feedback) => {
+    field(grid, t("Пробег, км", "Odometer, km"), odoInput);
+    setupReview(form, panel, t("Проверить изменения", "Review changes"), (review, feedback) => {
       const changes: OdometerChanges = {};
       const summary: SummaryRow[] = [];
       const nextDate = dateInput.value.trim();
       const nextOdo = odoInput.value.trim();
       if (nextDate !== orig.recordedDate) {
         if (!dateValid(nextDate)) {
-          el("p", "Укажите дату в формате ГГГГ-ММ-ДД.", feedback, "error");
+          el("p", t("Укажите дату в формате ГГГГ-ММ-ДД.", "Enter a date as YYYY-MM-DD."), feedback, "error");
           return;
         }
         changes.recordedDate = nextDate;
         summary.push({
-          label: "Дата",
+          label: t("Дата", "Date"),
           value: date(orig.recordedDate) + " → " + date(nextDate),
         });
       }
@@ -207,7 +208,7 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
         if (value == null) {
           el(
             "p",
-            "Укажите пробег целым числом от 1 до 9 999 999 км.",
+            t("Укажите пробег целым числом от 1 до 9 999 999 км.", "Enter a whole number from 1 to 9,999,999 km."),
             feedback,
             "error",
           );
@@ -215,24 +216,24 @@ export function createOdometerViews(ctx: ViewContext<HTMLElement>) {
         }
         changes.odometerKm = value;
         summary.push({
-          label: "Пробег",
+          label: t("Пробег", "Odometer"),
           value: km(orig.odometerKm) + " → " + km(value),
         });
       }
       if (!Object.keys(changes).length) {
-        el("p", "Изменений нет.", feedback, "muted");
+        el("p", t("Изменений нет.", "No changes."), feedback, "muted");
         return;
       }
       const args = { carId, readingId, ...changes };
       confirmWrite(ctx.write, review, {
         tool: "update_odometer_reading",
-        title: "Подтвердить изменение пробега",
+        title: t("Подтвердить изменение пробега", "Confirm odometer changes"),
         summary,
         args,
         keyPart: args,
-        confirmLabel: "Сохранить изменения",
-        successTitle: "Показание обновлено",
-        successText: () => "Изменения показания пробега сохранены.",
+        confirmLabel: t("Сохранить изменения", "Save changes"),
+        successTitle: t("Показание обновлено", "Reading updated"),
+        successText: () => t("Изменения показания пробега сохранены.", "Your changes to the odometer reading have been saved."),
       });
     });
   }

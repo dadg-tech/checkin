@@ -4,7 +4,7 @@ import { regional } from "../lib/regional.ts";
 import { ledgerLabel, distanceLabel, volumeLabel, volumeUnit } from "../lib/money.ts";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import type { Expense, ExpenseCategory } from "@shared/types";
-import { ApiError, getErrorMessage } from "../lib/api.ts";
+import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { CATEGORIES } from "../lib/categories.ts";
 import type { ExpenseDraft } from "../lib/draft.ts";
 import { formatKopecks } from "../lib/money.ts";
@@ -34,7 +34,7 @@ interface ReceiptExpensesSheetProps {
   idempotencyKey: string;
   tripId?: number;
   onClose: (review: SplitDraft) => void;
-  onBack: () => void;
+  onBack: (review: SplitDraft) => void;
   onSubmitting: (tripId?: number) => void;
   onSaveFailed: () => void;
   onSaved: (expense: Expense, isNew: boolean, message?: string, receipt?: ReceiptUpload) => void;
@@ -56,18 +56,20 @@ export function ReceiptExpensesSheet({
     isFullTank: draft.isFullTank,
     missedPrevious: draft.missedPrevious,
   });
-  const [tripId] = useState(() => resume ? resume.tripId : initialTripId);
+  const [tripId] = useState(() => resume?.retry ? resume.tripId : initialTripId);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(resume?.retry ?? false);
   const [confirmed, setConfirmed] = useState(resume?.confirmed ?? false);
   const submitting = useRef(false);
   const create = useCreateReceiptExpensesMutation();
   const busy = create.isPending;
-  function close() {
-    if (!busy && !submitting.current) onClose({ rows, details, confirmed, retry, tripId });
+  function leave(action: (review: SplitDraft) => void) {
+    if (!busy && !submitting.current) action({ rows, details, confirmed, retry, tripId });
   }
+  const close = () => leave(onClose);
+  const goBack = () => leave(retry ? onClose : onBack);
   useLayoutEffect(() => {
-    back.current = close;
+    back.current = goBack;
     return () => { back.current = null; };
   });
   const total = fields?.amountKopecks ?? null;
@@ -107,7 +109,7 @@ export function ReceiptExpensesSheet({
     } catch (err) {
       onSaveFailed();
       telegramHaptic("error");
-      const uncertain = !(err instanceof ApiError) || err.status >= 500;
+      const uncertain = !(err instanceof ApiError) || isRetryableWriteError(err);
       setRetry(uncertain);
       setError(uncertain ? t("ReceiptExpensesSheet.noConfirmationFromTheServerYouCanRetry") : getErrorMessage(err));
     } finally {
@@ -126,7 +128,7 @@ export function ReceiptExpensesSheet({
       onClose={close}
       bottomAction={error && <div className="sheet-error-box" role="alert">{error}</div>}
       leftAction={
-        <button type="button" className="sheet-nav-btn left" onClick={retry ? close : onBack} disabled={busy}>
+        <button type="button" className="sheet-nav-btn left" onClick={goBack} disabled={busy}>
           {retry ? t("ReceiptExpensesSheet.close") : t("ReceiptExpensesSheet.back")}
         </button>
       }

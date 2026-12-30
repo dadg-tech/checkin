@@ -1,3 +1,4 @@
+import { annualDistanceLabel } from "../lib/annual-report.ts";
 import { distanceFactor, regional } from "../lib/regional.ts";
 import { t } from "../lib/i18n.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -16,7 +17,7 @@ import { formatConsumption, formatLiters, formatOdometerKm, formatSignedPercent,
 import type { OnboardingRole } from "../lib/onboarding.ts";
 import {
   useCarPassportQuery,
-  useCompareAnalyticsQuery,
+  useMonthComparison,
   useExpenseHistoryQuery,
   useFuelHistoryQuery,
   useMarketQuery,
@@ -24,7 +25,6 @@ import {
   useSessionQuery,
   useSummaryQuery,
 } from "../lib/queries.ts";
-import { computePresetRanges } from "../lib/date-ranges.ts";
 import { AnnualReport } from "./AnnualReport.tsx";
 import { buildWrapped, type WrappedCard } from "../lib/wrapped.ts";
 import { AccountingGapBanner } from "./AccountingGapBanner.tsx";
@@ -64,7 +64,7 @@ interface ExpensesTabProps extends EmptyExpenseActionsProps {
   summaryError: unknown;
   isOffline: boolean;
   onChangeMonth: (month: string) => void;
-  onOpenReportExpense?: (id: number) => void;
+  onOpenReportExpense?: (expense: Expense, opener: HTMLElement) => void;
   onRetry: () => void;
 }
 
@@ -161,16 +161,6 @@ function largestExpenses(expenses: readonly Expense[]): Expense[] {
   return top;
 }
 
-// For an open month, compare the same number of calendar days. If last
-// month has already run out of corresponding days, don't show a headline delta.
-function monthComparisonRange(month: string, today: string) {
-  const ranges = computePresetRanges("month_prev", month);
-  if (month > today.slice(0, 7)) return null;
-  if (ranges.to < today) return ranges;
-  const compareTo = ranges.compareFrom.slice(0, 7) + today.slice(7);
-  return compareTo <= ranges.compareTo ? { ...ranges, to: today, compareTo } : null;
-}
-
 export function ExpensesTab({
   carName,
   car,
@@ -241,17 +231,7 @@ export function ExpensesTab({
   const norm = periodSummary?.monthlyNorm;
   const showMonthStats = isMonthly && mode === "cash" && !periodError && Boolean(periodSummary);
   const today = todayIso();
-  const ranges = showMonthStats ? monthComparisonRange(month, today) : null;
-  const monthComparison = useCompareAnalyticsQuery(ranges ?? computePresetRanges("month_prev", month), Boolean(ranges));
-  const candidate = !monthComparison.error ? monthComparison.data : undefined;
-  // The headline amount may contain future-dated purchases, or the two
-  // queries may have refreshed at different times. Compare only like totals.
-  const comparison = ranges && candidate && periodSummary && candidate.previous.entryCount > 0 &&
-    candidate.previous.totalKopecks > 0 && candidate.current.totalKopecks >= 0 &&
-    candidate.current.totalKopecks === periodSummary.totalKopecks &&
-    candidate.current.entryCount === periodSummary.entryCount &&
-    periodSummary.trackingStartedOn && periodSummary.trackingStartedOn <= ranges.compareTo
-      ? candidate : undefined;
+  const comparison = useMonthComparison(month, today, showMonthStats ? periodSummary : undefined);
   const delta = comparison ? formatSignedPercent(comparison.deltaPercent) : null;
   const fuelHistory = useFuelHistoryQuery(month);
   // Use fuel-to-fuel measurements. Fuel purchased and distance logged in a
@@ -263,7 +243,8 @@ export function ExpensesTab({
   const averageConsumption = readings?.length
     ? readings.reduce((total, value) => total + value, 0) / readings.length
     : null;
-  const costPerKm = periodSummary?.costPerKmKopecks ?? null;
+  const costPerKm = period === "all" || periodSummary?.distanceCoverage?.complete
+    ? periodSummary?.costPerKmKopecks ?? null : null;
   const showDonut = Boolean(
     periodSummary
     && periodSummary.totalKopecks > 0
@@ -325,7 +306,10 @@ export function ExpensesTab({
         {periodSummary && mode === "ownership" ? (
           <OwnershipCostView
             cost={periodSummary.ownershipCost}
+            marketCar={car}
+            monthly={isMonthly}
             watch={currency === "RUB" ? market.data?.watch : undefined}
+            onRetryMarket={market.isError && !market.isFetching ? () => void market.refetch() : undefined}
             serverForecast={plan}
             onOpenMaintenanceItem={onOpenMaintenanceItem}
             carId={car?.id ?? (carId > 0 ? carId : undefined)}
@@ -444,7 +428,8 @@ export function ExpensesTab({
               )}
               {costPerKm === null && periodSummary.distanceKm !== null && (
                 <div>
-                  <dt>{t("ExpensesTab.mileage")}</dt>
+                  <dt>{period === "year" ? annualDistanceLabel(periodSummary)
+                    : isMonthly ? t("MonthlyReportPanel.partialMonthDistance") : t("ExpensesTab.mileage")}</dt>
                   <dd>{formatOdometerKm(periodSummary.distanceKm)}</dd>
                 </div>
               )}
@@ -575,12 +560,13 @@ export function ExpensesTab({
             <h3 id="savings-heading" className="section-title"><Icon name="calendar" />{t("ExpensesTab.carSavings")}</h3>
             <p className="savings-amount">
               {plan.monthlyReserveKopecks > 0 ? (
-                <>{t("ExpensesTab.setAsideThisMonth")} <strong className="tnum">{formatWrappableKopecks(plan.monthlyReserveKopecks)}</strong></>
+                <>{t("OwnershipCostView.perMonth")} <strong className="tnum">{formatWrappableKopecks(plan.monthlyReserveKopecks)}</strong></>
               ) : plan.incomplete ? t("ExpensesTab.addDueDatesAndPricesForAnEstimate") : t("ExpensesTab.noPlannedExpensesForTheNext3Months")}
             </p>
             {next && (
               <p className="expenses-meta">
                 {t("ExpensesTab.nextTaskIs")} {next.title}, {formatDateRu(next.date)}
+                {next.amountKopecks != null && <> · {formatWrappableKopecks(next.amountKopecks)}</>}
                 {next.reason === "mileage" && ` ${t("ExpensesTab.byMileage").trim()}`}{next.reason === "overdue" && ` ${t("ExpensesTab.overdue").trim()}`}{next.amountKopecks == null && ` ${t("ExpensesTab.unpriced").trim()}`}.
                 {" "}{t("ExpensesTab.reserveCovers3Months")}
               </p>
@@ -593,7 +579,7 @@ export function ExpensesTab({
         </section>
       )}
 
-      <MonthlyReportPanel month={month} onSelectMonth={onChangeMonth} isOffline={isOffline} onOpenExpense={onOpenReportExpense} />
+      <MonthlyReportPanel key={carId} isOffline={isOffline} onOpenExpense={onOpenReportExpense} onOpenMaintenanceItem={onOpenMaintenanceItem} />
 
       <FuelTrend month={month} isOffline={isOffline} expenses={allExpenses} onComplete={onEditExpense} />
 

@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { getTelegramWebApp } from "./telegram.ts";
 
 export async function shareLink(
@@ -5,6 +6,7 @@ export async function shareLink(
   inMiniApp: boolean,
   title: string,
   copiedMessage: string,
+  onManual?: () => void,
 ): Promise<string> {
   try {
     const telegram = inMiniApp ? getTelegramWebApp() : null;
@@ -23,6 +25,7 @@ export async function shareLink(
     await navigator.clipboard.writeText(url);
     return copiedMessage;
   } catch {
-    return "Ссылка готова. Скопируйте её вручную.";
+    onManual?.();
+    return t("CopyInviteButton.copyTheLinkManually");
   }
 }

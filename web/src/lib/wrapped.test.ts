@@ -61,3 +61,11 @@ test("пустой период пропускаем, пробег или раб
   const trip = buildWrapped("BMW", "year", { ...empty, distanceKm: 40_075 });
   assert.equal(trip?.comparison, "Вокруг Земли × 1");
 });
+
+test("shared recaps identify partial distance and the actual reading dates", () => {
+  const partial = { ...summary, distanceCoverage: { complete: false, fromDate: "2026-09-09", toDate: "2026-09-25" } };
+  const year = buildWrapped("Car", "year", partial);
+  assert.equal(year?.hero.label, "Пробег за часть года");
+  assert.match(year!.text, /Пробег за часть года .*9–25 сентября/);
+  assert.match(buildWrapped("Car", "month", partial)!.text, /Пробег за часть месяца .*9–25 сентября/);
+});

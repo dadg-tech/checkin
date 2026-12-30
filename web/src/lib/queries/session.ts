@@ -54,10 +54,10 @@ export function useMiniAppLoginMutation(transfer = false) {
   });
 }
 
-export function useDevLoginMutation() {
+export function useDevLoginMutation(currentUser?: Parameters<typeof api.devLogin>[0]) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.devLogin(),
+    mutationFn: () => api.devLogin(currentUser),
     onSuccess: (session) => installSession(qc, session),
   });
 }

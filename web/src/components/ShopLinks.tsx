@@ -17,9 +17,11 @@ export function AutodocLink({ sku, brand }: { sku: string; brand?: string }) {
   return <ShopLink href={buildAutodocPartUrl({ sku, brand })}>Autodoc ↗</ShopLink>;
 }
 
-export function PartsAppLink({ carId, tab, zone, children }: { carId: number; tab: PartsTab; zone?: ServiceZone; children: ReactNode }) {
+export function PartsAppLink({ carId, tab, zone, supplyId, children }: {
+  carId: number; tab: PartsTab; zone?: ServiceZone; supplyId?: number; children: ReactNode;
+}) {
   const { data } = useSessionQuery();
-  const href = buildPartsAppHref({ carId, tab, zone }, data?.shopLinks?.partsAppUrl);
+  const href = buildPartsAppHref({ carId, tab, zone, supplyId }, data?.shopLinks?.partsAppUrl);
   const sameOrigin = new URL(href, window.location.href).origin === window.location.origin;
   if (!sameOrigin) return <ShopLink href={href}>{children}</ShopLink>;
   return <a href={href} className="section-action" onClick={event => {

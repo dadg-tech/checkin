@@ -8,10 +8,12 @@ import { useController, type UseFormRegisterReturn, type FieldValues, type Field
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { Sheet } from "../ui/Sheet.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 
 interface MaintenanceFormSheetProps {
   title: string;
   busy: boolean;
+  dirty?: boolean;
   error: unknown;
   errorMessage?: string;
   saveLabel?: string;
@@ -25,6 +27,7 @@ interface MaintenanceFormSheetProps {
 export function MaintenanceFormSheet({
   title,
   busy,
+  dirty = false,
   error,
   errorMessage,
   saveLabel = t("MaintenanceFormSheet.save"),
@@ -34,22 +37,34 @@ export function MaintenanceFormSheet({
   onSubmit,
   children,
 }: MaintenanceFormSheetProps) {
-  const { readOnly } = useGarageAccess();
+  const { canWriteNonFuel } = useGarageAccess();
   const compact = useContext(SheetHost)?.viewport?.dataset.layout === "compact";
   const formId = useId();
   const errorRef = useRef<HTMLDivElement>(null);
+  const lastField = useRef<HTMLElement>(null);
   const shownError = errorMessage ?? (error ? getErrorMessage(error) : null);
+  const { requestClose, discardDialog } = useDiscardChanges({
+    dirty, busy, onClose, telegram: true,
+    onKeepEditing: () => {
+      lastField.current?.focus({ preventScroll: true });
+      lastField.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    },
+  });
   useLayoutEffect(() => {
     if (shownError) errorRef.current?.scrollIntoView({ block: "nearest" });
   }, [shownError]);
 
+  function rememberField({ target }: { target: EventTarget }) {
+    if (target instanceof HTMLElement && target.matches("input,select,textarea")) lastField.current = target;
+  }
+
   const iconSave = compact && !hideSave && saveLabel === t("MaintenanceFormSheet.save");
   const footerSave = compact && !iconSave;
-  const cancel = <button className={"sheet-nav-btn " + (footerSave ? "right" : "left")} type="button" onClick={onClose} disabled={busy}>
+  const cancel = <button className={"sheet-nav-btn " + (footerSave ? "right" : "left")} type="button" onClick={requestClose} disabled={busy}>
     {t("MaintenanceFormSheet.cancel")}
   </button>;
   const save = !hideSave && <button className={footerSave ? "sheet-primary-btn" : "sheet-nav-btn right"}
-    type="submit" form={formId} disabled={busy || saveDisabled || readOnly}
+    type="submit" form={formId} disabled={busy || saveDisabled || !canWriteNonFuel}
     aria-busy={busy} aria-label={busy && iconSave ? t("MaintenanceFormSheet.saving") : undefined}>
     {busy && !iconSave ? t("MaintenanceFormSheet.saving") : saveLabel}
   </button>;
@@ -61,15 +76,17 @@ export function MaintenanceFormSheet({
       formLayout
       focusOnOpen
       dismissDisabled={busy}
-      onClose={onClose}
+      onClose={requestClose}
       leftAction={!footerSave && cancel}
       rightAction={footerSave ? cancel : save}
       bottomAction={footerSave && save}
     >
-      <form id={formId} className="maintenance-form" noValidate onSubmit={readOnly || busy ? (event) => event.preventDefault() : onSubmit} aria-busy={busy}>
+      <form id={formId} className="maintenance-form" noValidate onSubmit={!canWriteNonFuel || busy ? (event) => event.preventDefault() : onSubmit} aria-busy={busy}
+        onFocusCapture={rememberField} onChangeCapture={rememberField}>
         {shownError ? <div ref={errorRef} className="sheet-error-box" role="alert">{shownError}</div> : null}
         {children}
       </form>
+      {discardDialog}
     </Sheet>
   );
 }

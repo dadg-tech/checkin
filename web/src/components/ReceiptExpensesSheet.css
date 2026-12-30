@@ -49,7 +49,7 @@
 
 .receipt-line input:not([type="checkbox"]),
 .receipt-line select {
-  @apply w-full min-w-0 min-h-[40px] frame-none p-0 surface-clear text-ellipsis text-inherit;
+  @apply w-full min-w-0 min-h-tap frame-none p-0 surface-clear text-ellipsis text-inherit;
 }
 
 .receipt-line select {

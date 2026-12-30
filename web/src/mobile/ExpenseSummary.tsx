@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { CategorySummary, Expense, ExpenseCategory } from "@shared/types";
 import { formatDateRangeRu, shiftMonth } from "../lib/date.ts";
 import { useExpensesQuery } from "../lib/queries.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters } from "../lib/money.ts";
-import { isMoneyRefund, moneyCategories, moneyDay, moneyMonth, signedMoneyAmount } from "./MoneyData.ts";
+import { formatLedgerFlow, isMoneyRefund, moneyCategories, moneyDay, moneyMonth, signedMoneyAmount } from "./MoneyData.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { Glyph } from "./ui.tsx";
 import "./ExpenseSummary.css";
@@ -31,26 +31,31 @@ function Breakdown({ categories, bars = false }: { categories: CategorySummary[]
   const positive = categories.filter(item => item.totalKopecks > 0);
   const sum = positive.reduce((value, item) => value + item.totalKopecks, 0);
   if (!sum) return null;
+  if (bars) return <svg className="spend-plot spend-bars" viewBox={`0 0 300 ${positive.length * 44}`} aria-hidden="true">
+    {positive.map(({ category, totalKopecks }, index) => <g key={category} transform={`translate(0 ${index * 44})`}>
+      <text x="0" y="16">{moneyCategories[category].label}</text>
+      <text textAnchor="end" x="300" y="16">{Math.round(totalKopecks / sum * 100)}%</text>
+      <rect y="23" width={300 * totalKopecks / positive[0]!.totalKopecks} height="10" rx="5" fill={`var(--plot-${category})`} />
+    </g>)}
+  </svg>;
   let offset = 0;
-  return <svg className="spend-plot" viewBox="0 0 300 212" aria-hidden="true">
-    {positive.map(({ category, totalKopecks }, index) => {
+  return <svg className="spend-plot" viewBox="0 0 300 224" aria-hidden="true">
+    {positive.map(({ category, totalKopecks }) => {
       const share = totalKopecks / sum;
       const start = offset;
       offset += share;
       const angle = (start + share / 2) * 2 * Math.PI - Math.PI / 2;
-      const slot = 260 / positive.length;
-      const x = 20 + (index + .5) * slot;
-      const height = totalKopecks / positive[0]!.totalKopecks * 144;
-      const color = moneyCategories[category].color;
+      const color = `var(--plot-${category})`;
       return <g key={category}>
-        {bars ? <rect x={x - 14} y={185 - height} width="28" height={height} rx="6" fill={color} />
-          : <circle cx="150" cy="106" r="68" pathLength="1" fill="none" stroke={color} strokeWidth="25"
-              transform="rotate(-90 150 106)" strokeDasharray={share + " 1"} strokeDashoffset={-start} />}
-        {!bars && share >= .06 && <g transform={`translate(${142 + 68 * Math.cos(angle)} ${98 + 68 * Math.sin(angle)})`} color="var(--on-accent)">
+        <circle cx="150" cy="112" r="72" pathLength="1" fill="none" stroke={color} strokeWidth="30"
+              transform="rotate(-90 150 112)" strokeLinecap={share > .08 ? "round" : "butt"}
+              strokeDasharray={positive.length === 1 ? undefined : (share - Math.min(share * .25, .006) - (share > .08 ? .066 : 0)) + " 1"}
+              strokeDashoffset={-start - Math.min(share * .125, .003) - (share > .08 ? .033 : 0)} />
+        {share >= .06 && <g transform={`translate(${142 + 72 * Math.cos(angle)} ${104 + 72 * Math.sin(angle)})`} color="var(--on-accent)">
           <Glyph name={moneyCategories[category].glyph} className="spend-symbol" />
         </g>}
-        {(bars || share >= .06) && <text textAnchor="middle" x={bars ? x : 150 + 110 * Math.cos(angle)}
-          y={bars ? 174 - height : 110 + 96 * Math.sin(angle)}>{Math.round(share * 100)}%</text>}
+        {share >= .06 && <text textAnchor="middle" x={150 + 112 * Math.cos(angle)}
+          y={116 + 104 * Math.sin(angle)}>{Math.round(share * 100)}%</text>}
       </g>;
     })}
   </svg>;
@@ -58,12 +63,10 @@ function Breakdown({ categories, bars = false }: { categories: CategorySummary[]
 
 type Props = {
   month: string; today: string; currency: string; categories: CategorySummary[];
-  itemsStatus: ReactNode; items?: readonly Expense[]; count: number; total: ReactNode; picker: ReactNode;
-  openJournal: (category?: ExpenseCategory) => void;
-  openYear: () => void;
+  timeline: ReactNode; metrics: ReactNode; itemsStatus: ReactNode; items?: readonly Expense[]; total: ReactNode; picker: ReactNode;
 };
 
-export function ExpenseSummary({ month, today, currency, categories, itemsStatus, items, count, total, picker, openJournal, openYear }: Props) {
+export function ExpenseSummary({ month, today, currency, categories, timeline, metrics, itemsStatus, items, total, picker }: Props) {
   const [detail, setDetail] = useState<Expense>();
   const [expanded, setExpanded] = useState(false);
   const [bars, setBars] = useState(false);
@@ -100,25 +103,53 @@ export function ExpenseSummary({ month, today, currency, categories, itemsStatus
     if (group) group.push(item);
     else days.set(day, [item]);
   }
+  const more = useRef<HTMLButtonElement>(null);
+  const analytics = useRef<HTMLButtonElement>(null);
+  const activeCategory = useRef<HTMLButtonElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = controls.current;
+    const pane = row?.closest<HTMLElement>(".mobile-scroll");
+    if (!expanded || !pane || !row) return;
+    const viewport = pane.getBoundingClientRect();
+    const plot = row.nextElementSibling ?? row;
+    if (plot.getBoundingClientRect().bottom <= viewport.bottom) return;
+    const top = analytics.current?.parentElement?.getBoundingClientRect().top ?? viewport.top;
+    pane.scrollTop += Math.max(0, top - viewport.top - 8, row.getBoundingClientRect().bottom - viewport.bottom);
+  }, [expanded]);
+  const hasMore = !weekly && days.size > limit;
+  useEffect(() => {
+    const target = more.current;
+    if (!target || !hasMore || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        observer.disconnect();
+        setLimit(limit + 7);
+      }
+    }, { root: target.closest("#garage-content"), rootMargin: "0px 0px 160px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, limit]);
+
   return <div className="spend">
-    <div className="spend-filters">
+    <div className="spend-heading">
       <span className="spend-month"><span aria-hidden={!!picker}>{moneyMonth(month, "heading")}</span>{picker}{picker && <Glyph name="chevron-down" className="sm" />}</span>
-      {active ? <button type="button" onClick={() => setFilter(undefined)}>{moneyCategories[active.category].label}<Glyph name="xmark" className="sm" /></button>
-        : <label>{t("Journal.allCategories")}<Glyph name="chevron-down" className="sm" />
-          <select aria-label={t("Journal.operationCategory")} value="" onChange={event => setFilter(sorted.find(item => item.category === event.target.value)?.category)}>
-            <option value="">{t("Journal.allCategories")}</option>
-            {sorted.map(({ category }) => <option key={category} value={category}>{moneyCategories[category].label}</option>)}
-          </select>
-        </label>}
-    </div>
-    {!expanded ? <div className="spend-cards">
-      <button type="button" aria-expanded="false" onClick={() => setExpanded(true)}>{reading}<span>{t("Expenses.expenses")}</span></button>
-      <button type="button" onClick={() => openJournal(active?.category)}><strong>{active?.count ?? count}</strong><span>{t("Journal.operations")}</span></button>
-      <button type="button" aria-expanded="false" onClick={() => setExpanded(true)}><strong>{t("ExpensesTab.expenseAnalytics")}</strong>
-        <Breakdown categories={sorted} />
+      <button ref={analytics} type="button" aria-expanded={expanded} aria-label={expanded ? undefined : t("ExpensesTab.expenseAnalytics")}
+        onClick={() => { if (weekly) changeWeek(null); setExpanded(!expanded); }}>
+        {!expanded && <Glyph name="chart" className="sm" />}
+        {expanded ? t("ProgressiveOnboarding.collapse") : t("App.analytics")}
       </button>
-    </div> : <>
-      <div className="spend-heading">{reading}<button type="button" aria-expanded="true" onClick={() => { if (weekly) changeWeek(null); setExpanded(false); }}>{t("ProgressiveOnboarding.collapse")}</button></div>
+    </div>
+    {active && <button type="button" className="spend-reset" onClick={() => {
+      (activeCategory.current ?? analytics.current)?.focus();
+      setFilter(undefined);
+    }}>
+      {moneyCategories[active.category].label}<Glyph name="xmark" className="sm" />
+    </button>}
+    {reading}
+    {!expanded && !active && metrics}
+    {!expanded && !active && timeline}
+    {expanded && <>
       {weekly && <div className="spend-week">
         <button type="button" aria-label={t("Expenses.previousWeek")} disabled={!shiftDay(end, -7).startsWith(month)}
           onClick={() => changeWeek((week ?? 0) + 1)}><Glyph name="back" /></button>
@@ -130,21 +161,23 @@ export function ExpenseSummary({ month, today, currency, categories, itemsStatus
         ? <div role="alert">{getErrorMessage(previous.error)} <button type="button" disabled={previous.isFetching} onClick={() => void previous.refetch()}>{t("ServiceWork.retry")}</button></div>
         : <p role="status">{t("Journal.loadingOperations")}</p>)}
       {weekly && items && !waiting && !entries.length && <p role="status">{t("Expenses.weekEmpty")}</p>}
-      <Breakdown categories={active ? [active] : sorted} bars={bars} />
-      <div className="spend-controls">
+      <div className="spend-controls" ref={controls}>
         <div><button type="button" aria-pressed={weekly} onClick={() => changeWeek(0)}>{t("Expenses.week")}</button>
           <button type="button" aria-pressed={!weekly} onClick={() => changeWeek(null)}>{t("ExpensesTab.month")}</button>
-          <button type="button" aria-haspopup="dialog" onClick={openYear}>{t("ExpensesTab.year")}</button></div>
-        <div><button type="button" aria-pressed={!bars} aria-label={t("Expenses.byCategory")} onClick={() => setBars(false)}><i /></button>
-          <button type="button" aria-pressed={bars} aria-label={t("Expenses.trends")} onClick={() => setBars(true)}><Glyph name="chart" /></button></div>
+        </div>
+        {(active ? active.totalKopecks > 0 : sorted.some(bucket => bucket.totalKopecks > 0)) && <div role="group" aria-label={t("Expenses.byCategory")}>
+          <button type="button" aria-pressed={!bars} onClick={() => setBars(false)}>{t("Expenses.ring")}</button>
+          <button type="button" aria-pressed={bars} onClick={() => setBars(true)}>{t("Expenses.bars")}</button>
+        </div>}
       </div>
+      <Breakdown categories={active ? [active] : sorted} bars={bars} />
       <div className="spend-legend">{sorted.map(bucket => {
         const meta = moneyCategories[bucket.category];
+        if (sorted.length === 1) return <div key={bucket.category}><span style={{ background: `var(--plot-${bucket.category})` }} />{meta.label}</div>;
         return <button key={bucket.category} type="button" aria-pressed={active?.category === bucket.category}
-          style={{ backgroundColor: `color-mix(in srgb, ${meta.color} 12%, transparent)` }}
+          ref={active?.category === bucket.category ? activeCategory : undefined}
           onClick={() => setFilter(active?.category === bucket.category ? undefined : bucket.category)}>
-          <span style={{ background: meta.color }}><Glyph name={meta.glyph} className="sm" /></span>{meta.label} {money(bucket.totalKopecks)}
-
+          <span style={{ background: `var(--plot-${bucket.category})` }} />{meta.label} <b>{money(bucket.totalKopecks)}</b>
         </button>;
       })}</div>
     </>}
@@ -152,18 +185,18 @@ export function ExpenseSummary({ month, today, currency, categories, itemsStatus
     {Array.from(days.keys()).sort().reverse().slice(0, weekly ? 7 : limit).map(day => {
       const entries = days.get(day)!;
       return <section className="spend-day" key={day}>
-        <h2>{moneyDay(day, today, day.length === 7 ? "month" : "day")}<span>{money(-entries.reduce((sum, item) => sum + signedMoneyAmount(item), 0))}</span></h2>
+        <h2>{moneyDay(day, today, day.length === 7 ? "month" : "day")}<span>{formatLedgerFlow(entries.reduce((sum, item) => sum + signedMoneyAmount(item), 0), currency)}</span></h2>
         {entries.map(item => {
           const meta = moneyCategories[item.category];
           return <button type="button" key={item.id} aria-haspopup="dialog" onClick={() => setDetail(item)}>
-            <span style={{ background: meta.color }}><Glyph name={meta.glyph} /></span>
+            <span style={{ color: meta.color }}><Glyph name={meta.glyph} /></span>
             <span><b>{item.comment.trim() || meta.label}</b><small>{[isMoneyRefund(item) && t("ExpenseRow.refund"), item.comment.trim() && meta.label, item.liters && formatLiters(item.liters)].filter(Boolean).join(" · ")}</small></span>
-            <span>{money(-signedMoneyAmount(item))}</span>
+            <span>{formatLedgerFlow(signedMoneyAmount(item), currency)}</span>
           </button>;
         })}
       </section>;
     })}
     {detail && <MoneyExpenseDetails expense={detail} onClose={() => setDetail(undefined)} />}
-    {!weekly && days.size > limit && <button type="button" className="btn-ghost" onClick={() => setLimit(limit + 7)}>{t("CarHistory.showMore")}</button>}
+    {hasMore && <button ref={more} type="button" className="spend-more btn-ghost" onClick={() => setLimit(limit + 7)}>{t("CarHistory.showMore")}</button>}
   </div>;
 }

@@ -1,6 +1,7 @@
 import type { Expense, ServiceMapResponse } from "@shared/types";
 import { formatDateRu, todayIso } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
 import { formatWrappableKopecks as money } from "../lib/money.ts";
 import { useServiceMapQuery } from "../lib/queries.ts";
 import { MaintenanceField } from "./MaintenanceFormSheet.tsx";
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function paymentLabel(expense: Expense) {
-  return [formatDateRu(expense.date, 0), money(expense.amountKopecks), expense.comment || "Сервис", "#" + expense.id].join(" · ");
+  return [formatDateRu(expense.date, 0), money(expense.amountKopecks), expense.comment || t("Service.service"), "#" + expense.id].join(" · ");
 }
 
 export function availablePayments(map: ServiceMapResponse | undefined): Expense[] {
@@ -29,8 +30,8 @@ export function WorkPaymentField({ expenseId, currentKm, onSelect, disabled }: P
   if (map.isError && !map.data) {
     return (
       <div className="maintenance-query-state" role="status">
-        Не удалось загрузить платежи за сервис
-        <button type="button" className="section-action" onClick={() => void map.refetch()}>Повторить</button>
+        {t("WorkPaymentField.loadError")}
+        <button type="button" className="section-action" onClick={() => void map.refetch()}>{t("Service.retry")}</button>
       </div>
     );
   }
@@ -47,18 +48,18 @@ export function WorkPaymentField({ expenseId, currentKm, onSelect, disabled }: P
 
   return (
     <>
-      <MaintenanceField label="Платёж за работу" error={missing ? "Платёж недоступен. Выберите другой." : undefined}>
+      <MaintenanceField label={t("WorkPaymentField.payment")} error={missing ? t("WorkPaymentField.chooseAnother") : undefined}>
         {attrs => (
           <select {...attrs} value={expenseId ?? ""} disabled={disabled} onChange={event => choose(event.target.value)}>
-            <option value="">Новая оплата или без оплаты</option>
-            {missing && <option value={expenseId} disabled>Недоступный платёж</option>}
+            <option value="">{t("WorkPaymentField.newOrNone")}</option>
+            {missing && <option value={expenseId} disabled>{t("WorkPaymentField.unavailable")}</option>}
             {available.map(expense => (
               <option key={expense.id} value={expense.id}>{paymentLabel(expense)}</option>
             ))}
           </select>
         )}
       </MaintenanceField>
-      {expenseId && !missing && <p className="maintenance-note">Свяжем работу с этим платежом. Сумма расходов не изменится.</p>}
+      {expenseId && !missing && <p className="maintenance-note">{t("WorkPaymentField.linkHint")}</p>}
     </>
   );
 }

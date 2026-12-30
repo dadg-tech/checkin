@@ -45,10 +45,11 @@ test("длинный журнал остаётся доступен с клав�
   const expenses = navigation.getByRole("tab", { name: "Расходы", exact: true });
   await openJournal(page);
   const rows = page.locator(".journal-main .ios-row");
-  await expect(rows).toHaveCount(items.length + 1);
+  await expect(rows.first()).toContainText("Операция №479");
+  expect(await rows.count()).toBeLessThan(items.length);
   await rows.nth(1).press("Enter");
   const edit = page.getByRole("dialog", { name: "Изменить расход" });
-  await edit.getByRole("button", { name: "Комментарий и чек" }).click();
+  await edit.getByRole("button", { name: "Добавить чек или комментарий" }).click();
   await expect(edit.getByLabel("Комментарий", { exact: true })).toHaveValue("Операция №478");
   await page.keyboard.press("Escape");
   await expect(edit).toBeHidden();
@@ -74,11 +75,31 @@ test("длинный журнал остаётся доступен с клав�
   await expect(navigation.getByRole("tab", { name: "Помощник", exact: true })).toBeFocused();
   await page.keyboard.press(wide ? "ArrowDown" : "ArrowRight");
   await expect(expenses).toBeFocused();
+  await expect(expenses).toHaveAttribute("aria-selected", "true");
   await openJournal(page);
   await expect(search).toHaveValue("Мойка");
   await expect(rows).toHaveText([/Результат «Мойка»/]);
   await page.getByRole("button", { name: "Очистить поиск" }).click();
-  await expect(rows).toHaveCount(items.length + 1);
+  await expect(rows.first()).toContainText("Операция №479");
+  const scroll = page.getByRole("main");
+  // Reverse direction in the first frame with the oldest day on screen,
+  // before a deferred row measurement can restore a stale scroll offset.
+  const oldest = await scroll.evaluate(pane => new Promise<string | null>(resolve => {
+    const observer = new MutationObserver(() => {
+      if (!pane.querySelector('time[datetime="2026-11-01"]')) return;
+      observer.disconnect();
+      requestAnimationFrame(() => {
+        const entries = pane.querySelectorAll(".journal-main .ios-row");
+        const text = entries[entries.length - 1]?.textContent ?? null;
+        pane.scrollTop = 0;
+        resolve(text);
+      });
+    });
+    observer.observe(pane, { childList: true, subtree: true });
+    pane.scrollTop = pane.scrollHeight;
+  }));
+  expect(oldest).toContain("Операция №16");
+  await expect(rows.first()).toContainText("Операция №479");
   await page.getByRole("combobox", { name: "Фильтр по категории" }).selectOption("jobs");
   await expect(rows).toHaveText([/Замена фильтра/]);
 });

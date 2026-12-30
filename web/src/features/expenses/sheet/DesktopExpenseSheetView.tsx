@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import type { Expense, ExpenseTemplate, FuelCompletion } from "@shared/types";
 import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
 import { Sheet } from "../../../ui/Sheet.tsx";
-import { ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
+import { DeleteDraftButton, ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
 import { Icon } from "../../../ui/Icon.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
 import { getCategoryMeta } from "../../../lib/categories.ts";
@@ -248,7 +248,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
 
           {fresh && sheetState?.mode === "add" && localOffers.length > 0 && (
             <ExpenseDraftOffer key={sheetState.idempotencyKey} offers={localOffers}
-              cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={onResumeStored}
+              amountInputRef={amountInputRef} cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={onResumeStored}
               onDelete={(entry) => {
                 if (removeExpenseDraft(entry)) {
                   onCancelStoredDraft(entry.idempotencyKey);
@@ -322,9 +322,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
                 <Icon name="history" size={18} />
                 <span>{t("ExpenseSheet.restoreDraft")} {getCategoryMeta(paused.category).label}</span>
               </button>
-              <button type="button" aria-label={t("ExpenseSheet.deleteDraft")} onClick={() => setPaused(null)}>
-                <Icon name="trash" size={18} />
-              </button>
+              <DeleteDraftButton sessionOnly key={paused.idempotencyKey} amountInputRef={amountInputRef} onDelete={() => setPaused(null)} />
             </div>
           )}
 

@@ -53,6 +53,7 @@ interface Props {
 export function AutomationAccessSection(props: Props) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
+  const [opened, setOpened] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (expanded) sectionRef.current?.scrollIntoView({ block: "start" });
@@ -63,18 +64,18 @@ export function AutomationAccessSection(props: Props) {
   return (
     <section ref={sectionRef} className="form-group" aria-label={t("AutomationAccessSection.shortcutsAndSmartHome")}>
       <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
-        aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
+        aria-controls={panelId} onClick={() => { setExpanded(!expanded); setOpened(true); }}>
         {t("AutomationAccessSection.shortcutsAndSmartHome")}
         <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
-        {expanded && <AutomationTokenPanel key={props.car.id} {...props} />}
+        {opened && <AutomationTokenPanel key={props.car.id} {...props} expanded={expanded} />}
       </div>
     </section>
   );
 }
 
-function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
+function AutomationTokenPanel({ car, isOnline, readOnly, expanded }: Props & { expanded: boolean }) {
   const carApi = useMemo(() => createCarApi(car.id), [car.id]);
   const [scope, setScope] = useState<AutomationTokenScope>("fuel");
   const [list, setList] = useState<TokenListState<AutomationToken>>(null);
@@ -106,8 +107,14 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
   }, [carApi, attempt, isOnline]);
 
   useEffect(() => {
-    if (issued) issuedRef.current?.scrollIntoView({ block: "nearest" });
-  }, [issued]);
+    if (!issued) return;
+    if (expanded) issuedRef.current?.scrollIntoView({ block: "nearest" });
+    else {
+      // A one-time key is never part of the setup draft.
+      setIssued(null);
+      setNotice("");
+    }
+  }, [issued, expanded]);
 
   function select(next: AutomationTokenScope) {
     if (scope === next || action) return;

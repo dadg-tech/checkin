@@ -38,7 +38,7 @@ export function ExpenseForm({
   } = expenses;
   return (
     <>
-      {!readOnly && <input hidden ref={receiptPicker} type="file" aria-label="Чек"
+      {!readOnly && <input hidden ref={receiptPicker} type="file" aria-label={t("PassportPrint.receipt")}
         accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
@@ -75,8 +75,8 @@ export function ExpenseForm({
             setMonth(operation.date.slice(0, 7));
             showToast({
               message: isOnline
-                ? "Сохранено на устройстве. Отправим автоматически."
-                : "Сохранено на устройстве. Отправим, когда появится связь.",
+                ? t("R5Capture.savedRetry")
+                : t("R5Capture.savedOffline"),
             }, 3600);
           }}
           onDeleted={handleExpenseDeleted}

@@ -28,8 +28,8 @@ export function MaintenanceIssuesView({
   onOpenLastOrder,
   onOpenServiceBook,
 }: MaintenanceTabProps) {
-  const { canChangeRecord, readOnly } = useGarageAccess();
-  const writable = !readOnly && !car?.archivedAt;
+  const { canChangeRecord, canWriteNonFuel } = useGarageAccess();
+  const writable = canWriteNonFuel && !car?.archivedAt;
   const referenceYear = Number(todayIso().slice(0, 4));
   const items = maintenance.data?.items ?? [];
   const active = pilotBoard?.requests.filter(isActive) ?? [];

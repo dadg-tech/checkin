@@ -1,4 +1,3 @@
-import { flushSync } from "react-dom";
 import type { CarOption } from "@shared/types";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
@@ -24,16 +23,16 @@ interface OnboardingActions {
   openMaintenanceSheet: MaintenanceForms["openMaintenanceSheet"];
   handleTabChange: (tab: TabId, reset?: boolean) => void;
   setAutoOpenMaintenancePlan: (open: boolean) => void;
-  setPendingScrollTires: (pending: boolean) => void;
+  openSeasonalTires: () => void;
 }
 
 export function useOnboardingActions({
   sheets, selectedCar, isOnline, handleOpenBank, handleImportCsv, openServiceBook,
   handleOpenAddExpense, openMaintenanceSheet, handleTabChange,
-  setAutoOpenMaintenancePlan, setPendingScrollTires,
+  setAutoOpenMaintenancePlan, openSeasonalTires,
 }: OnboardingActions) {
   const { api: carApi } = useCarScope();
-  const { manageCar, readOnly, onRefresh } = useGarageAccess();
+  const { manageCar, readOnly, canWriteNonFuel, onRefresh } = useGarageAccess();
   const isArchived = selectedCar.archivedAt !== null;
   const canWrite = !readOnly && !isArchived;
   const isRub = (selectedCar.currency ?? "RUB") === "RUB";
@@ -67,7 +66,7 @@ export function useOnboardingActions({
       return;
     }
     if (action === "receipt") {
-      if (!canWrite || !isOnline || !isRub) return;
+      if (!canWriteNonFuel || !isOnline || !isRub) return;
       trackAction(action);
       openMaintenanceSheet({ kind: "ownership", section: "receipt" });
       return;
@@ -98,13 +97,13 @@ export function useOnboardingActions({
       return;
     }
     if (action === "estimate") {
-      if (!canWrite || !isOnline) return;
+      if (!canWriteNonFuel || !isOnline) return;
       trackAction(action);
       openMaintenanceSheet({ kind: "ownership", section: "estimate" });
       return;
     }
     if (action === "maintenance_plan") {
-      if (!canWrite || !isOnline) return;
+      if (!canWriteNonFuel || !isOnline) return;
       trackAction(action);
       handleCloseSheets();
       setAutoOpenMaintenancePlan(true);
@@ -130,11 +129,8 @@ export function useOnboardingActions({
       return;
     }
     if (action === "tires") {
-      flushSync(() => {
-        handleCloseSheets();
-        handleTabChange("overview", true);
-      });
-      setPendingScrollTires(true);
+      handleCloseSheets();
+      openSeasonalTires();
       return;
     }
     if (action === "refresh_access") {

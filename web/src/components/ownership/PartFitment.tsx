@@ -1,17 +1,19 @@
 import { displayCarName } from "../../lib/car-name.ts";
 import { t } from '../../lib/i18n.ts';
-import { ShopLink } from "../ShopLinks.tsx";
+import { AutodocLink, ShopLink } from "../ShopLinks.tsx";
 import { useEffect, useMemo, useState } from "react";
 import type { CarResponse, PartCandidate, PartCandidateInput, PartPosition, ServiceMapLog } from "@shared/types";
 import { formatDateRu } from "../../lib/date.ts";
 import { matchesPart, partPositionKey, partPositionLabel, type PartHistory } from "../../lib/parts.ts";
 import { partsCatalog, searchPartsCatalog, type CatalogResult, type PartsCatalog, type VehicleFacts } from "../../lib/parts-catalog.ts";
 import { zoneNames } from "../../lib/service-map.ts";
+import { AUTODOC_VIN_CATALOG_URL } from "../../lib/shop-links.ts";
 import { CopySku, PartSummary } from "./PartSummary.tsx";
 
 interface Props {
   car: Pick<CarResponse, "id" | "name">;
   position: PartPosition;
+  initialSku?: string;
   history?: PartHistory;
   logs: Map<number, ServiceMapLog>;
   onOpenServiceLog: (log: ServiceMapLog) => void;
@@ -65,17 +67,17 @@ function useCatalogResults(catalog: PartsCatalog | null, position: PartPosition,
   return { response: result?.request === request ? result : undefined, retry: () => setAttempt(n => n + 1) };
 }
 
-function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalog = partsCatalog, vehicle, saved, onSave, busy }: Props) {
-  const [sku, setSku] = useState("");
+function PositionSearch({ car, position, initialSku, history, logs, onOpenServiceLog, catalog = partsCatalog, vehicle, saved, onSave, busy }: Props) {
+  const [sku, setSku] = useState(initialSku ?? "");
   const [manufacturer, setManufacturer] = useState("");
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(initialSku !== undefined);
   const [url, setUrl] = useState("");
   const { response, retry } = useCatalogResults(catalog, position, sku, manufacturer, vehicle);
 
   const installations = history ? [
     { part: history.current, distanceKm: history.distanceKm },
     ...history.previous,
-  ].filter(({ part }) => matchesPart(part, sku, manufacturer)) : [];
+  ].filter(({ part }) => !catalog || matchesPart(part, sku, manufacturer)) : [];
   const inPlan = (item: Pick<PartCandidateInput, "sku" | "manufacturer">) => saved.some(candidate =>
     partPositionKey(candidate) === partPositionKey(position)
     && candidate.sku === item.sku && (candidate.manufacturer ?? "") === (item.manufacturer ?? ""));
@@ -96,7 +98,7 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
       <p className="own-note">{displayCarName(car.name)} · {zoneNames[position.zone]}</p>
       <h3>{partPositionLabel(position)}</h3>
     </header>
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
+    {catalog ? <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
       <label>{t("PartFitment.partNumber")}
         <input type="search" maxLength={80} value={sku} placeholder={t("PartFitment.allPartNumbers")} disabled={busy}
           onChange={event => { setSku(event.target.value); setUrl(""); }} />
@@ -105,13 +107,24 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
         <input type="search" maxLength={80} value={manufacturer} placeholder={t("PartFitment.allBrands")} disabled={busy}
           onChange={event => { setManufacturer(event.target.value); setUrl(""); }} />
       </label>
-    </div>
+    </div> : <div className="own-actions">
+      <ShopLink href={AUTODOC_VIN_CATALOG_URL}>{t("PartsApp.openAutodocCatalog")}</ShopLink>
+    </div>}
     {onSave && (manual ? <form className="own-card own-stack" onSubmit={event => {
       event.preventDefault();
       if (candidate.sku && !inPlan(candidate) && !hasConflict(candidate) && !busy) onSave(candidate);
     }}>
       <h3>{t("PartFitment.addManually")}</h3>
-      <p className="whitespace-pre-wrap">{candidate.sku ? [candidate.manufacturer, candidate.sku].filter(Boolean).join(" · ") : t("PartFitment.enterAPartNumberAbove")}</p>
+      {catalog ? <p className="whitespace-pre-wrap">{candidate.sku ? [candidate.manufacturer, candidate.sku].filter(Boolean).join(" · ") : t("PartFitment.enterAPartNumberAbove")}</p> : <>
+        <label>{t("PartFitment.partNumber")}
+          <input required maxLength={80} value={sku} disabled={busy} onChange={event => setSku(event.target.value)} />
+        </label>
+        <label>{t("PartFitment.manufacturer")}
+          <input maxLength={80} value={manufacturer} placeholder={t("PartFitment.optional")} disabled={busy}
+            onChange={event => setManufacturer(event.target.value)} />
+        </label>
+        <div className="own-actions"><AutodocLink sku={candidate.sku} brand={candidate.manufacturer} /></div>
+      </>}
       <label>{t("PartFitment.productLink")}
         <input type="url" maxLength={2048} value={url} placeholder={t("PartFitment.optional")} disabled={busy}
           onChange={event => setUrl(event.target.value)} />
@@ -137,6 +150,7 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
         <div className="own-actions">
           {saveButton(part)}
           <CopySku sku={part.sku} />
+          <AutodocLink sku={part.sku} brand={part.manufacturer} />
           <ShopLink href={part.purchaseUrl}>{t("PartFitment.buyAgain")}</ShopLink>
         </div>
       </article>)}
@@ -146,11 +160,10 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
     {response?.error && <p role="status" className="own-error">{response.error}{" "}
       <button type="button" onClick={retry}>{t("PartFitment.retrySearch")}</button>
     </p>}
-    {(["original", "analog"] as const).map(kind => {
+    {catalog && (["original", "analog"] as const).map(kind => {
       const items = response?.items.filter(row => row.kind === kind) ?? [];
       return <section className="own-stack" key={kind}>
         <h3>{kind === "original" ? t("PartFitment.originalCatalogPart") : t("PartFitment.alternatives")}</h3>
-        {!catalog && <p className="own-note">{t("PartFitment.sourceDisconnected")}</p>}
         {response && !items.length && <p className="own-note">{response.error ? t("PartFitment.noData") : t("PartFitment.noMatches")}</p>}
         {items.map((row, i) => <article key={i} className="own-card own-stack">
           <strong className="whitespace-pre-wrap">{row.manufacturer} · {row.sku}</strong>

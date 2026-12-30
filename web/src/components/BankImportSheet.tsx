@@ -4,19 +4,21 @@ import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { BankBatch, BankCategorizeRequest, BankResult } from "@shared/types";
-import { getErrorMessage, isConnectionError } from "../lib/api.ts";
+import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import {
   bankNames, prepareReview, readBankFile, reconciliationForMonth, statementRange, summarizeSelection, type BankReview,
 } from "../lib/bank-review.ts";
 import { parseBankNotice } from "../lib/bank-notice.ts";
 import type { BankStatement } from "../lib/bank-types.ts";
 import { useCarScope } from "../lib/car-scope.ts";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { formatDateRu, formatMonthRu, todayIso } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { formatKopecks } from "../lib/money.ts";
 import { useAssistantStatusQuery, useBankHistoryQuery, useBankImportMutation, useUndoBankImportMutation, type BankImportRequest } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { BankReviewList } from "./BankReviewList.tsx";
+import { AlertDialog } from "../ui/AlertDialog.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
 import "./BankImportSheet.css";
 
@@ -25,6 +27,7 @@ interface Props {
   initialMonth?: string;
   tgReadyTick: number;
   onImported: (month: string) => void;
+  onOpenExpenses: () => void;
   onClose: () => void;
 }
 
@@ -72,7 +75,8 @@ export default function BankImportSheet(props: Props) {
   );
 }
 
-function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, onClose }: Props) {
+function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, onOpenExpenses, onClose }: Props) {
+  const { isOnline } = useOfflineQueue();
   const { api } = useCarScope();
   const history = useBankHistoryQuery();
   const aiStatus = useAssistantStatusQuery(true);
@@ -85,8 +89,11 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
   const save = useBankImportMutation();
   const undo = useUndoBankImportMutation();
   const [confirmed, setConfirmed] = useState(false);
+  const [reviewDirty, setReviewDirty] = useState(false);
+  const [leaveTo, setLeaveTo] = useState<"back" | "close" | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [noticeError, setNoticeError] = useState<{ message: string; invalid: boolean }>();
   const [review, setReview] = useState<BankReview | null>(null);
   const [month, setMonth] = useState("");
   const [result, setResult] = useState<BankResult | null>(null);
@@ -120,23 +127,50 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
     : (!initialMonth || last?.reconciledMonth === initialMonth ? last : null);
 
   const reviewing = review !== null;
-  const back = useCallback(() => {
-    if (busy) return;
-    if (!reviewing) return onClose();
+  const discardReview = useCallback(() => {
     setReview(null);
     setRetry(null);
     setConfirmed(false);
     setError("");
     setMonth("");
-  }, [busy, onClose, reviewing]);
+    setReviewDirty(false);
+  }, []);
+  const back = useCallback(() => {
+    if (busy) return;
+    if (reviewing && reviewDirty) return setLeaveTo("back");
+    if (!reviewing) return onClose();
+    discardReview();
+  }, [busy, discardReview, onClose, reviewing, reviewDirty]);
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    if (reviewing && reviewDirty) return setLeaveTo("close");
+    discardReview();
+    onClose();
+  }, [busy, discardReview, onClose, reviewing, reviewDirty]);
 
   useEffect(() => syncTelegramBackButton(true, back), [back, tgReadyTick]);
+  useEffect(() => {
+    if (!leaveTo) return;
+    return syncTelegramBackButton(true, () => setLeaveTo(null), 2);
+  }, [leaveTo]);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (noticeError && !loading) noticeInput.current?.focus();
+  }, [noticeError, loading]);
 
-  async function preview(read: () => BankStatement | Promise<BankStatement>) {
+  function confirmLeave() {
+    const intent = leaveTo;
+    setLeaveTo(null);
+    discardReview();
+    if (intent === "close") onClose();
+  }
+
+  async function preview(source: "file" | "notice", read: () => BankStatement | Promise<BankStatement>) {
+    if (!isOnline || navigator.onLine === false) return;
     controller.current?.abort();
     const { signal } = controller.current = new AbortController();
     setError("");
+    setNoticeError(undefined);
     setLoading(true);
     let local = true;
     try {
@@ -150,11 +184,17 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
       setMonth(next.months.length === 1 ? next.months[0]! : "");
       setCategorized(new Set());
       setCategoryNotice("");
+      setReviewDirty(false);
+      if (noticeInput.current) noticeInput.current.value = "";
       setReview(next);
     } catch (err) {
       if (signal.aborted) return;
-      setError(local && err instanceof Error && /[А-Яа-я]/u.test(err.message)
-        ? err.message : local ? t("BankImportSheet.couldNotOpenTheFileCheckTheStatement") : getErrorMessage(err));
+      if (source === "notice") {
+        setNoticeError({ invalid: local, message: local ? t("bank-notice.couldNotIdentifyOnePurchasePasteANotification") : getErrorMessage(err) });
+      } else {
+        setError(!local ? getErrorMessage(err) : err instanceof Error && err.name === "Error" && err.message
+          ? err.message : t("BankImportSheet.couldNotOpenTheFileCheckTheStatement"));
+      }
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -186,6 +226,7 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
           }),
         });
         setCategorized((current) => new Set([...current, ...items.map((item) => item.index)]));
+        if (categories.size) setReviewDirty(true);
         setConfirmed(false);
         setCategoryNotice(categories.size ? t("BankImportSheet.categoriesSuggestedSize", { size: categories.size }) : t("BankImportSheet.aiFoundNoVehiclePurchasesInThisGroup"));
       },
@@ -203,12 +244,16 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
       onSuccess: (data) => {
         setRetry(null);
         setReview(null);
+        setReviewDirty(false);
+        setLeaveTo(null);
         setResult(data);
         const latest = data.batch.reconciledMonth ?? request.items.map((item) => item.date.slice(0, 7)).sort().at(-1);
         if (latest) onImported(latest);
       },
       onError: (err) => {
-        setRetry(isConnectionError(err) ? request : null);
+        const uncertain = isRetryableWriteError(err);
+        setRetry(uncertain ? request : null);
+        if (uncertain) setReviewDirty(true);
         setError(getErrorMessage(err));
       },
     });
@@ -221,24 +266,25 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
     : reconcile ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.selectPurchases");
 
   return (
-    <Sheet open formLayout focusOnOpen dismissDisabled={busy} onClose={back}
+    <Sheet open formLayout focusOnOpen dismissDisabled={busy} onClose={requestClose}
       title={review ? t("BankImportSheet.reconciliation") : done ? t("BankImportSheet.done") : initialMonth ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.bankStatement")}
       leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={back}>{review ? t("BankImportSheet.back") : t("BankImportSheet.close")}</button>}
       bottomAction={<>
+        {!isOnline && <p role="status" className="sheet-section-note">{t("R5Capture.bankOffline")}</p>}
         {(error || selection.error) && <div role="alert" className="sheet-error-box">{error || selection.error}</div>}
         {loading ? <div role="status">{t("BankImportSheet.readingTransactionsAndCheckingYourLog")}</div>
-          : done ? <button className="sheet-primary-btn" disabled={busy} onClick={onClose}>{t("BankImportSheet.backToExpenses")}</button>
+          : done ? <button className="sheet-primary-btn" disabled={busy} onClick={onOpenExpenses}>{t("BankImportSheet.backToExpenses")}</button>
           : review ? <>
             {selection.items.length > 0 && <small className="bank-tally mb-2 text-center" aria-live="polite">
               {selection.items.length > selection.linked && t("BankImportSheet.newExpensesValue", { value: selection.items.length - selection.linked })}
               {selection.linked > 0 && t("BankImportSheet.linkToLogLinked", { linked: selection.linked })}
             </small>}
-            <button className="sheet-primary-btn" disabled={busy || !!selection.error || (!selection.items.length && !reconcile)} onClick={commit}>
+            <button className="sheet-primary-btn" disabled={!isOnline || busy || !!selection.error || (!selection.items.length && !reconcile)} onClick={commit}>
               {save.isPending ? t("BankImportSheet.saving") : saveLabel}
             </button>
-          </> : <button className="sheet-primary-btn" disabled={busy} onClick={() => picker.current?.click()}>{t("BankImportSheet.chooseStatement")}</button>}
+          </> : <button className="sheet-primary-btn" disabled={!isOnline || busy} onClick={() => picker.current?.click()}>{t("BankImportSheet.chooseStatement")}</button>}
       </>}>
-      <fieldset className="bank-form grid grid-cols-1 min-w-0 gap-3.5 m-0 p-0 border-0 text-content wrap-anywhere" disabled={busy || loading || !!retry} key={review ? "review" : done ? "done" : "start"}>
+      <fieldset className="bank-form grid grid-cols-1 min-w-0 gap-3.5 m-0 p-0 border-0 text-content wrap-anywhere" disabled={!isOnline || busy || loading || !!retry} key={review ? "review" : done ? "done" : "start"}>
         <strong className="bank-car text-center">{carName}{initialMonth && !review && !done && " · " + formatMonthRu(initialMonth)}</strong>
         {undo.isSuccess ? <p role="status">{undo.variables.imported || undo.variables.linked
           ? t("BankImportSheet.importUndoneYourLogHasBeenUpdated") : t("BankImportSheet.monthMarkedAsUnreconciledEntriesUnchanged")}</p>
@@ -276,12 +322,16 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
                   const next = review.rows.slice();
                   for (const row of changed) next[row.index] = { ...row, ...patch };
                   setReview({ ...review, rows: next });
+                  setReviewDirty(true);
                   setConfirmed(false);
                   setError("");
                 }} />
               {reconciliation && (
                 <label className="bank-remember bank-reconcile">
-                  <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                  <input type="checkbox" checked={confirmed} onChange={(e) => {
+                    setConfirmed(e.target.checked);
+                    setReviewDirty(true);
+                  }} />
                   <span>{t("BankImportSheet.markMonthAsReconciled")}
                     <small>{t("BankImportSheet.allVehicleExpensesFor")} {formatMonthRu(month).toLowerCase()} {t("BankImportSheet.areRecorded")}</small>
                   </span>
@@ -295,7 +345,7 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file) void preview(() => readBankFile(file));
+                  if (file) void preview("file", () => readBankFile(file));
                 }} />
               <div className="bank-card bank-formats">
                 <div><strong>{t("BankImportSheet.sber")}</strong><small>{t("BankImportSheet.debitCardAccountStatement")}</small><b>PDF</b></div>
@@ -306,13 +356,14 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
               <small>{t("BankImportSheet.downloadAFullMonthSStatementAsA")}</small>
               {!initialMonth && <div className="bank-card bank-notice-input grid justify-items-start gap-2">
                 <label htmlFor="bank-notice">{t("BankImportSheet.purchaseNotification")}</label>
-                <textarea id="bank-notice" ref={noticeInput} rows={3} maxLength={1024} autoComplete="off" spellCheck={false} />
+                <textarea id="bank-notice" ref={noticeInput} rows={3} maxLength={1024} autoComplete="off" spellCheck={false}
+                  aria-invalid={noticeError?.invalid || undefined} aria-describedby={noticeError ? "bank-notice-error" : undefined}
+                  onChange={() => setNoticeError(undefined)} />
+                {noticeError && <p id="bank-notice-error" className="text-danger" role="alert">{noticeError.message}</p>}
                 <button type="button" className="sheet-nav-btn" onClick={() => {
                   const input = noticeInput.current;
                   if (!input) return;
-                  const raw = input.value;
-                  input.value = "";
-                  void preview(() => parseBankNotice(raw));
+                  void preview("notice", () => parseBankNotice(input.value));
                 }}>{t("BankImportSheet.readNotification")}</button>
               </div>}
               <div className="bank-privacy">{t("BankImportSheet.theFileStaysOnThisDeviceReviewPurchases")}</div>
@@ -325,6 +376,12 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
           }} />
         )}
       </fieldset>
+      {leaveTo && <AlertDialog
+        title={t("BankImportSheet.leaveReviewConfirm")}
+        cancelLabel={t("BankImportSheet.keepReviewing")}
+        confirmLabel={t("BankImportSheet.leaveReview")}
+        onCancel={() => setLeaveTo(null)}
+        onConfirm={confirmLeave} />}
     </Sheet>
   );
 }
