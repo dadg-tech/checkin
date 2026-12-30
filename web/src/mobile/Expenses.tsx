@@ -2,7 +2,7 @@ import "../styles/records.css";
 import "../styles/secondary.css";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { AnimatedMoney } from "../ui/Number.tsx";
-import { lazy, memo, Suspense, useCallback, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Expense, ExpenseTemplate, MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -317,6 +317,32 @@ type OverviewProps = Pick<MobileWorkspace,
   onAddExpense?: () => void;
 };
 
+// Avoid competing with the tab transition for layout and the first queries.
+function ReportSection({ children }: { children: ReactNode }) {
+  const section = useRef<HTMLElement>(null);
+  const [ready, setReady] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (ready) return;
+    let active = true;
+    const frame = requestAnimationFrame(() => {
+      const page = section.current?.closest(".m-view");
+      const animations = page?.getAnimations().filter(a => a.playState === "running" &&
+        a.effect?.getComputedTiming().iterations === 1) ?? [];
+      void Promise.allSettled(animations.map(a => a.finished)).then(() => {
+        if (active) setReady(true);
+      });
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [ready]);
+  const pending = <p role="status">{loading}</p>;
+  return <section ref={section} className="auto-section mobile-monthly-report">
+    <Suspense fallback={pending}>{ready ? children : pending}</Suspense>
+  </section>;
+}
+
 // Keep the report mounted without redrawing it when a sheet opens over it.
 const ExpenseOverview = memo(function ExpenseOverview({
   carId, month, overviewMonth, items, templates, setMonth, openJournalMonth, role, isArchived, isOnline, compact,
@@ -531,12 +557,10 @@ const ExpenseOverview = memo(function ExpenseOverview({
           : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
           : <p className="mobile-empty" role="status">{loading}</p>}
       </section>}
-      <section className="auto-section mobile-monthly-report">
-        <Suspense fallback={<p role="status">{loading}</p>}>
-          <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact
-            onOpenExpense={onOpenExpense} onOpenMaintenanceItem={onOpenMaintenanceItem} />
-        </Suspense>
-      </section>
+      <ReportSection>
+        <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact
+          onOpenExpense={onOpenExpense} onOpenMaintenanceItem={onOpenMaintenanceItem} />
+      </ReportSection>
       <button type="button" className="auto-row money-tools" aria-haspopup="dialog" onClick={() => setTools("analytics")}><Glyph name="chart" /><span>{t("Expenses.analyticsAndStatements")}</span><Glyph name="chevron-right" className="sm" /></button>
     </div>
     {tools === "analytics" && <AnalyticsTools month={month} onClose={() => setTools(null)} onOpenOwnershipCost={() => setTools("ownership")} />}

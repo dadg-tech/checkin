@@ -84,7 +84,7 @@ function FuelSeries({ title, points, format, empty, year, children }: {
           : <time className="expenses-meta" dateTime={selected.date}>{formatDateRu(selected.date, year)}</time>}
       </p>
       {readings.length > 1 ? (
-        <div className="fuel-trend-plot">
+        <div className="fuel-trend-plot grid items-stretch">
           <div className="fuel-trend-axis expenses-meta tnum" aria-hidden="true">
             {max !== min ? <span>{format(max)}</span> : null}
             <span>{format(min)}</span>
@@ -156,7 +156,7 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
   const advice = history.data?.guidance && guidance[history.data.guidance];
   return (
     <section className="expenses-panel" aria-labelledby="fuel-trend-heading">
-      <div className="fuel-trend-header">
+      <div className="fuel-trend-header justify-between">
         <h3 ref={heading} tabIndex={-1} id="fuel-trend-heading" className="section-title"><Icon name="fuel" size={20} />{t("FuelTrend.fuelTrends")}</h3>
         <p className="expenses-meta">{t("FuelTrend.12MonthsIncluding")} {formatMonthRu(month).toLowerCase()}</p>
       </div>
@@ -186,7 +186,7 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
             )}
             {advice && <p className="expenses-status">{advice}</p>}
             {completion && canChangeRecord(completion.createdBy) && (
-              <div className="fuel-completion">
+              <div className="fuel-completion grid gap-2">
                 <strong className="tnum">
                   <span>{t("FuelTrend.fillUp")} <time dateTime={completion.date}>{formatFullDateRu(completion.date, year)}</time></span>
                   <span>{formatWrappableKopecks(completion.amountKopecks)}</span>

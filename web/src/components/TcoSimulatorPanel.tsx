@@ -73,10 +73,10 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks, plannedSe
   const averageConsumption = fuelStats?.avgLitersPer100Km;
 
   return (
-    <div className="tco-simulator-body">
-      <div className="tco-simulator-controls">
-        <label className="tco-simulator-control">
-          <span className="tco-simulator-label">
+    <div className="tco-simulator-body grid gap-3 min-w-0">
+      <div className="tco-simulator-controls grid grid-cols-1 gap-3 min-w-0">
+        <label className="tco-simulator-control grid gap-1 min-w-0">
+          <span className="tco-simulator-label flex flex-wrap items-baseline justify-between min-w-0">
             <span>{t("TcoSimulatorPanel.annualDistance")}</span>
             <output>{formatOdometerKm(annualKm)}</output>
           </span>
@@ -90,8 +90,8 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks, plannedSe
             onChange={event => setAnnualKm(Number(event.target.value))}
           />
         </label>
-        <label className="tco-simulator-control">
-          <span className="tco-simulator-label">
+        <label className="tco-simulator-control grid gap-1 min-w-0">
+          <span className="tco-simulator-label flex flex-wrap items-baseline justify-between min-w-0">
             <span>{t("TcoSimulatorPanel.fuelPrice")}</span>
             <output>{formatSignedPercent(fuelDelta)}</output>
           </span>
@@ -105,9 +105,9 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks, plannedSe
             onChange={event => setFuelDelta(Number(event.target.value))}
           />
         </label>
-        <div className="tco-simulator-control" role="group" aria-label={t("TcoSimulatorPanel.forecastPeriod")}>
-          <span className="tco-simulator-label"><span>{t("TcoSimulatorPanel.period")}</span></span>
-          <div className="tco-simulator-segment">
+        <div className="tco-simulator-control grid gap-1 min-w-0" role="group" aria-label={t("TcoSimulatorPanel.forecastPeriod")}>
+          <span className="tco-simulator-label flex flex-wrap items-baseline justify-between min-w-0"><span>{t("TcoSimulatorPanel.period")}</span></span>
+          <div className="tco-simulator-segment inline-flex min-w-0">
             {TCO_HORIZON_YEARS.map(year => (
               <button
                 key={year}

@@ -212,7 +212,7 @@ export function SelectField<T extends string>({
         id={id}
         type="button"
         role="combobox"
-        className="select-trigger"
+        className="select-trigger flex items-center justify-between gap-2 min-w-0 min-h-tap"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
@@ -245,7 +245,7 @@ export function SelectField<T extends string>({
             key={option.value}
             id={`${listboxId}-option-${index}`}
             role="option"
-            className="select-option"
+            className="select-option flex items-center min-h-tap wrap-anywhere"
             aria-selected={option.value === value}
             data-active={open && index === active ? "true" : undefined}
             onPointerDown={(event) => event.preventDefault()}

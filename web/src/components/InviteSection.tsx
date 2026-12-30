@@ -78,7 +78,7 @@ export function InviteSection({ userId, isOnline, onCreated }: {
       {status.isError && isOnline ? (
         <div className="sheet-error-box" role="alert">
           <span>{getErrorMessage(status.error)}</span>
-          <button type="button" className="sheet-retry-btn" disabled={!isOnline || status.isFetching}
+          <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={!isOnline || status.isFetching}
             onClick={() => void status.refetch()}>{t("InviteSection.retryLoading")}</button>
         </div>
       ) : null}
@@ -90,11 +90,11 @@ export function InviteSection({ userId, isOnline, onCreated }: {
         {create.isPending ? t("InviteSection.creating") : retryKey ? t("InviteSection.retryCreating") : t("InviteSection.createInvitation")}
       </button>
       {invite ? (
-        <div className="invite-link" role="status">
+        <div className="invite-link grid gap-2 wrap-anywhere" role="status">
           {invite.id && <strong>{t("InviteSection.invitation")}{invite.id}</strong>}
           <p className="sheet-section-note">{t("InviteSection.theLinkIsValidFor7Days")}</p>
           <p className="sheet-section-note">{invite.url}</p>
-          <div className="invite-link-actions">
+          <div className="invite-link-actions flex flex-wrap gap-2">
             <CopyInviteButton key={invite.id} url={invite.url} label={t("InviteSection.copyLink")} className="pwa-install-row invite-copy-btn" />
             <TelegramLink href={invite.shareUrl} className="pwa-install-row">{t("InviteSection.shareOnTelegram")}</TelegramLink>
           </div>

@@ -34,14 +34,12 @@
   background: transparent;
   color: var(--ink-1);
   min-width: var(--tap-size);
-  min-height: var(--tap-size);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   cursor: pointer;
   padding: 2px 6px;
   border-radius: var(--radius-sm);
-  flex-shrink: 0;
 }
 
 .toast-message {
@@ -53,13 +51,10 @@
   border: 0;
   background: transparent;
   color: var(--ink-2);
-  display: grid;
-  place-items: center;
   width: var(--tap-size);
   height: var(--tap-size);
   margin-right: -8px;
   border-radius: var(--radius-pill);
-  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -78,9 +73,6 @@
 }
 
 .saved-check {
-  display: inline-grid;
-  flex-shrink: 0;
-  place-items: center;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -108,16 +100,7 @@
 }
 
 .skeleton-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   width: 100%;
-}
-
-.skeleton-row-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
 }
 
 .skeleton-card {
@@ -161,13 +144,9 @@
 }
 
 .skip-content {
-  position: absolute;
   top: calc(var(--safe-top) + var(--space-1));
   left: max(var(--page-gutter), var(--safe-left));
   z-index: var(--layer-update);
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap-size);
   background: var(--surface-sheet);
   color: var(--ink-1);
   border: 1px solid var(--line-strong);

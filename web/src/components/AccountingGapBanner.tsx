@@ -84,13 +84,13 @@ export function AccountingGapBanner({
   }
 
   return (
-    <section className="accounting-gap-banner" aria-labelledby={headingId} role="status">
-      <div className="accounting-gap-head">
+    <section className="accounting-gap-banner grid gap-2 min-w-0 wrap-anywhere" aria-labelledby={headingId} role="status">
+      <div className="accounting-gap-head flex items-center gap-2 min-w-0">
         <span className="accounting-gap-dot" aria-hidden="true" />
         <h3 id={headingId} className="accounting-gap-title">{copy.title}</h3>
       </div>
       <p className="accounting-gap-body tnum">{copy.body}</p>
-      <div className="accounting-gap-actions">
+      <div className="accounting-gap-actions flex flex-wrap items-center gap-2">
         {onOpenBank ? (
           <button type="button" className="accounting-gap-btn accounting-gap-primary" onClick={onOpenBank}>
             {t("AccountingGapBanner.importStatement")}

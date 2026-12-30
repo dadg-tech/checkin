@@ -57,8 +57,8 @@ function PaymentFields({ available, rows, setRows, disabled }: {
         const selected = available.find(item => item.id === row.expenseId);
         const missing = !!row.expenseId && (!selected || kopecksToInputString(selected.amountKopecks) !== row.amount);
         return (
-          <div className="pilot-card-payment" key={i}>
-            <div className="pilot-card-line">
+          <div className="pilot-card-payment grid grid-cols-1 gap-2" key={i}>
+            <div className="pilot-card-line flex items-baseline flex-wrap justify-between">
               <b>{t("PilotConfirmation.payment")}{i + 1}</b>
               {rows.length > 1 && <button type="button" aria-label={t("PilotConfirmation.removePaymentValue", { value: i + 1 })} disabled={disabled}
                 onClick={() => setRows(rows.filter((_, index) => index !== i))}>{t("PilotConfirmation.remove")}</button>}
@@ -82,7 +82,7 @@ function PaymentFields({ available, rows, setRows, disabled }: {
             {row.expenseId ? (
               selected && <p>{paymentLabel(selected)}</p>
             ) : (
-              <label className="pilot-card-input">
+              <label className="pilot-card-input grid items-center gap-2">
                 {ledgerLabel(t("PilotConfirmation.newExpense2"))}
                 <input inputMode="decimal" aria-label={ledgerLabel(t("PilotConfirmation.paymentValueAmount", { value: i + 1 }))} disabled={disabled} value={row.amount}
                   onChange={event => replace({ amount: event.target.value })} />
@@ -145,7 +145,7 @@ function Confirmation({ request, report, cost, changed, disabled, odometerKm, su
           {review && (
             <div className="pilot-card-terms">
               <p>{t("PilotConfirmation.theLogHasMatchingPaymentsOnTheVisit")}{matches.map(p => formatKopecks(p.amountKopecks)).join(", ")}{t("PilotConfirmation.selectThemAboveOrConfirmTheNewPayments")}</p>
-              <label className="pilot-card-consent">
+              <label className="pilot-card-consent flex items-center gap-2.5">
                 <input type="checkbox" disabled={disabled} checked={acceptedMatches === review}
                   onChange={event => setAcceptedMatches(event.target.checked ? review : "")} />
                 {t("PilotConfirmation.theseAreSeparateExpenses")}
@@ -154,8 +154,8 @@ function Confirmation({ request, report, cost, changed, disabled, odometerKm, su
           )}
           {!result ? <p role="alert">{t("PilotConfirmation.checkTheAmountsAndAvailablePaymentsIfA")}</p> : (
             <div aria-live="polite">
-              <div className="pilot-card-line"><span>{t("PilotConfirmation.alreadyInTheLog")}</span><b>{formatKopecks(result.linked)}</b></div>
-              <div className="pilot-card-line"><span>{t("PilotConfirmation.toBeAddedToExpenses")}</span><b>{formatKopecks(result.created)}</b></div>
+              <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotConfirmation.alreadyInTheLog")}</span><b>{formatKopecks(result.linked)}</b></div>
+              <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotConfirmation.toBeAddedToExpenses")}</span><b>{formatKopecks(result.created)}</b></div>
               {difference ? <p className="pilot-card-warning">{difference > 0 ? t("PilotConfirmation.shortfall") : t("PilotConfirmation.excess")} · {formatKopecks(Math.abs(difference))}</p> : null}
             </div>
           )}
@@ -163,18 +163,18 @@ function Confirmation({ request, report, cost, changed, disabled, odometerKm, su
       )}
       {stock.length > 0 && <strong>{t("PilotConfirmation.deductFromGarageStock")}</strong>}
       {stock.map((need, i) => (
-        <label key={need.supplyId} className="pilot-card-input">
+        <label key={need.supplyId} className="pilot-card-input grid items-center gap-2">
           {need.name}, {need.unit === "ml" ? t("PilotConfirmation.l") : t("PilotConfirmation.pcs")}
           <input inputMode={need.unit === "ml" ? "decimal" : "numeric"} disabled={disabled} value={amounts[i]}
             onChange={(event) => setAmounts(amounts.map((amount, index) => index === i ? event.target.value : amount))} />
         </label>
       ))}
-      <label className="pilot-card-input">
+      <label className="pilot-card-input grid items-center gap-2">
         {distanceLabel(t("PilotConfirmation.odometerAtVisitKmOptional"))}
         <ReadingInput unit={regional.distance} inputMode="numeric" value={km} disabled={disabled} placeholder={odometerKm ? t("PilotConfirmation.previousReadingFromMetric", { fromMetric: fromMetric(String(odometerKm), regional.distance) }) : t("PilotConfirmation.optional")}
           onReading={reading => setKm(reading)} />
       </label>
-      {changed && <label className="pilot-card-consent">
+      {changed && <label className="pilot-card-consent flex items-center gap-2.5">
         <input type="checkbox" checked={accepted} disabled={disabled} onChange={event => setAccepted(event.target.checked)} />
         {t("PilotConfirmation.iConfirmTheWorkOrderChangesAndTotal")}{formatKopecks(report.amountKopecks + cost.external)}
       </label>}

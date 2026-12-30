@@ -297,7 +297,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
       return (
         <>
           <strong className="voice-timer tnum">{formatVoiceDuration(elapsedMs)} / 0:45</strong>
-          <div className="voice-meter" ref={meterRef} data-active="true" aria-hidden="true">
+          <div className="voice-meter flex items-center" ref={meterRef} data-active="true" aria-hidden="true">
             {METER_BARS.map((bar) => <span key={bar} />)}
           </div>
           <span className="voice-caption">{t("VoiceBatchSheet.trySayingFuel340052LitersAndCar")}</span>
@@ -362,17 +362,17 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
         </button>
       }
       bottomAction={
-        <div className="voice-submit-bar">
+        <div className="voice-submit-bar flex flex-col gap-2">
           {state.error && !pendingSubmission && <div className="sheet-error-box" role="alert">{state.error}</div>}
           {pendingSubmission && (state.phase === "review" || state.phase === "saving") && (
-            <div className="voice-pending-banner" role="alert">
+            <div className="voice-pending-banner flex flex-col gap-2" role="alert">
               <p className="voice-pending-text">
                 {state.error || t("VoiceBatchSheet.noConfirmationFromTheServerYouCanRetry")}
               </p>
               <p className="voice-pending-note">
                 {t("VoiceBatchSheet.retryingUsesTheSameKeyIfYouHave")}
               </p>
-              <div className="voice-pending-actions">
+              <div className="voice-pending-actions grid grid-cols-1 gap-2">
                 <button
                   type="button"
                   className="sheet-primary-btn expense-save voice-save-btn"
@@ -407,12 +407,12 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
         </div>
       }
     >
-      <div className="voice-sheet">
-        <section className="voice-capture" aria-label={t("VoiceBatchSheet.voiceInput")}>
-          <div className="voice-mic-row">
+      <div className="voice-sheet flex flex-col gap-4">
+        <section className="voice-capture flex flex-col gap-3" aria-label={t("VoiceBatchSheet.voiceInput")}>
+          <div className="voice-mic-row flex items-center gap-4 min-w-0">
             <button
               type="button"
-              className="voice-mic-btn"
+              className="voice-mic-btn relative flex-none inline-grid place-items-center"
               data-recording={state.phase === "recording" || undefined}
               disabled={micDisabled}
               aria-label={state.phase === "recording" ? t("VoiceBatchSheet.stopRecording") : t("VoiceBatchSheet.startRecording")}
@@ -424,16 +424,16 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
             >
               {state.phase === "recording" ? <Icon name="stop" size={28} /> : <Icon name="mic" size={28} />}
             </button>
-            <div className="voice-status">{renderStatus()}</div>
+            <div className="voice-status flex flex-col gap-1 min-w-0">{renderStatus()}</div>
           </div>
 
           {state.phase === "consent_required" && (
-            <div className="voice-consent" role="alert">
+            <div className="voice-consent flex flex-col gap-3" role="alert">
               <p>
                 {t("VoiceBatchSheet.theRecordingWillBeSentToAnExternal")}
                 {status?.externalHost ? <> <strong>{status.externalHost}</strong></> : null}.
               </p>
-              <div className="voice-consent-actions">
+              <div className="voice-consent-actions grid grid-cols-1 gap-2">
                 <button
                   type="button"
                   className="voice-consent-allow"
@@ -450,7 +450,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
           )}
         </section>
 
-        <section className="voice-panel" aria-label={t("VoiceBatchSheet.expenseText")}>
+        <section className="voice-panel flex flex-col gap-2" aria-label={t("VoiceBatchSheet.expenseText")}>
           <label className="voice-field-label" htmlFor={transcriptId}>{t("VoiceBatchSheet.phrase")}</label>
           <textarea
             ref={transcriptRef}
@@ -468,7 +468,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
               dispatch({ type: "transcript_changed", transcript: event.target.value });
             }}
           />
-          <div className="voice-transcript-actions">
+          <div className="voice-transcript-actions flex items-center justify-between gap-2 flex-wrap">
             <button
               type="button"
               className="voice-secondary-btn voice-parse-btn"
@@ -498,15 +498,15 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
         {state.warnings.length > 0 && (
           <div className="voice-warnings" role="status">
             {state.warnings.map((warning, index) => (
-              <span className="voice-warning-pill" key={`${warning}-${index}`}>{voiceWarning(warning)}</span>
+              <span className="voice-warning-pill inline-flex items-center wrap-anywhere" key={`${warning}-${index}`}>{voiceWarning(warning)}</span>
             ))}
           </div>
         )}
 
         {(state.phase === "review" || state.phase === "saving") && (
-          <section className="voice-review" aria-label={t("VoiceBatchSheet.reviewEntries")}>
+          <section className="voice-review flex flex-col gap-3" aria-label={t("VoiceBatchSheet.reviewEntries")}>
             {state.rows.length > 0 && (
-              <div className="voice-review-head">
+              <div className="voice-review-head flex items-center justify-between gap-2">
                 <span>{t("VoiceBatchSheet.checkYourEntries")}</span>
                 {state.parser && (
                   <span className="voice-parser-badge">{state.parser === "ai" ? t("VoiceBatchSheet.ai") : t("VoiceBatchSheet.local")}</span>
@@ -533,7 +533,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
             {state.rows.length < 50 && (
               <button
                 type="button"
-                className="voice-add-row"
+                className="voice-add-row min-h-tap flex items-center justify-center gap-1.5"
                 disabled={editingLocked}
                 onClick={addRow}
               >

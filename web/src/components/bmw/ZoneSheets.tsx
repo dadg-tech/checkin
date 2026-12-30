@@ -47,7 +47,7 @@ function ZonePicker({ zones, onChange, disabled, showCostHint }: PickerProps & {
   return (
     <fieldset className="zone-picker" disabled={disabled}>
       <legend>{t("ZoneSheets.vehicleSystems")}</legend>
-      <div className="zone-picker-options">
+      <div className="zone-picker-options grid grid-cols-2 gap-1.5">
         {zoneIds.map((id) => (
           <label key={id}>
             <input type="checkbox" checked={zones.includes(id)}

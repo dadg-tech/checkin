@@ -266,13 +266,13 @@ export function CarWorkspace({
       {serviceBookOpen && <WorkspaceServiceBook compact={platform === "mobile"} isOffline={!isOnline}
         inMiniApp={inMiniApp} archived={isArchived} origin={sheets.serviceBookOrigin} onBack={sheets.handleCloseServiceBook} />}
       <MotionProvider>
-        <div className="app-stage" hidden={serviceBookOpen} style={serviceBookOpen ? { display: "none" } : undefined}>
+        <div className="app-stage flex justify-center" hidden={serviceBookOpen} style={serviceBookOpen ? { display: "none" } : undefined}>
           <SheetHost.Provider value={sheetHost}>
             <WorkspaceSheetNotice feedback={feedback} sheetOpen={anySheetOpen}>
               <WorkspaceProvider session={workspaceSession} navigation={workspaceNavigation} features={workspaceFeatures}>
-                <div className="app-viewport" ref={setViewport} data-recess={anySheetOpen} data-platform={platform}
+                <div className="app-viewport relative flex flex-col" ref={setViewport} data-recess={anySheetOpen} data-platform={platform}
                   data-layout={platform === "mobile" ? "compact" : "wide"} data-route={navigation.showTools ? "tools" : navigation.routeName}>
-                  <div className="app-canvas" data-has-offline={hasConnectionIssue} inert={anySheetOpen}>
+                  <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline={hasConnectionIssue} inert={anySheetOpen}>
                     <OfflineQueueBanner isOnline={isOnline} connectionIssue={hasConnectionIssue}
                       onOpenQueue={sheets.handleOpenQueue} onRetry={onRetryConnection} />
                     {!isArchived && <AccessBanner />}

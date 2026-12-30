@@ -125,11 +125,11 @@ function LocalExpenseRow({ operation, referenceYear, measurement }: { operation:
       role="group"
       aria-label={`${t("JournalTab.localEntry")} ${getCategoryMeta(body.category).label}${body.comment ? `, ${body.comment}` : ""}`}
     >
-      <span className="row-left">
+      <span className="row-left flex items-center min-w-0">
         <span className="row-glyph" data-category={body.category}>
           <Icon name={body.category} size={20} />
         </span>
-        <span className="row-text">
+        <span className="row-text min-w-0 wrap-anywhere">
           <span className="row-title">{getCategoryMeta(body.category).label}</span>
           <span className="row-sub">
             <span className="offline-queue-status" data-status={status}>
@@ -144,7 +144,7 @@ function LocalExpenseRow({ operation, referenceYear, measurement }: { operation:
           )}
         </span>
       </span>
-      <span className="row-right">
+      <span className="row-right flex items-center gap-2">
         <span className="row-amount tnum">{formatKopecks(body.amountKopecks)}</span>
       </span>
     </div>
@@ -170,7 +170,7 @@ const JournalDays = memo(function JournalDays({
       className="section-block"
       aria-labelledby={`journal-date-${group.date}`}
     >
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 id={`journal-date-${group.date}`} className="journal-date-heading">
           <time dateTime={group.date}>
             {group.date === today && t("JournalTab.today")}
@@ -340,9 +340,9 @@ export function JournalTab({
 
   return (
     <div className="journal-layout">
-      <div className="journal-controls">
-        <div className="journal-search-row">
-          <div className="search-bar-wrap">
+      <div className="journal-controls gap-2">
+        <div className="journal-search-row grid gap-2">
+          <div className="search-bar-wrap flex items-center gap-2">
             <Icon name="search" size={18} />
             <label htmlFor="journal-search" className="sr-only">
               {t("JournalTab.searchExpensesAndRepairs")}
@@ -352,7 +352,7 @@ export function JournalTab({
               ref={search}
               enterKeyHint="search"
               type="search"
-              className="search-bar-input"
+              className="search-bar-input min-w-0 min-h-tap"
               placeholder={t("JournalTab.expensesAndRepairs")}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -360,7 +360,7 @@ export function JournalTab({
             {searchInput ? (
               <button
                 type="button"
-                className="search-clear-btn"
+                className="search-clear-btn grid place-items-center"
                 aria-label={t("JournalTab.clearSearch")}
                 onClick={clearSearch}
               >
@@ -368,7 +368,7 @@ export function JournalTab({
               </button>
             ) : null}
           </div>
-          <button type="button" className="journal-history-open" aria-label={t("JournalTab.vehicleHistory")}
+          <button type="button" className="journal-history-open flex items-center justify-center gap-2" aria-label={t("JournalTab.vehicleHistory")}
             title={t("JournalTab.vehicleHistory")} onClick={onOpenHistory}>
             <Icon name="history" size={21} />
             <span>{t("JournalTab.history")}</span>
@@ -376,7 +376,7 @@ export function JournalTab({
         </div>
 
         {compact && !isSearching && picker}
-        <label className="journal-filter">
+        <label className="journal-filter flex flex-wrap items-center">
           <span>{t("JournalTab.filterByCategory")}</span>
           <select value={activeFilter} onChange={(event) => {
             const option = FILTERS.find(({ id }) => id === event.target.value);
@@ -391,7 +391,7 @@ export function JournalTab({
         {isSearching ? (
           <>
             {searchUnavailable && (
-              <div className="journal-notice" role="status">
+              <div className="journal-notice flex flex-wrap items-center wrap-anywhere" role="status">
                 <div>
                   <strong>{isOffline || searchQuery.isPaused ? t("JournalTab.searchUnavailableOffline") : t("JournalTab.searchFailed")}</strong>
                   <p>{searchHasData ? t("JournalTab.showingSavedSearch") : isOffline || searchQuery.isPaused
@@ -406,7 +406,7 @@ export function JournalTab({
               </div>
             )}
             {searchUnavailable && !searchHasData ? null : !ready || searchQuery.isLoading ? (
-              <div className="search-summary-row" role="status">{t("JournalTab.searchingAllDates")}</div>
+              <div className="search-summary-row flex flex-wrap items-center gap-2" role="status">{t("JournalTab.searchingAllDates")}</div>
             ) : !foundExpenses.length && !foundLogs.length ? (
               <div className="ios-group">
                 <div className="empty-state">
@@ -429,7 +429,7 @@ export function JournalTab({
               </div>
             ) : (
               <>
-                <div className="search-summary-row" role="status">
+                <div className="search-summary-row flex flex-wrap items-center gap-2" role="status">
                   <span className="summary-caption">
                     {t("JournalTab.found")} {resultCount} {t("JournalTab.acrossAllDates")}
                   </span>
@@ -442,7 +442,7 @@ export function JournalTab({
                 </div>
                 {foundExpenses.length > 0 && (
                   <section className="section-block" aria-labelledby="search-expenses-heading">
-                    <div className="section-head">
+                    <div className="section-head flex items-center justify-between gap-2 flex-wrap">
                       <h2 id="search-expenses-heading" className="section-title">{t("JournalTab.expenses3")}</h2>
                     </div>
                     <div className="ios-group">
@@ -461,7 +461,7 @@ export function JournalTab({
                 )}
                 {foundLogs.length > 0 && (
                   <section className="section-block" aria-labelledby="search-repairs-heading">
-                    <div className="section-head">
+                    <div className="section-head flex items-center justify-between gap-2 flex-wrap">
                       <h2 id="search-repairs-heading" className="section-title">{t("JournalTab.repairsAndService3")}</h2>
                     </div>
                     <div className="ios-group">
@@ -488,7 +488,7 @@ export function JournalTab({
             </div> : picker}
 
             {loadError ? (
-              <div className="journal-notice" role="status">
+              <div className="journal-notice flex flex-wrap items-center wrap-anywhere" role="status">
                 <div>
                   <strong>{isOffline
                     ? t("JournalTab.unavailableOffline", { entries: unavailable })
@@ -501,7 +501,7 @@ export function JournalTab({
                 </div>
                 <button type="button" className="empty-cta" onClick={onRetry}>{t("JournalTab.retry")}</button>
               </div>
-            ) : isOffline ? <p className="journal-notice" role="status">{t("JournalTab.showingSavedEntries")}</p> : null}
+            ) : isOffline ? <p className="journal-notice flex flex-wrap items-center wrap-anywhere" role="status">{t("JournalTab.showingSavedEntries")}</p> : null}
 
             {groupedDays.length > 0 ? (
               <JournalDays
@@ -565,7 +565,7 @@ export function JournalTab({
                             onAddExpense={onAddExpense}
                           />
                           {botUrl && (
-                            <TelegramLink href={botUrl} className="onboarding-bot-link">
+                            <TelegramLink href={botUrl} className="onboarding-bot-link inline-flex items-center gap-2 min-h-tap">
                               <TelegramIcon />
                               <span>{t("JournalTab.sendReceiptToTheTelegramBot")}</span>
                               <Icon name="next" size={14} />

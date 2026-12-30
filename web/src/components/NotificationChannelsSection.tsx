@@ -253,11 +253,11 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                   </div>
                 )}
                 {(canConnect || channels.webPush.subscriptions.length > 0) && (
-                  <div className="notification-channel-actions">
+                  <div className="notification-channel-actions flex flex-wrap items-center gap-2">
                     {canConnect && (
                       <button
                         type="button"
-                        className="odo-save-btn"
+                        className="odo-save-btn min-h-tap shrink-0"
                         disabled={locked}
                         onClick={connectDevice}
                       >
@@ -285,8 +285,8 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                     <p className="sheet-section-note">{t("NotificationChannelsSection.connectedDevices")}</p>
                     <ul className="notification-device-list">
                       {channels.webPush.subscriptions.map((device) => (
-                        <li key={device.id} className="notification-device-row">
-                          <div className="notification-device-meta">
+                        <li key={device.id} className="notification-device-row flex items-center justify-between gap-3">
+                          <div className="notification-device-meta grid min-w-0 wrap-anywhere">
                             <strong dir="auto">{device.deviceLabel || t("NotificationChannelsSection.unnamedDevice")}</strong>
                             {device.id === currentDevice?.id && (
                               <span className="push-device-label">{t("NotificationChannelsSection.thisDevice")}</span>
@@ -319,7 +319,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
           <DisclosureList>
           <Disclosure className="form-group notification-channel" title="ntfy"
             status={channels.ntfy.available && channels.ntfy.enabled && channels.ntfy.topic ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}>
-            <div className="notification-channel-body">
+            <div className="notification-channel-body grid gap-2">
               <p className="sheet-section-note">{t("NotificationChannelsSection.ntfyDescription")}</p>
               {channels.ntfy.topic && (
                 <ProfileSwitch
@@ -330,7 +330,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                   {t("NotificationChannelsSection.ntfyToggle")}
                 </ProfileSwitch>
               )}
-              <form className="notification-channel-form" onSubmit={saveNtfy}>
+              <form className="notification-channel-form grid gap-2" onSubmit={saveNtfy}>
                 <label className="form-cell notification-field">
                   <span>{t("NotificationChannelsSection.ntfyServer")}</span>
                   <input
@@ -383,8 +383,8 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                     </label>
                   </>
                 )}
-                <div className="notification-channel-actions">
-                  <button type="submit" className="odo-save-btn" disabled={locked}>
+                <div className="notification-channel-actions flex flex-wrap items-center gap-2">
+                  <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={locked}>
                     {busy === "save-ntfy" ? t("NotificationChannelsSection.saving") : t("NotificationChannelsSection.save")}
                   </button>
                   <button
@@ -410,7 +410,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
 
           <Disclosure className="form-group notification-channel" title={t("NotificationChannelsSection.emailTitle")}
             status={channels.email.available && channels.email.enabled && channels.email.verified && channels.email.address ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}>
-            <div className="notification-channel-body">
+            <div className="notification-channel-body grid gap-2">
               {!channels.email.available ? (
                 <p className="sheet-section-note">{t("NotificationChannelsSection.emailUnavailable")}</p>
               ) : channels.email.verified && channels.email.address ? (
@@ -425,7 +425,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                   >
                     {t("NotificationChannelsSection.emailToggle")}
                   </ProfileSwitch>
-                  <div className="notification-channel-actions">
+                  <div className="notification-channel-actions flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       className="btn-ghost"
@@ -446,7 +446,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                 </>
               ) : (
                 <>
-                  <form className="notification-channel-form" onSubmit={sendEmailCode}>
+                  <form className="notification-channel-form grid gap-2" onSubmit={sendEmailCode}>
                     <label className="form-cell notification-field">
                       <span>{t("NotificationChannelsSection.emailAddress")}</span>
                       <input
@@ -459,8 +459,8 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                         onChange={(event) => setEmailAddress(event.currentTarget.value)}
                       />
                     </label>
-                    <div className="notification-channel-actions">
-                      <button type="submit" className="odo-save-btn" disabled={locked}>
+                    <div className="notification-channel-actions flex flex-wrap items-center gap-2">
+                      <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={locked}>
                         {busy === "email-code"
                           ? t("NotificationChannelsSection.sendingCode")
                           : t("NotificationChannelsSection.sendCode")}
@@ -472,7 +472,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                       <p className="sheet-section-note">
                         {t("NotificationChannelsSection.emailPendingNote", { address: channels.email.address })}
                       </p>
-                      <form className="notification-channel-form" onSubmit={confirmEmailCode}>
+                      <form className="notification-channel-form grid gap-2" onSubmit={confirmEmailCode}>
                         <label className="form-cell notification-field">
                           <span>{t("NotificationChannelsSection.emailCode")}</span>
                           <input
@@ -487,8 +487,8 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                             onChange={(event) => setEmailCode(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
                           />
                         </label>
-                        <div className="notification-channel-actions">
-                          <button type="submit" className="odo-save-btn" disabled={locked}>
+                        <div className="notification-channel-actions flex flex-wrap items-center gap-2">
+                          <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={locked}>
                             {busy === "email-confirm"
                               ? t("NotificationChannelsSection.confirming")
                               : t("NotificationChannelsSection.confirm")}
@@ -498,7 +498,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
                     </>
                   )}
                   {channels.email.address && (
-                    <div className="notification-channel-actions">
+                    <div className="notification-channel-actions flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         className="inline-danger-btn"

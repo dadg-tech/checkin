@@ -384,7 +384,7 @@ export default function Workspace(props: WorkspaceProps) {
       {maintenance.overdueCount > 0 ? t("App.overdueMaintenanceBadgeCount", { maintenanceBadgeCount: maintenance.maintenanceBadgeCount })
         : t("App.dueSoonOrUnresolvedMaintenanceBadgeCount", { maintenanceBadgeCount: maintenance.maintenanceBadgeCount })}
     </span>}
-    <a className="skip-content" href="#garage-content" onClick={e => { e.preventDefault(); scrollRef.current?.focus({ preventScroll: true }); }}>{t("App.skipToContent")}</a>
+    <a className="skip-content absolute inline-flex items-center min-h-tap" href="#garage-content" onClick={e => { e.preventDefault(); scrollRef.current?.focus({ preventScroll: true }); }}>{t("App.skipToContent")}</a>
     {wide && <WorkspaceSidebar onOpenPortfolio={props.onOpenPortfolio}><WorkspaceTabs tabRefs={tabRefs} /></WorkspaceSidebar>}
     <div className="work">
       {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)}>{pencil}</WorkspaceToolbar>}

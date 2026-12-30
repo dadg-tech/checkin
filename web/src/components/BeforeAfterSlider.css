@@ -17,9 +17,7 @@
 .before-after-controls { padding: 0; margin: 0; border: 0; }
 
 .before-after-pickers {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: var(--space-2);
 }
 
 .before-after-pickers label { display: grid; gap: var(--space-1); min-width: 0; }
@@ -60,14 +58,11 @@
 .before-after-pill-end { left: auto; right: var(--space-2); }
 
 .before-after-handle {
-  position: absolute;
   top: 0;
   bottom: 0;
-  display: grid;
   width: 2px;
   place-content: center;
   background: var(--n-0);
-  pointer-events: none;
 }
 
 .before-after-handle span {
@@ -94,8 +89,6 @@
   touch-action: pan-y;
   cursor: ew-resize;
 }
-
-.before-after-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .before-after-actions button,
 .before-after-actions a,

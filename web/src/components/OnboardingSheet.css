@@ -30,17 +30,12 @@
 }
 
 .setup-sts-card {
-  display: grid;
-  gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--control-radius);
   background: var(--surface-sheet);
 }
 
 .setup-sts-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   color: var(--ink-1);
   font-size: var(--text-label);
 }
@@ -97,9 +92,6 @@
 .setup-optional[open] > summary svg { transform: rotate(90deg); }
 
 .setup-optional-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
   padding: var(--space-3);
   border-top: 1px solid var(--line-strong);
 }
@@ -152,10 +144,6 @@
 }
 
 .setup-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap-size);
   padding: var(--space-3);
   font-size: var(--text-row);
   width: 100%;
@@ -206,10 +194,6 @@
 }
 
 .setup-external-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap-size);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--control-radius);
   background: var(--surface-sheet);
@@ -245,8 +229,6 @@
 }
 
 .setup-tour-card {
-  display: grid;
-  gap: var(--space-3);
   padding: var(--space-4);
 }
 
@@ -254,28 +236,12 @@
   border-top: 1px solid var(--line-strong);
 }
 
-.setup-tour-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
 .setup-tour-icon {
-  flex: none;
   width: 36px;
   height: 36px;
   border-radius: var(--radius-small);
   background: var(--accent-soft);
   color: var(--ink-1);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.setup-tour-text {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
 }
 
 .setup-tour-text strong {
@@ -292,10 +258,6 @@
   appearance: none;
   border: 0;
   justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--tap-size);
   padding: 6px var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
@@ -311,9 +273,4 @@
   .setup-tour-try:hover {
     opacity: 0.85;
   }
-}
-
-.setup-tour-links {
-  display: grid;
-  gap: var(--space-2);
 }

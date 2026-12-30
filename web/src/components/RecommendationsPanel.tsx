@@ -127,7 +127,7 @@ export function RecommendationsPanel({
     if (isOffline) return null;
     return <section className="recommendations" aria-labelledby="recommendations-heading">
       <h2 id="recommendations-heading" className="section-title">{t("Recommendations.title")}</h2>
-      <div role="status" className="recommendations-status">
+      <div role="status" className="recommendations-status grid gap-2">
         <p>{t("Recommendations.unavailable")}</p>
         <p className="recommendations-meta">{getErrorMessage(query.error)}</p>
         <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("Recommendations.retry")}</button>
@@ -191,15 +191,15 @@ export function RecommendationsPanel({
   }
 
   function cards(records: Recommendation[], inPlan = false) {
-    return <ul className="recommendations-list">
-      {records.map((rec) => <li key={rec.key} className="recommendation-card" data-severity={rec.severity}>
-        <div className="recommendation-card-head">
+    return <ul className="recommendations-list grid gap-3">
+      {records.map((rec) => <li key={rec.key} className="recommendation-card grid grid-cols-1 wrap-anywhere gap-2" data-severity={rec.severity}>
+        <div className="recommendation-card-head flex flex-wrap items-center justify-between gap-2">
           <strong>{recommendationTitle(rec)}</strong>
           <span className="recommendation-severity" data-severity={rec.severity}>{severityLabel(rec.severity)}</span>
         </div>
         {recommendationReason(rec) && <p className="recommendation-reason">{recommendationReason(rec)}</p>}
         {rec.amountKopecks != null && rec.amountKopecks > 0 && <p className="recommendations-meta tnum">{formatKopecks(rec.amountKopecks, { currency: reportCurrency })}</p>}
-        <div className="recommendation-actions">
+        <div className="recommendation-actions flex flex-wrap gap-2">
           {inPlan && openControl(rec, true)}
           {canAct && <>
             <button type="button" className={inPlan ? "recommendation-action" : "recommendation-action primary"} disabled={action.isPending}

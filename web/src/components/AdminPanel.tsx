@@ -542,7 +542,7 @@ function LoadError({ error, retry, disabled }: { error: Error; retry: () => void
   return (
     <div className="sheet-error-box" role="alert">
       <span>{getErrorMessage(error)}</span>
-      <button type="button" className="sheet-retry-btn" disabled={disabled} onClick={() => retry()}>{t("AdminPanel.retry")}</button>
+      <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={disabled} onClick={() => retry()}>{t("AdminPanel.retry")}</button>
     </div>
   );
 }

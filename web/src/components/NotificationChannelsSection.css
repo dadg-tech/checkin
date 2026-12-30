@@ -25,15 +25,8 @@
 }
 
 .notification-channel-body {
-  display: grid;
-  gap: var(--space-2);
   padding: var(--space-2) 0 var(--space-1);
   border-top: 0.5px solid var(--line);
-}
-
-.notification-channel-form {
-  display: grid;
-  gap: var(--space-2);
 }
 
 .notification-channel .sheet-section-note {
@@ -76,13 +69,6 @@
   cursor: pointer;
 }
 
-.notification-channel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .notification-channel-actions > button {
   flex: 1 1 auto;
   min-height: var(--tap-size);
@@ -109,10 +95,6 @@
 }
 
 .notification-device-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
   min-height: 46px;
   padding: 10px 14px;
 }
@@ -122,10 +104,7 @@
 }
 
 .notification-device-meta {
-  display: grid;
   gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .notification-device-meta strong {

@@ -62,7 +62,7 @@ function optionTitle(option: PilotOption, offer: PilotOffer) {
 function Partner({ offer }: { offer: PilotOffer }) {
   return (
     <div>
-      <div className="pilot-card-line"><strong>{offer.partner.name}</strong><time>{slot(offer.slot)}</time></div>
+      <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><strong>{offer.partner.name}</strong><time>{slot(offer.slot)}</time></div>
       <p>{offer.partner.address}</p>
       {offer.details && <p>{offer.details}</p>}
       {offer.discount ? <b className="pilot-card-hot">{t("PilotRequestCard.lastMinuteSlotDiscountDiscountIncluded", { discount: offer.discount })}</b> : null}
@@ -78,11 +78,11 @@ function Breakdown({ request, option, offer }: { request: PilotRequest; option: 
     const labor = offer.turnkeyLaborKopecks;
     return (
       <div className="pilot-card-stack">
-        <div className="pilot-card-line"><span>{t("PilotRequestCard.labor")}</span><b>{labor == null ? t("PilotRequestCard.includedInThePrice") : formatKopecks(labor)}</b></div>
-        <div className="pilot-card-line"><span>{t("PilotRequestCard.shopMaterials")}</span><b>{labor == null ? t("PilotRequestCard.includedInThePrice") : formatKopecks(option.totalKopecks - labor)}</b></div>
+        <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotRequestCard.labor")}</span><b>{labor == null ? t("PilotRequestCard.includedInThePrice") : formatKopecks(labor)}</b></div>
+        <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotRequestCard.shopMaterials")}</span><b>{labor == null ? t("PilotRequestCard.includedInThePrice") : formatKopecks(option.totalKopecks - labor)}</b></div>
         <p>{t("PilotRequestCard.theRepairShopWillCheckCompatibilityAndProvide")}</p>
         {request.needs.map((need, index) => (
-          <div className="pilot-card-line" key={index}><span>{need.name}</span><b>{formatSupplyQuantity(need)}</b></div>
+          <div className="pilot-card-line flex items-baseline flex-wrap justify-between" key={index}><span>{need.name}</span><b>{formatSupplyQuantity(need)}</b></div>
         ))}
       </div>
     );
@@ -90,7 +90,7 @@ function Breakdown({ request, option, offer }: { request: PilotRequest; option: 
   if (option.mode === "pass") return <p>{t("PilotRequestCard.thisVisitWillUseOneCreditFromPass")}{request.passId}.</p>;
   return (
     <div className="pilot-card-stack">
-      <div className="pilot-card-line"><span>{t("PilotRequestCard.labor")}</span><b>{price(offer.laborKopecks)}</b></div>
+      <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotRequestCard.labor")}</span><b>{price(offer.laborKopecks)}</b></div>
       <p>{t("PilotRequestCard.repairShopMaterialsAreExcluded")}</p>
       {request.needs.map((need, index) => need.fromStock ? (
         <p key={index}>{t("PilotRequestCard.bring")}{need.name}, {units(need, need.fromStock)}</p>
@@ -105,7 +105,7 @@ function Breakdown({ request, option, offer }: { request: PilotRequest; option: 
               const need = request.needs[part.index]!;
               return (
                 <div key={part.index}>
-                  <div className="pilot-card-line">
+                  <div className="pilot-card-line flex items-baseline flex-wrap justify-between">
                     <span>{need.name}, {units(need, need.quantity - (need.fromStock ?? 0))}</span>
                     <b>{formatKopecks(part.priceKopecks)}</b>
                   </div>
@@ -113,7 +113,7 @@ function Breakdown({ request, option, offer }: { request: PilotRequest; option: 
                 </div>
               );
             })}
-            <div className="pilot-card-line">
+            <div className="pilot-card-line flex items-baseline flex-wrap justify-between">
               <span>{t("PilotRequestCard.deliveryBy")}{slot(shop.slot)}</span><b>{price(shop.deliveryKopecks)}</b>
             </div>
           </div>
@@ -165,7 +165,7 @@ function Offers({ request, disabled, book }: Pick<CardProps, "request" | "disabl
                     <small>{t("PilotRequestCard.lowestPriceAmongCompleteOffers")}</small>}
                 </summary>
                 <Breakdown request={request} option={option} offer={offer} />
-                <div className="pilot-card-line"><strong>{t("PilotRequestCard.total")}</strong><strong>{formatKopecks(option.totalKopecks)}</strong></div>
+                <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><strong>{t("PilotRequestCard.total")}</strong><strong>{formatKopecks(option.totalKopecks)}</strong></div>
                 <p>{t("PilotRequestCard.payPartnersDirectly")}</p>
                 <button type="button" disabled={disabled} className="pilot-card-primary" onClick={() => book(option)}>
                   {t("PilotRequestCard.book")}{slot(offer.slot)}
@@ -185,7 +185,7 @@ function Offers({ request, disabled, book }: Pick<CardProps, "request" | "disabl
               {shop.unavailable && <p>{t("PilotRequestCard.thisQuoteHasExpired")}</p>}
               {shop.parts?.map((part, index) => (
                 <div key={index}>
-                  <div className="pilot-card-line">
+                  <div className="pilot-card-line flex items-baseline flex-wrap justify-between">
                     <span>{request.needs[part.index]?.name}</span><b>{price(part.priceKopecks)}</b>
                   </div>
                   <p>{part.original ? t("PilotRequestCard.original") : t("PilotRequestCard.aftermarket")} · {part.sku}</p>
@@ -224,7 +224,7 @@ function Passport({ logId, disabled, onNotify }: Pick<CardProps, "disabled" | "o
       <summary tabIndex={0}>{t("PilotRequestCard.detailingRecordBeforeAndAfterPhotos")}</summary>
       {query.isError && <p role="alert">{getErrorMessage(query.error)}</p>}
       {query.isLoading && <p>{t("PilotRequestCard.loadingPhotos")}</p>}
-      <div className="pilot-card-photos">
+      <div className="pilot-card-photos grid grid-cols-2 gap-2">
         {["До", "После"].map((phase) => (
           <div key={phase} className="pilot-card-stack">
             <label>
@@ -279,7 +279,7 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
   return (
     <article className="pilot-card tnum" aria-label={t("PilotRequestCard.requestIdTitle", { id: request.id, title: title })} aria-busy={busy}>
       <header>
-        <div className="pilot-card-line"><b>{status[state]}</b><span>№{request.id}</span></div>
+        <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><b>{status[state]}</b><span>№{request.id}</span></div>
         <h3>{title}</h3>
         <p>{[request.vehicle, request.class].filter(Boolean).join(" · ")}</p>
         {request.scope && <p>{request.scope}</p>}
@@ -291,7 +291,7 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
           <summary tabIndex={0}>{t("PilotRequestCard.suppliesList")}{request.needs.length}</summary>
           {request.needs.map((need, index) => (
             <div key={index}>
-              <div className="pilot-card-line"><span>{need.name}</span><b>{formatSupplyQuantity(need)}</b></div>
+              <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{need.name}</span><b>{formatSupplyQuantity(need)}</b></div>
               {need.fromStock ? <p>{t("PilotRequestCard.fromGarageStock")}{units(need, need.fromStock)}</p> : null}
               {need.quantity > (need.fromStock ?? 0) && <p>{t("PilotRequestCard.toBuy")}{units(need, need.quantity - (need.fromStock ?? 0))}</p>}
             </div>
@@ -303,11 +303,11 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
         <section className="pilot-card-offer">
           <Partner offer={offer} />
           <p>{t("PilotRequestCard.kazanLocalTime")}{optionTitle(booking, offer)}</p>
-          <div className="pilot-card-line"><span>{t("PilotRequestCard.atBooking")}</span><b>{formatKopecks(booking.totalKopecks)}</b></div>
+          <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotRequestCard.atBooking")}</span><b>{formatKopecks(booking.totalKopecks)}</b></div>
           <Breakdown request={request} offer={offer} option={booking} />
           {agreement && cost && !proposal && (
             <div className="pilot-card-terms">
-              <div className="pilot-card-line"><strong>{t("PilotRequestCard.agreed")}</strong><strong>{formatKopecks(agreement.amountKopecks + cost.external)}</strong></div>
+              <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><strong>{t("PilotRequestCard.agreed")}</strong><strong>{formatKopecks(agreement.amountKopecks + cost.external)}</strong></div>
               <p>{agreement.details}</p>
             </div>
           )}
@@ -318,17 +318,17 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
       {proposal && cost && agreedService != null && state !== "cancelled" && (
         <section className="pilot-card-stack">
           <div className="pilot-card-terms">
-            <div className="pilot-card-line"><strong>{t("PilotRequestCard.agreed")}</strong><strong>{formatKopecks(agreedService + cost.external)}</strong></div>
+            <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><strong>{t("PilotRequestCard.agreed")}</strong><strong>{formatKopecks(agreedService + cost.external)}</strong></div>
             <p>{agreedDetails}</p>
           </div>
           <strong>{report ? t("PilotRequestCard.workOrderDate", { date: date(report.date) }) : t("PilotRequestCard.revisedTerms")}</strong>
           <div>{proposal.details}</div>
           {report && <p>{report.warrantyMonths > 0 ? t("PilotRequestCard.warrantyWarrantyMonthsMo", { warrantyMonths: report.warrantyMonths }) : t("PilotRequestCard.noWarrantySpecified")}</p>}
-          <div className="pilot-card-line"><span>{report ? t("PilotRequestCard.fromThePartnerSWorkOrder") : t("PilotRequestCard.partnerServices")}</span><b>{formatKopecks(proposal.amountKopecks)}</b></div>
-          {cost.external > 0 && <div className="pilot-card-line"><span>{t("PilotRequestCard.partsAndDelivery")}</span><b>{formatKopecks(cost.external)}</b></div>}
-          <div className="pilot-card-line"><strong>{report ? t("PilotRequestCard.visitTotal") : t("PilotRequestCard.revisedTotal")}</strong><strong>{formatKopecks(proposal.amountKopecks + cost.external)}</strong></div>
+          <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{report ? t("PilotRequestCard.fromThePartnerSWorkOrder") : t("PilotRequestCard.partnerServices")}</span><b>{formatKopecks(proposal.amountKopecks)}</b></div>
+          {cost.external > 0 && <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotRequestCard.partsAndDelivery")}</span><b>{formatKopecks(cost.external)}</b></div>}
+          <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><strong>{report ? t("PilotRequestCard.visitTotal") : t("PilotRequestCard.revisedTotal")}</strong><strong>{formatKopecks(proposal.amountKopecks + cost.external)}</strong></div>
           {changed && <div className="pilot-card-terms">
-            <div className="pilot-card-line"><span>{t("PilotRequestCard.difference")}</span><b>{difference > 0 ? "+" : ""}{formatKopecks(difference)}</b></div>
+            <div className="pilot-card-line flex items-baseline flex-wrap justify-between"><span>{t("PilotRequestCard.difference")}</span><b>{difference > 0 ? "+" : ""}{formatKopecks(difference)}</b></div>
             {proposal.details !== agreedDetails && <p>{t("PilotRequestCard.theWorkDescriptionChanged")}</p>}
           </div>}
           {revision && state === "booked" && (
@@ -345,7 +345,7 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
             </>
           )}
           {state === "confirmed" && request.payments?.map(payment => (
-            <div key={payment.expenseId} className="pilot-card-line">
+            <div key={payment.expenseId} className="pilot-card-line flex items-baseline flex-wrap justify-between">
               <span>{t("PilotRequestCard.payment")}{payment.expenseId}</span><b>{formatKopecks(payment.amountKopecks)}</b>
             </div>
           ))}
@@ -356,7 +356,7 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
       )}
       {(state === "open" || state === "booked") && (
         cancelling ? (
-          <div className="pilot-card-line">
+          <div className="pilot-card-line flex items-baseline flex-wrap justify-between">
             <button type="button" disabled={locked} onClick={() => setCancelling(false)}>{t("PilotRequestCard.keep")}</button>
             <button type="button" disabled={locked} className="pilot-card-danger" onClick={() => void act("cancel")}>{t("PilotRequestCard.yesCancel")}</button>
           </div>

@@ -63,19 +63,19 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
   if (isOffline) {
     return <section className="monthly-report" aria-labelledby="monthly-report-heading">
       <h3 id="monthly-report-heading" className="section-title">{t("MonthlyReport.title")}</h3>
-      <p role="status" className="monthly-report-status">{t("MonthlyReport.offline")}</p>
+      <p role="status" className="monthly-report-status grid gap-2">{t("MonthlyReport.offline")}</p>
     </section>;
   }
   if (query.isPending) {
     return <section className="monthly-report" aria-labelledby="monthly-report-heading">
       <h3 id="monthly-report-heading" className="section-title">{t("MonthlyReport.title")}</h3>
-      <p role="status" className="monthly-report-status">{t("MonthlyReport.loading")}</p>
+      <p role="status" className="monthly-report-status grid gap-2">{t("MonthlyReport.loading")}</p>
     </section>;
   }
   if (query.isError || !report) {
     return <section className="monthly-report" aria-labelledby="monthly-report-heading">
       <h3 id="monthly-report-heading" className="section-title">{t("MonthlyReport.title")}</h3>
-      <div role="status" className="monthly-report-status">
+      <div role="status" className="monthly-report-status grid gap-2">
         <p>{t("MonthlyReport.unavailable")}</p>
         {query.error && <p className="monthly-report-meta">{getErrorMessage(query.error)}</p>}
         <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("MonthlyReport.retry")}</button>
@@ -101,12 +101,12 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
   const hasDetails = !empty || plan.items.length > 0 || forecast.length > 0 || report.largest.length > 0;
 
   return <section className={"monthly-report" + (compact ? " monthly-report-compact" : "")} aria-labelledby="monthly-report-heading">
-    <header className="monthly-report-head">
+    <header className="monthly-report-head flex flex-wrap items-center justify-between gap-3">
       <h3 id="monthly-report-heading" className="section-title">
         {compact ? <>{t("MonthlyReportPanel.reportFor")} {language === "ru" ? reportMonth.toLocaleLowerCase("ru") : reportMonth}
           {showPicker && <Icon name="chevron-down" size={16} />}</> : t("MonthlyReport.title")}
       </h3>
-      {showPicker ? <label className="monthly-report-picker">
+      {showPicker ? <label className="monthly-report-picker grid gap-1">
         <select value={report.month} aria-label={t("MonthlyReport.history")} onChange={(event) => chooseMonth(event.currentTarget.value)}>
           {history.map(entry => <option key={entry.month} value={entry.month}>{formatMonthRu(entry.month)}</option>)}
         </select>
@@ -161,11 +161,11 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
           : report.fuel.consumptionLitersPer100Km == null && <p>{t("MonthlyReport.consumptionMissing")}</p>}
       </div>}
 
-      {!empty && categories.length > 0 && <div className="monthly-report-block">
+      {!empty && categories.length > 0 && <div className="monthly-report-block grid gap-2">
         <h4>{t("MonthlyReport.categories")}</h4>
-        <ul className="monthly-report-list">
+        <ul className="monthly-report-list grid gap-2">
           {categories.map((item) => <li key={item.category}>
-            <span className="monthly-report-category"><Icon name={item.category} size={15} />{getCategoryMeta(item.category).label}</span>
+            <span className="monthly-report-category inline-flex items-center gap-1"><Icon name={item.category} size={15} />{getCategoryMeta(item.category).label}</span>
             <span className="tnum">{formatKopecks(item.currentKopecks, { currency })}</span>
             <span className="monthly-report-meta tnum">
               {item.deltaPercent !== null && item.previousKopecks > 0 && item.deltaPercent !== 0
@@ -176,9 +176,9 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
         </ul>
       </div>}
 
-      {report.largest.length > 0 && <div className="monthly-report-block">
+      {report.largest.length > 0 && <div className="monthly-report-block grid gap-2">
         <h4>{t("MonthlyReport.largest")}</h4>
-        <ul className="monthly-report-list">
+        <ul className="monthly-report-list grid gap-2">
           {report.largest.map((item) => <li key={item.expenseId}>
             <span>
               <Icon name={item.category} size={15} />
@@ -195,9 +195,9 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
 
       {!empty && (plan.items.length > 0 || report.largest.length === 0) && report.current.entryCount === 0 && <p className="monthly-report-meta">{t("MonthlyReport.noExpenses")}</p>}
 
-      {plan.items.length > 0 && <div className="monthly-report-block">
+      {plan.items.length > 0 && <div className="monthly-report-block grid gap-2">
         <h4>{t("MonthlyReport.nextTasks")}</h4>
-        <ul className="monthly-report-list">
+        <ul className="monthly-report-list grid gap-2">
           {plan.items.map((item, index) => <li key={item.date + ":" + item.title + ":" + index}>
             <span>
               {planWhen(item.date, item.end, plan.asOf)} · {item.title}
@@ -221,9 +221,9 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
         </p>
       </div>}
 
-      {forecast.length > 0 && <div className="monthly-report-block">
+      {forecast.length > 0 && <div className="monthly-report-block grid gap-2">
         <h4>{t("MonthlyReport.forecast")}</h4>
-        <ul className="monthly-report-list">
+        <ul className="monthly-report-list grid gap-2">
           {forecast.map((entry) => <li key={entry.itemId + ":" + entry.date + ":" + entry.reason}>
             <span>
               {entry.reason === "overdue" ? t("MonthlyReport.overdue") : shortDate(entry.date)}
@@ -236,7 +236,7 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
 
       {!empty && history.length > 0 && <details className="monthly-report-history">
         <summary>{t("MonthlyReport.history")}</summary>
-        <ul className="monthly-report-list">
+        <ul className="monthly-report-list grid gap-2">
           {history.map((entry) => <li key={entry.month}>
             <button type="button" className="monthly-report-link" onClick={() => chooseMonth(entry.month)}>{formatMonthRu(entry.month)}</button>
             <span className="tnum">{formatKopecks(entry.totalKopecks, { currency })}</span>

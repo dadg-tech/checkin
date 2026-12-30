@@ -43,7 +43,7 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
   const year = Number(today.slice(0, 4));
   return (
     <div className="own-stack">
-      <ChoiceGroup className="own-switch" label={t("Forecast.forecastPeriod")}
+      <ChoiceGroup className="own-switch flex flex-wrap" label={t("Forecast.forecastPeriod")}
         choices={[3, 6, 12]} value={months} onChange={setMonths}>
         {n => <>{n} {t("Forecast.mo")}</>}
       </ChoiceGroup>

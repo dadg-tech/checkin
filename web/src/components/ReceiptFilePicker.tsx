@@ -332,7 +332,7 @@ export function ReceiptFilePicker({
           <button type="button" id="rec-receipt-remove" hidden={!receipt.file && receipt.status.kind !== "unverified"}
             disabled={disabled} onClick={receipt.clear}>{t("ReceiptFilePicker.remove")}</button>
         </div>
-      </> : <div className="car-photo-actions">
+      </> : <div className="car-photo-actions flex items-center justify-between gap-2">
         {onScanQr ? (
           <button
             type="button"
@@ -375,7 +375,7 @@ export function ReceiptFilePicker({
         {receiptStatusText(receipt.status, reviewCategory)}
       </div>
       {receipt.status.kind === "unverified" && (
-        <div className="car-photo-actions">
+        <div className="car-photo-actions flex items-center justify-between gap-2">
           <button type="button" className="upload-label-btn btn-control" disabled={disabled} onClick={receipt.status.confirm}>
             {t("ReceiptFilePicker.sendReceipt")}
           </button>
@@ -411,7 +411,7 @@ function ReceiptPreviewThumb({ file, reading }: { file: File; reading: boolean }
     return () => URL.revokeObjectURL(next);
   }, [file]);
   return (
-    <div className="receipt-preview-thumb" data-receipt-source="" data-reading={reading ? "true" : undefined}>
+    <div className="receipt-preview-thumb relative flex-none self-start" data-receipt-source="" data-reading={reading ? "true" : undefined}>
       {src ? <img src={src} alt="" /> : null}
     </div>
   );
@@ -433,7 +433,7 @@ function ReceiptAIConsent({ text, provider, disabled, onSend }: {
       {t("ReceiptFilePicker.checkTheTextBeforeSendingItToAI")}{provider ? ` (${provider})` : ""}{t("ReceiptFilePicker.removeNamesAddressesAndPaymentDetails")}
       <textarea value={excerpt} onChange={(event) => setExcerpt(event.currentTarget.value)} rows={5} />
     </label>
-    <div className="car-photo-actions">
+    <div className="car-photo-actions flex items-center justify-between gap-2">
       <button type="button" className="upload-label-btn btn-control"
         disabled={disabled || !excerpt.trim() || Array.from(excerpt.trim()).length > 6000}
         onClick={() => onSend(excerpt)}>{t("ReceiptFilePicker.sendTextToAI")}</button>

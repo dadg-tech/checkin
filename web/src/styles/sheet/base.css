@@ -42,13 +42,8 @@
 }
 
 .sheet-layer {
-  position: absolute;
   inset: 0;
   z-index: var(--layer-sheet);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  pointer-events: none;
 }
 
 .ios-sheet {
@@ -71,7 +66,6 @@
 .ios-sheet:focus { outline: none; }
 
 .sheet-notice {
-  flex: none;
   margin: 0 var(--page-gutter) var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--control-radius);
@@ -81,7 +75,6 @@
   font-weight: var(--weight-medium);
   max-height: 20%;
   overflow: auto;
-  overflow-wrap: anywhere;
 }
 
 .ios-sheet[data-open="true"] {
@@ -89,9 +82,7 @@
 }
 
 .sheet-header {
-  position: relative;
   z-index: 2;
-  flex-shrink: 0;
   padding-top: 10px;
   border-bottom: 0.5px solid transparent;
   container-type: inline-size;
@@ -128,10 +119,7 @@
 
 /* Sticky sheet navbar keeps Save always reachable with mobile keyboard open */
 .sheet-nav {
-  display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
-  column-gap: var(--space-2);
-  align-items: center;
   padding: 6px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
 }
 

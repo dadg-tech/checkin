@@ -1,26 +1,8 @@
-.car-cheat {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 .cheat-header {
-  display: grid;
-  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-group);
-  min-width: 0;
-}
-
-.cheat-header-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
 }
 
 .cheat-car-name {
@@ -32,22 +14,12 @@
 }
 
 .cheat-offline-badge {
-  display: inline-flex;
-  align-items: center;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--warning) 18%, transparent);
   color: var(--ink-1);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-  white-space: nowrap;
-}
-
-.cheat-context {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  min-width: 0;
 }
 
 .cheat-chip {
@@ -107,18 +79,6 @@
   font-weight: var(--weight-semibold);
 }
 
-.cheat-sections {
-  display: grid;
-  gap: var(--space-5);
-  min-width: 0;
-}
-
-.cheat-section {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 .cheat-section-title {
   margin: 0;
   padding: 0 var(--space-1);
@@ -126,18 +86,6 @@
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-title);
-}
-
-.cheat-section-blocks {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.cheat-block {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
 }
 
 .cheat-block-title {
@@ -156,11 +104,6 @@
 
 .cheat-row {
   appearance: none;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
   width: 100%;
   min-height: 58px;
   padding: 10px 14px;
@@ -194,9 +137,7 @@
 }
 
 .cheat-row-main {
-  display: grid;
   gap: 2px;
-  min-width: 0;
   flex: 1 1 auto;
 }
 
@@ -217,14 +158,9 @@
 }
 
 .cheat-row-action {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 4px;
   color: var(--ink-1);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-  white-space: nowrap;
 }
 
 .cheat-row-action[data-copied] {
@@ -239,8 +175,6 @@
 }
 
 .cheat-empty {
-  display: grid;
-  gap: var(--space-2);
   justify-items: start;
   padding: var(--space-4);
   background: var(--surface-sheet);
@@ -272,18 +206,6 @@
   min-height: var(--tap-size);
   padding-inline: 18px;
   margin-top: var(--space-1);
-}
-
-.cheat-form {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.cheat-form-section {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
 }
 
 .cheat-form-section .form-group-label {

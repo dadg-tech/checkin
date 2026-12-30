@@ -155,7 +155,7 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
             {!!items.length && <span>{t("RetrofitProjects.done")} {totals.done} {t("RetrofitProjects.of")} {items.length}</span>}
           </div>
           <RecordByline author={project.createdBy} />
-          <div className="retrofit-totals">
+          <div className="retrofit-totals grid gap-2">
             <div className="own-row"><span>{t("RetrofitProjects.spent")}</span><strong>{totals.spent === null ? t("RetrofitProjects.amountIsTooLarge") : money(totals.spent)}</strong></div>
             {budgetKopecks !== null && <>
               {totals.spent !== null && <progress max={budgetKopecks} value={Math.min(totals.spent, budgetKopecks)} aria-label={t("RetrofitProjects.budgetUsed")} />}

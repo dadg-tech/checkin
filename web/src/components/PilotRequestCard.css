@@ -34,10 +34,6 @@
 }
 
 .pilot-card-line {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  justify-content: space-between;
   gap: 3px 8px;
 }
 
@@ -165,10 +161,7 @@
 }
 
 .pilot-card-input {
-  display: grid;
-  align-items: center;
   grid-template-columns: 1fr 38%;
-  gap: 8px;
 }
 
 .pilot-card-input input {
@@ -180,9 +173,6 @@
 }
 
 .pilot-card-payment {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
   border-top: 1px solid var(--line-strong);
   padding-top: 8px;
 }
@@ -209,10 +199,7 @@
 }
 
 .pilot-card-consent {
-  display: flex;
-  align-items: center;
   min-height: 44px;
-  gap: 10px;
 }
 
 .pilot-card-consent input {
@@ -220,12 +207,6 @@
   width: 20px;
   height: 20px;
   accent-color: var(--ink-1);
-}
-
-.pilot-card-photos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
 }
 
 .pilot-card-photos label {

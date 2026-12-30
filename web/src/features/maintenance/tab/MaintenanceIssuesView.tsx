@@ -57,7 +57,7 @@ export function MaintenanceIssuesView({
       <div className="maintenance-grid">
         <div className="maintenance-col">
           <section className="section-block" aria-labelledby="maintenance-issues-heading">
-            <div className="section-head">
+            <div className="section-head flex items-center justify-between gap-2 flex-wrap">
               <h2 className="section-title" id="maintenance-issues-heading"><Icon name="alert" />{t("MaintenanceTab.openIssues")}</h2>
               {writable && <button type="button" className="section-action" disabled={isOffline} onClick={onAddIssue}>{t("MaintenanceTab.issue")}</button>}
             </div>
@@ -66,7 +66,7 @@ export function MaintenanceIssuesView({
                 {openIssues.length ? openIssues.map((issue) => (
                   <div className="maintenance-row" key={issue.id}>
                     <button type="button" className="ios-row maintenance-row-main" onClick={() => onOpenIssue(issue)}>
-                      <span className="maintenance-row-text">
+                      <span className="maintenance-row-text grid gap-1 min-w-0">
                         <span className="maintenance-row-title">{issue.title}</span>
                         <span className="maintenance-meta">
                           {formatDateRu(issue.reportedDate, referenceYear)}
@@ -74,7 +74,7 @@ export function MaintenanceIssuesView({
                         </span>
                         <RecordByline author={issue.createdBy} />
                       </span>
-                      <span className="maintenance-badge" data-level={issue.severity}>{SEVERITY_LABELS[issue.severity]}</span>
+                      <span className="maintenance-badge inline-flex items-center wrap-anywhere" data-level={issue.severity}>{SEVERITY_LABELS[issue.severity]}</span>
                       <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
                     </button>
                     {writable && !isOffline && canChangeRecord(issue.createdBy) ? (
@@ -121,7 +121,7 @@ export function MaintenanceIssuesView({
           <div className="ios-group maintenance-tools">
             <button type="button" className="ios-row maintenance-row-main" onClick={onOpenInspections}>
               <span className="row-glyph"><Icon name="checklist" /></span>
-              <span className="maintenance-row-text">
+              <span className="maintenance-row-text grid gap-1 min-w-0">
                 <span className="maintenance-row-title">{t("MaintenanceTab.inspectionChecklists")}</span>
                 <span className="maintenance-meta">{t("MaintenanceTab.seasonalPreparationAndHistory")}</span>
               </span>
@@ -129,7 +129,7 @@ export function MaintenanceIssuesView({
             </button>
             <button type="button" className="ios-row maintenance-row-main" onClick={() => onOpenSymptoms()}>
               <span className="row-glyph"><Icon name="waveform" /></span>
-              <span className="maintenance-row-text">
+              <span className="maintenance-row-text grid gap-1 min-w-0">
                 <span className="maintenance-row-title">{t("MaintenanceTab.symptomLog")}</span>
                 <span className="maintenance-meta">{t("MaintenanceTab.soundsAndNotesForTheWorkshop")}</span>
               </span>
@@ -141,7 +141,7 @@ export function MaintenanceIssuesView({
             <div className="ios-group">
               <button type="button" className="ios-row maintenance-row-main" onClick={onOrganize}>
                 <span className="row-glyph"><Icon name="service" size={18} /></span>
-                <span className="maintenance-row-text">
+                <span className="maintenance-row-text grid gap-1 min-w-0">
                   <span className="maintenance-row-title">{pilotBoard.partners.length ? t("MaintenanceTab.planService") : t("MaintenanceTab.myRequests")}</span>
                   <span className="maintenance-meta">{active.some((r) => r.state === "reported") ? t("MaintenanceTab.reviewWorkOrder")
                     : active.length ? t("MaintenanceTab.activeRequestsLength", { length: active.length }) : t("MaintenanceTab.kazanServicesPartsAndCare")}</span>

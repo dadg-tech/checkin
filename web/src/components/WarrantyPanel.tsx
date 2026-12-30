@@ -65,7 +65,7 @@ function WarrantyPicker({ onPick, warranties }: { onPick: (source: Source) => vo
       <div className="warranty-choices">
         {visible.map((entry) => (
           <button type="button" className="ios-row" key={sourceKey(entry.target)} onClick={() => onPick(entry)}>
-            <span className="maintenance-row-text">
+            <span className="maintenance-row-text grid gap-1 min-w-0">
               <span className="maintenance-row-title">{entry.title}</span>
               <span className="maintenance-meta">
                 {entry.kind} · {formatDateRu(entry.date, 0)}
@@ -120,7 +120,7 @@ function WarrantyEditor({ source, item, onClose }: {
       <label>{t("Warranties.partOrService")}
         <input maxLength={120} placeholder={t("Warranties.eGBattery")} value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
-      <div className="warranty-fields">
+      <div className="warranty-fields grid gap-3">
         <label>{t("Warranties.warrantyStart")}
           <input type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
@@ -128,7 +128,7 @@ function WarrantyEditor({ source, item, onClose }: {
           <input inputMode="numeric" maxLength={3} placeholder="1–120" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ""))} />
         </label>
       </div>
-      <div className="warranty-fields">
+      <div className="warranty-fields grid gap-3">
         <label>{distanceLabel(t("Warranties.limitKm"))}
           <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("Warranties.noLimit")} value={distance} onReading={setDistance} />
         </label>
@@ -191,7 +191,7 @@ export function Warranties({ source, onNotify, reminders }: {
 
   return (
     <section className={source ? "warranty-inline" : "section-block"} aria-label={t("Warranties.warranties")}>
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title"><Icon name="document" size={20} />{t("Warranties.warranties")}</h2>
         {manageCar && <button type="button" className="section-action" aria-label={adding ? t("Warranties.cancelNewWarranty") : t("Warranties.addWarranty")}
           onClick={() => { setExpanded(null); setAdding(adding ? null : source ?? "pick"); }}>
@@ -223,12 +223,12 @@ export function Warranties({ source, onNotify, reminders }: {
           <div key={w.id} className="maintenance-row">
             <button type="button" className="ios-row maintenance-row-main" aria-expanded={expanded === w.id}
               onClick={() => { setAdding(null); setExpanded(expanded === w.id ? null : w.id); }}>
-              <span className="maintenance-row-text">
+              <span className="maintenance-row-text grid gap-1 min-w-0">
                 <span className="maintenance-row-title">{w.title}</span>
                 <span className="maintenance-meta">{t("Warranties.until")} {warrantyEnd(w)}</span>
                 {w.estimatedDate && <span className="maintenance-meta">{t("Warranties.byMileage")} {formatDateRu(w.estimatedDate, 0)}</span>}
               </span>
-              {(w.expired || w.dueSoon) && <span className="maintenance-badge" data-level={w.expired ? "overdue" : "due_soon"}>{w.expired ? t("Warranties.expired") : t("Warranties.soon")}</span>}
+              {(w.expired || w.dueSoon) && <span className="maintenance-badge inline-flex items-center wrap-anywhere" data-level={w.expired ? "overdue" : "due_soon"}>{w.expired ? t("Warranties.expired") : t("Warranties.soon")}</span>}
               {!source && <span className="warranty-file-count maintenance-meta">
                 {w.attachmentCount ? <><Icon name="clip" size={15} /> {w.attachmentCount}</> : t("Warranties.noReceipt")}
               </span>}

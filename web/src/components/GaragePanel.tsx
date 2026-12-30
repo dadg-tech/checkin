@@ -77,16 +77,16 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
     const label = carChoiceLabel(car);
     const action = archived ? t("GaragePanel.restore") : t("GaragePanel.archive");
     return (
-      <li key={car.id} className="garage-car-row" data-access={car.accessRole ?? "owner"}>
+      <li key={car.id} className="garage-car-row flex items-center justify-between gap-2" data-access={car.accessRole ?? "owner"}>
         {car.id === selectedCarId ? (
-          <span className="garage-car-name" aria-current="true">
+          <span className="garage-car-name min-w-0 wrap-anywhere" aria-current="true">
             <Icon name="check" size={18} />
             <bdi>{label}</bdi>
           </span>
         ) : (
           <button
             type="button"
-            className="garage-car-name"
+            className="garage-car-name min-w-0 wrap-anywhere"
             aria-label={t("GaragePanel.openLabel", { label: label })}
             disabled={busy}
             onClick={() => onSelectCar(car.id)}
@@ -95,12 +95,12 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
           </button>
         )}
         {family ? (
-          <span className="garage-car-role">{!car.writesAllowed || archived || car.accessRole === "viewer"
+          <span className="garage-car-role flex-none min-h-tap inline-flex items-center">{!car.writesAllowed || archived || car.accessRole === "viewer"
             ? t("UserProfile.readOnly") : car.accessRole === "fuel_only" ? t("FamilyAccessSection.roleFuelOnly") : t("CarSheet.familyEditor")}</span>
         ) : readOnly || !car.writesAllowed ? (
-          <span className="garage-car-role">{t("UserProfile.readOnly")}</span>
+          <span className="garage-car-role flex-none min-h-tap inline-flex items-center">{t("UserProfile.readOnly")}</span>
         ) : confirmingCar?.id === car.id ? (
-          <div className="garage-archive-confirm" role="group" aria-label={action + " «" + label + "»"}>
+          <div className="garage-archive-confirm grid grid-cols-2 gap-2" role="group" aria-label={action + " «" + label + "»"}>
             <p>{t("GaragePanel.archiveLabel", { label: label })}</p>
             <p className="sheet-section-note">{t("GaragePanel.historyWillBeKeptYouCanRestoreThe")}</p>
             <button type="button" onClick={() => setConfirmId(null)}>{t("FamilyAccessSection.cancel")}</button>
@@ -130,7 +130,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
         <span className="tnum">{readOnly ? t("GaragePanel.readOnly") : unlimited ? t("GaragePanel.unlimited") : t("GaragePanel.lengthOfCarLimitActive", { length: ownActive.length, carLimit: user.carLimit })}</span>
       </div>
       {cars.length >= 2 && onOpenPortfolio ? (
-        <button type="button" className="garage-portfolio-btn" onClick={onOpenPortfolio}>
+        <button type="button" className="garage-portfolio-btn inline-flex items-center justify-center gap-1.5" onClick={onOpenPortfolio}>
           {t("GaragePanel.allCarsSummaryCalendarAndTCO")}
         </button>
       ) : null}
@@ -146,7 +146,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
       ) : atLimit ? (
         !confirmingCar && <p className="sheet-section-note">{carLimitMessage} {t("GaragePanel.youCanStillViewItsHistory")}</p>
       ) : (
-        <form className="garage-create-form" onSubmit={(event) => void handleCreate(event)}>
+        <form className="garage-create-form flex flex-wrap gap-2" onSubmit={(event) => void handleCreate(event)}>
           {!activeCars.length && isOnline && <p className="sheet-section-note">{t("GaragePanel.addFirstCarHint")}</p>}
           {!isOnline && <p className="sheet-section-note" role="status">{t("GaragePanel.connectToManageCars")}</p>}
           <NewCarFields value={draft} onChange={setDraft} disabled={busy || !isOnline} />

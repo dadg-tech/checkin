@@ -203,7 +203,7 @@ export function BmwDiagram({ selected, onSelect, stats, variant = "bmw" }: BmwDi
               aria-describedby={`${id}-${zone}`}
               onClick={() => onSelect(zone)}
             >
-              <span className="bmw-symbol">
+              <span className="bmw-symbol relative flex">
                 <ZoneSymbol zone={zone} />
                 {status !== "none" && (
                   <svg viewBox="0 0 16 16" width="16" height="16" data-status={status} aria-hidden="true">

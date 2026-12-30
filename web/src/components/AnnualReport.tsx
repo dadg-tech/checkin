@@ -53,7 +53,7 @@ export function AnnualReport({ summary, currency }: Props) {
         {t("AnnualReport.includeCostsAndSpendingByCategory")}
       </label>
       <p className="annual-report-preview tnum">{report.text}</p>
-      <div className="annual-report-actions">
+      <div className="annual-report-actions flex-wrap">
         {typeof navigator.share === "function" && (
           <button type="button" className="expenses-control" onClick={() => void send("share")}>{t("AnnualReport.share")}</button>
         )}

@@ -472,16 +472,16 @@ export function Sheet({
           {rightAction}
         </div>
       </> : (
-        <div className="sheet-header" data-swipe={swipe || undefined} data-scrolled={bodyScrolled || undefined}
+        <div className="sheet-header relative shrink-0" data-swipe={swipe || undefined} data-scrolled={bodyScrolled || undefined}
           onPointerDown={event => startDrag(event, "header")}>
-          <div className="sheet-nav">
+          <div className="sheet-nav grid gap-x-2 items-center">
             <div>{enhanceSheetAction(leftAction, "left", compact)}</div>
             <Drawer.Title id={titleId} className="sheet-nav-title">{title}</Drawer.Title>
             <div>{enhanceSheetAction(rightAction, "right", compact)}</div>
           </div>
         </div>
       )}
-      {notice && open && <div className="sheet-notice" role="status">{notice}</div>}
+      {notice && open && <div className="sheet-notice flex-none wrap-anywhere" role="status">{notice}</div>}
       {mobilePanel ? (
         <div className="panel-body" onPointerDown={event => {
           if (!event.isPrimary && drag.current) {
@@ -506,7 +506,7 @@ export function Sheet({
   </Drawer.Content>;
   const sheet = mobilePanel ? (
     <div className={fromTop ? "overlay events-layer" : "overlay"} data-open={open} inert={!open}>{scrim}{panel}</div>
-  ) : <>{scrim}<div className="sheet-layer">{panel}</div></>;
+  ) : <>{scrim}<div className="sheet-layer absolute flex items-end justify-center pointer-events-none">{panel}</div></>;
   // The workspace owns inert siblings, the keyboard viewport and exit lifetime.
   const drawer = hostedForm ? sheet : <Drawer.Root open={open} modal={false} handleOnly noBodyStyles repositionInputs={false}
     dismissible={swipe} direction={fromTop ? "top" : "bottom"} closeThreshold={.16}

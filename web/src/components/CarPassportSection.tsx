@@ -88,7 +88,7 @@ function PassportRow({
   onCopy: (label: string, value: string) => void;
 }) {
   return (
-    <div className="passport-row">
+    <div className="passport-row grid relative wrap-anywhere">
       <dt>{label}</dt>
       <dd>
         <span>{value}</span>
@@ -97,7 +97,7 @@ function PassportRow({
         </div>
         <button
           type="button"
-          className="passport-copy"
+          className="passport-copy absolute grid place-items-center"
           aria-label={copyLabel}
           title={copyLabel}
           onClick={() => onCopy(copyLabel, value)}
@@ -474,7 +474,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
             const keyId = rowInputId(row.id, "key");
             const valueId = rowInputId(row.id, "value");
             return (
-              <div className="passport-edit-row" key={row.id}>
+              <div className="passport-edit-row grid gap-2" key={row.id}>
                 <div className="passport-field">
                   <label htmlFor={keyId}>{t("CarPassportSection.name")}{number}</label>
                   <input
@@ -518,7 +518,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
             {t("CarPassportSection.addRow")}
           </button>
           {renderError()}
-          <div className="passport-form-actions">
+          <div className="passport-form-actions flex flex-wrap gap-2">
             <button type="button" className="pwa-install-row passport-action" disabled={save.isPending} onClick={stopEditing}>
               {t("CarPassportSection.cancel")}
             </button>
@@ -631,7 +631,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
                       onChange={(event) => setPolicyDraft({ ...policyDraft, notes: event.target.value })} />
                   </div>
                   {policyError && <p className="passport-error" id={policyErrorId} role="alert">{policyError}</p>}
-                  <div className="passport-form-actions">
+                  <div className="passport-form-actions flex flex-wrap gap-2">
                     <button type="button" className="pwa-install-row passport-action" disabled={policyBusy}
                       onClick={() => { setPolicyDraft(null); setPolicyError(null); }}>{t("CarPassportSection.cancel")}</button>
                     <button type="submit" className="sheet-primary-btn" aria-disabled={policyBusy}>

@@ -289,9 +289,9 @@ export function SessionGate() {
   if (!user) {
     if (checkingLaunch && !showLogin && !hasConnectionIssue) return <SessionLoadingView />;
     return (
-      <div className="app-stage">
-        <div className="app-viewport">
-          <div className="app-canvas" data-has-offline={hasConnectionIssue}>
+      <div className="app-stage flex justify-center">
+        <div className="app-viewport relative flex flex-col">
+          <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline={hasConnectionIssue}>
             <OfflineBanner
               visible={hasConnectionIssue}
               isOffline={!isOnline}

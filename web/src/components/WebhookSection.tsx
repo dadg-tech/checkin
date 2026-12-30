@@ -138,7 +138,7 @@ function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
               <label key={id}><input type="checkbox" name={id} /><span>{label}<small>{id}</small></span></label>
             ))}
           </fieldset>
-          <button className="odo-save-btn" type="submit" disabled={locked}>{t("Webhooks.create")}</button>
+          <button className="odo-save-btn min-h-tap shrink-0" type="submit" disabled={locked}>{t("Webhooks.create")}</button>
         </form>
       )}
       {error && <div className="sheet-error-box" role="alert">{error}</div>}

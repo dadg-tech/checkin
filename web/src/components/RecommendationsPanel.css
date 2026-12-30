@@ -8,8 +8,6 @@
   font-size: var(--text-meta);
 }
 .recommendations-status {
-  display: grid;
-  gap: var(--space-2);
   color: var(--ink-2);
   font-size: var(--text-meta);
 }
@@ -19,17 +17,11 @@
   font-size: var(--text-meta);
 }
 .recommendations-list {
-  display: grid;
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .recommendation-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  overflow-wrap: anywhere;
-  gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-left: 3px solid var(--brand);
@@ -41,13 +33,6 @@
 }
 .recommendation-card[data-severity="warning"] {
   border-left-color: var(--warning);
-}
-.recommendation-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
 }
 .recommendation-severity {
   padding: 2px var(--space-2);
@@ -69,11 +54,6 @@
   color: var(--ink-2);
   font-size: var(--text-meta);
   line-height: var(--leading-body);
-}
-.recommendation-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 .recommendation-action {
   min-height: var(--tap-size);

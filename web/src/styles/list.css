@@ -5,12 +5,7 @@
 }
 
 .section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding: 0 var(--space-1);
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 .section-title {
@@ -120,11 +115,8 @@
 }
 
 .row-left {
-  display: flex;
-  align-items: center;
   flex: 1 1 calc(var(--row-glyph-size) + var(--row-gap) + 6rem);
   gap: var(--row-gap);
-  min-width: 0;
 }
 
 .row-glyph {
@@ -157,9 +149,7 @@
 }
 
 .row-text {
-  min-width: 0;
   flex: 1;
-  overflow-wrap: anywhere;
 }
 
 .row-title,
@@ -187,11 +177,8 @@
 }
 
 .row-right {
-  display: flex;
-  align-items: center;
   margin-inline-start: auto;
   max-width: 100%;
-  gap: var(--space-2);
 }
 
 .row-amount {
@@ -218,19 +205,8 @@
 }
 
 /* Month switcher */
-.month-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
 
 .month-pill {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  gap: var(--space-1);
   background: var(--surface-1);
   border: 1px solid var(--line);
   border-radius: var(--control-radius);
@@ -246,8 +222,6 @@
   padding: 0;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  display: grid;
-  place-items: center;
   transition: scale var(--duration-press) var(--ease-out);
 }
 
@@ -314,21 +288,11 @@
   width: 100%;
 }
 
-.journal-controls {
-  gap: var(--space-2);
-}
-
 .journal-search-row {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2);
 }
 
 .journal-history-open {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
   min-width: var(--tap-size);
   padding-inline: var(--space-3);
   background: var(--surface-1);
@@ -372,9 +336,6 @@
 }
 
 .search-bar-wrap {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   background: var(--surface-1);
   border-radius: var(--control-radius);
   padding-inline: var(--space-3) var(--space-1);
@@ -390,8 +351,6 @@
 
 .search-bar-input {
   flex: 1;
-  min-width: 0;
-  min-height: var(--tap-size);
   appearance: none;
   border: none;
   background: transparent;
@@ -417,8 +376,6 @@
 
 .search-clear-btn {
   appearance: none;
-  display: grid;
-  place-items: center;
   flex: 0 0 var(--tap-size);
   height: var(--tap-size);
   border-radius: var(--radius-pill);
@@ -448,10 +405,6 @@
 }
 
 .search-summary-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
   padding: 0 var(--space-1);
   color: var(--ink-2);
   font-size: var(--text-meta);
@@ -603,9 +556,6 @@
 
 .deferred-content {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   padding: var(--space-5);
   border-radius: var(--card-radius);
   background: var(--surface-1);

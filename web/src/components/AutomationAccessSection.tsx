@@ -232,7 +232,7 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
             <input key={scope} ref={nameRef} type="text" defaultValue={config.name} maxLength={80}
               autoComplete="off" disabled={action?.kind === "issue"} />
           </label>
-          <button type="submit" className="odo-save-btn" disabled={!isOnline || !items || !!action}>
+          <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={!isOnline || !items || !!action}>
             {action?.kind === "issue" ? t("AutomationAccessSection.creating") : config.issue}
           </button>
         </form>

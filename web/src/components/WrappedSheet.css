@@ -1,9 +1,6 @@
 .wrapped-preview {
   width: min(100%, 352px);
   margin-inline: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
 }
 
 .wrapped-poster,
@@ -41,12 +38,6 @@
   min-height: 44px;
   text-decoration: none;
   cursor: pointer;
-}
-
-.wrapped-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .wrapped-actions > * {

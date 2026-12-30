@@ -49,7 +49,7 @@ function TripHistory({ items, onSelect }: { items: Trip[]; onSelect: (id: number
         <div className="form-group">
           {items.map((trip) => (
             <button key={trip.id} type="button" className="ios-row plain-sep trip-history-row" onClick={() => onSelect(trip.id)}>
-              <span className="maintenance-row-text">
+              <span className="maintenance-row-text grid gap-1 min-w-0">
                 <span className="maintenance-row-title">{trip.name}</span>
                 <span className="maintenance-meta">{tripDates(trip)} · {formatOdometerKm(trip.distanceKm)}</span>
               </span>
@@ -160,7 +160,7 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
         )}
       </section>
       <section className="section-block">
-        <div className="section-head">
+        <div className="section-head flex items-center justify-between gap-2 flex-wrap">
           <h3 className="section-title">{t("TripsSheet.expenses")}{trip.entryCount > 0 ? ` · ${trip.entryCount}` : ""}</h3>
           {trip.entryCount > 0 && <button type="button" className="section-action" aria-controls={expenseGroup}
             aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}>
@@ -172,7 +172,7 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
             <ul className="form-group trip-categories" aria-label={t("TripsSheet.expensesByCategory")}>
               {trip.byCategory.map((row) => (
                 <li key={row.category} className="ios-row static operation-row" data-category={row.category}>
-                  <span className="row-left">
+                  <span className="row-left flex items-center min-w-0">
                     <span className="row-glyph"><Icon name={row.category} size={19} /></span>
                     <span>{getCategoryMeta(row.category).label} <span className="maintenance-meta">× {row.count}</span></span>
                   </span>

@@ -8,7 +8,7 @@ export interface EmptyExpenseActionsProps {
 
 export function EmptyExpenseActions({ onOpenReceipt, onOpenLastOrder, onOpenBank, onAddExpense }: EmptyExpenseActionsProps) {
   return (
-    <div className="empty-actions">
+    <div className="empty-actions flex flex-wrap justify-center gap-2">
       {onOpenReceipt && <button type="button" className="empty-cta" onClick={onOpenReceipt}>{t("EmptyExpenseActions.receiptPhoto")}</button>}
       {onOpenLastOrder && <button type="button" className="empty-cta secondary" onClick={onOpenLastOrder}>{t("EmptyExpenseActions.workOrder")}</button>}
       {onOpenBank && <button type="button" className="empty-cta secondary" onClick={onOpenBank}>{t("EmptyExpenseActions.statement")}</button>}

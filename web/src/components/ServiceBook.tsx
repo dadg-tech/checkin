@@ -142,7 +142,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
     <main className="service-book-page w-full min-h-dvh flex flex-col items-center gap-[14px] bg-canvas text-content" data-layout={compact ? "compact" : undefined} aria-busy={isLoading}>
       <div className="service-book-sheet w-full min-w-0 wrap-anywhere">
         <header className="service-book-masthead min-w-0">
-          <div className="service-book-toolbar-row">
+          <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
             <h1 ref={headingRef} tabIndex={-1} className="service-book-title text-content wrap-anywhere">
               {t("ServiceBook.serviceBook")}
             </h1>

@@ -67,10 +67,6 @@
 }
 
 .expenses-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
   gap: var(--space-2) var(--space-3);
 }
 
@@ -434,9 +430,6 @@
 }
 
 .expenses-trend-reading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1) var(--space-3);
   margin-top: var(--space-3);
 }
@@ -518,10 +511,7 @@
 }
 
 .expenses-trend-mark {
-  position: relative;
-  display: flex;
   align-items: end;
-  justify-content: center;
   height: clamp(108px, 19vw, 136px);
   border-block: 1px solid var(--line);
   border-block-end-color: var(--line-strong);
@@ -533,10 +523,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-}
-
-.fuel-trend-header {
-  justify-content: space-between;
 }
 
 .fuel-trend-header p {
@@ -569,8 +555,6 @@
 }
 
 .fuel-completion {
-  display: grid;
-  gap: var(--space-2);
   margin-top: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--control-radius);
@@ -608,9 +592,7 @@
 }
 
 .fuel-trend-plot {
-  display: grid;
   grid-template-columns: fit-content(44%) minmax(0, 1fr);
-  align-items: stretch;
   gap: 2px 8px;
 }
 
@@ -720,9 +702,7 @@
 }
 
 .expenses-date-fields {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: var(--space-2);
   margin-top: var(--space-3);
 }
 
@@ -965,11 +945,7 @@
 }
 
 .wrapped-open {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   width: 100%;
-  min-height: var(--tap-size);
   padding: var(--space-2) var(--space-3);
   margin-top: var(--space-4);
   border: 1px solid var(--glass-border);
@@ -1055,9 +1031,6 @@
 }
 
 .expenses-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2) var(--space-4);
   margin-block: var(--space-2);
   padding-inline-start: var(--space-2);
@@ -1196,8 +1169,6 @@
 }
 
 .expenses-mode {
-  align-items: stretch;
-  gap: var(--space-4);
   border-bottom: 1px solid var(--line-strong);
 }
 

@@ -299,9 +299,9 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
 
             <details className="setup-optional" ref={optional}>
               <summary className="disclosure-btn">{t("OnboardingSheet.optionalVehicleDetails")} <Icon name="next" size={16} /></summary>
-              <div className="setup-optional-fields">
-                <div className="setup-sts-card">
-                  <div className="setup-sts-head">
+              <div className="setup-optional-fields grid grid-cols-1 gap-3">
+                <div className="setup-sts-card grid gap-2">
+                  <div className="setup-sts-head flex items-center gap-2">
                     <Icon name="camera" size={18} />
                     <strong>{t("OnboardingSheet.fillFromRegistrationCertificate")}</strong>
                   </div>
@@ -392,21 +392,21 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
               <h4 className="form-group-label" id="setup-imports-heading">{t("OnboardingSheet.optionalImport")}</h4>
               <div className="form-group">
                 {rubleImports && (
-                  <button type="button" className="setup-link" onClick={() => selectAhaAction("receipt")}>
+                  <button type="button" className="setup-link flex items-center gap-3 min-h-tap" onClick={() => selectAhaAction("receipt")}>
                     <Icon name="receipt" />
                     <span><strong>{t("OnboardingSheet.receiptPhoto")}</strong></span>
                     <Icon name="next" size={16} />
                   </button>
                 )}
                 {canManageActive && (
-                  <button type="button" className="setup-link" onClick={() => selectAhaAction("last_order")}>
+                  <button type="button" className="setup-link flex items-center gap-3 min-h-tap" onClick={() => selectAhaAction("last_order")}>
                     <Icon name="checklist" />
                     <span><strong>{t("OnboardingSheet.workOrderPhotoOrPDF")}</strong></span>
                     <Icon name="next" size={16} />
                   </button>
                 )}
                 {rubleImports && canManageActive && (
-                  <button type="button" className="setup-link" onClick={() => selectAhaAction("bank")}>
+                  <button type="button" className="setup-link flex items-center gap-3 min-h-tap" onClick={() => selectAhaAction("bank")}>
                     <Icon name="layers" />
                     <span><strong>{t("OnboardingSheet.bankStatement")}</strong></span>
                     <Icon name="next" size={16} />
@@ -417,7 +417,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
           )}
 
           {canWriteActive && isOnline && rubleImports && ahaBotUrl && (
-            <TelegramLink href={ahaBotUrl} className="setup-external-link">
+            <TelegramLink href={ahaBotUrl} className="setup-external-link flex items-center gap-3 min-h-tap">
               <TelegramIcon />
               <span>{t("OnboardingSheet.orSendAReceiptPhotoToTheTelegram")}</span>
               <Icon name="next" size={15} />
@@ -441,12 +441,12 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
                     : mapped !== null;
 
               return (
-                <article key={item.id} className="setup-tour-card">
-                  <div className="setup-tour-card-head">
-                    <span className="setup-tour-icon" aria-hidden="true">
+                <article key={item.id} className="setup-tour-card grid gap-3">
+                  <div className="setup-tour-card-head flex items-start gap-3">
+                    <span className="setup-tour-icon flex-none inline-flex items-center justify-center" aria-hidden="true">
                       <Icon name={tourHighlightIcon(item.id)} size={20} />
                     </span>
-                    <div className="setup-tour-text">
+                    <div className="setup-tour-text grid gap-1 min-w-0">
                       <strong>{item.title}</strong>
                       <p>{item.description}</p>
                     </div>
@@ -454,7 +454,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
                   {mapped && allowed && (
                     <button
                       type="button"
-                      className="setup-tour-try"
+                      className="setup-tour-try inline-flex items-center gap-1 min-h-tap"
                       onClick={() => handleTourAction(mapped)}
                     >
                       {t("OnboardingSheet.tryIt")}
@@ -467,9 +467,9 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
           </div>
 
           {(tourBotUrl || tourWebUrl) && (
-            <div className="setup-tour-links">
+            <div className="setup-tour-links grid gap-2">
               {tourBotUrl && (
-                <TelegramLink href={tourBotUrl} className="setup-external-link">
+                <TelegramLink href={tourBotUrl} className="setup-external-link flex items-center gap-3 min-h-tap">
                   <TelegramIcon />
                   <span>{t("OnboardingSheet.openTelegramBot")}</span>
                   <Icon name="next" size={15} />
@@ -480,7 +480,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
                   href={tourWebUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="setup-external-link"
+                  className="setup-external-link flex items-center gap-3 min-h-tap"
                 >
                   <Icon name="forward" size={18} />
                   <span>{t("OnboardingSheet.openInBrowser")}</span>

@@ -68,7 +68,7 @@ function MonthCalendar({
             <Icon name="next" />
           </button>
         </div>
-        <div className="month-calendar-grid" onKeyDown={moveMonthFocus}>
+        <div className="month-calendar-grid grid grid-cols-3 gap-2" onKeyDown={moveMonthFocus}>
           {Array.from({ length: 12 }, (_, index) => {
             const value = `${String(year).padStart(4, "0")}-${String(index + 1).padStart(2, "0")}`;
             const label = formatMonthRu(value);
@@ -91,7 +91,7 @@ function MonthCalendar({
             );
           })}
         </div>
-        {availableMonths?.length ? <span className="month-calendar-key" aria-hidden="true">{t("MonthPicker.hasExpenses2")}</span> : null}
+        {availableMonths?.length ? <span className="month-calendar-key flex items-center justify-center gap-1.5" aria-hidden="true">{t("MonthPicker.hasExpenses2")}</span> : null}
         <div className="month-calendar-footer">
           <button type="button" onClick={() => dialog.current?.close()}>{t("MonthPicker.cancel")}</button>
           <button type="button" onClick={() => choose(current)} disabled={current > maxMonth}>{t("MonthPicker.thisMonth")}</button>
@@ -110,11 +110,11 @@ export function MonthPicker(props: MonthPickerProps) {
   const canGoNext = nextMonth <= maxMonth;
 
   return (
-    <div className="month-row">
-      <div className="month-pill" role="group" aria-label={t("MonthPicker.monthSelection")}>
+    <div className="month-row flex flex-wrap items-center justify-between gap-2">
+      <div className="month-pill inline-flex items-center min-w-0 gap-1" role="group" aria-label={t("MonthPicker.monthSelection")}>
         <button
           type="button"
-          className="month-arrow"
+          className="month-arrow grid place-items-center"
           onClick={() => onChange(prevMonth)}
           disabled={month === "0001-01"}
           aria-label={t("MonthPicker.previousMonth")}
@@ -134,7 +134,7 @@ export function MonthPicker(props: MonthPickerProps) {
         </button>
         <button
           type="button"
-          className="month-arrow"
+          className="month-arrow grid place-items-center"
           onClick={() => onChange(nextMonth)}
           disabled={!canGoNext}
           aria-label={t("MonthPicker.nextMonth")}

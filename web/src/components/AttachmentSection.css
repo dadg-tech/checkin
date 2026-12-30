@@ -1,16 +1,7 @@
 /* Attachment list inside sheets */
-.att-list {
-  display: flex;
-  flex-direction: column;
-}
 
 .att-item {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  position: relative;
 }
 
 .att-item + .att-item::before {
@@ -60,13 +51,10 @@
 .att-info {
   min-width: min(100%, 5rem);
   flex: 1;
-  display: flex;
-  flex-direction: column;
   gap: 2px;
 }
 
 .att-name-btn {
-  min-height: var(--tap-size);
   align-content: center;
   appearance: none;
   border: none;
@@ -78,7 +66,6 @@
   font-size: var(--text-label);
   font-weight: var(--fw-medium);
   text-align: left;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
@@ -97,11 +84,7 @@
 }
 
 .att-confirm-actions {
-  flex-wrap: wrap;
   margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .att-text-btn {
@@ -122,36 +105,24 @@
   inset: 0;
   z-index: var(--layer-preview);
   background: color-mix(in srgb, var(--n-1000) 90%, transparent);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
-  gap: 12px;
 }
 
 .att-lightbox-bar {
   width: 100%;
   max-width: 560px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   color: var(--n-0);
 }
 
 .att-lightbox-title {
-  min-width: 0;
   flex: 1;
   font-size: var(--text-label);
   font-weight: var(--fw-medium);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .att-lightbox-action {
-  min-height: var(--tap-size);
   appearance: none;
   border: none;
   background: color-mix(in srgb, var(--n-0) 16%, transparent);
@@ -164,7 +135,6 @@
   padding: 7px 14px;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  flex-shrink: 0;
 }
 
 .att-lightbox-status {

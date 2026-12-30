@@ -47,7 +47,7 @@ export function HealthIndex({
     <section className="ios-group health-index" data-tone={tone} aria-label={t("HealthIndex.healthScore")}>
       <button type="button" className="ios-row maintenance-row-main health-index-hero" aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}>
-        <span className="health-gauge">
+        <span className="health-gauge relative flex flex-col items-center justify-center shrink-0">
           <svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
             <circle cx="36" cy="36" r="33" className="health-gauge-track" />
             {index.score > 0 && (
@@ -58,11 +58,11 @@ export function HealthIndex({
           <span className="health-score">{index.score}<span className="sr-only">{t("HealthIndex.outOf100")}</span></span>
           <span className="health-class">{healthClass}-Class</span>
         </span>
-        <span className="maintenance-row-text">
+        <span className="maintenance-row-text grid gap-1 min-w-0">
           <span className="sr-only">{t("HealthIndex.healthScore")}</span>
           <span className="health-index-title">{t("HealthIndex.vehicleHealth")}</span>
           <span className="maintenance-meta">{label}</span>
-          <span className="health-index-pills">
+          <span className="health-index-pills flex flex-wrap gap-2">
             <span>{t("HealthIndex.scheduled")} {index.planned}</span>
             <span>{t("HealthIndex.issues")} {index.open}</span>
           </span>
@@ -71,11 +71,11 @@ export function HealthIndex({
       </button>
       {expanded && (
         <>
-          <div className="health-explanation">
+          <div className="health-explanation grid gap-2">
             <strong>{t("HealthIndex.serviceTasks")} {index.planned} &nbsp; {t("HealthIndex.openIssues")} {index.open}</strong>
             <p className="maintenance-meta">{t("HealthIndex.thisScoreIsBasedOnlyOnYourRecords")}</p>
           </div>
-          <div className="health-explanation">
+          <div className="health-explanation grid gap-2">
             <strong className="tnum">{t("HealthIndex.calculation")} · 100 − {index.total} {index.total > 100 ? "→" : "="} {index.score}</strong>
             <span className="maintenance-meta">{index.factors.length
               ? t("HealthIndex.eachRowShowsTheChangeIfYouResolve")
@@ -87,7 +87,7 @@ export function HealthIndex({
             return (
               <button type="button" key={factor.kind + record.id} className="ios-row plain-sep maintenance-row-main"
                 onClick={() => issue ? onOpenIssue(factor.issue) : onOpenItem(factor.item)}>
-                <span className="maintenance-row-text">
+                <span className="maintenance-row-text grid gap-1 min-w-0">
                   <span className="maintenance-row-title">{record.title}</span>
                   <span className="maintenance-meta">{issue
                     ? t("HealthIndex.issueValuePriority", { value: SEVERITY_LABELS[factor.issue.severity] })
@@ -99,7 +99,7 @@ export function HealthIndex({
               </button>
             );
           })}
-          <div className="health-explanation">
+          <div className="health-explanation grid gap-2">
             <strong>{t("HealthIndex.howTheScoreWorks")}</strong>
             <p className="maintenance-meta">
               {t(

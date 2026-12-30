@@ -180,7 +180,7 @@ export function ProductAnalytics({ userId, enabled }: { userId: number; enabled:
       {query.error && enabled && (
         <div className="sheet-error-box" role="alert">
           <span>{getErrorMessage(query.error)}{report && t("ProductAnalytics.showingThePreviousReport")}</span>
-          <button type="button" className="sheet-retry-btn" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("ProductAnalytics.retry")}</button>
+          <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("ProductAnalytics.retry")}</button>
         </div>
       )}
       {query.isFetching && !query.data && <p className="admin-empty" role="status">{t("ProductAnalytics.loadingAnalytics")}</p>}

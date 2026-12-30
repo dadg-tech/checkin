@@ -118,12 +118,12 @@ export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: 
     return (
       <article key={campaign.id} className="maintenance-row">
         <div className="ios-row static">
-          <div className="maintenance-row-text">
+          <div className="maintenance-row-text grid gap-1 min-w-0">
             <span className="maintenance-meta">{kinds[campaign.kind]} · {markets[campaign.market]} · {publisher}</span>
             <h3 className="maintenance-row-title recall-title">{campaign.title}</h3>
             <span className="maintenance-meta">{campaign.campaignCode} · {campaign.scope}</span>
             {hasFreeRecallRepair(campaign) && (
-              <span className="maintenance-badge" data-level="due_soon">{t("RecallCampaigns.freeInspectionOrReplacementAtTheDealer")}</span>
+              <span className="maintenance-badge inline-flex items-center wrap-anywhere" data-level="due_soon">{t("RecallCampaigns.freeInspectionOrReplacementAtTheDealer")}</span>
             )}
           </div>
         </div>
@@ -152,7 +152,7 @@ export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: 
 
   return (
     <section className="section-block" aria-labelledby="recall-campaigns-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id="recall-campaigns-heading">{t("RecallCampaigns.recallsAndTSBs")}</h2>
         {vin && <button type="button" className="maintenance-action" onClick={async () => {
           onNotify(await writeClipboard(vin) ? t("RecallCampaigns.vinCopied") : t("RecallCampaigns.couldNotCopyVIN"));

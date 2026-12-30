@@ -339,14 +339,14 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
         </>
       ) : undefined}
     >
-      <div className="car-cheat">
-        <header className="cheat-header">
-          <div className="cheat-header-top">
+      <div className="car-cheat grid gap-4 min-w-0">
+        <header className="cheat-header grid gap-2 min-w-0">
+          <div className="cheat-header-top flex flex-wrap items-center justify-between gap-2 min-w-0">
             <strong className="cheat-car-name">{displayCarName(car.name)}</strong>
-            {!isOnline && cached ? <span className="cheat-offline-badge">{t("CarCheatSheet.offlineCopy")}</span> : null}
+            {!isOnline && cached ? <span className="cheat-offline-badge inline-flex items-center whitespace-nowrap">{t("CarCheatSheet.offlineCopy")}</span> : null}
           </div>
           {(contextVin || contextEngine || contextTireSize || contextPlate) ? (
-            <div className="cheat-context" aria-label={t("CarCheatSheet.vehicleDetails")}>
+            <div className="cheat-context grid grid-cols-2 gap-2 min-w-0" aria-label={t("CarCheatSheet.vehicleDetails")}>
               {contextVin ? (
                 <button
                   type="button"
@@ -391,14 +391,14 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
         {editing && draft ? (
           <form
             id={`${baseId}-form`}
-            className="cheat-form"
+            className="cheat-form grid gap-4 min-w-0"
             onSubmit={(event) => void submitEdit(event)}
             onChange={() => setSaveError(null)}
           >
             {!isOnline ? (
               <p className="cheat-form-note" role="status">{t("CarCheatSheet.savingRequiresAnInternetConnection")}</p>
             ) : null}
-            <section className="cheat-form-section">
+            <section className="cheat-form-section grid gap-1 min-w-0">
               <h3 className="form-group-label">{t("CarCheatSheet.fluids")}</h3>
               <div className="form-group">
                 {textField("fluids.engineOil", cheatSheetFieldLabels.fluids.engineOil, draft.fluids.engineOil,
@@ -413,7 +413,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                   (value) => updateDraft((current) => ({ ...current, fluids: { ...current.fluids, fuelTankLiters: value } })))}
               </div>
             </section>
-            <section className="cheat-form-section">
+            <section className="cheat-form-section grid gap-1 min-w-0">
               <h3 className="form-group-label">{t("CarCheatSheet.wheelsAndTires")}</h3>
               <div className="form-group">
                 {textField("wheels.pressureFront", cheatSheetFieldLabels.wheels.pressureFront, draft.wheels.pressureFront,
@@ -428,7 +428,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                   (value) => updateDraft((current) => ({ ...current, wheels: { ...current.wheels, fasteners: value } })))}
               </div>
             </section>
-            <section className="cheat-form-section">
+            <section className="cheat-form-section grid gap-1 min-w-0">
               <h3 className="form-group-label">{t("CarCheatSheet.wipers")}</h3>
               <div className="form-group">
                 {textField("wipers.driver", cheatSheetFieldLabels.wipers.driver, draft.wipers.driver,
@@ -441,7 +441,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                   (value) => updateDraft((current) => ({ ...current, wipers: { ...current.wipers, mount: value } })))}
               </div>
             </section>
-            <section className="cheat-form-section">
+            <section className="cheat-form-section grid gap-1 min-w-0">
               <h3 className="form-group-label">{t("CarCheatSheet.battery")}</h3>
               <div className="form-group">
                 {textField("battery.capacityAh", cheatSheetFieldLabels.battery.capacityAh, draft.battery.capacityAh,
@@ -470,7 +470,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                   (value) => updateDraft((current) => ({ ...current, battery: { ...current.battery, dimensions: value } })))}
               </div>
             </section>
-            <section className="cheat-form-section">
+            <section className="cheat-form-section grid gap-1 min-w-0">
               <h3 className="form-group-label">{t("CarCheatSheet.bulbs")}</h3>
               <div className="form-group">
                 {textField("bulbs.lowBeam", cheatSheetFieldLabels.bulbs.lowBeam, draft.bulbs.lowBeam,
@@ -486,7 +486,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
             {saveError ? <div className="sheet-error-box" role="alert">{saveError}</div> : null}
           </form>
         ) : showLoading ? (
-          <div className="cheat-empty" role="status">
+          <div className="cheat-empty grid gap-2" role="status">
             <p className="cheat-empty-text">{t("CarCheatSheet.loadingCheatSheet")}</p>
           </div>
         ) : (
@@ -496,7 +496,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                 {t("CarCheatSheet.couldNotLoadTheCheatSheet")}
                 <button
                   type="button"
-                  className="sheet-retry-btn"
+                  className="sheet-retry-btn min-h-tap shrink-0"
                   disabled={cheatSheetQuery.isFetching}
                   onClick={() => void cheatSheetQuery.refetch()}
                 >
@@ -505,7 +505,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
               </div>
             ) : null}
             {showQueryError && !cached ? null : !hasValues ? (
-              <div className="cheat-empty">
+              <div className="cheat-empty grid gap-2">
                 <strong className="cheat-empty-title">{t("CarCheatSheet.nothingHereYet")}</strong>
                 <p className="cheat-empty-text">
                   {t("CarCheatSheet.keepTrackOfOilsTirePressureWipersBulbs")}
@@ -519,15 +519,15 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                 )}
               </div>
             ) : (
-              <div className="cheat-sections">
+              <div className="cheat-sections grid gap-5 min-w-0">
                 {sections.map((section) => {
                   const headingId = `${baseId}-section-${section.key}`;
                   return (
-                    <section key={section.key} className="cheat-section" aria-labelledby={headingId}>
+                    <section key={section.key} className="cheat-section grid gap-2 min-w-0" aria-labelledby={headingId}>
                       <h3 id={headingId} className="cheat-section-title">{section.title}</h3>
-                      <div className="cheat-section-blocks">
+                      <div className="cheat-section-blocks grid gap-3 min-w-0">
                         {section.blocks.map((block) => (
-                          <div key={block.key} className="cheat-block">
+                          <div key={block.key} className="cheat-block grid gap-1 min-w-0">
                             {block.title ? <h4 className="cheat-block-title">{block.title}</h4> : null}
                             <div className="cheat-group">
                               {block.rows.map((item) => {
@@ -537,16 +537,16 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                                   <button
                                     key={item.key}
                                     type="button"
-                                    className="cheat-row"
+                                    className="cheat-row relative flex items-center justify-between gap-3"
                                     aria-label={`${item.label}: ${item.value}. ${status ?? t("CarCheatSheet.copy")}`}
                                     onClick={() => void copy(item.key, item.value)}
                                   >
-                                    <span className="cheat-row-main">
+                                    <span className="cheat-row-main grid min-w-0">
                                       <span className="cheat-row-label">{item.label}</span>
                                       <span className="cheat-row-value">{item.value}</span>
                                     </span>
                                     <span
-                                      className="cheat-row-action"
+                                      className="cheat-row-action inline-flex items-center flex-none gap-1 whitespace-nowrap"
                                       data-copied={copied ? "" : undefined}
                                       data-failed={status && !copied ? "" : undefined}
                                     >

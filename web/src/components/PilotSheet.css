@@ -23,13 +23,10 @@
 }
 
 .pilot-preview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   padding: var(--space-2) var(--space-4);
   font-size: var(--text-label);
   line-height: 1.4;
-  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
@@ -39,10 +36,7 @@
 }
 
 .pilot-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   padding: 12px 14px;
-  gap: 8px;
 }
 
 .pilot-line-name,

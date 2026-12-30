@@ -96,10 +96,10 @@ export function WorkspaceToolsPanel({
     <div
       key={primaryTab}
       id={`panel-${primaryTab}`}
-      className="tab-panel"
+      className="tab-panel flex flex-col gap-4 min-w-0"
       data-tab={tab}
     >
-      <div key={tab} className="tab-panel-body">
+      <div key={tab} className="tab-panel-body flex flex-col min-w-0">
         <TabFiltersContext.Provider value={filters}>
           <FreshExpense.Provider value={freshId}>
             {primaryTab === "overview" ? (

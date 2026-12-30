@@ -26,9 +26,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return this.props.children;
     }
     return (
-      <div className="app-stage">
-        <div className="app-viewport">
-          <div className="app-canvas">
+      <div className="app-stage flex justify-center">
+        <div className="app-viewport relative flex flex-col">
+          <div className="app-canvas relative min-h-0 flex flex-col">
             <main className="auth-screen">
               <div className="auth-card" role="alert">
                 <div className="auth-brand grid gap-2">

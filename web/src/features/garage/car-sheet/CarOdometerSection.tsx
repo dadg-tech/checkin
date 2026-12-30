@@ -58,11 +58,11 @@ function ReadingHistory({ readings, currentYear, links }: {
     const first = group[0]!;
     const distance = <strong className="tnum">{formatOdometerKm(first.odometerKm)}</strong>;
     const date = formatDateRu(first.recordedDate, currentYear);
-    if (group.length === 1) return <div key={key} className="odo-history-row">
+    if (group.length === 1) return <div key={key} className="odo-history-row flex items-center justify-between gap-2.5 relative">
       {distance}
       <span className="odo-history-meta">{date} · {source(first)}</span>
     </div>;
-    return <details key={key} className="odo-history-row">
+    return <details key={key} className="odo-history-row flex items-center justify-between gap-2.5 relative">
       <summary>
         {distance}
         <span className="odo-history-meta">{date} · {t("CarOdometerSection.records")} {group.length}</span>
@@ -171,7 +171,7 @@ export function CarOdometerSection({
         ) : null}
       </h3>
       <div className="form-group">
-        <form className="odo-inline-row" onSubmit={handleOdometerSubmit}>
+        <form className="odo-inline-row flex items-center gap-2" onSubmit={handleOdometerSubmit}>
           <label htmlFor="car-odo-input" className="sr-only">
             {regional.distance === "mi" ? t("CarSheet.currentMileageMi") : t("CarSheet.currentMileageInKilometers")}
           </label>
@@ -193,7 +193,7 @@ export function CarOdometerSection({
             }}
           />
           {!readOnly && (
-            <button type="submit" className="odo-save-btn" disabled={parsedOdo === null || odometerSaving}>
+            <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={parsedOdo === null || odometerSaving}>
               {odometerSaving ? t("CarSheet.saving") : t("CarSheet.update")}
             </button>
           )}
@@ -220,7 +220,7 @@ export function CarOdometerSection({
         {odometerQuery.isError && (
           <div className="sheet-error-box" role="alert">
             {t("CarSheet.couldNotLoadMileageHistory")}
-            <button type="button" className="sheet-retry-btn" disabled={odometerQuery.isFetching}
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={odometerQuery.isFetching}
               onClick={() => void odometerQuery.refetch()}>{t("CarSheet.retry")}</button>
           </div>
         )}

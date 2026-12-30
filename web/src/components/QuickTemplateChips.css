@@ -1,15 +1,5 @@
-.quick-template-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .quick-template-chips {
-  display: flex;
   flex: 1 1 auto;
-  gap: 6px;
-  min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
@@ -25,11 +15,7 @@
 .quick-template-chip {
   --icon-accent: var(--cat-color, var(--ink-1));
   appearance: none;
-  display: inline-flex;
-  align-items: center;
   flex: 0 0 auto;
-  gap: 6px;
-  min-height: var(--tap-size);
   max-width: 100%;
   padding: 6px 12px;
   border: 1px solid var(--glass-border);
@@ -41,15 +27,12 @@
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   letter-spacing: -.012em;
-  white-space: nowrap;
   cursor: pointer;
   scroll-snap-align: start;
   transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-state) var(--ease-out);
 }
 
 .quick-template-chip-icon {
-  display: inline-flex;
-  flex-shrink: 0;
   color: var(--cat-color, var(--ink-1));
 }
 
@@ -76,8 +59,6 @@
 
 .quick-template-manage {
   appearance: none;
-  display: inline-grid;
-  place-items: center;
   flex: 0 0 auto;
   width: var(--tap-size);
   height: var(--tap-size);

@@ -32,12 +32,12 @@ export function VoiceRowEditor({
   const showOdometer = ODOMETER_CATEGORIES.has(row.category);
 
   return (
-    <article className="voice-row" aria-label={label}>
-      <header className="voice-row-head">
+    <article className="voice-row flex flex-col gap-2" aria-label={label}>
+      <header className="voice-row-head flex items-center justify-between gap-2 min-w-0">
         <strong>{label}</strong>
         <button
           type="button"
-          className="voice-row-delete"
+          className="voice-row-delete min-h-tap inline-flex items-center gap-1 shrink-0"
           aria-label={t("VoiceBatchSheet.removeValue", { value: label.toLowerCase() })}
           disabled={editingLocked}
           onClick={() => {
@@ -50,7 +50,7 @@ export function VoiceRowEditor({
         </button>
       </header>
 
-      <div className="voice-row-fields">
+      <div className="voice-row-fields grid min-w-0">
         <label className="voice-cell voice-cell-category">
           <span>{t("VoiceBatchSheet.category")}</span>
           <select
@@ -70,7 +70,7 @@ export function VoiceRowEditor({
 
         <label className="voice-cell">
           <span>{t("VoiceBatchSheet.amount")}</span>
-          <span className="voice-input-suffix">
+          <span className="voice-input-suffix relative flex items-center min-w-0">
             <input
               type="text"
               inputMode="decimal"
@@ -98,7 +98,7 @@ export function VoiceRowEditor({
         {showLiters && (
           <label className="voice-cell">
             <span>{volumeLabel()}</span>
-            <span className="voice-input-suffix">
+            <span className="voice-input-suffix relative flex items-center min-w-0">
               <ReadingInput unit={regional.volume}
                 type="text"
                 inputMode="decimal"
@@ -116,7 +116,7 @@ export function VoiceRowEditor({
         {showOdometer && (
           <label className="voice-cell">
             <span>{distanceLabel(t("VoiceBatchSheet.odometerKm"))}</span>
-            <span className="voice-input-suffix">
+            <span className="voice-input-suffix relative flex items-center min-w-0">
               <ReadingInput unit={regional.distance}
                 type="text"
                 inputMode="numeric"
@@ -145,7 +145,7 @@ export function VoiceRowEditor({
         </label>
 
         {row.category === "fuel" && (
-          <label className="voice-full-tank">
+          <label className="voice-full-tank flex items-center justify-between gap-3 min-h-tap">
             <span>{t("VoiceBatchSheet.fullTank")}</span>
             <input
               type="checkbox"
@@ -160,7 +160,7 @@ export function VoiceRowEditor({
       {warnings.length > 0 && (
         <div className="voice-row-warnings">
           {warnings.map((warning, warningIndex) => (
-            <span className="voice-warning-pill" key={`${warning}-${warningIndex}`}>{voiceWarning(warning)}</span>
+            <span className="voice-warning-pill inline-flex items-center wrap-anywhere" key={`${warning}-${warningIndex}`}>{voiceWarning(warning)}</span>
           ))}
         </div>
       )}

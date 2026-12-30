@@ -83,11 +83,11 @@ function TimelineEntry({ item, actions, measurement, expanded, toggle }: {
   const expandable = item.kind === "inspection" || (!!expense && logs.length > 0);
   const content = (
     <>
-      <span className="history-marker" data-category={expense?.category ?? (logs.length ? "service" : undefined)}>
+      <span className="history-marker grid place-items-center flex-none" data-category={expense?.category ?? (logs.length ? "service" : undefined)}>
         <EntryIcon item={item} />
       </span>
       <span className="history-copy">
-        <span className="history-meta">
+        <span className="history-meta block">
           <time dateTime={item.date}>{formatDateRu(item.date)}</time> · {item.label}
           {files ? <Icon name="clip" size={14} /> : null}
         </span>
@@ -111,9 +111,9 @@ function TimelineEntry({ item, actions, measurement, expanded, toggle }: {
   return (
     <li {...measurement} className="history-entry" data-kind={item.kind}>
       {item.kind === "reading" || item.kind === "tires" ? (
-        <div className="history-row">{content}</div>
+        <div className="history-row flex gap-3 wrap-anywhere">{content}</div>
       ) : (
-        <button type="button" className="history-row" onClick={open}
+        <button type="button" className="history-row flex gap-3 wrap-anywhere" onClick={open}
           aria-expanded={expandable ? expanded : undefined} aria-haspopup={expandable ? undefined : "dialog"}>
           {content}
           <Icon name="next" size={17} />
@@ -212,7 +212,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
           {onAddExpense && <button type="button" className="empty-cta" onClick={onAddExpense}>{t("CarHistory.addExpense")}</button>}
         </div>
       ) : (
-        <div className="history-layout">
+        <div className="history-layout grid gap-4 grid-cols-1">
           <div className="history-panel ios-group">
             <div className="history-vehicle">
               <div>
@@ -230,7 +230,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
               <strong className="tnum">{formatWrappableKopecks(totalKopecks)}</strong>
             </div>
             <Months year={year} counts={counts} selected={month} onSelect={month => update({ month })} />
-            <div className="history-chart-caption">
+            <div className="history-chart-caption min-h-tap grid place-items-center">
               {month ? (
                 <button type="button" className="section-action" onClick={() => update({ month: "" })}>
                   {t("CarHistory.showFullYear")}
@@ -239,14 +239,14 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
             </div>
           </div>
 
-          <div className="history-timeline">
-            <div className="search-bar-wrap">
+          <div className="history-timeline min-w-0">
+            <div className="search-bar-wrap flex items-center gap-2">
               <Icon name="search" size={18} />
-              <input ref={search} className="search-bar-input" type="search" aria-label={t("CarHistory.searchHistory")}
+              <input ref={search} className="search-bar-input min-w-0 min-h-tap" type="search" aria-label={t("CarHistory.searchHistory")}
                 placeholder={t("CarHistory.searchYear", { year: year })} value={filter.search}
                 onChange={event => update({ search: event.target.value })} />
               {filter.search && (
-                <button type="button" className="search-clear-btn" aria-label={t("CarHistory.clearSearch")}
+                <button type="button" className="search-clear-btn grid place-items-center" aria-label={t("CarHistory.clearSearch")}
                   onClick={() => { update({ search: "" }); search.current?.focus(); }}>
                   <Icon name="close" size={16} />
                 </button>

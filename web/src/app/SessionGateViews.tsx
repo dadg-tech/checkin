@@ -15,9 +15,9 @@ const loadingShell = <div className="loading-shell" role="status">{t("SessionGat
 
 export function SessionLoadingView() {
   return (
-    <div className="app-stage">
-      <div className="app-viewport">
-        <div className="app-canvas">
+    <div className="app-stage flex justify-center">
+      <div className="app-viewport relative flex flex-col">
+        <div className="app-canvas relative min-h-0 flex flex-col">
           <main className="app-scroll">
             <div className="app-scroll-inner" style={{ paddingTop: "32px" }}>
               {loadingShell}
@@ -37,9 +37,9 @@ interface SessionOfflineViewProps {
 
 export function SessionOfflineView({ isOnline, onRetryConnection, onRetry }: SessionOfflineViewProps) {
   return (
-    <div className="app-stage">
-      <div className="app-viewport">
-        <div className="app-canvas" data-has-offline="true">
+    <div className="app-stage flex justify-center">
+      <div className="app-viewport relative flex flex-col">
+        <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline="true">
           <OfflineBanner
             visible
             isOffline={!isOnline}
@@ -80,7 +80,7 @@ interface DadgNoticeBannerProps {
 export function DadgNoticeBanner({ notice, onDismiss }: DadgNoticeBannerProps) {
   return (
     <div
-      className="dadg-notice"
+      className="dadg-notice flex items-center gap-3"
       data-status={notice === "dadg_linked" ? "success" : "error"}
       role={notice === "dadg_linked" ? "status" : "alert"}
     >
@@ -93,7 +93,7 @@ export function DadgNoticeBanner({ notice, onDismiss }: DadgNoticeBannerProps) {
       </span>
       <button
         type="button"
-        className="dadg-notice-dismiss"
+        className="dadg-notice-dismiss grid place-items-center min-h-tap shrink-0"
         onClick={onDismiss}
         aria-label={t("SessionGate.dismiss")}
       >

@@ -296,7 +296,7 @@ export function ExpensesTab({
               <option value="cash">{t("ExpensesTab.payments")}</option>
               <option value="ownership">{t("ExpensesTab.ownershipCost")}</option>
             </select>
-          </label> : <div className="expenses-mode" role="group" aria-label={t("ExpensesTab.expenseCalculation")}>
+          </label> : <div className="expenses-mode items-stretch gap-4" role="group" aria-label={t("ExpensesTab.expenseCalculation")}>
             <button type="button" aria-pressed={mode === "cash"} onClick={() => setMode("cash")}>{t("ExpensesTab.payments")}</button>
             <button type="button" aria-pressed={mode === "ownership"} onClick={() => setMode("ownership")}>
               {t("ExpensesTab.ownershipCost")}
@@ -311,7 +311,7 @@ export function ExpensesTab({
           </div>
         </div>
         {periodSummary && (Boolean(periodError) || isOffline) && (
-          <div className="expenses-notice" role="status">
+          <div className="expenses-notice flex flex-wrap items-center" role="status">
             <p>{t("ExpensesTab.showingSavedSummary")}</p>
             {Boolean(periodError) && <button type="button" className="expenses-control" onClick={retryPeriod}>{t("ExpensesTab.retry")}</button>}
           </div>
@@ -398,7 +398,7 @@ export function ExpensesTab({
                 const effectiveRole: OnboardingRole = role ?? (onAddExpense || onOpenReceipt ? "owner" : "guest");
                 if (effectiveRole === "owner") {
                   return (
-                    <div className="onboarding-inline-empty">
+                    <div className="onboarding-inline-empty grid gap-3">
                       <p>{t("ExpensesTab.noExpensesThisPeriodAddARecordTo")}</p>
                       <EmptyExpenseActions
                         onOpenReceipt={onOpenReceipt}
@@ -411,14 +411,14 @@ export function ExpensesTab({
                 }
                 if (effectiveRole === "editor") {
                   return (
-                    <div className="onboarding-inline-empty">
+                    <div className="onboarding-inline-empty grid gap-3">
                       <p>{t("ExpensesTab.noExpensesThisPeriodAddYourOwnRecords")}</p>
                       <EmptyExpenseActions onOpenReceipt={onOpenReceipt} onAddExpense={onAddExpense} />
                     </div>
                   );
                 }
                 return (
-                  <div className="onboarding-inline-empty">
+                  <div className="onboarding-inline-empty grid gap-3">
                     <p>{t("ExpensesTab.noExpensesThisPeriodAnalyticsAppearWhenThe")}</p>
                   </div>
                 );
@@ -461,7 +461,7 @@ export function ExpensesTab({
             {wrapped ? (
               <button
                 type="button"
-                className="wrapped-open"
+                className="wrapped-open flex items-center gap-2 min-h-tap"
                 aria-haspopup="dialog"
                 aria-label={period === "year" ? t("ExpensesTab.yearInReviewPeriodSummaryCard", { period: wrapped.period }) : undefined}
                 onClick={() => onOpenWrapped(wrapped)}
@@ -545,7 +545,7 @@ export function ExpensesTab({
       {mode === "ownership" && <h3 className="section-title">{t("ExpensesTab.monthlyPayments")} {formatMonthRu(month)}</h3>}
       <div className="expenses-band grid grid-cols-1 min-w-0 items-start gap-(--expenses-gap)">
         <section className="expenses-panel expenses-categories" aria-labelledby="categories-heading">
-          <div className="expenses-panel-head">
+          <div className="expenses-panel-head flex flex-wrap justify-between items-center">
             <h3 id="categories-heading" className="section-title"><Icon name="layers" />{t("ExpensesTab.categories")}</h3>
             {!isMonthly ? <span className="expenses-meta">{formatMonthRu(month)}</span> : null}
           </div>
@@ -601,12 +601,12 @@ export function ExpensesTab({
         <ExpenseComparison month={month} isOffline={isOffline} />
         <div className="expenses-side grid grid-cols-1 min-w-0 items-start gap-(--expenses-gap)">
           <section className="expenses-panel" aria-labelledby="expenses-largest-heading">
-            <div className="expenses-panel-head">
+            <div className="expenses-panel-head flex flex-wrap justify-between items-center">
               <h3 id="expenses-largest-heading" className="section-title"><Icon name="receipt" />{t("ExpensesTab.largestExpenses")}</h3>
               {!isMonthly ? <span className="expenses-meta">{formatMonthRu(month)}</span> : null}
             </div>
             {topExpenses && (expensesError || isOffline) ? (
-              <div className="expenses-notice" role="status">
+              <div className="expenses-notice flex flex-wrap items-center" role="status">
                 <p>{t("ExpensesTab.showingSavedRecords")}</p>
                 {Boolean(expensesError) && <button type="button" className="expenses-control" onClick={onRetry}>{t("ExpensesTab.retry")}</button>}
               </div>

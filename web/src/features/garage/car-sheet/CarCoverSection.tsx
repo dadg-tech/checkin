@@ -73,7 +73,7 @@ export function CarCoverSection({
         ) : covers.isError ? (
           <div className="sheet-error-box" role="alert">
             {t("CarSheet.couldNotLoadBMWBodyStyles")}
-            <button type="button" className="sheet-retry-btn" disabled={covers.isFetching}
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={covers.isFetching}
               onClick={() => void covers.refetch()}>{t("CarSheet.retry")}</button>
           </div>
         ) : <p className="pwa-hint-cell" role="status">{t("CarSheet.loadingBodyStyles")}</p>}

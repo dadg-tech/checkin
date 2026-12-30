@@ -33,10 +33,7 @@
 }
 
 .history-layout {
-  display: grid;
   align-items: start;
-  gap: var(--space-4);
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .history-panel {
@@ -139,9 +136,6 @@
 }
 
 .history-chart-caption {
-  min-height: var(--tap-size);
-  display: grid;
-  place-items: center;
   text-align: center;
   padding-inline: var(--space-2);
 }
@@ -150,8 +144,6 @@
   .history-months { padding-inline: var(--space-1); }
   .history-months button span span { display: none; }
 }
-
-.history-timeline { min-width: 0; }
 .history-options { margin-top: var(--space-2); }
 .history-group { margin-top: var(--space-5); }
 .history-group[data-index] { margin-top: 0; padding-top: var(--space-5); }
@@ -193,17 +185,14 @@
 }
 
 .history-row {
-  display: flex;
   align-items: start;
   text-align: left;
-  gap: var(--space-3);
   padding: var(--gutter);
   width: 100%;
   border: none;
   background: transparent;
   color: inherit;
   font: inherit;
-  overflow-wrap: anywhere;
 }
 
 button.history-row { cursor: pointer; }
@@ -211,9 +200,6 @@ button.history-row:hover { background: var(--surface-3); }
 button.history-row:focus-visible { outline-offset: -3px; }
 
 .history-marker {
-  display: grid;
-  place-items: center;
-  flex: none;
   width: var(--marker);
   height: var(--marker);
   border-radius: 50%;
@@ -226,7 +212,6 @@ button.history-row:focus-visible { outline-offset: -3px; }
 
 .history-copy { flex: 1; min-width: 0; }
 .history-copy strong { display: block; margin-top: 2px; font-size: var(--text-body); }
-.history-meta { display: block; }
 .history-meta svg { vertical-align: middle; margin-left: var(--space-1); }
 .history-values { justify-content: start; gap: var(--space-3); }
 .history-values:not(:empty) { margin-top: var(--space-1); }

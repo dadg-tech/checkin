@@ -154,7 +154,7 @@ export function MileageRadar({
 
   return (
     <section className="section-block" aria-labelledby="mileage-radar-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id="mileage-radar-heading">{t("MileageRadar.mileageRadar")}</h2>
       </div>
       <div className="ios-group">
@@ -170,7 +170,7 @@ export function MileageRadar({
           return (
             <div className="maintenance-row" key={hit.id}>
               <div className="ios-row static maintenance-row-main">
-                <span className="maintenance-row-text">
+                <span className="maintenance-row-text grid gap-1 min-w-0">
                   <span className="maintenance-row-title">{hit.title}</span>
                   <span className="maintenance-meta">
                     {hit.system}

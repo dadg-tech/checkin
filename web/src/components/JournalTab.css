@@ -1,7 +1,4 @@
 .journal-filter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1) var(--space-3);
   color: var(--ink-2);
   font-size: var(--text-meta);
@@ -38,9 +35,6 @@
 }
 
 .journal-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2) var(--space-4);
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -48,7 +42,6 @@
   color: var(--ink-2);
   font-size: var(--text-meta);
   line-height: 1.45;
-  overflow-wrap: anywhere;
 }
 
 .journal-notice > div {

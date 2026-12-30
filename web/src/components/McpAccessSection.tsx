@@ -53,7 +53,7 @@ function ClientSetup({ url: serverLink, client, onChange }: { url: string; clien
   }
 
   return (
-    <div className="mcp-setup">
+    <div className="mcp-setup grid grid-cols-1 gap-2">
       <div className="mini-seg" role="group" aria-label={t("McpAccessSection.chooseAnAssistant")}>
         {clients.map((name) => (
           <button type="button" key={name} aria-pressed={client === name} onClick={() => {
@@ -229,7 +229,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
       }} />
 
       {client === "ChatGPT" && items && (
-        <div className="mcp-setup">
+        <div className="mcp-setup grid grid-cols-1 gap-2">
           <p role="status">{chatGPT
             ? chatGPT.lastUsedAt ? t("McpAccessSection.lastRequestFormatTokenDate", { formatTokenDate: formatTokenDate(chatGPT.lastUsedAt) }) : t("McpAccessSection.accessGrantedNoRequestsYet")
             : t("McpAccessSection.noChatGPTConnectionsYet")}</p>
@@ -263,7 +263,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
           ))}
           {!scopes.length ? <p role="status">{t("McpAccessSection.selectAtLeastOnePermission")}</p> : null}
         </fieldset>
-        <button type="submit" className="odo-save-btn" disabled={!items || action !== null || !scopes.length}>
+        <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={!items || action !== null || !scopes.length}>
           {action?.kind === "issue" ? t("McpAccessSection.creating") : t("McpAccessSection.createKey")}
         </button>
       </form>}

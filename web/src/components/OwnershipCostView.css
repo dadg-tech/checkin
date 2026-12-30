@@ -22,19 +22,6 @@
   background: linear-gradient(145deg, color-mix(in srgb, var(--ink-1) 9%, transparent), transparent 62%), var(--glass-bg);
 }
 
-.cost-surface-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.cost-surface-title-group {
-  min-width: 0;
-}
-
 .cost-surface-kicker {
   margin: 0;
   color: var(--ink-1);
@@ -70,13 +57,6 @@
   color: var(--ink-2);
 }
 
-.cost-realized-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 .cost-realized-summary,
 .cost-surface .cost-layers {
   min-width: 0;
@@ -99,19 +79,9 @@
   line-height: 1.35;
 }
 
-.cost-reserve-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 .cost-reserve-switch {
-  display: inline-flex;
   gap: 2px;
   max-width: 100%;
-  min-width: 0;
   padding: 3px;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -150,11 +120,7 @@
 }
 
 .cost-reserve-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
   margin: 0;
-  min-width: 0;
 }
 
 .cost-reserve-metrics > div {
@@ -183,18 +149,12 @@
 }
 
 .cost-reserve-groups {
-  display: grid;
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  min-width: 0;
 }
 
 .cost-reserve-month {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
   padding-top: var(--space-3);
   border-top: 1px solid var(--line-strong);
 }
@@ -205,12 +165,7 @@
 }
 
 .cost-reserve-month-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
   gap: var(--space-1) var(--space-2);
-  min-width: 0;
 }
 
 .cost-reserve-month-head strong {
@@ -233,12 +188,9 @@
 }
 
 .cost-reserve-entries {
-  display: grid;
-  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
-  min-width: 0;
 }
 
 .cost-reserve-entry {
@@ -265,11 +217,8 @@
 }
 
 .cost-reserve-entry-main {
-  display: grid;
   flex: 1 1 auto;
   gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .cost-reserve-entry-title {
@@ -286,18 +235,14 @@
 .cost-reserve-entry-amount {
   flex: 0 1 auto;
   max-width: 48%;
-  min-width: 0;
   color: var(--ink-1);
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
   line-height: 1.35;
   text-align: end;
-  overflow-wrap: anywhere;
 }
 
 .cost-reserve-gaps {
-  display: grid;
-  gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--warning) 26%, var(--line));
   border-radius: var(--radius-small);

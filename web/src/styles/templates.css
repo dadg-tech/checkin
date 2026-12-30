@@ -25,8 +25,6 @@
 }
 
 .template-list-row {
-  display: grid;
-  gap: var(--space-1);
   padding: 10px 12px 6px;
 }
 
@@ -34,23 +32,8 @@
   border-top: 1px solid var(--line-strong);
 }
 
-.template-list-main {
-  align-items: flex-start;
-}
-
-.template-list-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
 .template-list-actions .maintenance-action {
   min-height: var(--tap-size);
-}
-
-.template-form {
-  display: grid;
-  gap: var(--space-3);
 }
 
 .template-preview-banner {
@@ -62,10 +45,6 @@
 
 .template-save-panel {
   padding: 8px 12px 12px;
-}
-
-.template-save-head {
-  justify-content: space-between;
 }
 
 .template-save-toggle {

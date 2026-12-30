@@ -28,13 +28,13 @@ function Pill() {
         dismiss();
       }
     }}>
-    {notice.success && <span className="saved-check"><Icon name="check" size={16} /></span>}
+    {notice.success && <span className="saved-check inline-grid shrink-0 place-items-center"><Icon name="check" size={16} /></span>}
     <span className="toast-message">{notice.message}</span>
     {notice.actionLabel && notice.onAction && (
-      <button type="button" className="toast-action-btn" onClick={notice.onAction}>{notice.actionLabel}</button>
+      <button type="button" className="toast-action-btn min-h-tap shrink-0" onClick={notice.onAction}>{notice.actionLabel}</button>
     )}
     {notice.onDismiss && (
-      <button type="button" className="toast-dismiss" aria-label={t("ToastPill.dismissNotification")} onClick={notice.onDismiss}>
+      <button type="button" className="toast-dismiss grid place-items-center shrink-0" aria-label={t("ToastPill.dismissNotification")} onClick={notice.onDismiss}>
         <Icon name="close" size={18} />
       </button>
     )}

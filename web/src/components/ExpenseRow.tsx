@@ -76,11 +76,11 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
       aria-haspopup="dialog"
       onClick={() => "expense" in props ? props.onSelect(props.expense) : props.onSelect(props.log)}
     >
-      <span className="row-left">
+      <span className="row-left flex items-center min-w-0">
         <span className="row-glyph" data-category={category}>
           <Icon name={category} size={20} />
         </span>
-        <span className="row-text">
+        <span className="row-text min-w-0 wrap-anywhere">
           <span className="row-title">{isExpense ? getCategoryMeta(category).label : item.title}</span>
           {props.groupedByDate && <time className="sr-only" dateTime={date}>{dateLabel}</time>}
           {details && <span className="row-sub">{details}</span>}
@@ -90,7 +90,7 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
           {"expense" in props && props.actionLabel && <span className="row-action">{props.actionLabel}</span>}
         </span>
       </span>
-      <span className="row-right">
+      <span className="row-right flex items-center gap-2">
         {isExpense && item.attachmentCount > 0 && (
           <span className="att-count-pill tnum" role="img" aria-label={t("ExpenseRow.attachmentsAttachmentCount", { attachmentCount: item.attachmentCount })}>
             <Icon name="clip" size={14} />

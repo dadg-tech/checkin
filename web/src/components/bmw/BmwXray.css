@@ -45,12 +45,10 @@
 
 .bmw-xray-caption {
   z-index: 1;
-  position: absolute;
   inset: 12px auto auto 10px;
   color: var(--ink-2);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
-  pointer-events: none;
 }
 
 .bmw-xray .bmw-xray-reset {
@@ -65,9 +63,6 @@
 }
 
 .bmw-xray-slider {
-  display: flex;
-  gap: 12px;
-  align-items: center;
   padding: 3px 10px;
   font-size: var(--fs-13);
   font-weight: var(--fw-semibold);
@@ -83,11 +78,9 @@
 }
 
 .bmw-xray-controls {
-  display: grid;
   grid-template-columns: var(--tap-size) minmax(0, 1fr) var(--tap-size);
   background: var(--selection-track);
   border-radius: var(--radius-sm);
-  align-items: center;
   touch-action: pan-y pinch-zoom;
   margin-block: 4px 6px;
 }
@@ -102,20 +95,13 @@
 }
 
 .bmw-xray-picker {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   isolation: isolate;
-  gap: 6px;
-  min-height: var(--tap-size);
   padding: 8px;
   text-align: center;
   color: var(--brand);
   font-size: var(--text-label);
   line-height: 1.25;
   font-weight: var(--fw-semibold);
-  overflow-wrap: anywhere;
 }
 
 .bmw-xray-picker::before {

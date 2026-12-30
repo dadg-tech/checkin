@@ -21,17 +21,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.own-consent-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .own-privacy-pill {
-  display: inline-flex;
-  align-items: center;
   gap: 5px;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
@@ -39,12 +29,6 @@
   color: var(--ink-1);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-}
-
-.own-fact-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .ownership button.own-fact-chip {
@@ -100,8 +84,6 @@
 .own-actions a { display: inline-flex; align-items: center; min-height: var(--tap-size); }
 .estimate-summary { scroll-margin-block-start: var(--space-3); }
 .estimate-findings {
-  display: grid;
-  gap: var(--space-2);
   margin: 0;
   padding-inline-start: var(--space-4);
 }
@@ -160,8 +142,6 @@
 .ownership label:has(> input[type="checkbox"]) { display: flex; gap: var(--space-3); align-items: center; min-height: var(--tap-size); color: var(--ink-1); }
 .ownership input[type="checkbox"] { width: 21px; height: 21px; margin: 0; flex: none; accent-color: var(--accent); }
 .own-switch {
-  display: flex;
-  flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-pill);
@@ -191,8 +171,6 @@
     filter: brightness(1.06);
   }
 }
-
-.order-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .order-links button { display: grid; justify-items: center; align-content: center; gap: var(--space-2); }
 .ownership fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .ownership input[type="date"] { appearance: none; text-align: left; }

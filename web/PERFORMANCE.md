@@ -60,17 +60,19 @@ The unchanged performance gate passed. Each build ran eight cold / repeat pairs 
 
 | Mode | Garage | Amount field | Slow intervals |
 | --- | ---: | ---: | ---: |
-| Browser | 650.0 / 280.1 → 586.0 / 256.6 | 85.6 / 86.2 → 49.3 / 51.9 | 1 / 0 → 1 / 0 |
-| PWA | 668.3 / 168.2 → 556.8 / 147.2 | 85.1 / 59.5 → 53.2 / 38.4 | 2 / 0 → 1 / 0 |
-| Mini App | 775.1 / 320.7 → 639.4 / 287.2 | 88.0 / 79.0 → 48.5 / 49.7 | 0 / 1 → 0 / 0 |
+| Browser | 650.0 / 280.1 → 582.5 / 249.8 | 85.6 / 86.2 → 51.0 / 54.3 | 1 / 0 → 1 / 0 |
+| PWA | 668.3 / 168.2 → 593.6 / 152.0 | 85.1 / 59.5 → 55.6 / 43.1 | 2 / 0 → 0 / 0 |
+| Mini App | 775.1 / 320.7 → 644.2 / 290.9 | 88.0 / 79.0 → 51.6 / 54.5 | 0 / 1 → 0 / 0 |
+
+Moving static layout rules to Tailwind introduced additional slow frames during repeat tab switches in an intermediate build. The monthly report now waits for the entrance animation to settle before mounting. Reduced motion bypasses the wait. The table reports the full series after that change.
 
 Minified CSS sizes before compression
 
 | Scope | Before | After |
 | --- | ---: | ---: |
 | App shell | 241,361 B | 38,778 B |
-| Initial browser garage | 320,738 B | 209,795 B |
-| All emitted stylesheets | 794,749 B | 725,413 B |
+| Initial browser garage | 320,738 B | 205,897 B |
+| All emitted stylesheets | 794,749 B | 702,744 B |
 
 The garage count sums the unique CSS assets requested before the first tab interaction (request start before `ready + 450 ms`). All eight cold browser samples on each build gave the same totals. The shell budget is enforced by `npm run check:bundle` at strictly below 40,000 bytes. It excludes the theme, shared styles, and page chunks. The project still uses CSS for responsive rules, component states, animation, and layouts alongside Tailwind utilities.
 

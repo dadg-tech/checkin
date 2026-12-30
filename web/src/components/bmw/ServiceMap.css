@@ -116,8 +116,6 @@
   border-radius: var(--card-radius);
   box-shadow: var(--glass-specular), var(--glass-ring);
   padding: 10px 1px 2px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .map-viewer .map-views {
@@ -198,9 +196,6 @@
 }
 
 .map-record {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   width: 100%;
   padding-block: 14px 10px;
   color: var(--ink-1);
@@ -290,9 +285,6 @@
 
 .map-zone-summary {
   --zone-rim: var(--map-ice);
-  min-width: 0;
-  display: grid;
-  gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--glass-bg), var(--surface-1);
@@ -306,8 +298,6 @@
 .map-zone-summary[data-status="no_data"] { --zone-rim: var(--glass-border); }
 
 .map-zone-grid {
-  min-width: 0;
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: var(--space-2) var(--space-3);
   margin: 0;
@@ -351,12 +341,7 @@
 }
 
 .map-triage {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
   padding: 4px 12px;
   border: none;
   border-radius: var(--radius-sm);
@@ -471,9 +456,6 @@
 }
 
 .map-list-switch {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
   min-height: 48px;
   padding-block: 10px;
   font: inherit;
@@ -486,12 +468,6 @@
 .map-list-switch svg:first-child { color: var(--ink-1); }
 .map-list-switch svg:last-child { color: var(--ink-2); margin-left: auto; }
 [data-garage-view="list"] .map-list-switch svg:last-child { transform: rotate(180deg); }
-
-.map-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 
 .map-tools :is(.map-unsorted, .map-shortcut) {
   flex: 1 0 auto;
@@ -767,9 +743,7 @@
 }
 
 .map-zone-actions {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 6px;
 }
 
 .map-zone-action {
@@ -824,8 +798,6 @@
 }
 
 .map-telemetry-values {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   color: var(--ink-2);
 }
@@ -837,9 +809,6 @@
 }
 
 .map-telemetry-dtc {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   color: var(--danger);
 }
 

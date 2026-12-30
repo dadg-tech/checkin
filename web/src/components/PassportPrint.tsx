@@ -141,14 +141,14 @@ export function PassportPrintActions({ report, passport }: { report: ServiceBook
     <h3 className="passport-export-title">
       {personal ? t("PassportPrint.privateVehiclePassport") : t("PassportPrint.buyerPDF")}
     </h3>
-    {passport && <label className="passport-export-mode">
+    {passport && <label className="passport-export-mode flex items-center gap-2 min-h-tap">
       <input type="checkbox" checked={privateCopy} onChange={event => {
         setBlocked(false);
         setPrivateCopy(event.target.checked);
       }} />
       {t("PassportPrint.privateCopy")}
     </label>}
-    <div className="service-book-toolbar-row">
+    <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
       <p className="service-book-screen-note" aria-live="polite">
         {personal
           ? t("PassportPrint.mileageVehicleDetailsVINPlatePurchaseInformationWork")

@@ -27,11 +27,8 @@
   background: var(--surface-sheet);
 }
 .bmw-guide small, .bmw-result, .bmw-total { display: block; font-size: var(--text-label); color: var(--ink-2); }
-.bmw-total { white-space: nowrap; }
 .bmw-tabs {
-  position: relative;
   isolation: isolate;
-  display: grid;
   grid-template-columns: 29fr 29fr 42fr;
   border-radius: var(--radius-xl);
   margin-inline: 4px;
@@ -75,9 +72,7 @@
 }
 .bmw-tabs [aria-pressed="true"] { color: var(--ink-1); }
 .bmw-search {
-  display: flex;
   padding-inline: 14px 0;
-  align-items: center;
   gap: 9px;
   border-radius: var(--control-radius);
   background: var(--surface-sheet);
@@ -90,7 +85,6 @@
 .bmw-search button { display: grid; place-items: center; width: 44px; height: 44px; }
 .bmw-search:focus-within { outline: 2px solid var(--ink-1); }
 .bmw-search input:focus { outline: none; }
-.bmw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .bmw-chips button {
   font-size: var(--text-label);
   min-height: 40px;
@@ -130,12 +124,12 @@
 .bmw-entry summary > svg:first-child { color: var(--ink-1); flex-shrink: 0; }
 .bmw-guide :is(.bmw-option,summary) > svg:last-child { color: var(--ink-3); flex: none; margin-left: auto; }
 .bmw-guide details[open] summary > svg:last-child { transform: rotate(90deg); }
-.bmw-copy { padding: 0 16px 16px; display: grid; gap: var(--space-2); line-height: 1.55; font-size: var(--text-body); }
+.bmw-copy { padding: 0 16px 16px; line-height: 1.55; font-size: var(--text-body); }
 .bmw-copy h4 { margin: 8px 0 -4px; font-size: var(--text-body); font-weight: var(--weight-semibold); }
 .bmw-copy p { margin: 0; }
 .bmw-guide a, .bmw-more, .bmw-empty button { color: var(--ink-1); font-weight: var(--fw-semibold); }
 .bmw-guide a { display: inline-flex; align-items: center; min-height: 42px; font-size: var(--text-label); text-decoration: underline; text-underline-offset: 3px; }
-.bmw-sources { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.bmw-sources { gap: 0 14px; }
 .bmw-guide .bmw-pick {
   color: var(--ink-1);
   background: var(--accent-soft);
@@ -154,7 +148,7 @@
 .bmw-metrics span + span { border-left: 1px solid var(--line-strong); }
 .bmw-metrics b { display: block; font-size: clamp(1rem, 5cqi, 1.25rem); color: var(--ink-1); margin-top: var(--space-1); letter-spacing: -.03em; }
 .bmw-spec summary { padding-block: 10px; min-height: 46px; border-top: 1px solid var(--line); font-size: var(--text-label); font-weight: var(--fw-semibold); }
-.bmw-empty { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 24px 12px; }
+.bmw-empty { justify-items: center; text-align: center; padding: 24px 12px; }
 .bmw-empty button, .bmw-guide .bmw-more { min-height: var(--tap-size); color: var(--ink-1); }
 @media (hover: hover) {
   .bmw-guide :is(summary, .bmw-option, button:not([aria-pressed=true])):hover { background-color: var(--surface-3); }

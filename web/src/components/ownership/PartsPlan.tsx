@@ -136,7 +136,7 @@ export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalo
         {group.variants.map(item => <div key={item.id} className={variantClass}>
           <div>
             <div className="own-actions">
-              {item.tier && <span className="own-privacy-pill">{PART_TIER_LABELS[item.tier]}</span>}
+              {item.tier && <span className="own-privacy-pill inline-flex items-center">{PART_TIER_LABELS[item.tier]}</span>}
               <strong className="whitespace-pre-wrap">{[item.manufacturer, item.sku].filter(Boolean).join(" · ")}</strong>
               <span>{item.amountKopecks == null ? t("PartsPlan.priceUnspecified") : formatWrappableKopecks(item.amountKopecks)}</span>
             </div>

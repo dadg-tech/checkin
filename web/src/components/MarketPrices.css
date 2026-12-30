@@ -37,9 +37,7 @@
 }
 
 .market-plot {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--space-2);
   color: var(--ink-2);
   font-size: var(--text-caption);
 }
@@ -51,17 +49,11 @@
 }
 
 .market-scale {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   text-align: right;
 }
 
 .market-dates {
   grid-column: 1;
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
   margin-top: var(--space-1);
 }
 

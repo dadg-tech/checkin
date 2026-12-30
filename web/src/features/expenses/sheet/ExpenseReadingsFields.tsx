@@ -146,7 +146,7 @@ export function ExpenseDateField({
   return (
     <div className="form-cell date-cell">
       <label htmlFor={fieldIds.date}>{t("ExpenseSheet.date")}</label>
-      <div className="date-cell-controls">
+      <div className="date-cell-controls flex items-center justify-between gap-1 min-w-0">
         <div className="date-quick-chips" role="group" aria-label={t("ExpenseSheet.quickDateSelection")}>
           {([[today, t("ExpenseSheet.today")], [yesterday, t("ExpenseSheet.yesterday")]] as const).map(([quickDate, label]) => (
             <button
@@ -256,7 +256,7 @@ export function ExpenseFuelInsight({
   parsedDraftLiters: number | null;
 }) {
   return (
-    <div className="expense-fuel-insight" role="status">
+    <div className="expense-fuel-insight grid gap-1.5" role="status">
       {insight.estimatedRangeKm !== null ? (
         <p className="expense-fuel-insight__range">
           {t("ExpenseSheet.range")} {formatOdometerKm(insight.estimatedRangeKm)}

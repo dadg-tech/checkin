@@ -154,7 +154,7 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
         </label>
       </div>
       {preset === "custom" ? (
-        <div className="expenses-date-fields">
+        <div className="expenses-date-fields grid gap-2">
           {DATE_FIELDS.map(([key, label]) => (
             <label key={key} className="expenses-field">
               {label}
@@ -177,7 +177,7 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
       ) : query.data ? (
         <>
           {(query.isError || isOffline) && (
-            <div className="expenses-notice" role="status">
+            <div className="expenses-notice flex flex-wrap items-center" role="status">
               <p>{t("ExpenseComparison.showingSavedComparison")}</p>
               {query.isError && <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("ExpenseComparison.retry")}</button>}
             </div>

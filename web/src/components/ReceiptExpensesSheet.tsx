@@ -156,8 +156,8 @@ export function ReceiptExpensesSheet({
           {rows.map((row, index) => {
             const label = row.name.trim() || t("ReceiptExpensesSheet.itemValue", { value: index + 1 });
             return (
-              <div key={index} className="receipt-line" data-included={row.included}>
-                <label className="receipt-check">
+              <div key={index} className="receipt-line grid items-center gap-x-1" data-included={row.included}>
+                <label className="receipt-check grid place-items-center self-stretch">
                   <input
                     type="checkbox"
                     aria-label={t("ReceiptExpensesSheet.includeLabel", { label: label })}

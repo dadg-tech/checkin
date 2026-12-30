@@ -89,8 +89,6 @@
 .bmw-label { max-width: 7.5em; }
 
 .bmw-symbol {
-  position: relative;
-  display: flex;
   color: var(--bmw-symbol);
   margin-bottom: 1px;
 }

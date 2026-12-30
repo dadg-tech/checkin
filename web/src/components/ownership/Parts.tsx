@@ -285,7 +285,7 @@ export function Parts({ car, zone, focusPartId, onVisit, onOpenServiceLog, stand
       }} /> : <>
       {!standalone && typeof view === "string" && <strong>{displayCarName(car.name)}</strong>}
       {view === "history" || view === "plan" ? !familyEditor && (
-        <ChoiceGroup className="own-switch" label={t("Parts.carParts")} disabled={busy}
+        <ChoiceGroup className="own-switch flex flex-wrap" label={t("Parts.carParts")} disabled={busy}
           choices={["history", "plan"]} value={view} onChange={navigate}>
           {item => item === "history" ? t("Parts.history") : <>{t("Parts.purchasePlan")}{saved.length > 0 && " · " + saved.length}</>}
         </ChoiceGroup>
@@ -315,7 +315,7 @@ export function Parts({ car, zone, focusPartId, onVisit, onOpenServiceLog, stand
         </label>
         {parts.data.items.length > 0 && <input type="search" aria-label={t("Parts.searchParts")}
           placeholder={t("Parts.namePartNumberOrBrand")} value={search} onChange={(e) => setSearch(e.target.value)} />}
-        {attentionCount > 0 && <div className="own-switch">
+        {attentionCount > 0 && <div className="own-switch flex flex-wrap">
           <button type="button" aria-pressed={attentionActive} onClick={() => setAttentionOnly(!attentionActive)}>
             {t("Parts.needsAttention")} {attentionCount}
           </button>

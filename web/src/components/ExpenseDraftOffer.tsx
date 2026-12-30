@@ -43,7 +43,7 @@ export function ExpenseDraftOffer({ offers, cachedKey, dirty, onResume, onDelete
 
   return (
     <section className="expense-draft-offer" aria-label={t("ExpenseDraftOffer.unfinishedExpense")}>
-      <div className="expense-draft-summary">
+      <div className="expense-draft-summary flex items-center gap-2">
         <Icon name="history" size={20} />
         <div aria-live="polite">
           <strong>{t("ExpenseDraftOffer.unfinishedExpense")}</strong>

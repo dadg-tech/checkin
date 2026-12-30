@@ -85,13 +85,9 @@
 .overview-odometer:active { background: var(--surface-3); }
 
 .overview-row-copy {
-  display: grid;
-  gap: var(--space-1);
   flex: 1;
-  min-width: 0;
   font-size: var(--text-body);
   line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
 }
 
 .overview-road .guide-entry {
@@ -112,8 +108,6 @@
 .overview-caption[data-tone="warn"] { color: var(--cat-service); }
 
 .overview-section-links {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0 var(--space-4);
   padding-inline: var(--space-2);
 }

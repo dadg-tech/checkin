@@ -77,7 +77,7 @@ function TrendPlot({
   return (
     <>
       {point ? (
-        <div className="expenses-trend-reading">
+        <div className="expenses-trend-reading flex flex-wrap items-center">
           <span>{formatMonthRu(point.month)}</span>
           <strong className="tnum">{formatWrappableKopecks(point.totalKopecks)}</strong>
           <span className="expenses-meta tnum">{t("ExpenseTrend.transactions")} {point.entryCount}</span>
@@ -128,7 +128,7 @@ function TrendPlot({
                 aria-current={current ? "date" : undefined}
                 onClick={() => setInspectedMonth(item.month)}
               >
-                <span className="expenses-trend-mark" aria-hidden="true" />
+                <span className="expenses-trend-mark relative flex justify-center" aria-hidden="true" />
                 <span className="expenses-trend-label" aria-hidden="true">
                   <span>{fullMonth.slice(0, 3).toLowerCase()}</span>
                   {index === 0 || item.month.endsWith("-01") ? (
@@ -194,7 +194,7 @@ export function ExpenseTrend({
 
   return (
     <section className="expenses-panel expenses-trend" aria-labelledby="expenses-trend-heading">
-      <div className="expenses-panel-head">
+      <div className="expenses-panel-head flex flex-wrap justify-between items-center">
         <h3 id="expenses-trend-heading" className="section-title"><Icon name="chart" size={20} />{t("ExpenseTrend.spendingTrends")}</h3>
         <div className="expenses-segment" role="group" aria-label={t("ExpenseTrend.trendPeriod")}>
           {WINDOWS.map((size) => (
@@ -234,7 +234,7 @@ export function ExpenseTrend({
         ) : null}
       </div>
       {query.data && (query.isError || isOffline) && (
-        <div className="expenses-notice" role="status">
+        <div className="expenses-notice flex flex-wrap items-center" role="status">
           <p>{t("ExpenseTrend.showingSavedHistory")}</p>
           {query.isError && <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("ExpenseTrend.retry")}</button>}
         </div>

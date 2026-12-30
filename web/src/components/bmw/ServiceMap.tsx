@@ -46,10 +46,10 @@ function ServiceTelemetryStrip({ reading, cached = false }: { reading: StoredTel
   return (
     <div className="map-telemetry" role="status">
       <strong>{cached ? t("ServiceMap.cachedReading") : t("ServiceMap.liveTelemetry")}</strong>
-      <div className="map-telemetry-values">
+      <div className="map-telemetry-values flex flex-wrap">
         {reading.batteryV != null && <span>{t("Service.battery")} <b className="tnum">{telemetryNumber.format(reading.batteryV)} {t("Service.v")}</b></span>}
         {reading.fuelPct != null && <span>{t("Service.fuel")} <b className="tnum">{telemetryNumber.format(reading.fuelPct)}%</b></span>}
-        {!!reading.dtcCodes?.length && <span className="map-telemetry-dtc"><Icon name="alert" size={14} />{t("Service.faultCodes")} <b className="tnum">{reading.dtcCodes.join(", ")}</b></span>}
+        {!!reading.dtcCodes?.length && <span className="map-telemetry-dtc inline-flex items-center gap-1"><Icon name="alert" size={14} />{t("Service.faultCodes")} <b className="tnum">{reading.dtcCodes.join(", ")}</b></span>}
       </div>
       {time && <small>{t("Service.readingAtValue", { value: time })}</small>}
     </div>
@@ -270,7 +270,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
     </button>
   );
   const listSwitch = garage && (
-    <button type="button" className="map-list-switch" onClick={toggleList}>
+    <button type="button" className="map-list-switch flex items-center gap-3" onClick={toggleList}>
       <Icon name="layers" size={20} />{view === "list" ? t("ServiceMap.backToSystemsMap") : t("ServiceMap.listAllSystems")}<Icon name="next" size={12} weight="bold" />
     </button>
   );
@@ -292,7 +292,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
             {visit}
           </div>
         )}
-        <div className="map-viewer">
+        <div className="map-viewer grid grid-cols-1">
           {!garage && (
             <div role="group" className="mini-seg map-views" aria-label={t("ServiceMap.historyView")}>
               {(Object.keys(views) as MapView[]).filter((id) => bmw || id !== "xray").map((id) => (
@@ -380,7 +380,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
           {filter && <button type="button" className="map-shortcut" onClick={backToZones}>{t("ServiceMap.backToSystems")}</button>}
         </div>
         {zone && !readOnly && (
-          <div className="map-zone-actions" role="group" aria-label={t("ServiceMap.zoneActions")}>
+          <div className="map-zone-actions grid gap-1.5" role="group" aria-label={t("ServiceMap.zoneActions")}>
             <button type="button" className="map-zone-action primary"
               aria-label={t("ServiceMap.logARepair")} title={t("ServiceMap.logARepair")}
               onClick={() => onZoneSheet({
@@ -401,11 +401,11 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
           </div>
         )}
         {zone && zoneSummaryInfo && (
-          <section className="map-zone-summary" data-status={zoneSummaryInfo.status}
+          <section className="map-zone-summary min-w-0 grid gap-2" data-status={zoneSummaryInfo.status}
             aria-label={t("ServiceMap.systemOverviewZone", { zone: zoneNames[zone] })}>
             {zoneSummaryInfo.recordCount === 0 && garage
               ? <p className="map-empty-caption">{t("ServiceMap.noRecordsForThisSystemYet")}</p>
-              : <dl className="map-zone-grid">
+              : <dl className="map-zone-grid min-w-0 grid">
               <div>
                 <dt>{t("ServiceMap.lastWork")}</dt>
                 <dd>
@@ -466,9 +466,9 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
             <Icon name="layers" size={17} />{zone === "engine" ? t("ServiceMap.engine") : t("ServiceMap.transmission")}{t("ServiceMap.inTheBMWGuide")}
           </button>
         )}
-        {garage && <div className="map-tools">{visit}{unsorted}</div>}
+        {garage && <div className="map-tools flex flex-wrap gap-1.5">{visit}{unsorted}</div>}
         {!garage && zone && rows.length > 0 && data.unassigned.length > 0 && (
-          <button type="button" className="map-triage" onClick={() => select("unassigned")}>
+          <button type="button" className="map-triage flex items-center gap-1.5 min-w-0 min-h-tap" onClick={() => select("unassigned")}>
             <Icon name="layers" size={16} />
             {t("ServiceMap.assignRecords")}{data.unassigned.length}
             <Icon name="next" size={12} weight="bold" />
@@ -540,7 +540,7 @@ function Entry({ item, controls, readOnly, quickZone, onQuickAssign }: {
 
   return (
     <article className="map-entry" aria-label={title}>
-      <button type="button" className="map-record" onClick={open}>
+      <button type="button" className="map-record flex items-center gap-2.5" onClick={open}>
         <span>
           {item.target === "issue" && <small className="map-problem" data-severity={item.issue.severity}>{t("ServiceMap.openIssue")}{formatDateRu(item.issue.reportedDate, 0)}</small>}
           {item.target === "maintenance" && <small data-due={item.item.status}>{t("ServiceMap.maintenance")}{formatMaintenanceRemaining(item.item)}</small>}

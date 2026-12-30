@@ -28,10 +28,7 @@
 }
 
 .supply-quantity {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: var(--space-2);
-  align-items: center;
   font-size: var(--text-row);
 }
 
@@ -83,12 +80,6 @@
   box-shadow: var(--glass-specular);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
-}
-
-.maintenance-deadlines {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
 }
 
 .maintenance-priority-issue .row-glyph {
@@ -271,10 +262,7 @@
 }
 
 .maintenance-row-text {
-  display: grid;
   flex: 1 1 120px;
-  gap: var(--space-1);
-  min-width: 0;
 }
 
 .maintenance-row-title {
@@ -346,8 +334,6 @@
 }
 
 .maintenance-badge {
-  display: inline-flex;
-  align-items: center;
   border-radius: var(--radius-pill);
   flex: 0 0 auto;
   border: 1px solid var(--line);
@@ -358,7 +344,6 @@
   font-weight: var(--weight-semibold);
   padding: var(--space-1) var(--space-2);
   max-width: 100%;
-  overflow-wrap: anywhere;
 }
 
 .maintenance-badge[data-level="overdue"],

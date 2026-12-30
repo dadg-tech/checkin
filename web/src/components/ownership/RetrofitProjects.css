@@ -26,8 +26,6 @@
 .retrofit-toggle svg, .retrofit-status { color: var(--ink-1); }
 .retrofit-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
 .retrofit-totals {
-  display: grid;
-  gap: var(--space-2);
   margin-top: var(--space-3);
 }
 .retrofit-totals > :first-child strong { font-size: var(--text-title); }
@@ -70,10 +68,8 @@
   background: var(--surface-sheet);
 }
 .retrofit-name {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) var(--tap-size);
   align-items: end;
-  gap: var(--space-2);
 }
 .retrofit-name button { display: grid; place-items: center; }
 .retrofits .retrofit-add button { padding-inline: var(--space-1); }

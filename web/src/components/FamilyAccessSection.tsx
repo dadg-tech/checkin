@@ -175,7 +175,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
         {(status.isError || unscoped) && isOnline ? (
           <div className="sheet-error-box" role="alert">
             <span>{unscoped ? t("FamilyAccessSection.familyAccessIsUpdatingTryAgainInA") : getErrorMessage(status.error)}</span>
-            <button type="button" className="sheet-retry-btn" disabled={!isOnline || status.isFetching}
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={!isOnline || status.isFetching}
               onClick={() => void status.refetch()}>{t("FamilyAccessSection.retry")}</button>
           </div>
         ) : null}
@@ -323,7 +323,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
         <form className="family-redeem" data-reveal-on-focus aria-labelledby={codeId + "-title"} onSubmit={(event) => void submitCode(event)}>
           <h4 id={codeId + "-title"}>{t("FamilyAccessSection.acceptAnInvitation")}</h4>
           <label htmlFor={codeId}>{t("FamilyAccessSection.familyInvitationLinkOrCode")}</label>
-          <div className="family-code">
+          <div className="family-code relative">
             <input id={codeId} ref={codeInput} value={code} placeholder={t("FamilyAccessSection.httpsTMeOrCode")} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go"
               aria-describedby={redeem.isError ? `${codeId}-error` : undefined}
               onChange={(event) => changeCode(event.target.value)} />

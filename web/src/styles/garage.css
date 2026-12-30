@@ -1,6 +1,5 @@
 @import "./sheet/base.css";
 
-
 .empty-state {
   padding: var(--space-7) var(--space-4);
   overflow-wrap: anywhere;
@@ -201,9 +200,7 @@
   font-size: var(--text-meta);
   font-weight: var(--weight-bold);
   padding: 2px 0;
-  min-height: var(--tap-size);
   cursor: pointer;
-  flex-shrink: 0;
 }
 
 .sheet-section-note {
@@ -279,10 +276,6 @@
 }
 .garage-portfolio-btn {
   width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
   min-height: 36px;
   padding: 6px 12px;
   border-radius: var(--control-radius);

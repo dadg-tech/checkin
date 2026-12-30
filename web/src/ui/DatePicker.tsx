@@ -120,7 +120,7 @@ export default function DatePicker({
         <button
           ref={triggerEl}
           type="button"
-          className="date-trigger"
+          className="date-trigger grid place-items-center min-h-tap"
           aria-label={t("DateField.chooseDate")}
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -173,10 +173,10 @@ function DatePickerDialog({ value, max, onSelect, onClose }: {
       <I18nProvider locale={language === "ru" ? "ru-RU" : "en-GB"}>
         <Calendar aria-label={t("DateField.daysOfMonth")} value={selected} maxValue={limit}
           defaultFocusedValue={selected ?? limit} firstDayOfWeek="mon" onChange={date => choose(date.toString())}>
-          <div className="date-picker-head">
-            <Button slot="previous" className="date-nav" aria-label={t("DateField.previousMonth")}><Icon name="previous" /></Button>
+          <div className="date-picker-head grid items-center gap-1">
+            <Button slot="previous" className="date-nav grid place-items-center" aria-label={t("DateField.previousMonth")}><Icon name="previous" /></Button>
             <Heading className="date-picker-title" />
-            <Button slot="next" className="date-nav" aria-label={t("DateField.nextMonth")}><Icon name="next" /></Button>
+            <Button slot="next" className="date-nav grid place-items-center" aria-label={t("DateField.nextMonth")}><Icon name="next" /></Button>
           </div>
           <CalendarGrid className="date-grid" weekdayStyle="short">
             {date => <CalendarCell date={date} className="date-day" data-date={date.toString()}
@@ -184,7 +184,7 @@ function DatePickerDialog({ value, max, onSelect, onClose }: {
           </CalendarGrid>
         </Calendar>
       </I18nProvider>
-      <div className="date-picker-footer">
+      <div className="date-picker-footer flex items-center justify-between gap-1">
         <button type="button" onClick={() => dialogRef.current?.close()}>{t("DateField.cancel")}</button>
         <button type="button" onClick={() => choose(max)}>{t("DateField.today")}</button>
       </div>

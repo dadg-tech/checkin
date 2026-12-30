@@ -1248,7 +1248,7 @@ export function ExpenseSheet({
   );
 
   const capturePanel = isAdd ? (
-    <div className="expense-capture" data-expanded={captureExpanded || undefined}>
+    <div className="expense-capture items-stretch" data-expanded={captureExpanded || undefined}>
       {currency === "RUB" && <ReceiptFilePicker
         label={t("ExpenseSheet.receiptOrEstimate")}
         receipt={receipt}
@@ -1264,7 +1264,7 @@ export function ExpenseSheet({
   ) : null;
 
   const categoryPills = !completion && !compact && (
-    <div className="cat-pills" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
+    <div className="cat-pills grid grid-cols-3 gap-2" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
       {CATEGORIES.map((category) => (
         <button
           key={category.id}
@@ -1277,7 +1277,7 @@ export function ExpenseSheet({
         >
           <Icon name={category.id} size={21} />{category.label}
           {draft.category === category.id && (
-            <span className="category-check" aria-hidden="true"><Icon name="check" size={14} /></span>
+            <span className="category-check grid absolute" aria-hidden="true"><Icon name="check" size={14} /></span>
           )}
         </button>
       ))}

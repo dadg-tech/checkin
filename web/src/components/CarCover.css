@@ -59,12 +59,8 @@ div.car-cover-open {
 }
 
 .car-cover-glyph {
-  position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
   color: var(--n-400);
-  pointer-events: none;
 }
 
 .car-cover-chip {

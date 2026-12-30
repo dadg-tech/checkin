@@ -199,7 +199,7 @@ export function CarPhotoSection({
         {photoSrc && (unavailablePhoto === photoSrc ? (
           <p className="pwa-hint-cell" role="status">
             {t("CarSheet.previewUnavailableDownloadTheOriginalInstead")}{" "}
-            <button type="button" className="sheet-retry-btn" onClick={() => setUnavailablePhoto(null)}>{t("CarSheet.retry")}</button>
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" onClick={() => setUnavailablePhoto(null)}>{t("CarSheet.retry")}</button>
           </p>
         ) : (
           <div className="car-photo-preview">
@@ -212,7 +212,7 @@ export function CarPhotoSection({
           </div>
         ))}
 
-        <div className="car-photo-actions">
+        <div className="car-photo-actions flex items-center justify-between gap-2">
           <label className="upload-label-btn btn-control">
             <Icon name="camera" size={15} />
             <span>

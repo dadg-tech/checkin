@@ -61,14 +61,14 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
         </button>
       ) : undefined}
     >
-      <div className="offline-queue-sheet">
+      <div className="offline-queue-sheet flex flex-col gap-3">
         <p className="sheet-section-note" role="status">
           {operations.length === 0
             ? t("OfflineQueueSheet.theQueueIsEmptyEntriesSavedOfflineWill")
             : t(`На устройстве: ${counts.pending + counts.failed} · на сервере: ${counts.synced}${isOnline ? "" : " · нет сети"}`, `On device: ${counts.pending + counts.failed} · on server: ${counts.synced}${isOnline ? "" : " · offline"}`)}
         </p>
         {ordered.length > 0 ? (
-          <ul className="offline-queue-list">
+          <ul className="offline-queue-list flex flex-col gap-2">
             {ordered.map((operation) => {
               const active = activeSeqs.has(operation.seq);
               const state = operationStatus(operation, active);
@@ -78,8 +78,8 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
                   ? t("OfflineQueueSheet.lastAttemptLastError", { lastError: operation.state.lastError })
                   : undefined;
               return (
-                <li key={operation.seq} className="offline-queue-row" data-status={state.status}>
-                  <div className="offline-queue-row-head">
+                <li key={operation.seq} className="offline-queue-row flex flex-col gap-1" data-status={state.status}>
+                  <div className="offline-queue-row-head flex items-center justify-between gap-2">
                     <strong className="offline-queue-kind">{operationKindLabel(operation)}</strong>
                     <span className="offline-queue-status" data-status={state.status}>{state.label}</span>
                   </div>
@@ -89,7 +89,7 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
                   <span className="offline-queue-details">{operationDetails(operation)}</span>
                   {reason ? <span className="offline-queue-reason" role="note">{reason}</span> : null}
                   {operation.state.status === "failed" || operation.state.status === "pending" ? (
-                    <div className="offline-queue-actions">
+                    <div className="offline-queue-actions flex flex-wrap gap-2">
                       {operation.state.status === "failed" ? (
                         <button
                           type="button"

@@ -14,8 +14,8 @@ export function OfflineBanner({ visible, isOffline, onRetry }: OfflineBannerProp
   }
 
   return (
-    <div className="offline-banner" role="status" aria-live="polite">
-      <div className="offline-banner-main">
+    <div className="offline-banner flex items-center justify-between gap-2.5 shrink-0" role="status" aria-live="polite">
+      <div className="offline-banner-main flex items-center gap-2 min-w-0">
         <span className="offline-dot" aria-hidden="true" />
         <span>
           {isOffline
@@ -23,7 +23,7 @@ export function OfflineBanner({ visible, isOffline, onRetry }: OfflineBannerProp
             : t("OfflineBanner.serverUnavailableCheckYourConnectionAndTapRefresh")}
         </span>
       </div>
-      <button type="button" className="offline-retry-btn" onClick={onRetry}>
+      <button type="button" className="offline-retry-btn min-h-tap shrink-0" onClick={onRetry}>
         {t("OfflineBanner.refresh")}
       </button>
     </div>
@@ -88,17 +88,17 @@ export function OfflineQueueBanner({
   }
 
   return (
-    <div className="offline-banner" data-status={status} role="status" aria-live="polite">
-      <div className="offline-banner-main">
+    <div className="offline-banner flex items-center justify-between gap-2.5 shrink-0" data-status={status} role="status" aria-live="polite">
+      <div className="offline-banner-main flex items-center gap-2 min-w-0">
         <span className="offline-dot" aria-hidden="true" />
         <span>{message}</span>
       </div>
       {hasWork ? (
-        <button type="button" className="offline-retry-btn" onClick={onOpenQueue}>
+        <button type="button" className="offline-retry-btn min-h-tap shrink-0" onClick={onOpenQueue}>
           {t("OfflineBanner.queue")}
         </button>
       ) : (
-        <button type="button" className="offline-retry-btn" onClick={onRetry}>
+        <button type="button" className="offline-retry-btn min-h-tap shrink-0" onClick={onRetry}>
           {t("OfflineBanner.refresh")}
         </button>
       )}

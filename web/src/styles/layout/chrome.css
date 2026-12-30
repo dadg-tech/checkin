@@ -31,18 +31,9 @@
 }
 
 /* Tab panel rhythm — prevents sections from touching on all screen sizes */
-.tab-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
 
 .tab-panel-body {
-  display: flex;
-  flex-direction: column;
   gap: inherit;
-  min-width: 0;
 }
 
 .tab-panel > *,

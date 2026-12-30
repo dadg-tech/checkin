@@ -24,12 +24,12 @@ function ServiceNote({ text }: { text: string }) {
 
   return (
     <div className="form-cell form-cell-stacked service-log-note-block">
-      <div className="service-log-note-header">
+      <div className="service-log-note-header flex items-center justify-between gap-3 min-w-0">
         <label>{t("ServiceLogSheet.note")}</label>
         {collapsible ? (
           <button
             type="button"
-            className="service-log-note-toggle"
+            className="service-log-note-toggle inline-flex items-center gap-1 min-h-tap whitespace-nowrap"
             aria-expanded={expanded}
             aria-controls={bodyId}
             onClick={() => setExpanded((value) => !value)}

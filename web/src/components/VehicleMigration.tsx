@@ -202,7 +202,7 @@ export function VehicleMigration({ source, currency, preview }: {
         <strong>{t("VehicleMigration.3CompareTotals")}</strong>
         <span role="status">{result.count} · {formatWrappableKopecks(result.totalMinor, { currency })}</span>
         <p>{t("VehicleMigration.onlyConvertedExpensesIncludingNotesGoToCheck")}</p>
-        <label className="csv-choice"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} />
+        <label className="csv-choice flex gap-3 items-center min-h-tap"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} />
           <span>{t("VehicleMigration.iCheckedTheFormatWarningsAndSourceCurrency")} · {currency}</span>
         </label>
         <button type="button" className="sheet-primary-btn" disabled={!checked}

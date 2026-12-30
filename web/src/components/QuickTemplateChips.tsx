@@ -26,8 +26,8 @@ export function QuickTemplateChips({
   const isSaving = pendingTemplateId !== null;
 
   return (
-    <div className="quick-template-strip">
-      <div className="quick-template-chips" role="group" aria-label={t("QuickTemplateChips.quickExpensePresets")}>
+    <div className="quick-template-strip flex items-center gap-1 min-w-0">
+      <div className="quick-template-chips flex gap-1.5 min-w-0" role="group" aria-label={t("QuickTemplateChips.quickExpensePresets")}>
         {quickTemplates.map((template) => {
           const isPending = pendingTemplateId === template.id;
           const amountKopecks = template.amountKopecks;
@@ -35,14 +35,14 @@ export function QuickTemplateChips({
             <button
               key={template.id}
               type="button"
-              className="quick-template-chip"
+              className="quick-template-chip inline-flex items-center gap-1.5 min-h-tap whitespace-nowrap"
               data-category={template.category}
               data-pending={isPending || undefined}
               aria-busy={isPending || undefined}
               disabled={disabled || isSaving}
               onClick={() => onQuickSave(template)}
             >
-              <span className="quick-template-chip-icon" aria-hidden="true">
+              <span className="quick-template-chip-icon inline-flex shrink-0" aria-hidden="true">
                 <Icon name={template.category} size={16} />
               </span>
               <span className="quick-template-chip-name">{template.name}</span>
@@ -57,7 +57,7 @@ export function QuickTemplateChips({
       </div>
       <button
         type="button"
-        className="quick-template-manage"
+        className="quick-template-manage inline-grid place-items-center"
         aria-label={t("QuickTemplateChips.allTemplates")}
         aria-haspopup="dialog"
         onClick={(event) => onOpenTemplates(event.currentTarget)}

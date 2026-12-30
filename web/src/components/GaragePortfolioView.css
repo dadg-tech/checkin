@@ -6,24 +6,10 @@
 }
 
 .gp-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
 
-.gp-header-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
 .gp-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   min-height: 36px;
   padding: 6px 14px;
   border-radius: var(--radius-pill);
@@ -40,9 +26,6 @@
 }
 
 .gp-month-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   background: var(--surface-1);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -73,14 +56,6 @@
   text-align: center;
 }
 
-.gp-title-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
 .gp-title {
   margin: 0;
   font-size: var(--text-heading);
@@ -93,12 +68,6 @@
   margin: 4px 0 0;
   font-size: var(--text-meta);
   color: var(--ink-2);
-}
-
-.gp-sections {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
 }
 
 .gp-card,
@@ -116,11 +85,6 @@
 }
 
 .gp-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
   margin-bottom: var(--space-4);
 }
 
@@ -173,27 +137,18 @@
 
 .gp-kpi-breakdown {
   margin-top: var(--space-2);
-  display: flex;
-  flex-wrap: wrap;
   gap: 6px 12px;
   font-size: var(--text-caption);
   color: var(--ink-2);
 }
 
 .gp-inline-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-size: var(--text-caption);
   color: var(--ink-2);
   cursor: pointer;
 }
 
 .gp-coverage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
   padding: 10px 12px;
   border-radius: var(--control-radius);
   background: var(--surface-3);
@@ -244,19 +199,12 @@
 }
 
 .gp-car-rollup-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
   padding: 10px 12px;
   border-radius: var(--radius-small);
   border: 1px solid var(--line);
 }
 
 .gp-car-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -279,9 +227,6 @@
 }
 
 .gp-car-rollup-nums {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   gap: 2px;
   font-size: var(--text-label);
 }
@@ -298,10 +243,6 @@
 }
 
 .gp-cal-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
   padding: 12px 14px;
   border-radius: var(--radius-small);
   border: 1px solid var(--line);
@@ -311,13 +252,6 @@
 .gp-cal-row[data-trigger="overdue"] {
   border-color: color-mix(in srgb, var(--danger) 35%, transparent);
   background: var(--danger-soft);
-}
-
-.gp-cal-main {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
 }
 
 .gp-cal-badges,
@@ -389,11 +323,7 @@
 }
 
 .gp-cal-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   gap: 3px;
-  flex-shrink: 0;
   text-align: right;
 }
 
@@ -423,8 +353,6 @@
 }
 
 .gp-incomplete-row {
-  display: flex;
-  flex-direction: column;
   gap: 3px;
   padding: 8px 10px;
   border-radius: var(--radius-small);
@@ -433,24 +361,10 @@
 }
 
 .gp-tco-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
   margin-bottom: var(--space-3);
 }
 
-.gp-car-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .gp-car-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line);
@@ -515,12 +429,6 @@
   margin-top: 2px;
 }
 
-.gp-tco-car-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .gp-tco-meta,
 .gp-cell-sub {
   font-size: var(--text-caption);
@@ -540,9 +448,6 @@
 }
 
 .gp-spark {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   min-width: 128px;
 }
 

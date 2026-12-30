@@ -2,17 +2,7 @@
   align-content: start;
 }
 
-.transport-tax-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  min-width: 0;
-}
-
 .transport-tax-field {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
   color: var(--ink-2);
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);

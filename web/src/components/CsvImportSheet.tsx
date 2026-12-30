@@ -234,11 +234,11 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
         </> : review && preview && selected ? <>
           <small className="csv-filename -mt-3">{review.file.name}</small>
           {!preview.headerErrors.length && <Summary preview={preview} amount={selected.amount} count={selected.count} />}
-          {canImport && preview.needsUnits && <label className="csv-choice">
+          {canImport && preview.needsUnits && <label className="csv-choice flex gap-3 items-center min-h-tap">
             <input type="checkbox" checked={units} onChange={(e) => setUnits(e.target.checked)} />
             <span>{t("CsvImportSheet.confirmCurrencyAndUnits2")}<small>{currency}, {t("CsvImportSheet.kilometersAndLiters")}</small></span>
           </label>}
-          {selected.months.length > 0 && <label className="csv-choice">
+          {selected.months.length > 0 && <label className="csv-choice flex gap-3 items-center min-h-tap">
             <input type="checkbox" checked={removeMark} onChange={(e) => setRemoveMark(e.target.checked)} />
             <span>{t("CsvImportSheet.removeReconciliationMarks")}
               <small>{selected.months.map((month) => formatMonthRu(month)).join(", ")}{t("CsvImportSheet.reconcileExpensesAgainAfterImport")}</small>

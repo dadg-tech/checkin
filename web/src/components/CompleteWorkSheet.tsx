@@ -287,7 +287,7 @@ export function CompleteWorkSheet({
                 error={retry || busy ? undefined : error}
               >
                 {(attributes) => (
-                  <div className="supply-quantity">
+                  <div className="supply-quantity grid gap-2 items-center">
                     <input {...attributes} value={input} inputMode={supply.unit === "ml" ? "decimal" : "numeric"}
                       onChange={(event) => setSelected(selected.map((row) =>
                         row.supply.id === supply.id ? { ...row, input: event.target.value } : row))}

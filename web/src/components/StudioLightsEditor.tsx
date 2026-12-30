@@ -121,7 +121,7 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
   }
 
   return (
-    <div className="studio-lights-editor">
+    <div className="studio-lights-editor grid gap-2 min-w-0">
       <div className="hero-studio studio-lights-preview" data-lit={lit}>
         <div ref={stageRef} className="hero-stage studio-lights-stage">
           <span className="studio-frame">
@@ -138,12 +138,12 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
             {lit && lights.length > 0 && <StudioLights lights={lights} />}
           </span>
           {lights.length > 0 && (
-            <div className="studio-lights-handles">
+            <div className="studio-lights-handles absolute pointer-events-none">
               {lights.map((light, index) => (
                 <button
                   key={index}
                   type="button"
-                  className="studio-light-handle"
+                  className="studio-light-handle absolute grid place-items-center"
                   style={{
                     left: `${(light.x / STUDIO_STAGE_WIDTH) * 100}%`,
                     top: `${(light.y / STUDIO_STAGE_HEIGHT) * 100}%`,
@@ -161,9 +161,9 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
           )}
         </div>
       </div>
-      <div className="studio-lights-toolbar">
-        {lights.length > 0 && <span className="studio-lights-hint">{t("StudioLightsEditor.dragTheDotsOntoTheHeadlights")}</span>}
-        <div className="studio-lights-actions">
+      <div className="studio-lights-toolbar flex items-center flex-wrap gap-2 min-w-0">
+        {lights.length > 0 && <span className="studio-lights-hint min-w-0 wrap-anywhere">{t("StudioLightsEditor.dragTheDotsOntoTheHeadlights")}</span>}
+        <div className="studio-lights-actions flex flex-wrap gap-2">
           <button
             type="button"
             className="studio-lights-toggle"

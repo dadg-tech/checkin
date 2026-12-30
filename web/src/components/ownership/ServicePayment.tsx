@@ -243,7 +243,7 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onP
     </label>}
   </>;
   return <div className="own-stack">
-    {onEstimate && onReceipt && <div className="order-links">
+    {onEstimate && onReceipt && <div className="order-links grid grid-cols-2 gap-2">
       <button type="button" disabled={locked} onClick={onReceipt}><Icon name="receipt" size={20} />{t("ServicePayment.receipt")}</button>
       <button type="button" disabled={locked} onClick={onEstimate}><Icon name="checklist" size={20} />{t("ServicePayment.reviewWorkshopEstimate")}</button>
       {onPlanVisit && !readOnly && <button type="button" disabled={locked} onClick={onPlanVisit}><Icon name="service" size={20} />{t("ServiceVisit.open")}</button>}

@@ -42,7 +42,7 @@ function Entry({ label, title, children, icon }: {
         <span><small>{label}</small><strong>{title}</strong></span>
         <Icon name="next" size={14} weight="bold" />
       </summary>
-      <div className="bmw-copy">{children}</div>
+      <div className="bmw-copy grid gap-2">{children}</div>
     </details>
   );
 }
@@ -59,12 +59,12 @@ function ModelCard({ row }: { row: Variant }) {
       </div>
       <details>
         <summary>{t("BMWGuide.specificationsAndSources")}<Icon name="next" size={12} weight="bold" /></summary>
-        <div className="bmw-copy">
+        <div className="bmw-copy grid gap-2">
           <p>{gen.body}{t("BMWGuide.generationYears")}{gen.from}{gen.to ? "–" + gen.to : t("BMWGuide.onward")}.</p>
           <p>{join(market, gearbox ? t("BMWGuide.gearboxOptions") + gearbox : t("BMWGuide.gearboxUnspecified"))}</p>
           {specification && <p>{specification}</p>}
           <small>{t("BMWGuide.exampleConfigurationCheckTheMarketProductionMonthAnd")}</small>
-          <div className="bmw-sources">
+          <div className="bmw-sources flex flex-wrap">
             <Link href={gen.url}>{t("BMWGuide.chassis")}</Link><Link href={row.url}>{t("BMWGuide.variant")}</Link>
             {row.gearboxUrl && <Link href={row.gearboxUrl}>{t("BMWGuide.specification")}</Link>}
           </div>
@@ -174,26 +174,26 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
               {Array.from({ length: (generation.to ?? 2026) - Math.max(generation.from, 2006) + 1 },
                 (_, i) => <option key={i}>{(generation.to ?? 2026) - i}</option>)}
             </select>
-          ) : <span className="bmw-total">{byChassis.size}{t("BMWGuide.chassisCodes")}</span>}
+          ) : <span className="bmw-total whitespace-nowrap">{byChassis.size}{t("BMWGuide.chassisCodes")}</span>}
         </header>
-        <div className="bmw-tabs" role="group" aria-label={t("BMWGuide.guideSection")}>
+        <div className="bmw-tabs relative grid" role="group" aria-label={t("BMWGuide.guideSection")}>
           {(Object.keys(pages) as Page[]).map(id => (
             <button type="button" key={id} aria-pressed={page === id}
               onClick={() => switchPage(id, id === "models" && row ? row.chassis : "")}>{pages[id]}</button>
           ))}
         </div>
-        <div className="bmw-search">
+        <div className="bmw-search flex items-center">
           <Icon name="search" size={18} />
           <input type="search" aria-label={t("BMWGuide.searchTheGuide")} autoComplete="off" spellCheck={false}
             value={query} placeholder={page === "models" ? t("BMWGuide.chassisModelOrEngine") : page === "issues" ? t("BMWGuide.symptomOrSystem") : t("BMWGuide.componentOrCode")}
             onChange={e => { setSearch(e.target.value); setLimit(24); }} />
           {query && <button aria-label={t("BMWGuide.clearSearch")} type="button" onClick={() => setSearch("")}><Icon name="close" size={16} /></button>}
         </div>
-        {page === "models" && !query && <div className="bmw-chips">
+        {page === "models" && !query && <div className="bmw-chips flex flex-wrap gap-1.5">
           {examples.map(code => <button key={code} type="button" onClick={() => setSearch(code)}>{code}</button>)}
         </div>}
         {page === "units" && row && !query && <ModelCard key={variantId(row)} row={row} />}
-        {page === "units" && !compact && <div className="bmw-chips">
+        {page === "units" && !compact && <div className="bmw-chips flex flex-wrap gap-1.5">
           {(["engine", "transmission"] as const).map(key => (
             <button key={key} type="button" aria-pressed={unit === key} onClick={() => setUnit(unit === key ? undefined : key)}>
               {key === "engine" ? t("BMWGuide.engines") : t("BMWGuide.transmission")}
@@ -238,7 +238,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
           {problems.map(i => <Problem key={i.id} item={i} selected={picked.includes(i)}
             toggle={onInspect ? () => setPicked(list => list.includes(i) ? list.filter(p => p !== i) : [...list, i]) : undefined} />)}
         </div>
-        {!count && <div className="bmw-empty">
+        {!count && <div className="bmw-empty grid gap-1.5">
           <strong>{query ? t("BMWGuide.noMatches") : t("BMWGuide.noArticlesForThisVersionYet")}</strong>
           <button type="button" onClick={resetResults}>
             {query || unit ? t("BMWGuide.resetFilters") : t("BMWGuide.showAllBMWs")}

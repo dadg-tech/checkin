@@ -180,7 +180,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
           <div ref={saveErrorRef} className="sheet-error-box" role="alert" tabIndex={-1}>
             <span>{errorText}</span>
             {canRetry && (
-              <button type="button" className="sheet-retry-btn" disabled={isBusy} onClick={onSubmitDraft}>
+              <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={isBusy} onClick={onSubmitDraft}>
                 {t("ExpenseSheet.retry")}
               </button>
             )}
@@ -208,12 +208,12 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
             </div>
           ) : (
             <div className="amount-field">
-              <label className="amount-hero" htmlFor={fieldIds.amount}>
+              <label className="amount-hero flex items-center gap-1.5" htmlFor={fieldIds.amount}>
                 <span>{t("ExpenseSheet.amount")}</span>
                 <span className="amount-hero-value">
                   {isAdd && <span className="amount-hero-sizing" aria-hidden="true">{amountInput || "0"}</span>}
                   {amountRecognized && (
-                    <span className="recognized-check" role="img" aria-label={t("ExpenseSheet.receiptTotal")}>
+                    <span className="recognized-check grid place-items-center" role="img" aria-label={t("ExpenseSheet.receiptTotal")}>
                       <Icon name="check" size={16} />
                     </span>
                   )}
@@ -262,8 +262,8 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
           )}
 
           {compact && (
-            <div className="compact-preset-head">
-              <span className="compact-category-pill">
+            <div className="compact-preset-head flex items-center flex-wrap gap-2 min-w-0">
+              <span className="compact-category-pill inline-flex items-center gap-1.5 wrap-anywhere">
                 <Icon name={draft.category} size={18} />
                 {selectedCategory.label}
               </span>
@@ -272,7 +272,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
               )}
               <button
                 type="button"
-                className="compact-change-btn"
+                className="compact-change-btn inline-flex items-center justify-center min-h-tap"
                 onClick={() => {
                   setFullForm(true);
                   setErrorText(null);

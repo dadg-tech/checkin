@@ -82,7 +82,7 @@ export function CarCover({ src, alt, photo, eager = false, label, onOpen, chip, 
         <div className="car-cover-open">{frame}</div>
       )}
       {state === "empty" ? (
-        <span className="car-cover-glyph" aria-hidden="true">
+        <span className="car-cover-glyph absolute grid place-items-center pointer-events-none" aria-hidden="true">
           <CarGlyph />
         </span>
       ) : null}

@@ -121,13 +121,13 @@ export function HomeAttentionStrip({ selection, maintenance, isLoading, readOnly
 
   return (
     <section className="section-block overview-attention" aria-labelledby="overview-attention-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 id="overview-attention-heading" className="section-title">{t("OverviewTab.upcomingTasks")}</h2>
       </div>
       {issue && (
         <button type="button" className="overview-row" data-tone={highIssue ? "urgent" : "warn"} onClick={() => onOpenIssue(issue)}>
           <Icon name="alert" size={20} />
-          <span className="overview-row-copy">
+          <span className="overview-row-copy grid gap-1 min-w-0 wrap-anywhere">
             <strong dir="auto">{issue.title}</strong>
             <small>{t("CarHeroCard.issueValuePriority", { value: SEVERITY_LABELS[issue.severity] })}</small>
           </span>
@@ -138,7 +138,7 @@ export function HomeAttentionStrip({ selection, maintenance, isLoading, readOnly
         <button type="button" className="overview-row" data-tone={task === overdue ? "urgent" : task === soon ? "warn" : undefined}
           onClick={() => onOpenItem(task)}>
           <Icon name={task === overdue ? "alert" : "calendar"} size={20} />
-          <span className="overview-row-copy">
+          <span className="overview-row-copy grid gap-1 min-w-0 wrap-anywhere">
             <strong dir="auto">{task.title}</strong>
             <small>{reason} · {remaining}</small>
           </span>
@@ -150,7 +150,7 @@ export function HomeAttentionStrip({ selection, maintenance, isLoading, readOnly
           {isLoading ? t("OverviewTab.loadingPlan") : maintenance ? t("CarHeroCard.noUpcomingServicePlanned") : t("CarHeroCard.servicePlanUnavailable")}
         </p>
       )}
-      <div className="overview-section-links">
+      <div className="overview-section-links flex flex-wrap">
         <button type="button" className="section-action" onClick={onOpenService}>{t("OverviewTab.fullPlan")}</button>
         <button type="button" className="section-action" onClick={onOpenIssues}>{t("MaintenanceTab.issues")}</button>
         {!readOnly && maintenance?.items.length === 0 && (

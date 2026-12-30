@@ -30,13 +30,13 @@ export function OverviewMonth({ month, summary, error, isOffline, onOpenExpenses
 
   return (
     <section className="section-block overview-month" aria-labelledby="overview-month-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 id="overview-month-heading" className="section-title">{t("App.expenses")}</h2>
       </div>
       {amount !== null && (
         <button type="button" className="overview-row overview-month-amount" onClick={onOpenExpenses}
           aria-label={`${t("CarHeroCard.monthlyExpenses")}, ${monthLabel}: ${amount}. ${t("App.analytics")}`}>
-          <span className="overview-row-copy">
+          <span className="overview-row-copy grid gap-1 min-w-0 wrap-anywhere">
             <span className="overview-caption">{monthLabel}</span>
             <strong className="tnum">{amount}</strong>
           </span>

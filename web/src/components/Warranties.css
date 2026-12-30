@@ -30,9 +30,7 @@
 }
 
 .warranty-fields {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--space-3);
   align-items: end;
 }
 

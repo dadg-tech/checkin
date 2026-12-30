@@ -41,7 +41,7 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
 
   return (
     <section className="section-block tire-sets" aria-labelledby="tires-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id="tires-heading">{t("TireSets.seasonalTires")}</h2>
         {!firstInstallation && <button type="button" className="section-action" disabled={!data || disabled}
           onClick={() => setEditor({ kind: "changeover" })}>
@@ -100,7 +100,7 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
                 <span className="season-icon" data-season={set.season}>
                   <Icon name={set.season === "summer" ? "sun" : "snow"} size={22} />
                 </span>
-                <span className="tire-set-description">
+                <span className="tire-set-description grid min-w-0 wrap-anywhere">
                   <strong>{seasonLabels[set.season]}</strong>
                   {description && <span>{description}</span>}
                   {set.purchaseDate && <span>{t("TireSets.purchased")} {formatDateRu(set.purchaseDate, 0)}</span>}
@@ -271,7 +271,7 @@ function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSe
   const fields = (
       <fieldset className="form-group maintenance-fields" disabled={isSubmitting}>
         {inline ? <Controller control={control} name="season" render={({ field }) => (
-          <ChoiceGroup className="tire-quick-actions" buttonClassName="tire-quick-btn" label={t("TireSets.installedSet")}
+          <ChoiceGroup className="tire-quick-actions flex flex-wrap gap-2" buttonClassName="tire-quick-btn" label={t("TireSets.installedSet")}
             choices={seasonOptions.map(item => item.value)} value={field.value ?? null} onChange={field.onChange}>
             {season => <><Icon name={season === "summer" ? "sun" : "snow"} size={18} />{seasonLabels[season]}</>}
           </ChoiceGroup>

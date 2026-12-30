@@ -645,7 +645,7 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, source, di
         {!review.rows.length && review.warning && <p className="own-error" role="status">{review.warning}</p>}
       </div>
       {findings.length > 0 && <section className="own-card own-stack" aria-label={t("EstimateReview.findings")}>
-        <ul className="estimate-findings">
+        <ul className="estimate-findings grid gap-2">
           {findings.map(({ kind, line, evidence, question }) => {
             const duplicateOf = kind === "duplicate" && line != null ? byLine.get(line)?.duplicateOf : undefined;
             return <li key={question}>

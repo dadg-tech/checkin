@@ -88,7 +88,7 @@ export function StsScan({ value, onApply, disabled }: {
         {t("StsScan.theRegistrationPhotoStaysOnYourDeviceOnly")}
       </span>
       {busy && (
-        <div className="sts-scan-status">
+        <div className="sts-scan-status flex flex-wrap items-center">
           <span className="vin-note" role="status">{t("StsScan.readingRegistrationDetailsOnYourDevice")}</span>
           <button type="button" className="sheet-nav-btn" onClick={reset}>{t("StsScan.cancelRecognition")}</button>
         </div>
@@ -101,20 +101,20 @@ export function StsScan({ value, onApply, disabled }: {
         }}>
           <legend>{t("StsScan.reviewRegistrationDetails")}</legend>
           <label className="vin-spec">{t("StsScan.makeAndModelFromRegistration")}
-            <input className="garage-name-input" maxLength={80} value={fields.name}
+            <input className="garage-name-input min-w-0 min-h-tap" maxLength={80} value={fields.name}
               onChange={(event) => setFields({ ...fields, name: event.target.value })} />
           </label>
           <label className="vin-spec">{t("StsScan.vinFromRegistration")}
-            <input className="garage-name-input" maxLength={17} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+            <input className="garage-name-input min-w-0 min-h-tap" maxLength={17} autoCapitalize="characters" autoComplete="off" spellCheck={false}
               aria-invalid={invalidVin || undefined} aria-describedby={invalidVin ? `${id}-vin-error` : undefined}
               value={fields.vin} onChange={(event) => setFields({ ...fields, vin: event.target.value })} />
           </label>
           {invalidVin && <span className="setup-error" id={`${id}-vin-error`}>{t("StsScan.checkThe17CharacterVINOrLeaveThe")}</span>}
           <label className="vin-spec">{t("StsScan.licensePlateFromRegistration")}
-            <input className="garage-name-input" maxLength={24} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+            <input className="garage-name-input min-w-0 min-h-tap" maxLength={24} autoCapitalize="characters" autoComplete="off" spellCheck={false}
               value={fields.plate} onChange={(event) => setFields({ ...fields, plate: event.target.value })} />
           </label>
-          <div className="sts-scan-status">
+          <div className="sts-scan-status flex flex-wrap items-center">
             <button type="button" className="sheet-nav-btn" disabled={invalidVin || ![fields.name, fields.vin, fields.plate].some((entry) => entry.trim())}
               onClick={() => {
                 onApply({ name: fields.name.trim(), vin: normalizeVin(fields.vin) ?? "", plate: fields.plate.trim() });

@@ -101,14 +101,14 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
   useEffect(() => syncTelegramBackButton(true, dismiss, 1), [dismiss]);
 
   return (
-    <Dialog className="att-lightbox" aria-label={attachment.originalName} initialFocus={closeButton}
+    <Dialog className="att-lightbox flex flex-col items-center justify-center gap-3" aria-label={attachment.originalName} initialFocus={closeButton}
       onDismiss={dismiss} onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
-      <div className="att-lightbox-bar">
-        <span className="att-lightbox-title">{attachment.originalName}</span>
-        <a href={attachment.fileUrl + "?download=1"} tabIndex={0} className="att-lightbox-action" download>
+      <div className="att-lightbox-bar flex items-center justify-between gap-3">
+        <span className="att-lightbox-title min-w-0 whitespace-nowrap">{attachment.originalName}</span>
+        <a href={attachment.fileUrl + "?download=1"} tabIndex={0} className="att-lightbox-action min-h-tap shrink-0" download>
           {t("AttachmentSection.downloadOriginal")}
         </a>
-        <button type="button" ref={closeButton} className="att-lightbox-action" onClick={dismiss}>{t("AttachmentSection.close")}</button>
+        <button type="button" ref={closeButton} className="att-lightbox-action min-h-tap shrink-0" onClick={dismiss}>{t("AttachmentSection.close")}</button>
       </div>
       {failed ? (
         <p className="att-lightbox-status" role="status">{t("AttachmentSection.previewUnavailable")}</p>
@@ -189,11 +189,11 @@ export function AttachmentSection({
       {canEdit && mobileRecord && <MobileExpenseReceiptActions onSelect={(file) => void addAttachment(file)} disabled={upload.isPending} />}
       <div className="form-group">
         {items.length > 0 ? (
-          <div className="att-list">
+          <div className="att-list flex flex-col">
             {items.map((att) => {
               const isImage = att.contentType.startsWith("image/");
               return (
-                <div key={att.id} className="att-item">
+                <div key={att.id} className="att-item flex items-center flex-wrap gap-2 relative">
                   {isImage ? (
                     <button
                       type="button"
@@ -214,11 +214,11 @@ export function AttachmentSection({
                       <span>PDF</span>
                     </a>
                   )}
-                  <div className="att-info">
+                  <div className="att-info flex flex-col">
                     {isImage ? (
                       <button
                         type="button"
-                        className="att-name-btn"
+                        className="att-name-btn min-h-tap whitespace-nowrap"
                         onClick={() => setPreview(att)}
                       >
                         {att.originalName}
@@ -227,7 +227,7 @@ export function AttachmentSection({
                       <a
                         href={att.fileUrl}
                         download
-                        className="att-name-btn"
+                        className="att-name-btn min-h-tap whitespace-nowrap"
                       >
                         {att.originalName}
                       </a>
@@ -235,7 +235,7 @@ export function AttachmentSection({
                     <span className="att-meta tnum">{formatFileSizeRu(att.sizeBytes)}</span>
                   </div>
                   {!canEdit ? null : confirmDeleteId === att.id ? (
-                    <div className="att-confirm-actions">
+                    <div className="att-confirm-actions flex-wrap inline-flex items-center gap-2">
                       <button
                         type="button"
                         className="att-text-btn"
@@ -272,7 +272,7 @@ export function AttachmentSection({
         ) : query.isError ? (
           <div className="sheet-error-box" role="alert">
             {t("AttachmentSection.couldNotLoadAttachments")}
-            <button type="button" className="sheet-retry-btn" disabled={query.isFetching}
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={query.isFetching}
               onClick={() => void query.refetch()}>{t("AttachmentSection.retry")}</button>
           </div>
         ) : null}
@@ -287,7 +287,7 @@ export function AttachmentSection({
             dateLabel={comparison?.date ? formatDateRu(comparison.date, 0) : undefined} />}
         </>}
         {canEdit && !mobileRecord && <>
-          <div className="car-photo-actions">
+          <div className="car-photo-actions flex items-center justify-between gap-2">
             <label className="upload-label-btn btn-control">
               <Icon name="clip" size={15} />
               <span>{upload.isPending ? t("AttachmentSection.uploading") : t("AttachmentSection.attachAReceiptOrPDF")}</span>
