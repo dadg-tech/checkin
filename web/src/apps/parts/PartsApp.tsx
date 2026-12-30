@@ -30,6 +30,7 @@ import {
 } from "../../lib/shop-links.ts";
 import { useThemeEffect } from "../../app/useAppEnvironment.ts";
 import { loadThemePreference } from "../../lib/theme.ts";
+import { useOptionalWorkspaceSession } from "../../lib/workspace-session.ts";
 import {
   getMiniAppInitData, getMiniAppStartParam, initTelegramWebApp, isTelegramMiniApp,
 } from "../../lib/telegram.ts";
@@ -59,6 +60,14 @@ function readSelection() {
 function preventDeparture(event: BeforeUnloadEvent) {
   event.preventDefault();
   event.returnValue = true;
+}
+
+export function usePartsDepartureGuard(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    window.addEventListener("beforeunload", preventDeparture);
+    return () => window.removeEventListener("beforeunload", preventDeparture);
+  }, [active]);
 }
 
 export function PartsApp() {
@@ -119,11 +128,7 @@ export function PartsApp() {
     },
   });
   useEffect(() => bindBackButton(requestClose), [requestClose, sdkReady]);
-  useEffect(() => {
-    if (!dirty && !busy) return;
-    window.addEventListener("beforeunload", preventDeparture);
-    return () => window.removeEventListener("beforeunload", preventDeparture);
-  }, [dirty, busy]);
+  usePartsDepartureGuard(dirty || busy);
 
   function select(carId: number, tab: PartsTab, zone?: ServiceZone) {
     const url = new URL(window.location.href);
@@ -160,17 +165,12 @@ export function PartsApp() {
         <p className="m-0">{t("PartsApp.signInToCheckInToSeeParts")}</p>
         <button type="button" className={controlButton} onClick={() => navigateToApp("/")}>{t("PartsApp.goToGarage")}</button>
       </section> : selectedCar && session.data
-        ? <>
-          <ChoiceGroup className="parts-app-tabs mb-3" label={t("PartsApp.partsAndTires")}
-            choices={["parts", "tires"]} value={requestedSelection.tab}
-            onChange={tab => select(selectedCar.id, tab, requestedSelection.zone)}>
-            {tab => tab === "parts" ? t("PartsApp.partsAutodoc") : t("PartsApp.tiresKolesaDarom")}
-          </ChoiceGroup>
-          <CarWorkspace key={`${user.id}:${selectedCar.id}:${selectedCar.currency}`} session={session.data} userId={user.id}
+        ? <CarWorkspace key={`${user.id}:${selectedCar.id}:${selectedCar.currency}`} session={session.data} userId={user.id}
             installationEvents={{ onDirty: setDirty, onBusy: setBusy }}
             car={selectedCar} tab={requestedSelection.tab} zone={requestedSelection.zone}
+            onTabChange={tab => select(selectedCar.id, tab, requestedSelection.zone)}
             supplyId={selectedCar.id === requestedSelection.carId ? requestedSelection.supplyId : undefined} />
-        </> : <section className={contentPanel}>
+        : <section className={contentPanel}>
           <h1 className="m-0 text-[length:var(--text-title)]">{requestedSelection.carId === undefined
             ? t("PartsApp.noCarsInYourGarageYet") : t("R5Parts.unavailableVehicle")}</h1>
           {requestedSelection.carId !== undefined && <p className="m-0">{cars.length
@@ -180,9 +180,16 @@ export function PartsApp() {
   </main>;
 }
 
-function CarWorkspace({ session, userId, car, tab, zone, supplyId, installationEvents }: {
+interface CatalogProps {
+  tab: PartsTab;
+  onTabChange: (tab: PartsTab) => void;
   installationEvents: InstallationEvents;
-  session: SessionResponse; userId: number; car: CarOption; tab: PartsTab; zone?: ServiceZone; supplyId?: number;
+  zone?: ServiceZone;
+  supplyId?: number;
+}
+
+function CarWorkspace({ session, userId, car, ...catalog }: CatalogProps & {
+  session: SessionResponse; userId: number; car: CarOption;
 }) {
   const scope = useMemo(() => createCarScope(userId, car.id, car.currency), [userId, car.id, car.currency]);
   const [displayCurrency, setDisplayCurrency] = useState<string>();
@@ -199,16 +206,24 @@ function CarWorkspace({ session, userId, car, tab, zone, supplyId, installationE
       ...(car.archivedAt ? { manageCar: false, readOnly: true } : {}),
       userId, canSubscribe: false, invitationsEnabled: false, onRefresh: () => {}, refreshing: false,
     }}>
-      <PartsCartSession tires={tab === "tires"}>
-        <CarContent installationEvents={installationEvents} tab={tab} zone={zone} supplyId={supplyId} cpaTemplate={session.shopLinks?.kolesaDaromCpaTemplate} />
-      </PartsCartSession>
+      <PartsCatalog {...catalog} cpaTemplate={session.shopLinks?.kolesaDaromCpaTemplate} />
     </GarageAccessProvider>
   </CarScopeContext.Provider>;
 }
 
-function CarContent({ tab, zone, supplyId, cpaTemplate, installationEvents }: {
-  tab: PartsTab; zone?: ServiceZone; supplyId?: number; cpaTemplate?: string; installationEvents: InstallationEvents;
-}) {
+export function PartsCatalog({ onTabChange, ...content }: CatalogProps & { cpaTemplate?: string }) {
+  return <>
+    <ChoiceGroup className="parts-app-tabs mb-3" label={t("PartsApp.partsAndTires")}
+      choices={["parts", "tires"]} value={content.tab} onChange={onTabChange}>
+      {tab => tab === "parts" ? t("PartsApp.partsAutodoc") : t("PartsApp.tiresKolesaDarom")}
+    </ChoiceGroup>
+    <PartsCartSession tires={content.tab === "tires"}>
+      <CarContent {...content} />
+    </PartsCartSession>
+  </>;
+}
+
+function CarContent({ tab, zone, supplyId, cpaTemplate, installationEvents }: Omit<CatalogProps, "onTabChange"> & { cpaTemplate?: string }) {
   const car = useCarQuery();
   const [offline, setOffline] = useState(() => !navigator.onLine);
   // Keep visited panels subscribed. The parts and service-map queries discard data on the last unsubscribe.
@@ -239,6 +254,8 @@ function CarContent({ tab, zone, supplyId, cpaTemplate, installationEvents }: {
 function PartsScreen({ car, zone, supplyId, installationEvents }: {
   car: CarResponse; zone?: ServiceZone; supplyId?: number; installationEvents: InstallationEvents;
 }) {
+  const embedded = !!useOptionalWorkspaceSession();
+  const PackageHeading = embedded ? "h2" : "h1";
   const { editor, manageCar } = useGarageAccess();
   const passport = useCarPassportQuery(!editor);
   const parts = usePartsQuery();
@@ -284,7 +301,7 @@ function PartsScreen({ car, zone, supplyId, installationEvents }: {
   const details = <section key="vehicle-tools" className={contentPanel}>
     <h2 className="m-0 text-[length:var(--text-body)]">{t("PartsApp.vehicleDetails")}</h2>
     <Parts key={`${supply?.id}:${savedInstallation}`} car={car} zone={restock ? inferZoneFromWork(restock.name) : zone} restock={restock}
-      standalone {...installationEvents} onOpenServiceLog={setLog} onVisit={setInstallation} />
+      standalone editInSheet={embedded} {...installationEvents} onOpenServiceLog={setLog} onVisit={setInstallation} />
   </section>;
 
   const toolsFirst = !!supply || (!loadingSupply && emptyKit);
@@ -293,7 +310,7 @@ function PartsScreen({ car, zone, supplyId, installationEvents }: {
     {supplyId && !supply && supplies.isSuccess && <p role="status">{t("PartsApp.supplyUnavailable")}</p>}
     <section className={emptyKit ? `${panel} flex flex-wrap items-baseline justify-between gap-3 px-4 py-3` : contentPanel}
       aria-labelledby="parts-package" data-empty-kit={emptyKit || undefined}>
-      <h1 id="parts-package" className={emptyKit ? "m-0 text-[length:var(--text-body)]" : "m-0 text-[length:var(--text-title)]"}>{emptyKit ? t("PartsApp.serviceKit") : t("PartsApp.serviceKitConsumables")}</h1>
+      <PackageHeading id="parts-package" className={emptyKit ? "m-0 text-[length:var(--text-body)]" : "m-0 text-[length:var(--text-title)]"}>{emptyKit ? t("PartsApp.serviceKit") : t("PartsApp.serviceKitConsumables")}</PackageHeading>
       {pending && <p role="status">{paused ? t("App.waitingForConnection") : t("PartsApp.loadingList")}</p>}
       {errors.length > 0 && <p role="alert">{t("PartsApp.someItemsAreUnavailable")}{" "}
         <button type="button" className={controlButton} onClick={() => errors.forEach(query => void query.refetch())}>{t("PartsApp.retry")}</button>

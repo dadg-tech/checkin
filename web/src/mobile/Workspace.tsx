@@ -379,7 +379,7 @@ export default function Workspace(props: WorkspaceProps) {
   const toolTitle = wide ? t("Workspace.tools") : page === "expenses" ? t("ExpensesTab.expenseAnalytics")
     : page === "journal" ? t("JournalTab.expensesAndRepairs") : page === "service" ? t("Service.serviceTools") : t("More.vehicleTools");
   const title = tools ? toolTitle : page === "profile" ? t("Workspace.settings")
-    : page === "road" ? t("Workspace.onTheRoad") : page === "market" ? t("Workspace.marketplace")
+    : page === "road" ? t("Workspace.onTheRoad") : page === "market" ? t("More.marketplace")
     : page === "journal" ? t("Workspace.journal") : tab?.name;
   useEffect(() => {
     const oldTitle = document.title;

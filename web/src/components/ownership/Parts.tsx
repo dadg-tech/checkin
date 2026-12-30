@@ -1,5 +1,6 @@
 import { ChoiceGroup } from "../../ui/ChoiceGroup.tsx";
 import { Icon } from "../../ui/Icon.tsx";
+import { Sheet } from "../../ui/Sheet.tsx";
 import { useDiscardChanges } from "../../ui/useDiscardChanges.tsx";
 import { displayCarName } from "../../lib/car-name.ts";
 import { ledgerLabel } from "../../lib/money.ts";
@@ -80,7 +81,8 @@ export type InstallationEvents = {
   onBusy?: (busy: boolean) => void;
 };
 
-function PartEditor({ editor, logs, onClose, onDone, onVisit, onDirty, onBusy }: InstallationEvents & {
+function PartEditor({ editor, logs, onClose, onDone, onVisit, onDirty, onBusy, inSheet }: InstallationEvents & {
+  inSheet: boolean;
   onVisit: (work: WorkOrderLine) => void;
   editor: Editor;
   logs: ServiceMapLog[];
@@ -114,7 +116,7 @@ function PartEditor({ editor, logs, onClose, onDone, onVisit, onDirty, onBusy }:
   const fields = JSON.stringify([position, sku, manufacturer, price, url, work]);
   const [original] = useState(fields);
   const dirty = fields !== original;
-  const { requestClose, discardDialog } = useDiscardChanges({ dirty, busy, onClose });
+  const { requestClose, discardDialog } = useDiscardChanges({ dirty, busy, onClose, telegram: inSheet });
   useLayoutEffect(() => {
     onDirty?.(dirty);
     return () => onDirty?.(false);
@@ -127,8 +129,8 @@ function PartEditor({ editor, logs, onClose, onDone, onVisit, onDirty, onBusy }:
   const invalidPrice = price.trim() && amountKopecks === null;
   const newWork = work === "new";
   const selectedWork = logs.find(log => log.id === Number(work));
-
-  return (
+  const title = editing ? t("Parts.editPart") : candidate ? t("Parts.installationFromPlan") : repeat ? t("Parts.nextReplacement") : t("Parts.recordInstallation");
+  const form = (
     <form className="own-stack" onSubmit={(event) => {
       event.preventDefault();
       if (busy || confirm || !name.trim() || !work || invalidPrice || !sku.trim()) return;
@@ -137,7 +139,7 @@ function PartEditor({ editor, logs, onClose, onDone, onVisit, onDirty, onBusy }:
         onVisit({ title: (t("Parts.install") + part.name).slice(0, 120), zones: [zone], parts: [part] });
       } else update.mutate({ ...part, serviceLogId: Number(work) });
     }}>
-      <h3>{editing ? t("Parts.editPart") : candidate ? t("Parts.installationFromPlan") : repeat ? t("Parts.nextReplacement") : t("Parts.recordInstallation")}</h3>
+      {!inSheet && <h3>{title}</h3>}
       <PositionFields position={position} onChange={setPosition} busy={busy} />
       <label>{t("Parts.completedJob")}
         <select required disabled={busy} value={work} onChange={(e) => setWork(e.target.value)}>
@@ -185,6 +187,11 @@ function PartEditor({ editor, logs, onClose, onDone, onVisit, onDirty, onBusy }:
       {discardDialog}
     </form>
   );
+  if (!inSheet) return form;
+  return <Sheet open title={title} onClose={requestClose} formLayout dismissDisabled={busy}
+    leftAction={<button type="button" className="sheet-nav-btn left" disabled={busy} onClick={requestClose}>{t("DraggableSheet.close")}</button>}>
+    <div className="ownership">{form}</div>
+  </Sheet>;
 }
 
 function Installation({ warranties, onEdit, ...summary }: InstallationProps & {
@@ -225,8 +232,8 @@ function Installation({ warranties, onEdit, ...summary }: InstallationProps & {
 type View = "history" | "plan" | "new" | "restock" | { position: PartPosition; sku?: string };
 type PlanChange = { remove: string } | { add: PartCandidateInput };
 
-export function Parts({ car, zone, restock, focusPartId, onVisit, onOpenServiceLog, standalone = false, onDirty, onBusy }: InstallationEvents & {
-  car: CarResponse; zone?: ServiceZone; focusPartId?: string; standalone?: boolean;
+export function Parts({ car, zone, restock, focusPartId, onVisit, onOpenServiceLog, standalone = false, editInSheet = false, onDirty, onBusy }: InstallationEvents & {
+  car: CarResponse; zone?: ServiceZone; focusPartId?: string; standalone?: boolean; editInSheet?: boolean;
   restock?: Restock;
   onVisit: (work: WorkOrderLine) => void; onOpenServiceLog: (log: ServiceMapLog) => void;
 }) {
@@ -265,6 +272,7 @@ export function Parts({ car, zone, restock, focusPartId, onVisit, onOpenServiceL
     const root = container.current;
     if (!root || updatePlan.isPending || (previous.current.view === view && previous.current.editor === editor)) return;
     previous.current = { view, editor };
+    if (editor && editInSheet) return;
     if (!editor && (view === "plan" || view === "history")) {
       const opener = origin.current && root.querySelector<HTMLButtonElement>(`[data-parts-origin="${CSS.escape(origin.current)}"]`);
       origin.current = undefined;
@@ -283,7 +291,7 @@ export function Parts({ car, zone, restock, focusPartId, onVisit, onOpenServiceL
       heading.focus({ preventScroll: true });
       heading.scrollIntoView({ block: "nearest" });
     }
-  }, [view, editor, updatePlan.isPending]);
+  }, [view, editor, editInSheet, updatePlan.isPending]);
 
   useLayoutEffect(() => {
     if (focusApplied.current || !focusPartId || !parts.data) return;
@@ -330,7 +338,7 @@ export function Parts({ car, zone, restock, focusPartId, onVisit, onOpenServiceL
       const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>("[data-parts-origin]");
       if (button) origin.current = button.dataset.partsOrigin;
     }}>
-    {manageCar && editor ? <PartEditor onDirty={onDirty} onBusy={onBusy} onVisit={onVisit} editor={editor} logs={logs} onClose={() => setEditor(null)}
+    {manageCar && editor && <PartEditor inSheet={editInSheet} onDirty={onDirty} onBusy={onBusy} onVisit={onVisit} editor={editor} logs={logs} onClose={() => setEditor(null)}
       onDone={(z, id) => {
         setEditor(null);
         navigate("history");
@@ -338,7 +346,8 @@ export function Parts({ car, zone, restock, focusPartId, onVisit, onOpenServiceL
         setSearch("");
         setAttentionOnly(false);
         setNotice(id ? t("Parts.partSaved") : t("Parts.installationDeleted"));
-      }} /> : <>
+      }} />}
+    {(!manageCar || !editor || editInSheet) && <>
       {!standalone && typeof view === "string" && <strong>{displayCarName(car.name)}</strong>}
       {view === "history" || view === "plan" ? !familyEditor && (
         <ChoiceGroup className="own-switch flex flex-wrap" label={t("Parts.carParts")} disabled={busy}
