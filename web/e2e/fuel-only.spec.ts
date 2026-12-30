@@ -4,9 +4,11 @@ import { expect, expenseAmount, expenseSave, getActiveCar, openExpense, test } f
 // The server rules for this role are covered by Go tests.
 test("a fuel-only member gets actions only for their own refuels", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
-  await expect(await page.request.post("/api/v1/auth/dev-login", {
+  const login = await page.request.post("/api/v1/auth/dev-login", {
     data: { telegramId: 786_800_000 + page.viewportSize()!.width },
-  })).toBeOK();
+  });
+  await expect(login).toBeOK();
+  const { user } = await login.json();
   const { path, car } = await getActiveCar(page.request);
   const add = async (category: string, amountKopecks: number) => {
     const response = await page.request.post(`${path}/expenses`, { data: { category, amountKopecks, source: "manual" } });
@@ -15,6 +17,21 @@ test("a fuel-only member gets actions only for their own refuels", async ({ page
   };
   const ownerFuel = await add("fuel", 111_100);
   const ownWash = await add("wash", 222_200);
+
+  // A wash draft saved with wider access must not be offered to the restricted role.
+  const draftOffer = page.locator(".expense-draft-offer");
+  await page.goto(`/?car=${car.id}`);
+  await page.evaluate(id => localStorage.setItem(`checkin:expense-drafts:${id}`, "1"), user.id as number);
+  await page.reload();
+  const wider = await openExpense(page);
+  await wider.getByRole("button", { name: "Мойка", exact: true }).click();
+  await expenseAmount(page).fill("640");
+  await wider.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await expect(wider).toBeHidden();
+  await page.reload();
+  await openExpense(page);
+  await expect(draftOffer).toBeVisible();
+
   await page.route("**/api/v1/**", async route => {
     const url = new URL(route.request().url());
     const roles = ["/api/v1/cars", "/api/v1/auth/session", path].includes(url.pathname);
@@ -34,6 +51,7 @@ test("a fuel-only member gets actions only for their own refuels", async ({ page
   const form = await openExpense(page);
   await expect(form.getByRole("group", { name: /^Категория/ })).toHaveCount(0);
   await expect(form.getByRole("button", { name: /Шаблоны|Диктовать|Мойка/ })).toHaveCount(0);
+  await expect(draftOffer).toHaveCount(0);
   await expenseAmount(page).fill("3333");
   const created = page.waitForResponse(response =>
     response.request().method() === "POST" && new URL(response.url()).pathname === `${path}/expenses`);

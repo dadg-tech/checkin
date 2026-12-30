@@ -947,7 +947,10 @@ export function ExpenseSheet({
   const fresh = sheetState?.mode === "add" && !sheetState.resume && !sheetState.repeat && !activeTemplate;
   const dirty = sheetState?.mode === "add" && Boolean(pendingFile || receipt.status.kind !== "idle" ||
     draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)));
-  const canResume = fresh && paused && !paused.resume?.stored && !dirty;
+  // A draft can predate the switch to the fuel-only role.
+  const canSaveCategory = (category: ExpenseCategory) => !fuelOnly || category === "fuel";
+  const draftOffers = local.offers.filter(offer => canSaveCategory(offer.fields.category));
+  const canResume = fresh && paused && canSaveCategory(paused.category) && !paused.resume?.stored && !dirty;
 
   const canScanQr = sheetState?.mode === "add";
   const captureExpanded = Boolean(templateKey || pendingFile || receipt.selectionError || receipt.status.kind !== "idle");
@@ -1117,7 +1120,7 @@ export function ExpenseSheet({
         trips={trips}
         tripOptions={tripOptions}
         templates={templates}
-        localOffers={local.offers}
+        localOffers={draftOffers}
         localFailed={local.failed}
         onDiscardTemplateSession={(id) => {
           if (local.session.current?.templateId === id) local.session.current.setTemplateId(null);
@@ -1350,7 +1353,7 @@ export function ExpenseSheet({
       dateField={dateField}
       exchangeField={exchangeField}
       commentField={commentField}
-      localOffers={local.offers}
+      localOffers={draftOffers}
       localFailed={local.failed}
       onCancelStoredDraft={(draftId) => {
         carApi.recordRetentionEvent({ event: "expense_cancelled", draftId });
