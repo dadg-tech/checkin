@@ -1,8 +1,5 @@
 # Keep project context and shared verification skills tracked despite global ignore rules
 !AGENTS.md
-!.agents/
-!.agents/skills/
-!.agents/skills/**
 !.codex/
 !.codex/skills/
 !.codex/skills/verify-checkin

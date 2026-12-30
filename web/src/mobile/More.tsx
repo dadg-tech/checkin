@@ -122,7 +122,7 @@ function ShareApp({ botUsername }: { botUsername?: string }) {
 }
 
 function Settings({ installState, renderProfile, botUsername, canInvite, onImportCsv }: MoreProps) {
-  const { user, selectedCar, isOnline, isArchived, car, manageCar, back, platform, themePref, onChangeTheme } = useMobile();
+  const { user, selectedCar, isOnline, isArchived, car, manageCar, back, themePref, onChangeTheme } = useMobile();
   const [section, setSection] = useState<Row>();
   const communityUrl = useAppInfo()?.communityUrl;
   const owner = !isArchived && selectedCar.accessRole === "owner";
@@ -146,7 +146,7 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
       { id: "reminders", icon: "bell", title: t("More.reminders"),
         right: channelStatus ?? (!channels ? undefined : noEvents ? t("More.noEventsSelected") : deliveryStatus(channels, t("More.noChannel"))) },
       { id: "language", icon: "globe", title: t("More.language"), right: language === "ru" ? "Русский" : "English" },
-      { id: "region", icon: "ruler", title: t("More.currencyAndUnits"), right: ledgerLabel("₽") + " · " + (regional.distance === "mi" ? t("More.mi") : t("More.km")) },
+      { id: "region", icon: "ruler", title: t("More.currencyAndUnits"), right: ledgerLabel(selectedCar.currency ?? "RUB") + " · " + (regional.distance === "mi" ? t("More.mi") : t("More.km")) },
       ...(installState.kind === "telegram" ? [] : [{ id: "install" as const, icon: "download", title: t("More.installationAndOfflineMode") }]),
     ]],
     [t("More.sharing"), [{ id: "invite", icon: "export", title: t("More.shareTheApp") }]],
@@ -155,7 +155,7 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
       { id: "mail", icon: "mail", title: t("More.receiptEmail"), right: !owner || mail.isError ? unavailable : !isOnline ? offline : mail.data ? !mail.data.available ? unavailable : mail.data.address ? t("More.connected2") : t("More.notConnected2") : undefined },
       { id: "calendar", icon: "calendar", title: t("More.calendar"), right: !isOnline ? offline : calendar.isError ? unavailable : calendar.data ? calendar.data.active ? connected : t("More.notConnected") : undefined },
       { id: "shortcuts", icon: "sliders", title: t("More.shortcutsWatchAndSmartHome") },
-      { id: "mcp", icon: "link", title: t("More.mcpAndAPI"), right: !isOnline ? offline : mcp.data ? tokenCount(mcp.data) : undefined },
+      { id: "mcp", icon: "link", title: t("More.mcpAndAPI"), right: !isOnline ? offline : mcp.isError ? unavailable : mcp.data !== undefined ? (mcp.data > 0 ? tokenCount(mcp.data) : t("More.notConnected")) : undefined },
     ]],
     [t("More.securityAndData"), [
       { id: "security", icon: "lock", title: t("More.signInAndSessions") },
@@ -172,7 +172,7 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
       {botUsername ? <TelegramLink className="auto-row" href={"https://t.me/" + encodeURIComponent(botUsername.replace(/^@/, ""))}>
         <Glyph name="send" /><span>{t("More.openBot")}</span><Glyph name="arrow-up-right" />
       </TelegramLink> : <p>{t("More.theBotLinkIsNotConfigured")}</p>}
-      <button type="button" className="auto-row" onClick={() => setSection(groups[0]![1][0])}><Glyph name="bell" /><span>{t("More.reminders")}</span><Glyph name="chevron-right" /></button>
+      <button type="button" className="auto-row" onClick={() => setSection(groups.flatMap(([, rows]) => rows).find(row => row.id === "reminders"))}><Glyph name="bell" /><span>{t("More.reminders")}</span><Glyph name="chevron-right" /></button>
     </div>;
     if (id === "export" || id === "backup") return <>
       {id === "backup" && <p className="mobile-info text-label-copy leading-[1.45]">{t("More.youCanSaveYourExpenseJournalHereFull")}</p>}
@@ -188,9 +188,6 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
       {id === "region" && <p className="mobile-info text-label-copy leading-[1.45]">{t("More.vehicleCurrency")} · {selectedCar.currency ?? "RUB"}</p>}
       {id === "language" && <p className="mobile-info text-label-copy leading-[1.45]">{t("More.currentLanguageEnglishSwitchTo")}</p>}
       {renderProfile(close, id)}
-      {platform !== "mobile" && id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
-        <Glyph name="sliders" /><span>{t("More.useSystemAppearance")}</span>{themePref === "system" && <Glyph name="check" />}
-      </button>}
     </>;
   }
   return <>
@@ -245,7 +242,10 @@ export default function More(props: MoreProps) {
   useEffect(() => {
     if (page === "market") navigateToApp(partsHref);
   }, [page, partsHref]);
-  if (page === "market") return null;
+  if (page === "market") return <>
+    <MobileHead title={t("More.marketplace")} onBack={() => navigate("more")} />
+    <p className="mobile-empty" role="status">{t("More.loading")}</p>
+  </>;
   if (page === "profile") return <Settings {...props} />;
   const close = () => setFamily(false);
   return <>
@@ -254,9 +254,9 @@ export default function More(props: MoreProps) {
       <button type="button" className="more-road" onClick={() => navigate("road")}>
         <Glyph name="map" /><b>{t("More.onTheRoad")}</b><RoadSummary carId={car.id} /><Glyph name="chevron-right" className="sm" />
       </button>
-      <button type="button" onClick={() => navigateToApp(partsHref)}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
-      <button type="button" data-action="garage-list" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
-      <button type="button" data-report="family" onClick={() => setFamily(true)}><Glyph name="users" /><b>{t("More.family")}</b><small>{t("More.sharing")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" onClick={() => navigateToApp(partsHref)}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small><Glyph name="arrow-up-right" className="sm more-arrow" /></button>
+      <button type="button" data-action="garage-list" aria-haspopup="dialog" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" data-report="family" aria-haspopup="dialog" onClick={() => setFamily(true)}><Glyph name="users" /><b>{t("More.family")}</b><small>{t("More.sharing")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
       <button type="button" data-route="profile" onClick={openProfile}><Glyph name="sliders" /><b>{t("More.settings")}</b><small>{t("More.profileAndConnections")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
     </div>
     {family && <MobileSheet className="mobile-profile-sheet" title={t("More.family")} onClose={close}>{props.renderProfile(close, "family")}</MobileSheet>}

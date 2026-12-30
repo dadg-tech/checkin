@@ -240,11 +240,11 @@ function Chat() {
       {!wide && <MobileAvatar />}
       {wide ? <><h1 className="sr-only">{t("Assistant.assistantChat")}</h1>{carPicker}</> : <h1>{carPicker}</h1>}
       <div>
-        {(wide || current.length > 0) && <button type="button" data-chat-new aria-label={newChatTitle} title={wide ? newChatTitle : undefined} onClick={() => switchThread()}>
+        {(wide || current.length > 0) && <button type="button" data-chat-new aria-label={newChatTitle} title={newChatTitle} onClick={() => switchThread()}>
           <Glyph name="compose" />
           {wide && <span>{newChatTitle}</span>}
         </button>}
-        <button type="button" data-chat-history aria-label={historyTitle} title={wide ? historyTitle : undefined}
+        <button type="button" data-chat-history aria-label={historyTitle} title={historyTitle}
           aria-haspopup="dialog" onClick={() => setPanel("history")}>
           <Glyph name="history" />
           {wide && <span>{historyTitle}</span>}
@@ -325,7 +325,6 @@ function Chat() {
           placeholder={t("Assistant.askAboutYourCar")} aria-label={t("Assistant.messageForTheAssistant")}
           value={question} onChange={event => changeQuestion(event.target.value)}
           onKeyDown={event => {
-            if (!wide) return;
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               ask(question);

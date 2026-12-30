@@ -167,14 +167,13 @@ function WorkHistory({ onOpen, onRecordWork, selectedId }: { onOpen: (log: Servi
     <div className="auto-section-title"><h2>{t("Service.workHistory")}</h2></div>
     {rows.length ? <div className="r-list mobile-flat-list service-rows">{rows.map(log => {
       const paid = !!log.amountKopecks;
-      const hasDetails = paid || log.comment || log.attachmentCount > 0 || log.expenseId || log.receipt || log.sharedAttachmentId;
       return <Row key={log.id} title={log.title} tint={log.kind === "repair" ? "amber" : "teal"} icon="wrench"
         meta={<>
           {log.comment && log.comment !== log.title && <span className="service-work-description line-clamp-2 wrap-anywhere">{log.comment}</span>}
           {[serviceDay(log.doneDate), log.odometerKm ? serviceKm(log.odometerKm) : ""].filter(Boolean).join(" · ")}
         </>}
         right={paid ? <span className="mobile-service-money whitespace-nowrap tabular-nums">{formatKopecks(log.amountKopecks!, { currency })}</span> : t("Service.noExpense")}
-        soft={!paid} selected={selectedId === log.id} onOpen={hasDetails ? () => onOpen(log) : undefined} />;
+        soft={!paid} selected={selectedId === log.id} onOpen={() => onOpen(log)} />;
     })}</div>
       : emptyState === "error" || emptyState === "loading" || emptyState === "offline_unavailable"
         ? <Status pending={emptyState === "loading"} error={emptyState === "error"} offline={emptyState === "offline_unavailable"} retry={() => void logs.refetch()} />
@@ -501,9 +500,10 @@ export default function Service() {
     if (mounted.current) setInFlightIds(new Set(inFlightEntries.current.keys()));
     try {
       if (current.action === "done") {
+        const useMileage = hasFreshMileage(carRef.current.odometerUpdatedAt) ? carRef.current.odometerKm || undefined : undefined;
         await completeRef.current.mutateAsync({
           id: current.taskId,
-          body: { doneDate: todayIso(), odometerKm: carRef.current.odometerKm || undefined },
+          body: { doneDate: todayIso(), odometerKm: useMileage },
           idempotencyKey: current.idempotencyKey,
           file: null,
         });
@@ -531,11 +531,15 @@ export default function Service() {
       message: t(action === "done" ? "Service.taskDoneToast" : "Service.taskPostponedToast"),
       actionLabel: t("Service.undo"),
       onAction: () => {
-        clearPendingTimer(task.id);
-        const cancelled = cancelPendingTask(pendingRef.current, task.id);
-        if (!cancelled.entry) return;
-        pendingRef.current = cancelled.pending;
-        setPending(cancelled.pending);
+        const ids = [...pendingRef.current.keys()];
+        if (!ids.length) return;
+        let next = pendingRef.current;
+        for (const id of ids) {
+          clearPendingTimer(id);
+          next = cancelPendingTask(next, id).pending;
+        }
+        pendingRef.current = next;
+        setPending(next);
         showToastRef.current({ message: t("Service.taskRestoredToast") });
       },
     }, TASK_UNDO_WINDOW_MS);
@@ -677,7 +681,7 @@ export default function Service() {
                   })}
                 </div>
                 <div className="plan-empty-actions flex flex-wrap justify-center gap-2">
-                  {platform !== "mobile" && planActions.canAddTask && <button type="button" className="btn-primary" data-plan-add="" aria-haspopup="dialog" onClick={() => setMenu(true)}>{t("Service.addWork")}</button>}
+                  {planActions.canAddTask && <button type="button" className="btn-primary" data-plan-add="" aria-haspopup="dialog" onClick={() => setMenu(true)}>{t("Service.addWork")}</button>}
                   {planActions.canUploadWorkOrder && openLastOrder && <button type="button" className="btn-ghost" onClick={openLastOrder}>{t("Service.uploadWorkOrder")}</button>}
                   {planActions.canCheckEstimate && openEstimate && <button type="button" className="btn-ghost" onClick={openEstimate}>{t("Service.checkEstimate")}</button>}
                 </div>

@@ -5,8 +5,20 @@
 }
 [data-layout="compact"] .compose-head .compose-save:disabled { @apply opacity-50; }
 
-[data-platform] .compose-sheet #compose-heading:focus, [data-platform] .compose-sheet .compose-text:focus { @apply elevation-flat; }
-[data-platform] .compose-review :is(input, textarea, select):focus { box-shadow: inset 0 -2px var(--accent); }
+[data-platform] .compose-sheet #compose-heading:focus { @apply elevation-flat; }
+[data-platform] .compose-sheet .compose-text:focus-visible,
+[data-platform] .compose-head button:focus-visible,
+[data-platform] .compose-quick button:focus-visible,
+[data-platform] .compose-tools button:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+  @apply rounded-ui-xs;
+}
+[data-platform] .compose-review :is(input, textarea, select):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+  @apply rounded-ui-xs;
+}
 [data-platform] .compose-review :is(input, textarea, select)[aria-invalid="true"] { box-shadow: inset 0 -2px var(--danger); }
 [data-platform] .compose-sheet { padding: 0 20px max(14px, var(--safe-bottom)); }
 [data-platform] .compose-sheet [hidden] { @apply hidden; }
@@ -34,14 +46,27 @@
 [data-platform] .compose-mic { @apply ml-auto text-content; }
 [data-platform] .compose-mic .ic { @apply size-[28px]; }
 [data-platform] .compose-message:not(:empty), [data-platform] .compose-voice-message { @apply text-caption; line-height: 1.4; @apply text-secondary wrap-anywhere; }
-[data-platform] .compose-message:not(:empty) { margin: 12px 0; @apply text-content weight-medium; }
+[data-platform] .compose-message:not(:empty) {
+  margin: 0 0 12px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: var(--danger-soft);
+  @apply text-danger weight-medium;
+}
 [data-platform] .compose-voice-fallback { @apply mb-[14px]; padding: 12px 12px 2px; @apply frame-outline rounded-ui-sm surface-base; }
 [data-platform] .compose-retry { @apply min-h-[44px] text-content text-caption weight-semibold text-left; }
 [data-platform] .compose-file { @apply text-caption justify-between mt-[8px]; }
 [data-platform] .compose-file span { @apply gap-[10px] wrap-anywhere min-w-0; }
 [data-platform] .compose-file img { @apply w-[42px] h-[48px] object-cover rounded-ui-xs; }
 [data-platform] .compose-review label { @apply flex items-center justify-between min-w-0 min-h-[54px] gap-[8px]; border-top: 1px solid var(--line); @apply text-secondary text-label-copy; }
-[data-platform] .compose-review :is(input, select, textarea) { @apply min-w-0 text-content text-label-copy; }
+[data-platform] .compose-review :is(input, select, textarea) {
+  @apply min-w-0 text-content;
+  font-size: max(16px, var(--text-body));
+}
+[data-platform] .compose-review input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
 [data-platform] .compose-review :is(input, select) { @apply flex-1 w-[50%]; text-align: right; text-align-last: right; @apply h-tap; }
 [data-layout="compact"] .compose-review input[type="date"] { @apply flex-none w-auto ms-auto; }
 [data-platform] .compose-review .compose-trip input { flex: 0 0 auto; @apply size-[20px] accent-accent; }
@@ -100,4 +125,5 @@
 }
 [data-platform] .compose-fuel-price {
   @apply col-span-full m-0 text-secondary text-caption;
+  font-variant-numeric: tabular-nums;
 }

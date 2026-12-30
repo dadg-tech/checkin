@@ -58,7 +58,8 @@ const annualRow = "flex justify-between gap-3 py-2.5 [border-top:1px_solid_var(-
 const annualValue = "font-[number:var(--weight-semibold)] text-right wrap-anywhere max-w-[60%]";
 
 function AnnualSheet({ month, onClose }: { month: string; onClose: () => void }) {
-  const { car } = useMobile();
+  const mobile = useMobile();
+  const { car } = mobile;
   const { currency } = useCarScope();
   const query = useSummaryQuery(month, true, "year");
   const report = query.data;
@@ -81,15 +82,18 @@ function AnnualSheet({ month, onClose }: { month: string; onClose: () => void })
       {hasDistance && cost != null ? <details className="annual-cost-details">
         <summary>{t("Expenses.howTheCostIsCalculated")}</summary>
         <p className="tnum">{formatKopecks(report.totalKopecks, { currency })} ÷ {formatOdometerKm(km)} {exactDistance && cost === unitCost ? "=" : "≈"} {formatKopecks(cost, { currency, alwaysShowKopecks: true })}</p>
-      </details> : <p>{t("Expenses.recordMileageToCalculateCostPerDistance")}</p>}
-    </div> : query.isError || query.isPaused ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} /> : <p className="mobile-empty" role="status">{loading}</p>}
+      </details> : <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0">{t("Expenses.recordMileageToCalculateCostPerDistance")}</p>
+        {!mobile.readOnly && <button type="button" className="btn-ghost min-h-tap" onClick={() => { onClose(); mobile.sheets.handleOpenCarSheet("odometer"); }}>{t("Home.setMileage")}</button>}
+      </div>}
+    </div> : query.isError || query.isPaused ? <MoneyLoadError error={query.error} retrying={query.isFetching} retry={() => void query.refetch()} /> : <p className="mobile-empty" role="status">{loading}</p>}
   </MobileSheet>;
 }
 
-function MoneyLoadError({ error, offline, retry }: { error: unknown; offline?: boolean; retry: () => void }) {
+function MoneyLoadError({ error, offline, retrying, retry }: { error: unknown; offline?: boolean; retrying?: boolean; retry: () => void }) {
   return <div className="mobile-empty">
     <p role={offline ? "status" : "alert"}>{offline ? t("Expenses.offlineUnavailable") : error ? getErrorMessage(error) : t("Expenses.noInternetConnection")}</p>
-    <button type="button" className="mobile-text-button" onClick={retry}>{t("Expenses.retry")}</button>
+    <button type="button" className="mobile-text-button" disabled={retrying} aria-busy={retrying || undefined} onClick={retry}>{t("Expenses.retry")}</button>
   </div>;
 }
 
@@ -143,8 +147,10 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency,
   const range = max - min;
   const money = (value: number) => formatKopecks(value, { currency });
   return <>
-    {active && <div className="chart-readout mt-2" role="status" aria-atomic="true">
-      <button type="button" className="chart-open-month grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-tap max-w-full" aria-description={t("Expenses.openMonth")}
+    {active && <div className="chart-readout mt-2">
+      <span className="sr-only" aria-live="polite" aria-atomic="true">{moneyMonth(active.month, "heading")}: {money(active.totalKopecks)}</span>
+      <button type="button" className="chart-open-month grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-tap max-w-full"
+        aria-label={`${t("Expenses.openMonth")}: ${moneyMonth(active.month, "heading")}, ${money(active.totalKopecks)}`}
         onClick={() => onOpenMonth(active.month)}>
         <span><span>{moneyMonth(active.month, "heading")}</span><strong>{money(active.totalKopecks)}</strong></span>
         <Glyph name="chevron-right" className="sm" />
@@ -528,7 +534,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
       />
       {!!summary?.entryCount && <section className="auto-section mobile-expenses-categories">
         <div className="auto-section-title"><h2>{t("Expenses.byCategory")}</h2></div>
-        {positives.length > 1 && <div className="stackbar" role="img" aria-label={t("Expenses.spendingBreakdown")}>
+        {positives.length > 1 && <div className="stackbar" aria-hidden="true">
           {positives.map((bucket, index) => <i key={bucket.category} data-grow="" style={{ animationDelay: index * 35 + "ms", width: `${bucket.totalKopecks / positiveTotal * 100}%`, background: moneyCategories[bucket.category].color }} />)}
         </div>}
         <div className="mobile-category-list" key={carId + ":" + month}>{categories.map(bucket => {
@@ -547,13 +553,13 @@ const ExpenseOverview = memo(function ExpenseOverview({
           <div><dt>{perVolume}</dt><dd>{volumeCost != null ? money(volumeCost, true) : "—"}</dd></div>
         </dl>}
       </section>}
-      {(hasHistory || analytics.isError || analytics.isPaused) && <section className="auto-section m-chart" {...monthSwipe}>
+      {(hasHistory || analytics.isError || analytics.isPaused) && <section className="auto-section m-chart">
         <div className="auto-section-title"><h2>{t("Expenses.trends")}</h2>
-          <button type="button" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>
+          <button type="button" className="min-h-tap" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>
         </div>
         {hasChart && months ? <ExpenseTimeline key={month} points={months} month={month} currency={currency}
           onOpenMonth={openJournalMonth} />
-          : analytics.isError || analytics.isPaused ? <MoneyLoadError error={analytics.error} retry={() => void analytics.refetch()} />
+          : analytics.isError || analytics.isPaused ? <MoneyLoadError error={analytics.error} retrying={analytics.isFetching} retry={() => void analytics.refetch()} />
           : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
           : <p className="mobile-empty" role="status">{loading}</p>}
       </section>}

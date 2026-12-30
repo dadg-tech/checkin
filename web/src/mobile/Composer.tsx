@@ -444,11 +444,12 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     mobile.notify(feedback);
   }} />;
 
-  const iconSave = mobile.platform === "mobile" && review && !replay;
+  const iconSave = mobile.platform === "mobile" && review && !replay && !saving && reviewKind !== "work";
   const sampleAmount = currency === "RUB" ? "2 080 ₽" : `60 ${currency}`;
-  const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : review ? t("Composer.save") : t("Composer.next");
+  const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : reviewKind === "work" ? t("Composer.next") : review ? t("Composer.save") : t("Composer.next");
   const proceed = <button type="button" className={iconSave ? "compose-next compose-save" : "compose-next"}
     aria-label={proceedLabel} aria-describedby={review ? undefined : "compose-next-hint"}
+    aria-busy={saving || undefined}
     disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
     onClick={() => review ? form.current?.requestSubmit() : openReview()}>
     {iconSave ? <Glyph name="check" /> : proceedLabel}
@@ -472,13 +473,14 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     </header>
     <div className="compose-body">
       <p className="compose-context">{displayCarName(mobile.car.name)}{!tripEligible && <> · {t("Composer.today")}, {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</>}</p>
+      {(message || blocked) && <p id="compose-message" className="compose-message" role="alert">{message || blocked}</p>}
       <div className="compose-voice-fallback" hidden={!voiceError || Boolean(review)}>
         <p className="compose-voice-message" role="status">{voiceError && `${voiceError} ${t("Composer.youCanEnterTextManually")}`}</p>
         <button type="button" className="compose-retry" onClick={() => setVoice(true)}>{t("Composer.retryDictation")}</button>
       </div>
       <textarea className="compose-text" ref={textarea} hidden={Boolean(review)} aria-label={t("Composer.entryText")}
         placeholder={t("Composer.refueled31LForSampleAmount", { sampleAmount: sampleAmount })}
-        rows={2} value={text} onChange={(event) => setText(event.target.value)} />
+        rows={2} value={text} onChange={(event) => { setText(event.target.value); setEdits({}); }} />
       {!review && <p className="compose-context" id="compose-next-hint">
         {t("Composer.tapNextToReviewTheEntry")}
       </p>}
@@ -571,9 +573,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           anomalyConfirmed.current = null;
         }}
       />
-      <p id="compose-message" className="compose-message" role="status">{message || blocked}</p>
+      {!message && !blocked && <p id="compose-message" className="compose-message" role="status" />}
     </div>
-    <footer className="compose-tools" hidden={Boolean(review) && !canCorrectNote}>
+    <footer className="compose-tools" hidden={Boolean(review) && !editingNote}>
       <button type="button" aria-label={t("Composer.photographAReceipt")} data-picker="camera" disabled={!editingNote} onClick={() => pickFile("camera")}><Glyph name="camera" /><span>{t("Composer.camera")}</span></button>
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={attach} />
       <button type="button" aria-label={t("Composer.attachAPhotoOrPDF")} data-picker="file" disabled={!editingNote} onClick={() => pickFile("file")}><Glyph name="clip" /><span>{t("Composer.file")}</span></button>

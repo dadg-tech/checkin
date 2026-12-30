@@ -1,5 +1,4 @@
 import "../styles/secondary.css";
-import { GlassButton } from "../ui/GlassSurface.tsx";
 import { AnimatedMoney, AnimatedOdometer } from "../ui/Number.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
@@ -29,11 +28,11 @@ import { prefersReducedMotion } from "../lib/motion.ts";
 import { GarageOrder } from "./GarageOrder.tsx";
 import { Events } from "./Events.tsx";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
-import { isMoneyRefund, moneyDay } from "./MoneyData.ts";
+import { isMoneyRefund, moneyCategories, moneyDay, moneyOperationCount, signedMoneyAmount } from "./MoneyData.ts";
 import { detectAccountingGaps } from "../lib/accounting-gaps.ts";
 import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
 import { useLatestTelemetry } from "./telemetry.ts";
-import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
+import { Glyph, MobileSheet } from "./ui.tsx";
 import { HeroImage } from "../ui/HeroImage.tsx";
 import { VehicleViewer, homeVehicleImage, useDefaultStudio } from "./VehicleViewer.tsx";
 import "./Home.css";
@@ -58,8 +57,10 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
   if (value >= 3600) parts.unshift(String(Math.floor(value / 3600)));
   const pending = mutation.isPending;
   const quick = canWrite && !offline && canChangeRecord(parking.createdBy);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   function extend() {
     if (pending) return;
+    setConfirmFinish(false);
     mutation.mutate(
       { kind: "update", id: parking.id, body: parking.expiresAt ? { extendMinutes: 15 } : { durationMinutes: 15 } },
       {
@@ -70,6 +71,11 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
   }
   function finish() {
     if (pending) return;
+    if (!confirmFinish) {
+      setConfirmFinish(true);
+      return;
+    }
+    setConfirmFinish(false);
     mutation.mutate({ kind: "finish", id: parking.id }, {
       onSuccess: () => notify(t("Parking.parkingEnded")),
       onError: error => notify(getErrorMessage(error)),
@@ -86,8 +92,8 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
       <span className="road-pin" aria-hidden="true" /><Glyph name="chevron-right" className="sm" />
     </button>
     {quick && <div className="road-parking-actions relative flex gap-2" role="group" aria-label={t("Home.parkingQuickActions")}>
-      <button className="min-h-[36px] flex-1 rounded-control whitespace-nowrap" type="button" disabled={pending} onClick={extend}>{t("Home.extendParking15Min")}</button>
-      <button className="min-h-[36px] flex-1 rounded-control whitespace-nowrap" type="button" disabled={pending} onClick={finish}>{t("Home.finishParking")}</button>
+      <button className="min-h-tap flex-1 rounded-control whitespace-nowrap" type="button" disabled={pending} aria-busy={pending || undefined} onClick={extend}>{t("Home.extendParking15Min")}</button>
+      <button className="min-h-tap flex-1 rounded-control whitespace-nowrap" type="button" disabled={pending} aria-busy={pending || undefined} data-confirm={confirmFinish || undefined} onClick={finish}>{confirmFinish ? t("FamilyAccessSection.confirm") : t("Home.finishParking")}</button>
     </div>}
   </div>;
 }
@@ -139,9 +145,9 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const holdCar = useLongPress(() => setCarActions(true));
   const [documentRequest, setDocumentRequest] = useState<DocumentsRequest | null>(null);
   const [note, setNote] = useState<CarNote | null>(null);
-  const [refuel, setRefuel] = useState<Expense | null>(null);
+  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [linkedTrip, setLinkedTrip] = useState<number | null>(null);
-  const refuelOpener = useRef<HTMLButtonElement>(null);
+  const expenseOpener = useRef<HTMLButtonElement>(null);
   const carPicker = useRef<HTMLButtonElement>(null);
   const records = useMobileRecordsQuery();
   const summary = useSummaryQuery(journal.overviewMonth);
@@ -182,6 +188,8 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   </>;
   const days = Number(today.slice(-2));
   const spending = month?.overviewTotalKopecks ?? month?.totalKopecks ?? 0;
+  const latestExpense = expenses.data?.items[0] ?? month?.recentExpenses?.[0];
+  const latestCategory = latestExpense ? moneyCategories[latestExpense.category] : undefined;
   const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
   const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
   const canWrite = !readOnly && !isArchived;
@@ -231,7 +239,6 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
     }
   }
   const dueTask = task;
-  const taskDeadline = dueTask && [dueTask.dueDate && serviceDay(dueTask.dueDate), dueTask.dueOdometerKm != null && formatOdometerKm(dueTask.dueOdometerKm)].filter(Boolean).join(" · ");
   const nextTask = !isArchived ? dueTask ?? serviceTasks
     ?.filter(item => (item.dueDate || item.dueOdometerKm != null) && (!issue || issue.maintenanceItemId !== item.id))
     .sort((a, b) => (a.daysRemaining ?? Infinity) - (b.daysRemaining ?? Infinity) ||
@@ -252,38 +259,50 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
     mobile.openVehicleView("diagram", null);
   }
 
-  function closeRefuel(restoreFocus: boolean) {
-    setRefuel(null);
+  function closeExpense(restoreFocus: boolean) {
+    setSelectedExpense(null);
     setLinkedTrip(null);
     if (restoreFocus) requestAnimationFrame(() => {
-      if (document.activeElement === document.body) (refuelOpener.current ?? carPicker.current)?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) (expenseOpener.current ?? carPicker.current)?.focus({ preventScroll: true });
     });
   }
 
   function noteBlock(kind: "note" | "issue") {
       const rows = notes.filter(record => record.kind === kind);
       return rows.length > 0 && <section className="auto-section home-notes" key={kind}><div className="auto-section-title"><h2>{kind === "note" ? t("Home.notes") : t("Home.issues")}</h2></div>
-        {rows.map(record => <button type="button" className="auto-row" key={record.id} onClick={() => setNote(record)}><Glyph name={kind === "note" ? "doc" : "alert"} /><span className="note-excerpt">{record.text || record.fileName}<small>{kind === "issue" && t("Home.issue")}{clock.format(new Date(record.createdAt))}{record.fileName && t("Home.attachment")}</small></span><Glyph name="chevron-right" className="sm" /></button>)}
+        {rows.map(record => <button type="button" className="auto-row" key={record.id} onClick={() => setNote(record)}><Glyph name={kind === "note" ? "doc" : "alert"} /><span className="note-excerpt">{record.text || record.fileName}<small>{[kind === "issue" && t("Home.issue").trim(), clock.format(new Date(record.createdAt)), record.fileName && t("Home.attachment").trim()].filter(Boolean).join(" · ")}</small></span><Glyph name="chevron-right" className="sm" /></button>)}
       </section>;
   }
 
-  const hasSummaryHighlights = oilTarget != null || spending !== 0 || lastFuel || emptyMonth || (!isArchived && sample);
+  const compactMobile = mobile.platform === "mobile";
+  const showLastFuel = Boolean(lastFuel) && !compactMobile;
+  const showDailySpending = spending !== 0 && !compactMobile;
+  const showEmptyMonthTile = emptyMonth && !compactMobile;
+  const hasSummaryHighlights = oilTarget != null || showDailySpending || showLastFuel || showEmptyMonthTile || (!isArchived && sample);
+  const topCategories = useMemo(() => {
+    const list = (month?.byCategory ?? []).filter(item => item.totalKopecks > 0);
+    return [...list].sort((a, b) => b.totalKopecks - a.totalKopecks).slice(0, 3);
+  }, [month?.byCategory]);
+  const maxCategoryTotal = topCategories[0]?.totalKopecks || 1;
   const firstUse = homeState.empty === "first_write" || homeState.empty === "first_readonly";
-  const showCoverage = !firstUse && expenses.data !== undefined && !expenses.isPlaceholderData;
+  const showCoverage = !compactMobile && !firstUse && expenses.data !== undefined && !expenses.isPlaceholderData;
 
   return <div className="home-dashboard contents grid-cols-2 content-start items-start gap-4">
     <div className="garage-bar contents flex-wrap items-center gap-2 pt-2 pb-3">
-      {mobile.platform === "mobile" && <span className="m-title me-auto min-w-0 wrap-anywhere">{t("App.garage")}</span>}
       <Events key={carId} sourcesLoading={[passport, parking, trips, maintenance.maintenanceQuery, maintenance.issuesQuery].some(query => query.isLoading)}
         records={records.data} recordsFailed={records.isError && !records.data} recordsPending={records.isPending} retryRecords={() => void records.refetch()} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={kind => setDocumentRequest({ kind })} />
-      {mobile.platform === "mobile" && <div className="m-actions">
-        <GlassButton type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
-          title={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}><Glyph name="search" /></GlassButton>
-        <MobileAvatar />
-      </div>}
     </div>
+    {mobile.platform === "mobile" && <button type="button" className="home-search-bar" aria-label={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}>
+      <Glyph name="search" className="sm" /><span>{t("WorkspaceChrome.search")}</span>
+    </button>}
     <header className="auto-head relative isolate grid items-center gap-x-[10px] gap-y-1 overflow-hidden px-4 py-3" {...swipe}>
-      <div className="auto-id col-start-1 row-start-1 min-w-0"><h1><button className="min-h-tap max-w-full wrap-anywhere" ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}>{name}</button></h1>
+      <div className="auto-id col-start-1 row-start-1 min-w-0">
+        <div className="auto-id-row flex items-center justify-between gap-2">
+          <h1 className="min-w-0"><button className="inline-flex items-center gap-1 min-h-tap max-w-full wrap-anywhere" ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}><span>{name}</span><Glyph name="chevron-right" className="xs auto-id-chevron" /></button></h1>
+          <button type="button" className="auto-more-btn grid size-tap flex-none place-items-center rounded-circle" aria-haspopup="dialog" aria-label={t("OverviewTab.quickActions")} title={t("OverviewTab.quickActions")} onClick={() => setCarActions(true)}>
+            <Glyph name="more" className="sm" />
+          </button>
+        </div>
         <p className="auto-fact line-clamp-2 min-h-[18px] wrap-anywhere leading-[1.35]">{[car.spec || car.bodyCode, car.plate].filter(Boolean).join(" · ") || (defaultStudio ? "BMW 5 Series · G30" : "")}</p>
         {homeState.empty === "first_write" && setup && <button type="button" className="auto-setup-link min-h-tap text-start" onClick={setup}>
           {t("Home.setUpVehicle")}
@@ -305,7 +324,11 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         {cover ? <HeroImage className="size-full min-h-0 object-contain" key={cover} src={cover} fallback={<Glyph name="car" />} draggable={false}
           data-custom={car.coverSource === "custom" || car.photoUrl ? "" : undefined} /> : <Glyph name="car" />}
       </button>
-      {nextTask && <button type="button" className="auto-next col-span-full mt-1 flex min-h-tap items-center gap-3 text-start" data-tone={taskStatus} onClick={() => forms.openMaintenanceItem(nextTask)}>
+      {issue ? <button type="button" className="auto-next col-span-full mt-1 flex min-h-tap items-center gap-3 text-start" data-tone="overdue" onClick={() => forms.serviceControls.onOpenIssue(issue)}>
+        <Glyph name="alert" className="sm" />
+        <span className="min-w-0 flex-1 wrap-anywhere"><small className="block text-caption">{t("Home.highPriorityIssue")}</small>
+          <b>{issue.title}</b></span><Glyph name="chevron-right" className="sm" />
+      </button> : nextTask && <button type="button" className="auto-next col-span-full mt-1 flex min-h-tap items-center gap-3 text-start" data-tone={taskStatus} onClick={() => forms.openMaintenanceItem(nextTask)}>
         <Glyph name={taskStatus === "overdue" ? "alert" : "wrench"} className="sm" />
         <span className="min-w-0 flex-1 wrap-anywhere"><small className="block text-caption">{taskStatus === "overdue" ? t("Home.serviceOverdue") : taskStatus === "due_soon" ? t("Home.serviceDueSoon") : t("Home.nextService")}{nextDeadline && " · " + nextDeadline}</small>
           <b>{nextTask.title}</b></span><Glyph name="chevron-right" className="sm" />
@@ -316,11 +339,69 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
     </header>
     <PendingDraftsQueue />
     {homeState.status === "offline" ? <section className={statusPanel} data-status="offline"><div className={statusCopy}><Glyph name="info" className="sm" /><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></div></section>
-      : homeState.status === "error" ? <section className={statusPanel} data-status="error"><div className={statusCopy}><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
+      : homeState.status === "error" ? <section className={statusPanel} data-status="error"><div className={statusCopy}><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" disabled={retry.some(query => query.isFetching)} aria-busy={retry.some(query => query.isFetching) || undefined} onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
       : homeState.status === "loading" && <section className={statusPanel} data-status="loading"><div className={statusCopy}><Glyph name="clock" className="sm" /><p role="status">{t("Home.loadingRecords")}</p></div></section>}
     {(activeParking || trip) && <section className="road-now" aria-label={t("Home.now")}>
       {activeParking && <ParkingCard parking={activeParking} offline={!isOnline} canWrite={canWrite} onOpen={mobile.openParking} />}
       {trip && <button className="auto-row road-trip" type="button" onClick={() => mobile.navigate("road")}><Glyph name="map" /><span><b>{trip.name || t("Home.currentTrip")}</b><small>{canWrite ? t("Home.continueTrip") : t("Home.openTrip")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
+    </section>}
+    {!firstUse && canWrite && <section className="home-quick-carousel" aria-label={t("OverviewTab.quickActions")}>
+      <button type="button" className="home-quick-action" onClick={() => mobile.openExpense()}>
+        <span className="home-quick-circle"><Glyph name="plus" /></span>
+        <span className="home-quick-label">{t("ExpenseSheet.expense")}</span>
+      </button>
+      {isOnline && <button type="button" className="home-quick-action" onClick={() => mobile.openComposer("camera")}>
+        <span className="home-quick-circle"><Glyph name="camera" /></span>
+        <span className="home-quick-label">{t("Workspace.camera")}</span>
+      </button>}
+      <button type="button" className="home-quick-action" onClick={() => sheets.handleOpenCarSheet("odometer")}>
+        <span className="home-quick-circle"><Glyph name="gauge" /></span>
+        <span className="home-quick-label">{t("Home.mileage")}</span>
+      </button>
+      <button type="button" className="home-quick-action" onClick={() => mobile.openParking()}>
+        <span className="home-quick-circle"><Glyph name="parking" /></span>
+        <span className="home-quick-label">{t("Home.parking")}</span>
+      </button>
+    </section>}
+    {!firstUse && <section className="home-month-card" aria-label={t("ExpensesTab.monthlyTotal")}>
+      <button type="button" className="home-month-head" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}>
+        <span className="home-month-head-copy">
+          <span className="home-month-title">{t("ExpensesTab.monthlyTotal")}</span>
+          <span className="home-month-sub">
+            <AnimatedMoney kopecks={spending} currency={currency} />
+            {month && month.entryCount > 0 && <> · {moneyOperationCount(month.entryCount)}</>}
+          </span>
+        </span>
+        {topCategories.length > 0
+          ? <span className="home-month-bars" aria-hidden="true">
+              {topCategories.map(item => {
+                const cat = moneyCategories[item.category];
+                const height = Math.round(28 + (item.totalKopecks / maxCategoryTotal) * 18);
+                return <span className="home-month-bar" key={item.category} data-category={item.category} style={{ height: `${height}px` }}>
+                  <Glyph name={cat.glyph} className="sm" />
+                </span>;
+              })}
+            </span>
+          : <span className="home-month-total"><Glyph name="chevron-right" className="sm" /></span>}
+      </button>
+      {latestExpense && latestCategory
+        ? <button type="button" className="home-month-latest" onClick={event => {
+            if (!latestExpense) return;
+            expenseOpener.current = event.currentTarget;
+            if (mobile.platform === "mobile") captureAnchor("expense-detail", event.currentTarget);
+            setSelectedExpense(latestExpense);
+          }}>
+            <span className="home-month-latest-ico" style={{ color: latestCategory.color }}><Glyph name={latestCategory.glyph} /></span>
+            <span className="home-month-latest-copy">
+              <span className="home-month-latest-title">{latestExpense.comment || latestCategory.label}</span>
+              <span className="home-month-latest-date">{moneyDay(latestExpense.date, today, latestExpense.datePrecision)}</span>
+            </span>
+            <AnimatedMoney kopecks={signedMoneyAmount(latestExpense)} currency={latestExpense.ledgerCurrency ?? currency} />
+          </button>
+        : <button type="button" className="home-month-latest home-month-empty" onClick={() => mobile.openJournal()}>
+            <span className="home-month-latest-title">{t("Home.noEntriesThisMonth")}</span>
+            <Glyph name="chevron-right" className="sm" />
+          </button>}
     </section>}
     {homeState.empty === "first_write" ? <section className="auto-start home-first"><h2>{t("Home.firstRecord")}</h2>
       <p>{t("Home.logAnExpenseOrTakeAPhotoOf")}</p>
@@ -345,9 +426,8 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       </section>}
     </>}
     <GarageOrder editing={editing} onEdit={setEditing} blocks={{
-      tasks: (issue || (dueTask && !nextTask) || noPlan) && <section className="home-attention mb-2 grid gap-2" aria-label={t("Home.upcomingTasks")}>
-      {issue && <button type="button" className="auto-row home-attention-row" data-tone="urgent" onClick={() => forms.serviceControls.onOpenIssue(issue)}><Glyph name="alert" /><span><b>{issue.title}</b><small>{t("Home.highPriorityIssue")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
-      {dueTask && !nextTask && <button type="button" className="auto-row home-attention-row" data-tone={taskStatus === "overdue" ? "urgent" : "soon"} onClick={() => forms.openMaintenanceItem(dueTask)}><Glyph name="wrench" /><span><b>{dueTask.title}</b><small>{taskStatus === "overdue" ? t("Home.serviceOverdue") : t("Home.serviceDueSoon")}{taskDeadline && " · " + taskDeadline}</small></span><Glyph name="chevron-right" className="sm" /></button>}
+      tasks: ((issue && nextTask) || noPlan) && <section className="home-attention mb-2 grid gap-2" aria-label={t("Home.upcomingTasks")}>
+      {issue && nextTask && <button type="button" className="auto-row home-attention-row" data-tone={taskStatus === "overdue" ? "urgent" : taskStatus === "due_soon" ? "soon" : undefined} onClick={() => forms.openMaintenanceItem(nextTask)}><Glyph name={taskStatus === "overdue" ? "alert" : "wrench"} /><span><b>{nextTask.title}</b><small>{taskStatus === "overdue" ? t("Home.serviceOverdue") : taskStatus === "due_soon" ? t("Home.serviceDueSoon") : t("Home.nextService")}{nextDeadline && " · " + nextDeadline}</small></span><Glyph name="chevron-right" className="sm" /></button>}
       {noPlan && <button type="button" className="auto-row home-attention-row" onClick={() => mobile.navigate("service")}><Glyph name="wrench" /><span><b>{t("Home.noMaintenancePlan")}</b><small>{canWrite ? t("Home.noMaintenancePlanHint") : t("Home.openService")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
     </section>,
       summary: (hasSummaryHighlights || showCoverage) && <>
@@ -355,11 +435,12 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         {oilTarget != null && <button type="button" onClick={() => mobile.navigate("service")}>
           <span><i className="task-gauge" aria-hidden="true"><Glyph name="wrench" /><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><circle cx="20" cy="20" r="18" pathLength="100" strokeDasharray={oilProgress + " 100"} /></svg></i>{t("Home.oilChange")}</span>
           <strong>{formatOdometerKm(oilTarget)}</strong><small>{t("Home.odometerAtService")}</small></button>}
-        {spending !== 0 && <button type="button" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}><span><Glyph name="chart" className="daily-spending" /> {t("Home.perDay")}</span><strong><AnimatedMoney kopecks={Math.round(spending / days)} currency={currency} /></strong><small>{t("Home.thisMonth2")}</small></button>}
-        {emptyMonth && <button type="button" className="home-empty-month" onClick={() => mobile.openJournal()}><span><Glyph name="receipt" /> {t("Home.noEntriesThisMonth")}</span><small>{t("Home.operationsJournal")}</small></button>}
-        {lastFuel && <button ref={refuelOpener} className="last-refuel" type="button" aria-haspopup="dialog" onClick={event => {
+        {showDailySpending && <button type="button" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}><span><Glyph name="chart" className="daily-spending" /> {t("Home.perDay")}</span><strong><AnimatedMoney kopecks={Math.round(spending / days)} currency={currency} /></strong><small>{t("Home.thisMonth2")}</small></button>}
+        {showEmptyMonthTile && <button type="button" className="home-empty-month" onClick={() => mobile.openJournal()}><span><Glyph name="receipt" /> {t("Home.noEntriesThisMonth")}</span><small>{t("Home.operationsJournal")}</small></button>}
+        {showLastFuel && lastFuel && <button ref={expenseOpener} className="last-refuel" type="button" aria-haspopup="dialog" onClick={event => {
+          expenseOpener.current = event.currentTarget;
           if (mobile.platform === "mobile") captureAnchor("expense-detail", event.currentTarget);
-          setRefuel(lastFuel);
+          setSelectedExpense(lastFuel);
         }}>
           <span><Glyph name="fuel" /> {t("Home.lastRefuel")}</span>
           <strong><AnimatedMoney kopecks={lastFuel.amountKopecks} currency={fuelCurrency} /></strong>
@@ -399,14 +480,14 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       </div>
     </MobileSheet>}
     {showTelemetry && <VehicleViewer onClose={() => setShowTelemetry(false)} />}
-    {(linkedTrip != null || refuel) && <Suspense fallback={null}>
-      {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeRefuel(true)} onBack={() => setLinkedTrip(null)} />
-        : refuel && <MoneyExpenseDetails expense={refuel} trip={trip && refuel.tripId === trip.id ? trip : undefined} onClose={() => closeRefuel(true)}
-          onEdit={() => closeRefuel(false)} onOpenTrip={linked => setLinkedTrip(linked.id)} />}
+    {(linkedTrip != null || selectedExpense) && <Suspense fallback={<MobileSheet title={t("Home.loadingRecords")} onClose={() => closeExpense(true)}><p role="status">{t("Home.loadingRecords")}</p></MobileSheet>}>
+      {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeExpense(true)} onBack={() => setLinkedTrip(null)} />
+        : selectedExpense && <MoneyExpenseDetails expense={selectedExpense} trip={trip && selectedExpense.tripId === trip.id ? trip : undefined} onClose={() => closeExpense(true)}
+          onEdit={() => closeExpense(false)} onOpenTrip={linked => setLinkedTrip(linked.id)} />}
     </Suspense>}
     {note && <MobileSheet title={note.kind === "issue" ? t("Home.issue2") : t("Home.note")} sub={timestamp.format(new Date(note.createdAt))} onClose={() => setNote(null)}>
       <div>{note.text && <p className="compose-details home-note-text whitespace-pre-wrap wrap-anywhere">{note.text}</p>}{note.fileName && (
-        note.mimeType.startsWith("image/") ? <figure className="operation-receipt"><a href={api.noteFileUrl(note.id) + "?download=1"} download={note.fileName}><img src={api.noteFileUrl(note.id)} alt={note.fileName} /></a></figure> :
+        note.mimeType.startsWith("image/") ? <figure className="operation-receipt"><a href={api.noteFileUrl(note.id) + "?download=1"} download={note.fileName}><img loading="lazy" src={api.noteFileUrl(note.id)} alt={note.fileName} /></a></figure> :
         <a className="compose-document" href={api.noteFileUrl(note.id)} download={note.fileName}>{t("Home.download")} · {note.fileName}</a>
       )}</div>
     </MobileSheet>}

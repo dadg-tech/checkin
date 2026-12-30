@@ -506,6 +506,7 @@ export default function Journal() {
     setBatchBusy(true);
     let updated = 0;
     let failed = 0;
+    const failedIds = new Set<number>();
     for (const entry of targets) {
       if (!canChangeRecord(entry.createdBy)) continue;
       try {
@@ -515,6 +516,7 @@ export default function Journal() {
         });
         updated++;
       } catch {
+        failedIds.add(entry.id);
         failed++;
       }
     }
@@ -525,7 +527,8 @@ export default function Journal() {
         ? t("Journal.batchCategoryUpdated", { count: updated })
         : t("Journal.batchCategoryPartial", { updated, failed }),
     }, failed === 0 ? 3200 : 4000);
-    unlockSelection();
+    if (failed > 0) setSelectedIds(failedIds);
+    else unlockSelection();
   }
 
   async function deleteBatch(targets: Expense[]) {
@@ -533,12 +536,14 @@ export default function Journal() {
     setBatchBusy(true);
     let deleted = 0;
     let failed = 0;
+    const failedIds = new Set<number>();
     for (const entry of targets) {
       if (!canChangeRecord(entry.createdBy)) continue;
       try {
         await deleteExpenseMutation.mutateAsync(entry);
         deleted++;
       } catch {
+        failedIds.add(entry.id);
         failed++;
       }
     }
@@ -549,7 +554,8 @@ export default function Journal() {
         ? t("Journal.batchDeleted", { count: deleted })
         : t("Journal.batchDeletePartial", { deleted, failed }),
     }, 4000);
-    unlockSelection();
+    if (failed > 0) setSelectedIds(failedIds);
+    else unlockSelection();
   }
 
   function requestBatchDelete() {
@@ -598,8 +604,9 @@ export default function Journal() {
     <div className={`money-journal${masterDetail ? " money-journal-split" : ""}`}>
       <div className="money-journal-master">
       <div className="money-journal-facets">
-        <label className="mobile-journal-search"><Glyph name="search" className="md" />
+        <label className="mobile-journal-search" data-has-query={query ? "" : undefined}><Glyph name="search" className="md" />
           <input type="search" data-journal-search="" value={query} onChange={event => setQuery(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} autoComplete="off" />
+          {query && <button type="button" className="grid size-tap flex-none place-items-center rounded-circle bg-transparent border-0 text-secondary cursor-pointer" aria-label={t("Journal.resetSearchAndFilters")} onClick={() => setQuery("")}><Glyph name="xmark" className="sm" /></button>}
         </label>
         <div className="mobile-journal-controls">
           <label className="mobile-journal-period">
@@ -624,8 +631,11 @@ export default function Journal() {
             onClick={() => {
               focusSelectionToggle.current = true;
               setRevealed(null);
+              setSelected(null);
+              setLinkedTrip(null);
               setSelectionMode(true);
             }}>{t("Journal.select")}</button>}
+          {!compact && <button type="button" className="mobile-text-button money-tools min-h-tap whitespace-nowrap" aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>{t("Journal.journalTools")}</button>}
         </div>
         {!compact && <div className="mobile-journal-filters" data-journal-filters="" role="group" aria-label={t("Journal.operationCategory")}>
           <button type="button" data-filter="all" aria-pressed={category === undefined} onClick={() => setCategory(undefined)}>{t("Journal.allCategories")}</button>
@@ -646,7 +656,7 @@ export default function Journal() {
           {!compact && done}
         </div>
         {selectedEntries.length > 0 && <div className="journal-batch-actions flex flex-wrap items-center gap-2">
-          <button type="button" disabled={batchBusy} onClick={() => setBatchCategoryOpen(true)}>{t("Journal.changeCategory")}</button>
+          <button type="button" disabled={batchBusy || !isOnline} onClick={() => setBatchCategoryOpen(true)}>{t("Journal.changeCategory")}</button>
           <button type="button" className="danger" disabled={batchBusy || !isOnline} onClick={requestBatchDelete}><Glyph name="trash" className="sm" /> {t("Journal.delete")}</button>
         </div>}
       </div>}
@@ -702,7 +712,6 @@ export default function Journal() {
           </VirtualRows>
         </div>
       </section>
-      {!compact && <button type="button" className="mobile-text-button money-tools" aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>{t("Journal.journalTools")}</button>}
       </div>
       {masterDetail && (selectedLinkedExpense
         ? linkedTrip != null

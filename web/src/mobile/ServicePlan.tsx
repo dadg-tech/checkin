@@ -23,7 +23,7 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const { car, isOnline, maintenance } = useMobile();
+  const { car, isOnline, maintenance, sheets } = useMobile();
   const access = useGarageAccess();
   const locked = !isOnline || !access.canAssignMaintenance || (task !== undefined && !access.canChangeRecord(task.createdBy));
   const create = useCreateMaintenanceItemMutation();
@@ -157,7 +157,11 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
       <MaintenanceAssigneeField value={assignee} assignees={assignees ?? []}
         disabled={locked || saving || !assignees} onChange={setAssignee} />
     </label>
-    {needsMileage && <p id={mileageHintId} className={serviceHint} role="status">{t("ServicePlan.recordTheCarSOdometerInTheGarage")}</p>}
+    {needsMileage && <div className="flex flex-wrap items-center justify-between gap-2">
+      <p id={mileageHintId} className={serviceHint} role="status">{t("ServicePlan.recordTheCarSOdometerInTheGarage")}</p>
+      <button type="button" className="btn-ghost min-h-tap" onClick={() => sheets.handleOpenCarSheet("odometer")}>{t("Home.setMileage")}</button>
+    </div>}
+    {locked && isOnline && <p className={serviceHint} role="status">{t("Home.readOnly")}</p>}
     {!isOnline && <p className={serviceHint} role="status">{t("ServicePlan.connectToTheInternetToSaveTheTask")}</p>}
     {error && <p className={`${serviceHint} mobile-service-error`} role="alert">{error}</p>}
   </ServiceForm>;

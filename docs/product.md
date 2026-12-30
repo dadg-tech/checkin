@@ -1,5 +1,64 @@
 # Working with your vehicle history
 
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Primary: car owners and enthusiasts who want a fast "connected car" digital twin and zero-friction smart garage for their own vehicle(s) without OEM app lag or vendor cloud lock-in.
+
+Secondary (progressive disclosure — keep working without cluttering first-run UX): family members sharing vehicles via roles (`owner`, `editor`, `fuel_only`, `viewer`) and multi-currency / total-cost-of-ownership power users. Commercial fleet and local B2B pilots are paused.
+
+## Product Purpose
+
+Check-in is an open-source (AGPLv3) car-first digital twin and smart garage (+ optional Managed Cloud). This repository provides the core Go server (SQLite / PostgreSQL 17), React + Vite PWA, Telegram Mini App/bot, AI assistant, and `/api/v1/mcp` as the single source of truth for vehicle telemetry, DTC history, km and engine-hours maintenance, zero-friction expense capture, honest ownership analytics, and a verified resale passport.
+
+## Positioning
+
+- **Self-hosted and private:** own data in SQLite or PostgreSQL 17 with no OEM app lag or vendor cloud lock-in.
+- **Car-first, zero-friction capture:** read-only OBD-II telemetry (via companion iOS/watchOS `OBDCore`: odometer, engine hours, trips, battery, DTCs) combined with RU/EN text input, OFD QR receipt scanning, bank statements, voice, and Telegram bot/Mini App.
+- **Honest ownership math and resale proof:** real cost per kilometer only when odometer coverage supports it, repair estimate audits, buyer passport excluding private prices/identifiers, and grown-up gamification (health rings, milestones, monochrome share cards).
+
+## Operating Context
+
+- **Web / PWA & Telegram Mini App (`web/`):** daily garage logging, deep analytics, X-Ray, estimate review, document inbox, and settings across mobile (<768 px) and wide (>=768 px) viewports, plus offline queue.
+- **Core server (`server/`):** Go API, Telegram bot, background workers, migrations, and Streamable HTTP MCP (`/api/v1/mcp`).
+- **Companion native capture & bridges:** companion iOS/watchOS app for BLE OBD-II read-only capture and widgets; notifications and bridges via Telegram, Web Push, Apple Push, SMTP, iCal, signed webhooks, and Home Assistant.
+
+## Capabilities and Constraints
+
+- **Core focus:** read-only OBD-II telemetry, DTC timeline, engine-hours and km maintenance, fast expense capture and analytics, AI/MCP assistant, grown-up gamification and share cards, simple self-hosting.
+- **Secondary (progressive disclosure):** 19 currencies and manual FX rates, keep-or-replace TCO, taxes/fines/KBM, family roles and settlement, tires, warranties, LubeLogger/Fuelio/spreadsheet imports.
+- **Paused:** local B2B pilots, commercial fleet, CPA monetization, aggressive paywalls.
+- **Hard constraints:** strictly read-only telemetry (zero CAN write/coding/Mode 04; any future remote control only via external bridges like Home Assistant); both SQLite and PostgreSQL 17 schema parity; strict role and car-ownership authorization; strict privacy gate (`scripts/privacy.ts`); plain-language Russian copy (`scripts/plain-language-audit.ts`) with RU/EN i18n parity.
+
+## Brand Commitments
+
+- Name: **Check-in**, open-source AGPLv3.
+- Bilingual Russian and English UI with plain, non-jargon Russian copy.
+- Original BMW silhouette and checkmark app mark (`/icons/icon-192.png`) preserved in its original colors; shared semantic token system documented in `docs/design-system.md`.
+
+## Evidence on Hand
+
+- Standalone local demo (`deploy/compose.demo.yaml`) seeded with a 12-month fictional BMW 530i dataset (`scripts/demo-seed.sh`).
+- Visual regression snapshots (`web/e2e/visual/`), product and design documentation (`docs/PRODUCT.md`, `docs/design-system.md`, `docs/architecture.md`).
+- Do not fabricate user counts, testimonials, pricing tiers, or unverified benchmarks.
+
+## Product Principles
+
+1. **Car-first, zero-friction capture:** auto-fill from vehicle telemetry, receipts, and natural text instead of tedious manual forms.
+2. **Honest math over guesswork:** disclose missing odometer or fuel readings instead of silently zeroing or inventing cost per kilometer.
+3. **Progressive disclosure:** keep Core workflows fast and uncluttered while keeping Secondary power tools accessible.
+4. **User-owned and safe by default:** self-hosted storage, strictly read-only OBD-II telemetry, and privacy-clean exports and buyer passports.
+5. **Calm, grown-up motivation:** health rings, milestones, verified history, and monochrome share cards without gimmicky paywalls.
+
+## Accessibility & Inclusion
+
+- Full keyboard navigation across both compact (<768 px) and wide (>=768 px) layouts, minimum 44 px touch targets, reduced-motion and reduced-transparency fallbacks, and support for enlarged text and long RU/EN translations.
+
 ## Choose a starting goal
 
 In the garage, choose the task you want to do first. You can change goals or return to the picker later. [Activation picker screenshot](activation-picker.png)

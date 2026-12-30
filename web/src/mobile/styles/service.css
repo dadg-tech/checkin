@@ -43,7 +43,7 @@
 [data-platform] .mobile-service-sheet .panel-foot { padding: 8px 18px max(12px, var(--safe-bottom)); @apply surface-none; }
 [data-platform] .mobile-service-sheet .panel-foot .btn-primary { @apply w-full min-h-[46px]; }
 [data-platform] .mobile-service-form [hidden] { @apply hidden; }
-[data-platform] .mobile-service-field .input { @apply w-full min-w-0 min-h-[44px] text-content text-label-copy; font-variant-numeric: tabular-nums; }
+[data-platform] .mobile-service-field .input { @apply w-full min-w-0 min-h-[44px] text-content; font-size: max(16px, var(--text-body)); font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-service-field select { padding-inline-end: 24px; @apply text-ellipsis; }
 [data-platform] .mobile-service-hint.mobile-service-error { @apply text-danger weight-semibold; }
 [data-platform] .mobile-service-field .mobile-service-error { @apply text-danger text-caption weight-semibold; line-height: 1.4; }

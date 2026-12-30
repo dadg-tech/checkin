@@ -48,27 +48,42 @@ function EventPanel({ events, unread, failed, pending, error, canMark, close, ma
 
 function EventBanner({ event, dismiss, activate }: { event: EventRow; dismiss: () => void; activate: () => void }) {
   const startY = useRef<number | null>(null);
+  const [paused, setPaused] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(dismiss, 4000);
+    if (paused) return;
+    const timer = window.setTimeout(dismiss, 4500);
     return () => window.clearTimeout(timer);
+  }, [dismiss, paused]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") dismiss(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [dismiss]);
 
-  return <button type="button" className="event-banner absolute inset-x-0 top-full flex items-center gap-3 shadow-control" onClick={activate}
+  return <div className="event-banner absolute inset-x-0 top-full flex items-center gap-2 shadow-control"
+    onMouseEnter={() => setPaused(true)}
+    onMouseLeave={() => setPaused(false)}
+    onFocus={() => setPaused(true)}
+    onBlur={() => setPaused(false)}
     onPointerDown={e => {
       startY.current = e.clientY;
-      e.currentTarget.setPointerCapture(e.pointerId);
     }}
     onPointerCancel={() => { startY.current = null; }}
     onPointerUp={e => {
       if (startY.current !== null && startY.current - e.clientY >= 24) dismiss();
       startY.current = null;
     }}>
-    <Glyph name="bell" />
-    <span role="status" className="min-w-0">
-      <strong className="block truncate text-label-copy">{event.title}</strong>
-      <small className="block truncate mt-0.5 text-caption text-secondary">{[event.meta, event.when].filter(Boolean).join(" · ")}</small>
-    </span>
-  </button>;
+    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-start bg-transparent border-0 p-0 text-inherit cursor-pointer" onClick={activate}>
+      <Glyph name="bell" />
+      <span role="status" className="min-w-0">
+        <strong className="block truncate text-label-copy">{event.title}</strong>
+        <small className="block truncate mt-0.5 text-caption text-secondary">{[event.meta, event.when].filter(Boolean).join(" · ")}</small>
+      </span>
+    </button>
+    <button type="button" className="grid size-tap flex-none place-items-center rounded-circle bg-transparent border-0 text-secondary cursor-pointer" aria-label={t("Composer.close")} onClick={dismiss}>
+      <Glyph name="close" className="sm" />
+    </button>
+  </div>;
 }
 
 export function Events({ sourcesLoading, records, recordsFailed, recordsPending, retryRecords, parking, trip, policies, items, onOpenDocument }: {
@@ -148,11 +163,16 @@ export function Events({ sourcesLoading, records, recordsFailed, recordsPending,
   useEffect(() => {
     if (!pendingRead.length) return;
     if (!canMark) { setPendingRead([]); return; }
-    const timer = window.setTimeout(() => {
+    const flush = () => {
       markRead(pendingRead);
       setPendingRead([]);
-    }, 6000);
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(flush, 6000);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", flush);
+    };
   }, [pendingRead, canMark, markRead]);
   function closeEvents(opened?: string) {
     const keys = opened ? [...pendingRead, opened] : pendingRead;
@@ -181,7 +201,9 @@ export function Events({ sourcesLoading, records, recordsFailed, recordsPending,
     title={title} aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
     onClick={event => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } setOpen(true); }}>
     <Glyph name="bell" />
-    <span className="sr-only">{t("Events.events")} {title}</span>
+    {platform === "mobile"
+      ? <span className="events-trigger-label min-w-0 flex-1 truncate text-start"><span className="sr-only">{t("Events.events")}: </span>{title}</span>
+      : <span className="sr-only">{t("Events.events")} {title}</span>}
     {unread.size > 0 && <span className="events-trigger-count flex-none min-w-[18px] px-[5px] py-0.5 rounded-control bg-(--accent-soft) text-content text-[length:var(--fs-11)] tabular-nums leading-[1.2] text-center"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
   </ToolButton>;
   return <>{toolbar ? createPortal(trigger, toolbar) : trigger}

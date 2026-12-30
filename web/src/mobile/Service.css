@@ -494,13 +494,16 @@
   @apply size-[26px];
 }
 
-[data-platform] .task-swipe[data-phase="folding"] .task-swipe-card,
-[data-platform] .task-swipe[data-phase="completed"] .task-swipe-card {
+[data-platform] .task-swipe[data-phase="postponed"] .task-swipe-card {
+  opacity: .52;
+  transition: opacity var(--duration-state) var(--ease-out);
+}
+
+[data-platform] .task-swipe[data-phase="folding"] .task-swipe-card {
   animation: task-card-fold 260ms var(--ease-out) forwards;
 }
 
-[data-platform] .task-swipe[data-phase="folding"] .task-fold-check,
-[data-platform] .task-swipe[data-phase="completed"] .task-fold-check {
+[data-platform] .task-swipe[data-phase="folding"] .task-fold-check {
   opacity: 1;
   transform: scale(1);
   transition: transform 260ms var(--ease-spring) 80ms;
@@ -532,18 +535,15 @@
 @media (prefers-reduced-motion: reduce) {
   [data-platform] .task-swipe-card,
   [data-platform] .task-swipe-backdrop,
-  [data-platform] .task-swipe[data-phase="folding"] .task-fold-check,
-  [data-platform] .task-swipe[data-phase="completed"] .task-fold-check {
+  [data-platform] .task-swipe[data-phase="folding"] .task-fold-check {
     transition: none;
   }
 
-  [data-platform] .task-swipe[data-phase="folding"] .task-swipe-card,
-  [data-platform] .task-swipe[data-phase="completed"] .task-swipe-card {
+  [data-platform] .task-swipe[data-phase="folding"] .task-swipe-card {
     animation: task-card-fade 180ms linear forwards;
   }
 
-  [data-platform] .task-swipe[data-phase="folding"] .task-fold-check,
-  [data-platform] .task-swipe[data-phase="completed"] .task-fold-check {
+  [data-platform] .task-swipe[data-phase="folding"] .task-fold-check {
     @apply transform-none;
   }
 
@@ -552,4 +552,12 @@
       opacity: 0;
     }
   }
+}
+
+[data-platform] .service-sections :is(button, a, select, summary):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+[data-platform] .mobile-metrics dd {
+  font-variant-numeric: tabular-nums;
 }

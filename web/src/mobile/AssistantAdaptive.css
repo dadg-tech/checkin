@@ -63,8 +63,8 @@
 }
 
 [data-layout="wide"] .ask-conversation .chat-scroll:focus-visible {
-  outline: 2px solid var(--ink-1);
-  outline-offset: -2px;
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
   @apply rounded-ui-sm;
 }
 
@@ -72,13 +72,17 @@
   @apply absolute left-[50%] bottom-[10px];
   z-index: 2;
   transform: translateX(-50%);
-  @apply inline-flex items-center min-h-[36px];
+  @apply inline-flex items-center min-h-tap;
   padding: 6px 14px;
   @apply frame-strong rounded-control surface-panel text-content;
   font: inherit;
   font-size: var(--fs-13);
   font-weight: var(--weight-semibold);
   @apply elevation-panel cursor-pointer;
+}
+[data-platform] .ask-conversation .chat-latest:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 
 [data-layout="wide"] .ask-conversation .ask-mark {
@@ -113,7 +117,8 @@
 }
 
 [data-layout="wide"] .ask-conversation .who {
-  @apply hidden;
+  @apply block text-size-11 text-muted mb-1;
+  font-weight: var(--weight-medium);
 }
 
 [data-layout="wide"] .ask-conversation .bubble-chips {
@@ -142,8 +147,10 @@
   @apply flex-none size-[20px];
 }
 
-[data-layout="wide"] :is(.ask-head, .ask-ideas, .ask-conversation) :is(button:not(:disabled), a):hover {
-  @apply surface-raised;
+@media (hover: hover) {
+  [data-layout="wide"] :is(.ask-head, .ask-ideas, .ask-conversation) :is(button:not(:disabled), a):hover {
+    @apply surface-raised;
+  }
 }
 
 [data-layout="wide"] .ask-form {
@@ -175,7 +182,7 @@
   padding: 14px 0;
   @apply resize-none overflow-y-auto;
   font: inherit;
-  font-size: var(--fs-15);
+  font-size: max(16px, var(--fs-15));
   line-height: 1.35;
   @apply surface-clear text-content frame-reset;
   outline: 0;
@@ -199,8 +206,8 @@
 }
 
 [data-layout="wide"] .ask-form .send-btn:focus-visible {
-  outline: 2px solid var(--ink-1);
-  outline-offset: 2px;
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 
 [data-layout="wide"] .assistant-history-sheet .ask-current {
