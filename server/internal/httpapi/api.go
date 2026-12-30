@@ -520,26 +520,6 @@ func (a *authAPI) dadgLink(w http.ResponseWriter, r *http.Request) {
 	}{URL: location})
 }
 
-func (a *authAPI) dadgLinkHandoff(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	location, err := a.auth.FinishDADGLinkHandoff(r.Context(), r.URL.Query().Get("token"))
-	if err != nil {
-		if errors.Is(err, auth.ErrDADGInvalidLogin) {
-			http.Redirect(w, r, dadgAuthRedirect(a.auth.DefaultReturnTo(), "invalid_login"), http.StatusFound)
-			return
-		}
-		a.authError(w, r, err)
-		return
-	}
-	http.Redirect(w, r, location, http.StatusFound)
-}
-
 func dadgAuthRedirect(returnTo, result string) string {
 	if result == "" {
 		return returnTo

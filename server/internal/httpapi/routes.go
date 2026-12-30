@@ -252,7 +252,7 @@ func registerAccountRoutes(a *API, mux *http.ServeMux, authService *auth.Service
 	register(mux, prefix+"/auth/telegram/miniapp", route{"POST", a.telegramMiniApp})
 	register(mux, prefix+"/auth/dadg/login", route{"GET", a.dadgLogin})
 	register(mux, prefix+"/auth/dadg/link", route{"POST", a.dadgLink})
-	register(mux, prefix+"/auth/dadg/link-handoff", route{"GET", a.dadgLinkHandoff})
+	register(mux, prefix+"/auth/dadg/link-handoff", route{"GET", a.dadgLinkHandoff}, route{"POST", a.confirmDADGLinkHandoff})
 	register(mux, prefix+"/auth/dadg/callback", route{"GET", a.dadgCallback})
 	register(mux, prefix+"/auth/local-login", route{"POST", a.localLogin})
 	register(mux, prefix+"/auth/dev-login", route{"POST", a.devLogin})
