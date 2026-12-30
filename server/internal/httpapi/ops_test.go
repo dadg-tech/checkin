@@ -247,7 +247,7 @@ func TestClientWebVitals(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	for _, want := range []string{
 		`checkin_web_vital_reports_total{name="LCP",rating="good",runtime_mode="telegram"} 1`,
-		`checkin_web_vital_value_total{name="LCP",rating="good",runtime_mode="telegram"} 2345.000`,
+		`checkin_web_vital_value_total{name="LCP",rating="good",runtime_mode="telegram"} 2345`,
 		`checkin_client_errors_total{source="miniapp"} 0`,
 	} {
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {

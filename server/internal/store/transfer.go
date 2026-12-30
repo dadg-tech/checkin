@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/georgysavva/scany/v2/sqlscan"
 )
 
 // TransferOptions controls cross-database logical copy between SQLite and PostgreSQL.
@@ -484,6 +486,16 @@ func verifyTransferQuery(ctx context.Context, srcQ, dstQ rowQuerier, tables []st
 	return report, nil
 }
 
+type sequenceWatermarkRow struct {
+	Table string `db:"table_name"`
+	Seq   int64  `db:"seq"`
+}
+
+type identityColumnRow struct {
+	Table  string `db:"table_name"`
+	Column string `db:"column_name"`
+}
+
 func readSequenceWatermarks(ctx context.Context, tx *sql.Tx, dialect Dialect, tables []string) (map[string]int64, error) {
 	allowed := make(map[string]bool, len(tables))
 	for _, t := range tables {
@@ -492,7 +504,7 @@ func readSequenceWatermarks(ctx context.Context, tx *sql.Tx, dialect Dialect, ta
 	watermarks := make(map[string]int64)
 	if dialect == DialectPostgres {
 		rows, err := tx.QueryContext(ctx, `
-			SELECT c.table_name, s.last_value
+			SELECT c.table_name AS table_name, s.last_value AS seq
 			FROM information_schema.columns c
 			JOIN pg_sequences s
 			  ON s.schemaname = c.table_schema
@@ -504,15 +516,15 @@ func readSequenceWatermarks(ctx context.Context, tx *sql.Tx, dialect Dialect, ta
 		if err != nil {
 			return nil, err
 		}
+		scanner := sqlscan.NewRowScanner(rows)
 		for rows.Next() {
-			var table string
-			var seq int64
-			if err := rows.Scan(&table, &seq); err != nil {
+			var row sequenceWatermarkRow
+			if err := scanner.Scan(&row); err != nil {
 				rows.Close()
 				return nil, err
 			}
-			if allowed[table] && seq > watermarks[table] {
-				watermarks[table] = seq
+			if allowed[row.Table] && row.Seq > watermarks[row.Table] {
+				watermarks[row.Table] = row.Seq
 			}
 		}
 		return watermarks, errors.Join(rows.Err(), rows.Close())
@@ -525,19 +537,19 @@ func readSequenceWatermarks(ctx context.Context, tx *sql.Tx, dialect Dialect, ta
 	if hasSeqTable == 0 {
 		return watermarks, nil
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT name, seq FROM sqlite_sequence")
+	rows, err := tx.QueryContext(ctx, "SELECT name AS table_name, seq AS seq FROM sqlite_sequence")
 	if err != nil {
 		return nil, err
 	}
+	scanner := sqlscan.NewRowScanner(rows)
 	for rows.Next() {
-		var table string
-		var seq int64
-		if err := rows.Scan(&table, &seq); err != nil {
+		var row sequenceWatermarkRow
+		if err := scanner.Scan(&row); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		if allowed[table] && seq > watermarks[table] {
-			watermarks[table] = seq
+		if allowed[row.Table] && row.Seq > watermarks[row.Table] {
+			watermarks[row.Table] = row.Seq
 		}
 	}
 	return watermarks, errors.Join(rows.Err(), rows.Close())
@@ -549,22 +561,22 @@ func resetPostgresSequences(ctx context.Context, tx *sql.Tx, tables []string, wa
 		allowed[t] = true
 	}
 	rows, err := tx.QueryContext(ctx, `
-		SELECT table_name, column_name
+		SELECT table_name AS table_name, column_name AS column_name
 		FROM information_schema.columns
 		WHERE table_schema = current_schema() AND is_identity = 'YES'
 		ORDER BY table_name, ordinal_position`)
 	if err != nil {
 		return fmt.Errorf("list identity columns: %w", err)
 	}
-	type idCol struct{ table, column string }
-	var idCols []idCol
+	var idCols []identityColumnRow
+	scanner := sqlscan.NewRowScanner(rows)
 	for rows.Next() {
-		var c idCol
-		if err := rows.Scan(&c.table, &c.column); err != nil {
+		var c identityColumnRow
+		if err := scanner.Scan(&c); err != nil {
 			rows.Close()
 			return err
 		}
-		if allowed[c.table] {
+		if allowed[c.Table] {
 			idCols = append(idCols, c)
 		}
 	}
@@ -573,17 +585,17 @@ func resetPostgresSequences(ctx context.Context, tx *sql.Tx, tables []string, wa
 	}
 	for _, c := range idCols {
 		var seq sql.NullString
-		if err := tx.QueryRowContext(ctx, "SELECT pg_get_serial_sequence(?, ?)", c.table, c.column).Scan(&seq); err != nil {
-			return fmt.Errorf("lookup sequence for %s.%s: %w", c.table, c.column, err)
+		if err := tx.QueryRowContext(ctx, "SELECT pg_get_serial_sequence(?, ?)", c.Table, c.Column).Scan(&seq); err != nil {
+			return fmt.Errorf("lookup sequence for %s.%s: %w", c.Table, c.Column, err)
 		}
 		if !seq.Valid || seq.String == "" {
 			continue
 		}
 		var maxID sql.NullInt64
-		if err := tx.QueryRowContext(ctx, "SELECT MAX("+transferQuoteIdent(c.column)+") FROM "+transferQuoteIdent(c.table)).Scan(&maxID); err != nil {
-			return fmt.Errorf("max %s for %s: %w", c.column, c.table, err)
+		if err := tx.QueryRowContext(ctx, "SELECT MAX("+transferQuoteIdent(c.Column)+") FROM "+transferQuoteIdent(c.Table)).Scan(&maxID); err != nil {
+			return fmt.Errorf("max %s for %s: %w", c.Column, c.Table, err)
 		}
-		target := watermarks[c.table]
+		target := watermarks[c.Table]
 		if maxID.Valid && maxID.Int64 > target {
 			target = maxID.Int64
 		}

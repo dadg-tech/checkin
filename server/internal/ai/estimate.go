@@ -63,7 +63,7 @@ func (s *Service) ParseEstimateText(ctx context.Context, scope Scope, input Esti
 	})
 	spec := callSpec{
 		feature: "estimate_parse", model: s.config.AssistantModel, bucket: domain.AIQuotaText,
-		timeout: 17 * time.Second, fallback: true,
+		timeout: 17 * time.Second, fallback: true, schema: estimateParseSchema,
 	}
 	var result EstimateParsedResult
 	id, err := s.chatJSON(ctx, scope, spec, estimatePrompt, string(excerpt), 12000, func(raw []byte) error {

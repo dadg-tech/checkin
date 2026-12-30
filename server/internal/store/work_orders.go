@@ -226,12 +226,12 @@ func (s *MaintenanceRepo) checkOrder(ctx context.Context, tx *sql.Tx, input *Wor
 	var err error
 	supplement := input.Works[0].ServiceLogID != nil
 	if supplement {
-		expense, err = scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+`
+		expense, err = scanExpenseOne(ctx, tx, `SELECT `+expenseSelectCols(s.isPG())+`
 			FROM expenses e WHERE e.car_id = ?1 AND e.id = ?2 AND e.category = 'service'
 			AND NOT EXISTS (SELECT 1 FROM service_logs WHERE car_id = ?1 AND expense_id = ?2)
 			AND NOT EXISTS (SELECT 1 FROM service_payment_links WHERE car_id = ?1 AND expense_id = ?2)
 			AND NOT EXISTS (SELECT 1 FROM tire_sets WHERE car_id = ?1 AND purchase_expense_id = ?2)
-			AND NOT EXISTS (SELECT 1 FROM supplies WHERE car_id = ?1 AND expense_id = ?2)`, s.scope.CarID, input.ExpenseID))
+			AND NOT EXISTS (SELECT 1 FROM supplies WHERE car_id = ?1 AND expense_id = ?2)`, s.scope.CarID, input.ExpenseID)
 	} else {
 		expense, err = s.workExpense(ctx, tx, input.ExpenseID)
 	}

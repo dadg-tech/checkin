@@ -38,7 +38,7 @@ func (s *Service) ParseVoiceExpenses(ctx context.Context, scope Scope, transcrip
 	excerpt, _ := json.Marshal(input)
 	spec := callSpec{
 		feature: "voice_expenses", model: s.config.FastModel, bucket: domain.AIQuotaText,
-		timeout: 8 * time.Second, fallback: true,
+		timeout: 8 * time.Second, fallback: true, schema: voiceExpensesSchema,
 	}
 	var drafts []domain.BatchExpenseDraft
 	_, err := s.chatJSON(ctx, scope, spec, voiceExpensesPrompt, string(excerpt), 1400, func(raw []byte) error {

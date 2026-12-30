@@ -47,6 +47,37 @@ type CalendarFeedCreated struct {
 	State CalendarFeedState
 }
 
+type calendarFeedRow struct {
+	UserID      int64         `db:"user_id"`
+	CarID       sql.NullInt64 `db:"car_id"`
+	Maintenance int           `db:"include_maintenance"`
+	Insurance   int           `db:"include_insurance"`
+	Warranties  int           `db:"include_warranties"`
+	Tires       int           `db:"include_tires"`
+	Tax         int           `db:"include_tax"`
+	CreatedAt   int64         `db:"created_at"`
+	UpdatedAt   int64         `db:"updated_at"`
+}
+
+func (r calendarFeedRow) carID() *domain.CarID {
+	return calendarFeedCarID(r.CarID)
+}
+
+func (r calendarFeedRow) filters() CalendarFeedFilters {
+	return CalendarFeedFilters{
+		IncludeMaintenance: r.Maintenance == 1,
+		IncludeInsurance:   r.Insurance == 1,
+		IncludeWarranties:  r.Warranties == 1,
+		IncludeTires:       r.Tires == 1,
+		IncludeTax:         r.Tax == 1,
+	}
+}
+
+type calendarFeedTimestampsRow struct {
+	CreatedAt int64 `db:"created_at"`
+	UpdatedAt int64 `db:"updated_at"`
+}
+
 type CalendarFeedPatch struct {
 	CarIDSet           bool
 	CarID              *domain.CarID
@@ -138,38 +169,26 @@ func (s *storeCore) validateCalendarFeedCar(ctx context.Context, db rowQuerier, 
 }
 
 func (s *CalendarRepo) CalendarFeed(ctx context.Context, userID domain.UserID) (CalendarFeedState, error) {
-	var state CalendarFeedState
-	var carID sql.NullInt64
-	var maintenance, insurance, warranties, tires, tax int
-	var createdAt, updatedAt int64
-	err := s.DB.QueryRowContext(ctx, `
+	row, err := scanOne[calendarFeedRow](ctx, s.DB, `
 		SELECT car_id, include_maintenance, include_insurance, include_warranties, include_tires, include_tax,
 		       created_at, updated_at
 		FROM calendar_feeds
-		WHERE user_id = ? AND revoked_at IS NULL`, userID).
-		Scan(&carID, &maintenance, &insurance, &warranties, &tires, &tax, &createdAt, &updatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
+		WHERE user_id = ? AND revoked_at IS NULL`, userID)
+	if errors.Is(err, ErrNotFound) {
 		return CalendarFeedState{Active: false, Filters: defaultCalendarFeedFilters()}, nil
 	}
 	if err != nil {
 		return CalendarFeedState{}, err
 	}
-	created := calendarFeedTimestamp(createdAt)
-	updated := calendarFeedTimestamp(updatedAt)
-	state = CalendarFeedState{
-		Active: true,
-		CarID:  calendarFeedCarID(carID),
-		Filters: CalendarFeedFilters{
-			IncludeMaintenance: maintenance == 1,
-			IncludeInsurance:   insurance == 1,
-			IncludeWarranties:  warranties == 1,
-			IncludeTires:       tires == 1,
-			IncludeTax:         tax == 1,
-		},
+	created := calendarFeedTimestamp(row.CreatedAt)
+	updated := calendarFeedTimestamp(row.UpdatedAt)
+	return CalendarFeedState{
+		Active:    true,
+		CarID:     row.carID(),
+		Filters:   row.filters(),
 		CreatedAt: &created,
 		UpdatedAt: &updated,
-	}
-	return state, nil
+	}, nil
 }
 
 func (s *CalendarRepo) UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch CalendarFeedPatch) (CalendarFeedCreated, error) {
@@ -185,25 +204,16 @@ func (s *CalendarRepo) UpsertCalendarFeed(ctx context.Context, userID domain.Use
 	}
 	defer tx.Rollback()
 
-	var existingCarID sql.NullInt64
-	var maintenance, insurance, warranties, tires, tax int
 	baseFilters := defaultCalendarFeedFilters()
 	var effectiveCarID *domain.CarID
-	err = tx.QueryRowContext(ctx, `
+	existing, err := scanOne[calendarFeedRow](ctx, tx, `
 		SELECT car_id, include_maintenance, include_insurance, include_warranties, include_tires, include_tax
 		FROM calendar_feeds
-		WHERE user_id = ? AND revoked_at IS NULL`, userID).
-		Scan(&existingCarID, &maintenance, &insurance, &warranties, &tires, &tax)
+		WHERE user_id = ? AND revoked_at IS NULL`, userID)
 	if err == nil {
-		effectiveCarID = calendarFeedCarID(existingCarID)
-		baseFilters = CalendarFeedFilters{
-			IncludeMaintenance: maintenance == 1,
-			IncludeInsurance:   insurance == 1,
-			IncludeWarranties:  warranties == 1,
-			IncludeTires:       tires == 1,
-			IncludeTax:         tax == 1,
-		}
-	} else if !errors.Is(err, sql.ErrNoRows) {
+		effectiveCarID = existing.carID()
+		baseFilters = existing.filters()
+	} else if !errors.Is(err, ErrNotFound) {
 		return CalendarFeedCreated{}, err
 	}
 
@@ -217,8 +227,7 @@ func (s *CalendarRepo) UpsertCalendarFeed(ctx context.Context, userID domain.Use
 	}
 
 	now := time.Now().UTC().Unix()
-	var createdAt, updatedAt int64
-	err = tx.QueryRowContext(ctx, `
+	timestamps, err := scanOne[calendarFeedTimestampsRow](ctx, tx, `
 		INSERT INTO calendar_feeds (
 			user_id, car_id, digest,
 			include_maintenance, include_insurance, include_warranties, include_tires, include_tax,
@@ -242,15 +251,15 @@ func (s *CalendarRepo) UpsertCalendarFeed(ctx context.Context, userID domain.Use
 		calendarFeedBool(filters.IncludeWarranties),
 		calendarFeedBool(filters.IncludeTires),
 		calendarFeedBool(filters.IncludeTax),
-		now, now).Scan(&createdAt, &updatedAt)
+		now, now)
 	if err != nil {
 		return CalendarFeedCreated{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return CalendarFeedCreated{}, err
 	}
-	created := calendarFeedTimestamp(createdAt)
-	updated := calendarFeedTimestamp(updatedAt)
+	created := calendarFeedTimestamp(timestamps.CreatedAt)
+	updated := calendarFeedTimestamp(timestamps.UpdatedAt)
 	return CalendarFeedCreated{
 		Token: token,
 		State: CalendarFeedState{
@@ -270,21 +279,18 @@ func (s *CalendarRepo) UpdateCalendarFeedFilters(ctx context.Context, userID dom
 	}
 	defer tx.Rollback()
 
-	var existingCarID sql.NullInt64
-	var maintenance, insurance, warranties, tires, tax int
-	err = tx.QueryRowContext(ctx, `
+	existing, err := scanOne[calendarFeedRow](ctx, tx, `
 		SELECT car_id, include_maintenance, include_insurance, include_warranties, include_tires, include_tax
 		FROM calendar_feeds
-		WHERE user_id = ? AND revoked_at IS NULL`, userID).
-		Scan(&existingCarID, &maintenance, &insurance, &warranties, &tires, &tax)
-	if errors.Is(err, sql.ErrNoRows) {
+		WHERE user_id = ? AND revoked_at IS NULL`, userID)
+	if errors.Is(err, ErrNotFound) {
 		return CalendarFeedState{}, ErrNotFound
 	}
 	if err != nil {
 		return CalendarFeedState{}, err
 	}
 
-	effectiveCarID := calendarFeedCarID(existingCarID)
+	effectiveCarID := existing.carID()
 	if patch.CarIDSet {
 		effectiveCarID = cloneCalendarFeedCarID(patch.CarID)
 	}
@@ -292,17 +298,10 @@ func (s *CalendarRepo) UpdateCalendarFeedFilters(ctx context.Context, userID dom
 		return CalendarFeedState{}, err
 	}
 
-	filters := patch.applyFilters(CalendarFeedFilters{
-		IncludeMaintenance: maintenance == 1,
-		IncludeInsurance:   insurance == 1,
-		IncludeWarranties:  warranties == 1,
-		IncludeTires:       tires == 1,
-		IncludeTax:         tax == 1,
-	})
+	filters := patch.applyFilters(existing.filters())
 
 	now := time.Now().UTC().Unix()
-	var createdAt, updatedAt int64
-	err = tx.QueryRowContext(ctx, `
+	timestamps, err := scanOne[calendarFeedTimestampsRow](ctx, tx, `
 		UPDATE calendar_feeds SET
 			car_id = ?,
 			include_maintenance = ?,
@@ -319,8 +318,8 @@ func (s *CalendarRepo) UpdateCalendarFeedFilters(ctx context.Context, userID dom
 		calendarFeedBool(filters.IncludeWarranties),
 		calendarFeedBool(filters.IncludeTires),
 		calendarFeedBool(filters.IncludeTax),
-		now, userID).Scan(&createdAt, &updatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
+		now, userID)
+	if errors.Is(err, ErrNotFound) {
 		return CalendarFeedState{}, ErrNotFound
 	}
 	if err != nil {
@@ -329,8 +328,8 @@ func (s *CalendarRepo) UpdateCalendarFeedFilters(ctx context.Context, userID dom
 	if err := tx.Commit(); err != nil {
 		return CalendarFeedState{}, err
 	}
-	created := calendarFeedTimestamp(createdAt)
-	updated := calendarFeedTimestamp(updatedAt)
+	created := calendarFeedTimestamp(timestamps.CreatedAt)
+	updated := calendarFeedTimestamp(timestamps.UpdatedAt)
 	return CalendarFeedState{
 		Active:    true,
 		CarID:     cloneCalendarFeedCarID(effectiveCarID),
@@ -391,47 +390,47 @@ func calendarEventRemindDays(extra ...int) []int {
 }
 
 type calendarCar struct {
-	ID    domain.CarID
-	Name  string
-	VIN   string
-	Plate string
+	ID    domain.CarID `db:"id"`
+	Name  string       `db:"name"`
+	VIN   string       `db:"vin"`
+	Plate string       `db:"plate"`
 }
 
 type calendarMaintenanceRow struct {
-	ID         int64
-	Title      string
-	DueDate    string
-	RemindDays int
-	UpdatedAt  string
-	CreatedAt  string
+	ID         int64  `db:"id"`
+	Title      string `db:"title"`
+	DueDate    string `db:"due_date"`
+	RemindDays int    `db:"remind_days_before"`
+	UpdatedAt  string `db:"updated_at"`
+	CreatedAt  string `db:"created_at"`
 }
 
 type calendarReminderRow struct {
-	ID        int64
-	Title     string
-	RemindOn  string
-	CreatedAt string
+	ID        int64  `db:"id"`
+	Title     string `db:"title"`
+	RemindOn  string `db:"remind_on"`
+	CreatedAt string `db:"created_at"`
 }
 
 type calendarInsuranceRow struct {
-	ID        int64
-	Kind      string
-	EndDate   string
-	UpdatedAt string
-	CreatedAt string
+	ID        int64  `db:"id"`
+	Kind      string `db:"kind"`
+	EndDate   string `db:"end_date"`
+	UpdatedAt string `db:"updated_at"`
+	CreatedAt string `db:"created_at"`
 }
 
 type calendarWarrantyRow struct {
-	ID        string
-	Title     string
-	StartDate string
-	Months    int
-	UpdatedAt string
+	ID        string `db:"id"`
+	Title     string `db:"title"`
+	StartDate string `db:"start_date"`
+	Months    int    `db:"months"`
+	UpdatedAt string `db:"updated_at"`
 }
 
 type calendarTireChangeover struct {
-	Season string
-	Date   string
+	Season string `db:"season"`
+	Date   string `db:"date"`
 }
 
 // CalendarFeedByToken resolves a public subscription token and projects only
@@ -455,30 +454,21 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 	}
 	defer tx.Rollback()
 
-	var userID domain.UserID
-	var carID sql.NullInt64
-	var maintenance, insurance, warranties, tires, tax int
-	var feedUpdatedAt int64
-	err = tx.QueryRowContext(ctx, `
+	feedRow, err := scanOne[calendarFeedRow](ctx, tx, `
 		SELECT user_id, car_id, include_maintenance, include_insurance, include_warranties,
 		       include_tires, include_tax, updated_at
 		FROM calendar_feeds
-		WHERE digest = ? AND revoked_at IS NULL`, digest[:]).
-		Scan(&userID, &carID, &maintenance, &insurance, &warranties, &tires, &tax, &feedUpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
+		WHERE digest = ? AND revoked_at IS NULL`, digest[:])
+	if errors.Is(err, ErrNotFound) {
 		return calendar.Feed{}, ErrNotFound
 	}
 	if err != nil {
 		return calendar.Feed{}, err
 	}
-	filters := CalendarFeedFilters{
-		IncludeMaintenance: maintenance == 1,
-		IncludeInsurance:   insurance == 1,
-		IncludeWarranties:  warranties == 1,
-		IncludeTires:       tires == 1,
-		IncludeTax:         tax == 1,
-	}
-	feedTime := time.Unix(feedUpdatedAt, 0).UTC()
+	userID := domain.UserID(feedRow.UserID)
+	carID := feedRow.CarID
+	filters := feedRow.filters()
+	feedTime := time.Unix(feedRow.UpdatedAt, 0).UTC()
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -491,11 +481,7 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 		carArgs = append(carArgs, carID.Int64)
 	}
 	carQuery += ` ORDER BY id`
-	cars, err := queryItems(ctx, tx, func(row scanner) (calendarCar, error) {
-		var car calendarCar
-		err := row.Scan(&car.ID, &car.Name, &car.VIN, &car.Plate)
-		return car, err
-	}, carQuery, carArgs...)
+	cars, err := scanAll[calendarCar](ctx, tx, carQuery, carArgs...)
 	if err != nil {
 		return calendar.Feed{}, err
 	}
@@ -511,7 +497,7 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 			carName = labelFor("Автомобиль", "Car")
 		}
 		if filters.IncludeMaintenance {
-			items, err := queryItems(ctx, tx, scanCalendarMaintenance, `
+			items, err := scanAll[calendarMaintenanceRow](ctx, tx, `
 				SELECT id, title, due_date, remind_days_before, updated_at, created_at
 				FROM maintenance_items
 				WHERE car_id = ? AND kind = 'service' AND due_date IS NOT NULL AND due_date <> ''
@@ -533,11 +519,7 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 				})
 			}
 
-			reminders, err := queryItems(ctx, tx, func(row scanner) (calendarReminderRow, error) {
-				var reminder calendarReminderRow
-				err := row.Scan(&reminder.ID, &reminder.Title, &reminder.RemindOn, &reminder.CreatedAt)
-				return reminder, err
-			}, `
+			reminders, err := scanAll[calendarReminderRow](ctx, tx, `
 				SELECT id, title, remind_on, created_at
 				FROM scheduled_reminders
 				WHERE car_id = ? AND sent_at IS NULL
@@ -561,7 +543,7 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 		}
 
 		if filters.IncludeInsurance {
-			documents, err := queryItems(ctx, tx, scanCalendarMaintenance, `
+			documents, err := scanAll[calendarMaintenanceRow](ctx, tx, `
 				SELECT id, title, due_date, remind_days_before, updated_at, created_at
 				FROM maintenance_items
 				WHERE car_id = ? AND kind = 'document' AND due_date IS NOT NULL AND due_date <> ''
@@ -583,11 +565,7 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 				})
 			}
 
-			policies, err := queryItems(ctx, tx, func(row scanner) (calendarInsuranceRow, error) {
-				var policy calendarInsuranceRow
-				err := row.Scan(&policy.ID, &policy.Kind, &policy.EndDate, &policy.UpdatedAt, &policy.CreatedAt)
-				return policy, err
-			}, `
+			policies, err := scanAll[calendarInsuranceRow](ctx, tx, `
 				SELECT id, kind, end_date, updated_at, created_at
 				FROM insurance_policies
 				WHERE car_id = ? AND end_date IS NOT NULL AND end_date <> ''
@@ -618,13 +596,9 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 		}
 
 		if filters.IncludeWarranties {
-			warrantyItems, err := queryItems(ctx, tx, func(row scanner) (calendarWarrantyRow, error) {
-				var warranty calendarWarrantyRow
-				err := row.Scan(&warranty.ID, &warranty.Title, &warranty.StartDate, &warranty.Months, &warranty.UpdatedAt)
-				return warranty, err
-			}, `
+			warrantyItems, err := scanAll[calendarWarrantyRow](ctx, tx, `
 				SELECT w.id, w.title, w.start_date, w.months,
-				       COALESCE(e.updated_at, e.created_at, sl.created_at, '')
+				       COALESCE(e.updated_at, e.created_at, sl.created_at, '') AS updated_at
 				FROM warranties w
 				LEFT JOIN expenses e ON e.car_id = w.car_id AND e.id = w.expense_id
 				LEFT JOIN service_logs sl ON sl.car_id = w.car_id AND sl.id = w.service_log_id
@@ -667,11 +641,7 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 		}
 
 		if filters.IncludeTires {
-			changes, err := queryItems(ctx, tx, func(row scanner) (calendarTireChangeover, error) {
-				var change calendarTireChangeover
-				err := row.Scan(&change.Season, &change.Date)
-				return change, err
-			}, `
+			changes, err := scanAll[calendarTireChangeover](ctx, tx, `
 				SELECT season, date FROM tire_changeovers
 				WHERE car_id = ?
 				ORDER BY date, id`, car.ID)
@@ -735,10 +705,4 @@ func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken
 		return calendar.Feed{}, err
 	}
 	return calendar.Feed{Name: labelFor(defaultCalendarFeedName, "Check-in garage"), Events: events}, nil
-}
-
-func scanCalendarMaintenance(row scanner) (calendarMaintenanceRow, error) {
-	var item calendarMaintenanceRow
-	err := row.Scan(&item.ID, &item.Title, &item.DueDate, &item.RemindDays, &item.UpdatedAt, &item.CreatedAt)
-	return item, err
 }

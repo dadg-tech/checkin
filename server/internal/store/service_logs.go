@@ -170,8 +170,8 @@ func (s *carCore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domain
 	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil {
 		return domain.Expense{}, err
 	}
-	return scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+`
-		FROM expenses e WHERE e.car_id = ?1 AND e.id = ?2 AND `+availableServicePaymentSQL(s.isPG()), s.scope.CarID, id))
+	return scanExpenseOne(ctx, tx, `SELECT `+expenseSelectCols(s.isPG())+`
+		FROM expenses e WHERE e.car_id = ?1 AND e.id = ?2 AND `+availableServicePaymentSQL(s.isPG()), s.scope.CarID, id)
 }
 
 // workTx binds service writes to the caller's transaction and replay scope.

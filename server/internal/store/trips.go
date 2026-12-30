@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/georgysavva/scany/v2/sqlscan"
+
 	"checkin/server/internal/domain"
 )
 
@@ -87,9 +89,11 @@ func expenseSequence(pg bool) string {
 
 func tripSelect(pg bool) string {
 	return `
-	SELECT t.id, t.name, t.purpose, t.source, t.budget_kopecks, t.started_at, t.finished_at,
-		t.start_odometer_km, t.end_odometer_km, COALESCE(t.end_odometer_km, c.odometer_km),
-		t.start_expense_seq, COALESCE(t.end_expense_seq, ` + expenseSequence(pg) + `)` + authorByID + `t.created_by_user_id)
+	SELECT t.id AS id, t.name AS name, t.purpose AS purpose, t.source AS source,
+		t.budget_kopecks AS budget_kopecks, t.started_at AS started_at, t.finished_at AS finished_at,
+		t.start_odometer_km AS start_odometer_km, t.end_odometer_km AS end_odometer_km,
+		COALESCE(t.end_odometer_km, c.odometer_km) AS km,
+		t.start_expense_seq AS after_seq, COALESCE(t.end_expense_seq, ` + expenseSequence(pg) + `) AS through_seq` + authorByID + `t.created_by_user_id) AS author
 	FROM trips t JOIN cars c ON c.id = t.car_id WHERE t.car_id = ?`
 
 }
@@ -141,14 +145,60 @@ type tripRow struct {
 	km, after, through int64
 }
 
-func scanTrip(row scanner) (tripRow, error) {
-	var r tripRow
-	err := row.Scan(&r.trip.ID, &r.trip.Name, &r.trip.Purpose, &r.trip.Source, &r.trip.BudgetKopecks, &r.startedAt, &r.finishedAt,
-		&r.trip.StartOdometerKm, &r.trip.EndOdometerKm, &r.km, &r.after, &r.through, &r.author)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrNotFound
+type tripScanRow struct {
+	ID              int64           `db:"id"`
+	Name            string          `db:"name"`
+	Purpose         string          `db:"purpose"`
+	Source          string          `db:"source"`
+	BudgetKopecks   *domain.Kopecks `db:"budget_kopecks"`
+	StartedAt       string          `db:"started_at"`
+	FinishedAt      *string         `db:"finished_at"`
+	StartOdometerKm int64           `db:"start_odometer_km"`
+	EndOdometerKm   *int64          `db:"end_odometer_km"`
+	Km              int64           `db:"km"`
+	AfterSeq        int64           `db:"after_seq"`
+	ThroughSeq      int64           `db:"through_seq"`
+	Author          sql.NullString  `db:"author"`
+}
+
+func (r tripScanRow) toDomain() tripRow {
+	return tripRow{
+		trip: Trip{
+			ID:              r.ID,
+			Name:            r.Name,
+			Purpose:         domain.TripPurpose(r.Purpose),
+			Source:          domain.TripSource(r.Source),
+			BudgetKopecks:   r.BudgetKopecks,
+			StartOdometerKm: r.StartOdometerKm,
+			EndOdometerKm:   r.EndOdometerKm,
+		},
+		author:     r.Author,
+		startedAt:  r.StartedAt,
+		finishedAt: r.FinishedAt,
+		km:         r.Km,
+		after:      r.AfterSeq,
+		through:    r.ThroughSeq,
 	}
-	return r, err
+}
+
+func scanTrip(ctx context.Context, q sqlQuerier, query string, args ...any) (tripRow, error) {
+	row, err := scanOne[tripScanRow](ctx, q, query, args...)
+	if err != nil {
+		return tripRow{}, err
+	}
+	return row.toDomain(), nil
+}
+
+func scanTrips(ctx context.Context, q sqlQuerier, query string, args ...any) ([]tripRow, error) {
+	rows, err := scanAll[tripScanRow](ctx, q, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]tripRow, 0, len(rows))
+	for i := range rows {
+		items = append(items, rows[i].toDomain())
+	}
+	return items, nil
 }
 
 func (s *CarRepo) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
@@ -184,7 +234,7 @@ func (s *CarRepo) TripExpenses(ctx context.Context, id int64) ([]domain.Expense,
 		return nil, err
 	}
 	defer tx.Rollback()
-	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
+	row, err := scanTrip(ctx, tx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +274,7 @@ func (s *CarRepo) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
 	if activeOnly {
 		query += " AND t.finished_at IS NULL"
 	}
-	rows, err := queryItems(ctx, tx, scanTrip, query+" ORDER BY t.id DESC", s.scope.CarID)
+	rows, err := scanTrips(ctx, tx, query+" ORDER BY t.id DESC", s.scope.CarID)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +291,7 @@ func (s *CarRepo) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
 }
 
 func (s *CarRepo) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
-	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
+	row, err := scanTrip(ctx, tx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id)
 	if err != nil {
 		return Trip{}, err
 	}
@@ -416,7 +466,7 @@ func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput, key s
 			return trip, false, err
 		}
 	}
-	if row, activeErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID)); activeErr == nil {
+	if row, activeErr := scanTrip(ctx, tx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID); activeErr == nil {
 		if key != "" {
 			if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyTripAutoStart, key, receiptHash, row.trip.ID, false); err != nil {
 				return Trip{}, false, err
@@ -448,7 +498,7 @@ func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput, key s
 		ON CONFLICT (car_id) WHERE finished_at IS NULL DO NOTHING RETURNING id`,
 		s.scope.CarID, input.Name, input.Purpose, input.Source, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), requestKey).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		row, activeErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID))
+		row, activeErr := scanTrip(ctx, tx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID)
 		if activeErr != nil {
 			return Trip{}, false, activeErr
 		}
@@ -573,7 +623,7 @@ func (s *CarRepo) AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *i
 		if key != "" {
 			return Trip{}, ErrNotFound
 		}
-		row, latestErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` ORDER BY t.id DESC LIMIT 1`, s.scope.CarID))
+		row, latestErr := scanTrip(ctx, tx, tripSelect(s.isPG())+` ORDER BY t.id DESC LIMIT 1`, s.scope.CarID)
 		if latestErr != nil {
 			return Trip{}, latestErr
 		}
@@ -617,7 +667,7 @@ func (s *CarRepo) UpdateTrip(ctx context.Context, id int64, input TripUpdateInpu
 	if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
 		return Trip{}, err
 	}
-	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.id = ?`, s.scope.CarID, id))
+	row, err := scanTrip(ctx, tx, tripSelect(s.isPG())+` AND t.id = ?`, s.scope.CarID, id)
 	if err != nil {
 		return Trip{}, err
 	}
@@ -651,6 +701,16 @@ type TripReport struct {
 	FuelCostKopecks   *big.Int           `json:"fuelCostKopecks"`
 	EnergyCostKopecks *big.Int           `json:"energyCostKopecks"`
 	TotalCostKopecks  *big.Int           `json:"totalCostKopecks"`
+}
+
+type tripReportExpenseRow struct {
+	Category             string         `db:"category"`
+	Amount               int64          `db:"amount_kopecks"`
+	EnergyWh             sql.NullInt64  `db:"energy_wh"`
+	ChargingType         sql.NullString `db:"charging_type"`
+	Refund               bool           `db:"refund"`
+	OriginalEnergyWh     sql.NullInt64  `db:"original_energy_wh"`
+	OriginalChargingType sql.NullString `db:"original_charging_type"`
 }
 
 // TripReport totals distance and reimbursement costs for trips matching the
@@ -691,7 +751,7 @@ func (s *CarRepo) TripReport(ctx context.Context, purpose domain.TripPurpose, fr
 		query += " AND substr(t.started_at, 1, 10) <= ?"
 		args = append(args, to)
 	}
-	rows, err := queryItems(ctx, tx, scanTrip, query+" ORDER BY t.id", args...)
+	rows, err := scanTrips(ctx, tx, query+" ORDER BY t.id", args...)
 	if err != nil {
 		return TripReport{}, err
 	}
@@ -711,45 +771,41 @@ func (s *CarRepo) TripReport(ctx context.Context, purpose domain.TripPurpose, fr
 
 		_, expRows, err := s.tripExpenseRows(ctx, tx, row, now,
 			`CASE WHEN e.refund_of_expense_id IS NULL THEN e.category
-				ELSE COALESCE((SELECT o.category FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id), e.category) END,
-			e.amount_kopecks, e.energy_wh, e.charging_type, e.refund_of_expense_id IS NOT NULL,
-			(SELECT o.energy_wh FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id),
-			(SELECT o.charging_type FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id)`, "e.id")
+				ELSE COALESCE((SELECT o.category FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id), e.category) END AS category,
+			e.amount_kopecks AS amount_kopecks, e.energy_wh AS energy_wh, e.charging_type AS charging_type,
+			e.refund_of_expense_id IS NOT NULL AS refund,
+			(SELECT o.energy_wh FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id) AS original_energy_wh,
+			(SELECT o.charging_type FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id) AS original_charging_type`, "e.id")
 		if err != nil {
 			return TripReport{}, err
 		}
+		expScanner := sqlscan.NewRowScanner(expRows)
 		for expRows.Next() {
-			var category domain.Category
-			var amount int64
-			var wh *int64
-			var charging *domain.ChargingType
-			var refund bool
-			var originalWh *int64
-			var originalCharging *domain.ChargingType
-			if err = expRows.Scan(&category, &amount, &wh, &charging, &refund, &originalWh, &originalCharging); err != nil {
+			var item tripReportExpenseRow
+			if err = expScanner.Scan(&item); err != nil {
 				expRows.Close()
 				return TripReport{}, err
 			}
-			signed := amount
-			if refund {
+			signed := item.Amount
+			if item.Refund {
 				signed = -signed
 			}
-			electric := wh != nil || charging != nil
-			if refund {
+			electric := item.EnergyWh.Valid || item.ChargingType.Valid
+			if item.Refund {
 				// Monetary refunds follow the linked original expense's
 				// category and EV classification.
-				electric = originalWh != nil || originalCharging != nil
+				electric = item.OriginalEnergyWh.Valid || item.OriginalChargingType.Valid
 			}
 			if electric {
 				report.EnergyCostKopecks.Add(report.EnergyCostKopecks, big.NewInt(signed))
-				if wh != nil {
-					if refund {
-						energyWh -= *wh
+				if item.EnergyWh.Valid {
+					if item.Refund {
+						energyWh -= item.EnergyWh.Int64
 					} else {
-						energyWh += *wh
+						energyWh += item.EnergyWh.Int64
 					}
 				}
-			} else if category == domain.Fuel {
+			} else if domain.Category(item.Category) == domain.Fuel {
 				report.FuelCostKopecks.Add(report.FuelCostKopecks, big.NewInt(signed))
 			}
 		}
@@ -800,8 +856,12 @@ func (s *CarRepo) EVSummary(ctx context.Context, from, to string) (EVSummary, er
 	if err != nil {
 		return EVSummary{}, err
 	}
-	query := `SELECT e.entry_date, e.category, e.amount_kopecks, e.energy_wh, e.charging_type, e.battery_soh_pct, e.odometer_km,
-		e.refund_of_expense_id IS NOT NULL, o.entry_date, o.category, o.energy_wh, o.charging_type
+	query := `SELECT e.entry_date AS entry_date, e.category AS category, e.amount_kopecks AS amount_kopecks,
+		e.energy_wh AS energy_wh, e.charging_type AS charging_type, e.battery_soh_pct AS battery_soh_pct,
+		e.odometer_km AS odometer_km,
+		e.refund_of_expense_id IS NOT NULL AS refund,
+		o.entry_date AS original_entry_date, o.category AS original_category,
+		o.energy_wh AS original_energy_wh, o.charging_type AS original_charging_type
 		FROM expenses e LEFT JOIN expenses o ON o.car_id = e.car_id AND o.id = e.refund_of_expense_id
 		WHERE e.car_id = ?`
 	args := []any{s.scope.CarID}
@@ -820,53 +880,75 @@ func (s *CarRepo) EVSummary(ctx context.Context, from, to string) (EVSummary, er
 	}
 	defer rows.Close()
 	entries := make([]domain.EVStatsEntry, 0)
+	entryScanner := sqlscan.NewRowScanner(rows)
 	for rows.Next() {
-		var entry domain.EVStatsEntry
-		var energyWh, odometer, originalEnergyWh sql.NullInt64
-		var chargingType, originalChargingType, originalCategory, originalDate sql.NullString
-		var soh sql.NullFloat64
-		if err = rows.Scan(&entry.Date, &entry.Category, &entry.AmountKopecks, &energyWh, &chargingType, &soh, &odometer,
-			&entry.Refund, &originalDate, &originalCategory, &originalEnergyWh, &originalChargingType); err != nil {
+		var row evStatsEntryRow
+		if err = entryScanner.Scan(&row); err != nil {
 			return EVSummary{}, err
 		}
-		if energyWh.Valid {
-			value := energyWh.Int64
-			entry.EnergyWh = &value
-		}
-		if chargingType.Valid && chargingType.String != "" {
-			value := domain.ChargingType(chargingType.String)
-			entry.ChargingType = &value
-		}
-		if soh.Valid {
-			value := soh.Float64
-			entry.BatterySoHPct = &value
-		}
-		if odometer.Valid {
-			value := odometer.Int64
-			entry.OdometerKm = &value
-		}
-		if entry.Refund {
-			if originalDate.Valid {
-				entry.OriginalDate = originalDate.String
-			}
-			if originalCategory.Valid {
-				value := domain.Category(originalCategory.String)
-				entry.OriginalCategory = &value
-			}
-			if originalEnergyWh.Valid {
-				value := originalEnergyWh.Int64
-				entry.OriginalEnergyWh = &value
-			}
-			if originalChargingType.Valid && originalChargingType.String != "" {
-				value := domain.ChargingType(originalChargingType.String)
-				entry.OriginalChargingType = &value
-			}
-		}
-		entries = append(entries, entry)
+		entries = append(entries, row.toDomain())
 	}
 	if err = rows.Err(); err != nil {
 		return EVSummary{}, err
 	}
 	summary.EVStats = domain.CalculateEVStats(entries)
 	return summary, nil
+}
+
+type evStatsEntryRow struct {
+	Date                 string          `db:"entry_date"`
+	Category             string          `db:"category"`
+	AmountKopecks        int64           `db:"amount_kopecks"`
+	EnergyWh             sql.NullInt64   `db:"energy_wh"`
+	ChargingType         sql.NullString  `db:"charging_type"`
+	BatterySoHPct        sql.NullFloat64 `db:"battery_soh_pct"`
+	OdometerKm           sql.NullInt64   `db:"odometer_km"`
+	Refund               bool            `db:"refund"`
+	OriginalDate         sql.NullString  `db:"original_entry_date"`
+	OriginalCategory     sql.NullString  `db:"original_category"`
+	OriginalEnergyWh     sql.NullInt64   `db:"original_energy_wh"`
+	OriginalChargingType sql.NullString  `db:"original_charging_type"`
+}
+
+func (r evStatsEntryRow) toDomain() domain.EVStatsEntry {
+	entry := domain.EVStatsEntry{
+		Date:          r.Date,
+		Category:      domain.Category(r.Category),
+		AmountKopecks: domain.Kopecks(r.AmountKopecks),
+		Refund:        r.Refund,
+	}
+	if r.EnergyWh.Valid {
+		value := r.EnergyWh.Int64
+		entry.EnergyWh = &value
+	}
+	if r.ChargingType.Valid && r.ChargingType.String != "" {
+		value := domain.ChargingType(r.ChargingType.String)
+		entry.ChargingType = &value
+	}
+	if r.BatterySoHPct.Valid {
+		value := r.BatterySoHPct.Float64
+		entry.BatterySoHPct = &value
+	}
+	if r.OdometerKm.Valid {
+		value := r.OdometerKm.Int64
+		entry.OdometerKm = &value
+	}
+	if r.Refund {
+		if r.OriginalDate.Valid {
+			entry.OriginalDate = r.OriginalDate.String
+		}
+		if r.OriginalCategory.Valid {
+			value := domain.Category(r.OriginalCategory.String)
+			entry.OriginalCategory = &value
+		}
+		if r.OriginalEnergyWh.Valid {
+			value := r.OriginalEnergyWh.Int64
+			entry.OriginalEnergyWh = &value
+		}
+		if r.OriginalChargingType.Valid && r.OriginalChargingType.String != "" {
+			value := domain.ChargingType(r.OriginalChargingType.String)
+			entry.OriginalChargingType = &value
+		}
+	}
+	return entry
 }

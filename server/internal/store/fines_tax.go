@@ -175,7 +175,7 @@ func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (
 	if fine.Status == domain.FinePaid {
 		var expense *domain.Expense
 		if fine.PaidExpenseID != nil {
-			existing, findErr := scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, *fine.PaidExpenseID))
+			existing, findErr := scanExpenseOne(ctx, tx, `SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, *fine.PaidExpenseID)
 			if findErr == nil {
 				expense = &existing
 			} else if !errors.Is(findErr, sql.ErrNoRows) {

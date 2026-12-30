@@ -483,11 +483,11 @@ func (s *AutomationRepo) confirmInboundDraft(ctx context.Context, selector strin
 		if options.OdometerKm != nil {
 			return result, &domain.ValidationError{Field: "odometerKm", Message: "Пробег можно указать при создании нового расхода."}
 		}
-		result.Expense, err = scanExpenseWithCount(tx.QueryRowContext(ctx, `
+		result.Expense, err = scanExpenseOne(ctx, tx, `
   SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e
   WHERE e.car_id = ? AND e.id = ? AND e.refund_of_expense_id IS NULL AND e.amount_kopecks = ?
     AND abs(`+sqlDayDifference(s.isPG(), "e.entry_date", "CAST(? AS text)")+`) <= ?`,
-			s.scope.CarID, *options.LinkExpenseID, draft.AmountKopecks, draft.Date, inboundMatchDays))
+			s.scope.CarID, *options.LinkExpenseID, draft.AmountKopecks, draft.Date, inboundMatchDays)
 		if errors.Is(err, ErrNotFound) {
 			return result, &domain.ValidationError{Field: "linkExpenseId", Message: "Расход не найден или изменился. Обновите список совпадений."}
 		}
@@ -522,8 +522,8 @@ func (s *AutomationRepo) confirmInboundDraft(ctx context.Context, selector strin
 }
 
 func (s *AutomationRepo) inboundDraftExpense(ctx context.Context, tx *sql.Tx, id int64) (domain.Expense, error) {
-	return scanExpenseWithCount(tx.QueryRowContext(ctx, `
-  SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, id))
+	return scanExpenseOne(ctx, tx, `
+  SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, id)
 }
 
 func (s *AutomationRepo) createExpenseFromInboundDraft(ctx context.Context, tx *sql.Tx, draft InboundEmailDraft, options InboundDraftConfirmOptions) (domain.Expense, bool, error) {

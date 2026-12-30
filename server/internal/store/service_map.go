@@ -81,6 +81,15 @@ func unavailablePaymentSQL(pg bool) string {
 )`
 }
 
+type reservedExpenseRow struct {
+	expenseRow
+	Reserved bool `db:"reserved"`
+}
+
+func (r reservedExpenseRow) toDomain() (domain.Expense, error) {
+	return r.expenseRow.toDomain()
+}
+
 func availableServicePaymentSQL(pg bool) string {
 	return standaloneServiceSQL(pg) + " AND NOT " + unavailablePaymentSQL(pg)
 }
@@ -161,26 +170,21 @@ func (s *MaintenanceRepo) ServiceMap(ctx context.Context) (ServiceMap, error) {
 	if err != nil {
 		return ServiceMap{}, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT `+expenseSelectCols(pg)+`, `+unavailablePaymentSQL(pg)+`
+	rows, err := scanAll[reservedExpenseRow](ctx, tx, `SELECT `+expenseSelectCols(pg)+`, `+unavailablePaymentSQL(pg)+` AS reserved
 		FROM expenses e WHERE e.car_id = ?1 AND `+standaloneServiceSQL(pg)+`
 		ORDER BY e.entry_date DESC, e.id DESC`, carID)
 	if err != nil {
 		return ServiceMap{}, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var reserved bool
-		expense, err := scanExpenseWithCount(rows, &reserved)
+	for i := range rows {
+		expense, err := rows[i].toDomain()
 		if err != nil {
 			return ServiceMap{}, err
 		}
 		result.Expenses = append(result.Expenses, expense)
-		if reserved {
+		if rows[i].Reserved {
 			result.UnavailablePaymentIDs = append(result.UnavailablePaymentIDs, expense.ID)
 		}
-	}
-	if err = rows.Err(); err != nil {
-		return ServiceMap{}, err
 	}
 	for _, t := range zoneTargetsFor(pg) {
 		rows, err := tx.QueryContext(ctx, "SELECT id, service_zones FROM "+t.table+" WHERE car_id = ?1 AND service_zones <> '[]' AND "+t.eligible+" ORDER BY id", carID)

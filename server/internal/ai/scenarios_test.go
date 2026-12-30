@@ -40,6 +40,7 @@ func scenarioProvider(t *testing.T, body func() string, requests *atomic.Int32) 
 			requests.Add(1)
 		}
 		_, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"choices":[{"message":{"content":%s}}]}`, mustJSON(t, body()))
 	}))
 	t.Cleanup(service.Close)
@@ -136,6 +137,7 @@ func TestRunScenarioExternalAIPromptHasNoPIIOrAmountsAndResolvesSources(t *testi
 			t.Errorf("provider payload: %s", raw)
 		}
 		captured = payload.Messages[1].Content
+		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, providerResponse(t, map[string]any{
 			"summary": "Просрочена замена масла; проверьте подвеску.",
 			"insights": []map[string]any{
@@ -178,6 +180,7 @@ func TestRunScenarioRedactsCarNameAndFreeTextTitlesBeforeProvider(t *testing.T) 
 		if len(payload.Messages) == 2 {
 			captured = payload.Messages[1].Content
 		}
+		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, providerResponse(t, map[string]any{
 			"summary": "Владелец Иван Петров, звонить +7 (999) 555-55-55, адрес: Москва, ул. Тверская 1",
 			"insights": []map[string]any{
@@ -223,6 +226,7 @@ func TestRunScenarioRedactsOutputAndRejectsUngroundedSources(t *testing.T) {
 	t.Parallel()
 	var reply any
 	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, providerResponse(t, reply))
 	}))
 	defer service.Close()

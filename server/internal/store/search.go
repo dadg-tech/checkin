@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/georgysavva/scany/v2/sqlscan"
+
 	"checkin/server/internal/domain"
 )
 
@@ -67,11 +69,34 @@ func (s *ExpenseRepo) searchExpenses(ctx context.Context, needle string, categor
 	query += " WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
 
-	return queryMatchingItems(ctx, s.DB, func(row scanner) (domain.Expense, error) {
-		return scanExpenseWithCount(row)
-	}, []domain.Expense{}, func(item domain.Expense) bool {
-		return needle == "" || expenseMatchesQuery(item, needle)
-	}, limit, query, args...)
+	rows, err := s.DB.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	rowScanner := sqlscan.NewRowScanner(rows)
+	items := make([]domain.Expense, 0, limit)
+	for rows.Next() {
+		var row expenseRow
+		if err := rowScanner.Scan(&row); err != nil {
+			return nil, err
+		}
+		e, err := row.toDomain()
+		if err != nil {
+			return nil, err
+		}
+		if needle != "" && !expenseMatchesQuery(e, needle) {
+			continue
+		}
+		items = append(items, e)
+		if limit > 0 && len(items) >= limit {
+			break
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 func expenseMatchesQuery(e domain.Expense, needle string) bool {
@@ -314,9 +339,7 @@ func expensesForExport(ctx context.Context, db rowsQuerier, pg bool, carID domai
 	query += " WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
 
-	return queryItems(ctx, db, func(row scanner) (domain.Expense, error) {
-		return scanExpenseWithCount(row)
-	}, query, args...)
+	return scanAllExpenses(ctx, db, query, args...)
 }
 
 func carDatePredicate(carID domain.CarID, carColumn, dateColumn, from, to string) ([]string, []any) {

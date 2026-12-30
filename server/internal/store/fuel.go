@@ -195,24 +195,36 @@ func (s *ExpenseRepo) fuelHistory(ctx context.Context, tx *sql.Tx, from, to stri
 	}
 	// A bank-created expense is identified by its bank operation link. A later
 	// link to a manual payment is different and can have a reconciliation to warn about.
-	var reconciled bool
-	expense, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+`,
+	row, err := scanOne[reconciledExpenseRow](ctx, tx, `SELECT `+expenseSelectCols(s.isPG())+`,
 		EXISTS (SELECT 1 FROM bank_months m JOIN bank_imports i ON i.car_id = m.car_id AND i.id = m.batch_id
-		        WHERE m.car_id = e.car_id AND m.month = substr(e.entry_date, 1, 7) AND i.undone = 0)
+		        WHERE m.car_id = e.car_id AND m.month = substr(e.entry_date, 1, 7) AND i.undone = 0) AS reconciled
 		FROM expenses e WHERE e.car_id = ? AND e.id = ? AND e.category = 'fuel'
 		AND NOT EXISTS (SELECT 1 FROM bank_operations b
 		                WHERE b.car_id = e.car_id AND b.expense_id = e.id AND b.created_expense = 1)
 		AND NOT EXISTS (SELECT 1 FROM expenses other WHERE other.car_id = e.car_id AND other.category = 'fuel'
 		                AND other.entry_date = e.entry_date AND other.amount_kopecks = e.amount_kopecks AND other.id <> e.id)`,
-		s.scope.CarID, candidate.fill.id), &reconciled)
+		s.scope.CarID, candidate.fill.id)
 	if errors.Is(err, ErrNotFound) {
 		return history, nil
 	}
 	if err == nil {
+		expense, convertErr := row.toDomain()
+		if convertErr != nil {
+			return history, convertErr
+		}
 		history.Completion = &domain.FuelCompletion{
 			Expense: expense, Liters: domain.Liters(expense.LitersML), Missing: candidate.missing,
-			AfterKm: candidate.afterKm, BeforeKm: candidate.beforeKm, Reconciled: reconciled,
+			AfterKm: candidate.afterKm, BeforeKm: candidate.beforeKm, Reconciled: row.Reconciled,
 		}
 	}
 	return history, err
+}
+
+type reconciledExpenseRow struct {
+	expenseRow
+	Reconciled bool `db:"reconciled"`
+}
+
+func (r reconciledExpenseRow) toDomain() (domain.Expense, error) {
+	return r.expenseRow.toDomain()
 }

@@ -18,6 +18,7 @@ import (
 	"checkin/server/internal/fines"
 	"checkin/server/internal/fxrates"
 	"checkin/server/internal/garagemcp"
+	"checkin/server/internal/httpapi/gen"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/ops"
 	"checkin/server/internal/pilot"
@@ -133,18 +134,16 @@ func (a *opsAPI) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 	defer cancel()
 	if err := a.store.Ready(ctx); err != nil {
-		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+		sendJSON(w, http.StatusServiceUnavailable, gen.ReadyResponse{Status: gen.Unavailable})
 		return
 	}
-	sendJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	sendJSON(w, http.StatusOK, gen.ReadyResponse{Status: gen.Ok})
 }
 
 func health(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Checkin-Garage-Scope", "account")
 	w.Header().Set("X-Checkin-Product-Analytics", "1")
-	sendJSON(w, http.StatusOK, struct {
-		Status string `json:"status"`
-	}{"ok"})
+	sendJSON(w, http.StatusOK, gen.HealthResponse{Status: "ok"})
 }
 
 // Recheck the live checkout switch for previously opened pages. Never use a

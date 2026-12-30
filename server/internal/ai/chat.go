@@ -8,42 +8,57 @@ import (
 	"strings"
 	"time"
 
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/shared"
+
 	"checkin/server/internal/domain"
 )
 
-type message struct {
-	Role    string `json:"role"`
-	Content any    `json:"content"`
-}
-
 func (s *Service) chatText(ctx context.Context, scope Scope, spec callSpec, system string, user any, maxTokens int, structured bool, accept func(string) error) (int64, error) {
-	payload := map[string]any{
-		"model": spec.model, "store": false, "max_completion_tokens": maxTokens,
-		"messages": []message{{Role: "system", Content: system}, {Role: "user", Content: user}},
-	}
-	if structured {
-		payload["response_format"] = map[string]string{"type": "json_object"}
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
+	messages := []openai.ChatCompletionMessageParamUnion{openai.SystemMessage(system)}
+	switch content := user.(type) {
+	case string:
+		messages = append(messages, openai.UserMessage(content))
+	case []openai.ChatCompletionContentPartUnionParam:
+		messages = append(messages, openai.UserMessage(content))
+	default:
 		return 0, ErrUpstream
 	}
-	spec.path, spec.contentType, spec.maxBytes = "/chat/completions", "application/json", 64<<10
-	return s.call(ctx, scope, spec, body, func(raw []byte) (tokenUsage, error) {
-		var result struct {
-			Choices []struct {
-				Message struct{ Content string }
+	params := openai.ChatCompletionNewParams{
+		Model:               openai.ChatModel(spec.model),
+		MaxCompletionTokens: openai.Int(int64(maxTokens)),
+		Store:               openai.Bool(false),
+		Messages:            messages,
+	}
+	if structured {
+		if s.structuredOutputs && spec.schema != nil {
+			params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
+				OfJSONSchema: &shared.ResponseFormatJSONSchemaParam{JSONSchema: *spec.schema},
 			}
-			Usage tokenUsage
+		} else {
+			format := shared.NewResponseFormatJSONObjectParam()
+			params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &format}
 		}
-		if json.Unmarshal(raw, &result) != nil || len(result.Choices) == 0 {
-			return result.Usage, ErrUpstream
+	}
+	spec.maxBytes = 64 << 10
+	return s.call(ctx, scope, spec, func(reqCtx context.Context) (tokenUsage, bool, error) {
+		resp, err := s.sdk.Chat.Completions.New(reqCtx, params)
+		if err != nil {
+			refund, mapped := classifySDKError(err)
+			return tokenUsage{}, refund, mapped
 		}
-		content := strings.TrimSpace(result.Choices[0].Message.Content)
+		if len(resp.Choices) == 0 {
+			return tokenUsage{}, true, ErrUpstream
+		}
+		usage := tokenUsage{PromptTokens: resp.Usage.PromptTokens, CompletionTokens: resp.Usage.CompletionTokens}
+		content := strings.TrimSpace(resp.Choices[0].Message.Content)
 		if content == "" {
-			return result.Usage, ErrUpstream
+			return usage, true, ErrUpstream
 		}
-		return result.Usage, accept(content)
+		if accept != nil && accept(content) != nil {
+			return usage, true, ErrUpstream
+		}
+		return usage, false, nil
 	})
 }
 
@@ -70,12 +85,13 @@ func decodeDocumentJSON(raw []byte, result any) error {
 	return decoder.Decode(result)
 }
 
-func visionParts(text, contentType string, data []byte) []map[string]any {
-	return []map[string]any{
-		{"type": "text", "text": text},
-		{"type": "image_url", "image_url": map[string]string{
-			"url": "data:" + contentType + ";base64," + base64.StdEncoding.EncodeToString(data), "detail": "high",
-		}},
+func visionParts(text, contentType string, data []byte) []openai.ChatCompletionContentPartUnionParam {
+	return []openai.ChatCompletionContentPartUnionParam{
+		openai.TextContentPart(text),
+		openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
+			URL:    "data:" + contentType + ";base64," + base64.StdEncoding.EncodeToString(data),
+			Detail: "high",
+		}),
 	}
 }
 

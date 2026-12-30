@@ -89,23 +89,11 @@ func receiptExpenses(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarI
 	if pg {
 		fromClause = `(SELECT elem::bigint AS value, ord - 1 AS key FROM jsonb_array_elements_text((?)::jsonb) WITH ORDINALITY AS items(elem, ord)) ids`
 	}
-	rows, err := tx.QueryContext(ctx, `
+	items, err := scanAllExpenses(ctx, tx, `
 		SELECT `+expenseSelectCols(pg)+`
 		FROM `+fromClause+` JOIN expenses e ON e.id = ids.value
 		WHERE e.car_id = ? ORDER BY ids.key`, rawIDs, carID)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := make([]domain.Expense, 0, count)
-	for rows.Next() {
-		e, err := scanExpenseWithCount(rows)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, e)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if len(items) != count {

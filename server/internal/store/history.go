@@ -52,9 +52,7 @@ func (s *CarRepo) History(ctx context.Context, year string) (CarHistory, error) 
 	}
 	h := CarHistory{Year: year, AvailableYears: years}
 	first, last := year+"-01-01", year+"-12-31"
-	h.Expenses, err = queryItems(ctx, tx, func(row scanner) (domain.Expense, error) {
-		return scanExpenseWithCount(row)
-	}, `SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e
+	h.Expenses, err = scanAllExpenses(ctx, tx, `SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e
 		WHERE e.car_id = ? AND e.entry_date BETWEEN ? AND ?
 		ORDER BY e.entry_date DESC, e.id DESC`, carID, first, last)
 	if err != nil {

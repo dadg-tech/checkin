@@ -342,7 +342,7 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 		// The session owns the payment, independently of journal creation keys.
 		e, err = s.createCarExpense(WithActor(ctx, s.parkingActor()), tx, e, nil)
 	} else {
-		e, err = scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, *p.ExpenseID))
+		e, err = scanExpenseOne(ctx, tx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, *p.ExpenseID)
 	}
 	if err != nil {
 		return p, e, false, err

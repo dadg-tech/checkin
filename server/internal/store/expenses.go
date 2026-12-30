@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 
 	"checkin/server/internal/app/expenses"
@@ -19,82 +18,126 @@ func expenseLinksSQL(pg bool, alias string) string {
 func expenseCols(pg bool) string {
 	return `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
 	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
-	ofd_fiscal_key, energy_wh, charging_type, battery_soh_pct, trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
-	created_at, updated_at` + authorColumn
+	ofd_fiscal_key, energy_wh, charging_type, battery_soh_pct, trip_id, ` + expenseLinksSQL(pg, "expenses") + ` AS links_json,
+	created_at, updated_at` + authorColumn + ` AS author`
 }
 
 func expenseSigCols(pg bool) string {
 	return `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
 	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
-	e.ofd_fiscal_key, e.energy_wh, e.charging_type, e.battery_soh_pct, e.trip_id, ` + expenseLinksSQL(pg, "e")
+	e.ofd_fiscal_key, e.energy_wh, e.charging_type, e.battery_soh_pct, e.trip_id, ` + expenseLinksSQL(pg, "e") + ` AS links_json`
 }
 
 func expenseSelectCols(pg bool) string {
 	return expenseSigCols(pg) + `,
-	(SELECT COUNT(*) FROM attachments a WHERE a.car_id = e.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL), e.created_at, e.updated_at` + expenseAuthorColumn
-}
-
-type scanner interface {
-	Scan(dest ...any) error
+	(SELECT COUNT(*) FROM attachments a WHERE a.car_id = e.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL) AS attachment_count,
+	e.created_at, e.updated_at` + expenseAuthorColumn + ` AS author`
 }
 
 type rowQuerier interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func scanExpense(row scanner) (domain.Expense, error) {
-	return scanExpenseRow(row, true, false)
+type expenseRow struct {
+	ID                    int64                                `db:"id"`
+	Date                  string                               `db:"entry_date"`
+	Category              string                               `db:"category"`
+	LedgerCurrency        string                               `db:"ledger_currency"`
+	Exchange              jsonColumn[domain.ExpenseExchange]   `db:"exchange_json"`
+	Amount                int64                                `db:"amount_kopecks"`
+	LitersML              *int64                               `db:"liters_ml"`
+	OdometerKm            *int64                               `db:"odometer_km"`
+	IsFullTank            bool                                 `db:"is_full_tank"`
+	MissedPrevious        bool                                 `db:"missed_previous"`
+	Comment               string                               `db:"comment"`
+	Source                string                               `db:"source"`
+	TankStatus            string                               `db:"tank_status"`
+	DatePrecision         string                               `db:"date_precision"`
+	Subcategory           string                               `db:"subcategory"`
+	LineItems             jsonColumn[[]domain.ExpenseLineItem] `db:"line_items"`
+	RefundOfExpenseID     sql.NullInt64                        `db:"refund_of_expense_id"`
+	RefundReason          sql.NullString                       `db:"refund_reason"`
+	ExternalTransactionID sql.NullString                       `db:"external_transaction_id"`
+	OFDFiscalKey          string                               `db:"ofd_fiscal_key"`
+	EnergyWh              sql.NullInt64                        `db:"energy_wh"`
+	ChargingType          sql.NullString                       `db:"charging_type"`
+	BatterySoHPct         sql.NullFloat64                      `db:"battery_soh_pct"`
+	TripID                *int64                               `db:"trip_id"`
+	Links                 jsonColumn[[]domain.ExpenseLink]     `db:"links_json"`
+	AttachmentCount       int64                                `db:"attachment_count"`
+	CreatedAt             string                               `db:"created_at"`
+	UpdatedAt             string                               `db:"updated_at"`
+	Author                sql.NullString                       `db:"author"`
 }
 
-func scanExpenseWithCount(row scanner, extra ...any) (domain.Expense, error) {
-	return scanExpenseRow(row, true, true, extra...)
-}
-
-func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (domain.Expense, error) {
-	var e domain.Expense
-	var author, refundReason, external, exchange, chargingType sql.NullString
-	var tankStatus, datePrecision, subcategory, lineItems, links string
-	var refundOf, energyWh sql.NullInt64
-	var batterySoHPct sql.NullFloat64
-	columns := make([]any, 0, 29+len(extra))
-	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.LedgerCurrency, &exchange, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
-		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.OFDFiscalKey,
-		&energyWh, &chargingType, &batterySoHPct, &e.TripID, &links)
-	if withCount {
-		columns = append(columns, &e.AttachmentCount)
+func (r expenseRow) toDomain() (domain.Expense, error) {
+	e := domain.Expense{
+		ID:              r.ID,
+		Date:            r.Date,
+		Category:        domain.Category(r.Category),
+		LedgerCurrency:  r.LedgerCurrency,
+		Amount:          domain.Kopecks(r.Amount),
+		LitersML:        r.LitersML,
+		OdometerKm:      r.OdometerKm,
+		IsFullTank:      r.IsFullTank,
+		MissedPrevious:  r.MissedPrevious,
+		Comment:         r.Comment,
+		Source:          domain.EntrySource(r.Source),
+		OFDFiscalKey:    r.OFDFiscalKey,
+		TripID:          r.TripID,
+		AttachmentCount: int(r.AttachmentCount),
+		CreatedAt:       r.CreatedAt,
+		UpdatedAt:       r.UpdatedAt,
+		CreatedBy:       decodeAuthor(r.Author),
 	}
-	if withMetadata {
-		columns = append(columns, &e.CreatedAt, &e.UpdatedAt, &author)
+	if r.Exchange.Valid {
+		value := r.Exchange.Value
+		e.Exchange = &value
 	}
-	err := row.Scan(append(columns, extra...)...)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrNotFound
-	}
-	if err != nil {
-		return e, err
-	}
-	if exchange.Valid {
-		if err := json.Unmarshal([]byte(exchange.String), &e.Exchange); err != nil {
-			return e, err
-		}
-	}
-	e.CreatedBy = decodeAuthor(author)
-	if err := decodeExpenseExtras(&e, tankStatus, datePrecision, subcategory, lineItems, refundOf, refundReason.String, external, links); err != nil {
-		return e, err
-	}
-	if energyWh.Valid {
-		value := energyWh.Int64
+	decodeExpenseExtras(&e, r.TankStatus, r.DatePrecision, r.Subcategory,
+		r.LineItems.Value, r.Links.Value, r.RefundOfExpenseID, r.RefundReason.String, r.ExternalTransactionID)
+	if r.EnergyWh.Valid {
+		value := r.EnergyWh.Int64
 		e.EnergyWh = &value
 	}
-	if chargingType.Valid && chargingType.String != "" {
-		value := domain.ChargingType(chargingType.String)
+	if r.ChargingType.Valid && r.ChargingType.String != "" {
+		value := domain.ChargingType(r.ChargingType.String)
 		e.ChargingType = &value
 	}
-	if batterySoHPct.Valid {
-		value := batterySoHPct.Float64
+	if r.BatterySoHPct.Valid {
+		value := r.BatterySoHPct.Float64
 		e.BatterySoHPct = &value
 	}
 	return e, nil
+}
+
+func expenseRowsToDomain(rows []expenseRow) ([]domain.Expense, error) {
+	items := make([]domain.Expense, 0, len(rows))
+	for i := range rows {
+		e, err := rows[i].toDomain()
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, e)
+	}
+	return items, nil
+}
+
+func scanExpenseOne(ctx context.Context, q sqlQuerier, query string, args ...any) (domain.Expense, error) {
+	row, err := scanOne[expenseRow](ctx, q, query, args...)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	return row.toDomain()
+}
+
+func scanAllExpenses(ctx context.Context, q sqlQuerier, query string, args ...any) ([]domain.Expense, error) {
+	rows, err := scanAll[expenseRow](ctx, q, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return expenseRowsToDomain(rows)
 }
 
 func (s *ExpenseRepo) Expenses(ctx context.Context, month string) ([]domain.Expense, error) {
@@ -129,41 +172,46 @@ func queryExpenses(ctx context.Context, db rowsQuerier, pg bool, carID domain.Ca
 		query += " LIMIT ?"
 		args = append(args, limit)
 	}
-	rows, err := db.QueryContext(ctx, query, args...)
+	if !coverage {
+		return scanAllExpenses(ctx, db, query, args...)
+	}
+	scanned, err := scanAll[budgetExpenseRow](ctx, db, query, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	if !coverage {
-		return scanExpenseList(rows)
-	}
-	items := make([]domain.Expense, 0)
-	for rows.Next() {
-		var maintenanceID, templateID *int64
-		e, err := scanExpenseWithCount(rows, &maintenanceID, &templateID)
+	items := make([]domain.Expense, 0, len(scanned))
+	for i := range scanned {
+		e, err := scanned[i].toDomain()
 		if err != nil {
 			return nil, err
 		}
-		e.BudgetMaintenanceID, e.BudgetTemplateID = maintenanceID, templateID
 		items = append(items, e)
 	}
-	return items, rows.Err()
+	return items, nil
+}
+
+type budgetExpenseRow struct {
+	expenseRow
+	MaintenanceItemID *int64 `db:"maintenance_item_id"`
+	TemplateID        *int64 `db:"template_id"`
+}
+
+func (r budgetExpenseRow) toDomain() (domain.Expense, error) {
+	e, err := r.expenseRow.toDomain()
+	e.BudgetMaintenanceID, e.BudgetTemplateID = r.MaintenanceItemID, r.TemplateID
+	return e, err
 }
 
 func scanExpenseList(rows *sql.Rows) ([]domain.Expense, error) {
-	items := make([]domain.Expense, 0)
-	for rows.Next() {
-		e, err := scanExpenseWithCount(rows)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, e)
+	scanned, err := scanRows[expenseRow](rows)
+	if err != nil {
+		return nil, err
 	}
-	return items, rows.Err()
+	return expenseRowsToDomain(scanned)
 }
 
-func expenseByKey(ctx context.Context, db rowQuerier, pg bool, carID domain.CarID, key string) (domain.Expense, error) {
-	return scanExpenseWithCount(db.QueryRowContext(ctx, "SELECT "+expenseSelectCols(pg)+" FROM expenses e WHERE e.car_id = ? AND e.idempotency_key = ?", carID, key))
+func expenseByKey(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID, key string) (domain.Expense, error) {
+	return scanExpenseOne(ctx, db, "SELECT "+expenseSelectCols(pg)+" FROM expenses e WHERE e.car_id = ? AND e.idempotency_key = ?", carID, key)
 }
 
 func (s *ExpenseRepo) ExpenseByKey(ctx context.Context, key string) (domain.Expense, error) {
@@ -223,7 +271,7 @@ func (s *ExpenseRepo) createExpenseWithAttachment(ctx context.Context, e domain.
 				return domain.Expense{}, false, err
 			}
 			if found {
-				existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, receipt.RecordID))
+				existing, err := scanExpenseOne(ctx, tx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, receipt.RecordID)
 				return existing, false, err
 			}
 		}
@@ -372,7 +420,7 @@ func (s *ExpenseRepo) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64,
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return domain.Expense{}, err
 	}
-	e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
+	e, err := scanExpenseOne(ctx, tx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id)
 	if err != nil {
 		return domain.Expense{}, err
 	}

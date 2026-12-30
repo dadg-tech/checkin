@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -13,6 +12,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+	"github.com/openai/openai-go/shared"
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/outbound"
@@ -37,6 +40,7 @@ type Config struct {
 	ImageQuality       string
 	TextMonthlyLimit   int
 	StudioMonthlyLimit int
+	StructuredOutputs  *bool
 	HTTPClient         *http.Client
 	Now                func() time.Time
 }
@@ -54,11 +58,13 @@ type MetricsStore interface {
 type Service struct {
 	config      Config
 	base        *url.URL
-	client      http.Client
+	sdk         openai.Client
 	quotas      QuotaStore
 	metrics     MetricsStore
 	textSlots   chan struct{}
 	studioSlots chan struct{}
+
+	structuredOutputs bool
 
 	mu    sync.Mutex
 	calls map[rateKey][]time.Time
@@ -80,12 +86,22 @@ func NewFromEnv(getenv func(string) string, quotas QuotaStore, metrics MetricsSt
 	}
 	textLimit, _ := strconv.Atoi(strings.TrimSpace(getenv("AI_TEXT_MONTHLY_LIMIT")))
 	studioLimit, _ := strconv.Atoi(strings.TrimSpace(getenv("AI_STUDIO_MONTHLY_LIMIT")))
+	var structuredOutputs *bool
+	switch strings.ToLower(strings.TrimSpace(getenv("OPENAI_STRUCTURED_OUTPUTS"))) {
+	case "1", "true":
+		enabled := true
+		structuredOutputs = &enabled
+	case "0", "false":
+		enabled := false
+		structuredOutputs = &enabled
+	}
 	return New(Config{
 		BaseURL: getenv("OPENAI_BASE_URL"), APIKey: getenv("OPENAI_API_KEY"),
 		AssistantModel: getenv("OPENAI_ASSISTANT_MODEL"), FastModel: getenv("OPENAI_FAST_MODEL"),
 		VisionModel: getenv("OPENAI_STUDIO_VISION_MODEL"),
 		ImageModel:  getenv("OPENAI_IMAGE_MODEL"), ImageQuality: getenv("OPENAI_IMAGE_QUALITY"),
 		TextMonthlyLimit: textLimit, StudioMonthlyLimit: studioLimit,
+		StructuredOutputs: structuredOutputs,
 	}, quotas, metrics)
 }
 
@@ -122,11 +138,133 @@ func New(config Config, quotas QuotaStore, metrics MetricsStore) *Service {
 	if config.HTTPClient != nil {
 		client = *config.HTTPClient
 	}
-	return &Service{
-		config: config, base: base, client: outbound.WithoutRedirects(client),
+	safeClient := outbound.WithoutRedirects(client)
+	structuredOutputs := base != nil && strings.EqualFold(base.Hostname(), "api.openai.com")
+	if config.StructuredOutputs != nil {
+		structuredOutputs = *config.StructuredOutputs
+	}
+	service := &Service{
+		config: config, base: base,
 		quotas: quotas, metrics: metrics, textSlots: make(chan struct{}, 4),
 		studioSlots: make(chan struct{}, 2), calls: make(map[rateKey][]time.Time),
+		structuredOutputs: structuredOutputs,
 	}
+	if base != nil {
+		transport := safeClient.Transport
+		if transport == nil {
+			transport = http.DefaultTransport
+		}
+		safeClient.Transport = &maxBytesRoundTripper{next: transport}
+		opts := []option.RequestOption{
+			option.WithBaseURL(base.String()),
+			option.WithHTTPClient(&safeClient),
+			option.WithMaxRetries(0),
+			option.WithMiddleware(rejectNonSuccessStatus),
+			option.WithHeaderDel("OpenAI-Organization"),
+			option.WithHeaderDel("OpenAI-Project"),
+		}
+		if config.APIKey != "" {
+			opts = append(opts, option.WithAPIKey(config.APIKey))
+		} else {
+			opts = append(opts, option.WithHeaderDel("authorization"))
+		}
+		service.sdk = openai.NewClient(opts...)
+	}
+	return service
+}
+
+type maxBytesContextKey struct{}
+
+type responseBodyLimitError struct{ statusCode int }
+
+func (e *responseBodyLimitError) Error() string { return "AI response body exceeds size limit" }
+
+type unexpectedStatusError struct{ statusCode int }
+
+func (e *unexpectedStatusError) Error() string { return "unexpected AI provider status" }
+
+func statusRefund(statusCode int) bool {
+	return statusCode >= http.StatusInternalServerError ||
+		statusCode == http.StatusRequestTimeout ||
+		statusCode == http.StatusTooManyRequests
+}
+
+func rejectNonSuccessStatus(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	resp, err := next(req)
+	if err != nil {
+		return resp, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		resp.Body.Close()
+		return resp, &unexpectedStatusError{statusCode: resp.StatusCode}
+	}
+	return resp, nil
+}
+
+type maxBytesRoundTripper struct{ next http.RoundTripper }
+
+func (rt *maxBytesRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := rt.next.RoundTrip(req)
+	if err != nil {
+		return resp, err
+	}
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		ct := strings.TrimSpace(resp.Header.Get("Content-Type"))
+		if ct == "" || strings.HasPrefix(strings.ToLower(ct), "text/plain") {
+			resp.Header.Set("Content-Type", "application/json")
+		}
+	}
+	maxBytes, ok := req.Context().Value(maxBytesContextKey{}).(int64)
+	if !ok || maxBytes <= 0 {
+		return resp, nil
+	}
+	resp.Body = &maxBytesBody{ReadCloser: resp.Body, maxBytes: maxBytes, statusCode: resp.StatusCode}
+	return resp, nil
+}
+
+type maxBytesBody struct {
+	io.ReadCloser
+	maxBytes   int64
+	read       int64
+	statusCode int
+}
+
+func (b *maxBytesBody) Read(p []byte) (int, error) {
+	if b.read > b.maxBytes {
+		return 0, &responseBodyLimitError{statusCode: b.statusCode}
+	}
+	remaining := b.maxBytes + 1 - b.read
+	if int64(len(p)) > remaining {
+		p = p[:remaining]
+	}
+	n, err := b.ReadCloser.Read(p)
+	b.read += int64(n)
+	if b.read > b.maxBytes {
+		return n, &responseBodyLimitError{statusCode: b.statusCode}
+	}
+	return n, err
+}
+
+func classifySDKError(err error) (bool, error) {
+	if err == nil {
+		return false, nil
+	}
+	var apiErr *openai.Error
+	if errors.As(err, &apiErr) {
+		return statusRefund(apiErr.StatusCode), ErrUpstream
+	}
+	var statusErr *unexpectedStatusError
+	if errors.As(err, &statusErr) {
+		return statusRefund(statusErr.statusCode), ErrUpstream
+	}
+	var limitErr *responseBodyLimitError
+	if errors.As(err, &limitErr) {
+		if limitErr.statusCode >= 400 {
+			return statusRefund(limitErr.statusCode), ErrUpstream
+		}
+		return true, ErrUpstream
+	}
+	return true, ErrUpstream
 }
 
 func (s *Service) enabled() bool {
@@ -208,15 +346,16 @@ type tokenUsage struct {
 }
 
 type callSpec struct {
-	feature, model, path, contentType string
-	bucket                            domain.AIQuotaBucket
-	timeout                           time.Duration
-	maxBytes                          int64
-	fallback                          bool
-	prepaid                           bool
+	feature, model string
+	bucket         domain.AIQuotaBucket
+	timeout        time.Duration
+	maxBytes       int64
+	fallback       bool
+	prepaid        bool
+	schema         *shared.ResponseFormatJSONSchemaJSONSchemaParam
 }
 
-func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, body []byte, decode func([]byte) (tokenUsage, error)) (int64, error) {
+func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, run func(context.Context) (tokenUsage, bool, error)) (int64, error) {
 	slots := s.textSlots
 	if spec.bucket == domain.AIQuotaStudio {
 		slots = s.studioSlots
@@ -235,13 +374,8 @@ func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, body []b
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, spec.timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, s.base.String()+spec.path, bytes.NewReader(body))
-	if err != nil {
-		return 0, ErrUpstream
-	}
-	req.Header.Set("Content-Type", spec.contentType)
-	if s.config.APIKey != "" {
-		req.Header.Set("Authorization", "Bearer "+s.config.APIKey)
+	if spec.maxBytes > 0 {
+		reqCtx = context.WithValue(reqCtx, maxBytesContextKey{}, spec.maxBytes)
 	}
 
 	month, timestamp := quotaMonth(now), now.Format(time.RFC3339Nano)
@@ -256,7 +390,7 @@ func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, body []b
 		}
 	}
 	start := time.Now()
-	usage, refund, callErr := s.execute(req, spec.maxBytes, decode)
+	usage, refund, callErr := run(reqCtx)
 	metric := domain.AICallMetric{
 		CreatedAt: timestamp, Feature: spec.feature, Model: spec.model, ProviderHost: s.base.Hostname(),
 		Status: domain.AIStatusOK, LatencyMs: time.Since(start).Milliseconds(),
@@ -288,26 +422,6 @@ func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, body []b
 		slog.Warn("AI call metric write failed", "feature", spec.feature)
 	}
 	return id, callErr
-}
-
-func (s *Service) execute(req *http.Request, maxBytes int64, decode func([]byte) (tokenUsage, error)) (tokenUsage, bool, error) {
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return tokenUsage{}, true, ErrUpstream
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return tokenUsage{}, resp.StatusCode >= 500 || resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode == http.StatusTooManyRequests, ErrUpstream
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if err != nil || int64(len(raw)) > maxBytes {
-		return tokenUsage{}, true, ErrUpstream
-	}
-	usage, err := decode(raw)
-	if err != nil {
-		return usage, true, ErrUpstream
-	}
-	return usage, false, nil
 }
 
 // Confirm records that the user applied a previously successful result.

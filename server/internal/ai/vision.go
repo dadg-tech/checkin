@@ -9,6 +9,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/openai/openai-go/shared"
+
 	"checkin/server/internal/domain"
 	"checkin/server/internal/photopreview"
 )
@@ -52,7 +54,7 @@ func (s *Service) ParseEstimateImage(ctx context.Context, scope Scope, input Est
 	operations := estimateOperations(input.Operations)
 	catalogue, _ := json.Marshal(map[string]any{"operations": operations, "zones": domain.AllServiceZones})
 	var result EstimateParsedResult
-	id, err := s.recognizePhoto(ctx, scope, "estimate_vision", estimateVisionPrompt, string(catalogue), input.Photo, 12000, func(raw []byte) error {
+	id, err := s.recognizePhoto(ctx, scope, "estimate_vision", estimateVisionPrompt, string(catalogue), input.Photo, 12000, estimateParseSchema, func(raw []byte) error {
 		if json.Unmarshal(raw, &result) != nil || !validateEstimate(&result, operations) {
 			return ErrUpstream
 		}
@@ -66,7 +68,7 @@ func (s *Service) ParseEstimateImage(ctx context.Context, scope Scope, input Est
 
 func (s *Service) ParseOdometerImage(ctx context.Context, scope Scope, input OdometerImageInput) (OdometerVisionResult, int64, error) {
 	var result OdometerVisionResult
-	id, err := s.recognizePhoto(ctx, scope, "odometer_vision", odometerVisionPrompt, "Прочитай общий пробег.", input.Photo, 250, func(raw []byte) error {
+	id, err := s.recognizePhoto(ctx, scope, "odometer_vision", odometerVisionPrompt, "Прочитай общий пробег.", input.Photo, 250, odometerVisionSchema, func(raw []byte) error {
 		if json.Unmarshal(raw, &result) != nil || result.OdometerKm < 1 || result.OdometerKm > 9_999_999 ||
 			(result.Unit != "km" && result.Unit != "mi") ||
 			(result.Confidence != "high" && result.Confidence != "medium" && result.Confidence != "low") {
@@ -90,7 +92,7 @@ func (s *Service) ParseReceiptImage(ctx context.Context, scope Scope, input Rece
 		return ReceiptAIResult{}, 0, ErrUpstream
 	}
 	var result ReceiptAIResult
-	id, err := s.recognizePhoto(ctx, scope, "receipt_vision", receiptPrompt, string(payload), input.Photo, 900, func(raw []byte) error {
+	id, err := s.recognizePhoto(ctx, scope, "receipt_vision", receiptPrompt, string(payload), input.Photo, 900, receiptParseSchema, func(raw []byte) error {
 		return validateReceiptAIResult(raw, input.Today, &result)
 	})
 	if err != nil {
@@ -106,7 +108,7 @@ func (r OdometerVisionResult) Kilometers() int64 {
 	return r.OdometerKm
 }
 
-func (s *Service) recognizePhoto(ctx context.Context, scope Scope, feature, prompt, text string, photo io.ReaderAt, maxTokens int, accept func([]byte) error) (int64, error) {
+func (s *Service) recognizePhoto(ctx context.Context, scope Scope, feature, prompt, text string, photo io.ReaderAt, maxTokens int, schema *shared.ResponseFormatJSONSchemaJSONSchemaParam, accept func([]byte) error) (int64, error) {
 	if !s.HasVision() {
 		return 0, ErrDisabled
 	}
@@ -120,6 +122,6 @@ func (s *Service) recognizePhoto(ctx context.Context, scope Scope, feature, prom
 	if err != nil {
 		return 0, err
 	}
-	spec := callSpec{feature: feature, model: s.config.VisionModel, bucket: domain.AIQuotaText, timeout: 25 * time.Second}
+	spec := callSpec{feature: feature, model: s.config.VisionModel, bucket: domain.AIQuotaText, timeout: 25 * time.Second, schema: schema}
 	return s.chatJSON(ctx, scope, spec, prompt, visionParts(text, preview.ContentType, preview.Data), maxTokens, accept)
 }

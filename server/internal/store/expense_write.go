@@ -90,10 +90,10 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 		}
 	}
 	if e.ExternalTransactionID != nil && *e.ExternalTransactionID != "" {
-		existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `
+		existing, err := scanExpenseOne(ctx, tx, `
 			SELECT `+expenseSelectCols(b.car.isPG())+` FROM expenses e
 			WHERE e.car_id = ? AND e.source = ? AND e.external_transaction_id = ?`,
-			carID, e.Source, *e.ExternalTransactionID))
+			carID, e.Source, *e.ExternalTransactionID)
 		if err == nil {
 			if (e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID)) || !domain.SameExpenseFields(existing, e) {
 				return domain.Expense{}, false, ErrIdempotencyConflict
@@ -129,10 +129,10 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 }
 
 func (b *expenseBatch) expenseByFiscalKey(ctx context.Context, key string) (domain.Expense, error) {
-	return scanExpenseWithCount(b.tx.QueryRowContext(ctx, `
+	return scanExpenseOne(ctx, b.tx, `
 		SELECT `+expenseSelectCols(b.car.isPG())+` FROM expenses e
 		WHERE e.car_id = ? AND e.ofd_fiscal_key = ?`,
-		b.car.scope.CarID, key))
+		b.car.scope.CarID, key)
 }
 
 func ofdFiscalKeyConflict() error {
