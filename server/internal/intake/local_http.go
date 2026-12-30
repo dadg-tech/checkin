@@ -83,7 +83,7 @@ func (l *LocalHTTPTranscriber) Transcribe(ctx context.Context, data []byte, cont
 	if err != nil {
 		return "", errors.New("unsupported audio MIME type")
 	}
-	extension := audioExtension(mediaType)
+	extension := outbound.AudioExtension(mediaType)
 	if extension == "" {
 		return "", errors.New("unsupported audio MIME type")
 	}
@@ -93,7 +93,7 @@ func (l *LocalHTTPTranscriber) Transcribe(ctx context.Context, data []byte, cont
 
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	part, err := writer.CreatePart(textPartHeaders("file", "voice"+extension, mediaType))
+	part, err := outbound.CreateAudioPart(writer, "voice"+extension, mediaType)
 	if err != nil {
 		return "", err
 	}

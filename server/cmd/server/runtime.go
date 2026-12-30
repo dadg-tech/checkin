@@ -422,7 +422,7 @@ func configureIntake(ctx context.Context, enabled bool, getenv func(string) stri
 	}
 	receiptRecognizer := receipts.NewScanner(ocr)
 	var transcriber intake.Transcriber
-	var externalVoice *intake.OpenAI
+	var externalVoice intake.ExternalTranscriber
 	if sttURL := strings.TrimSpace(getenv("LOCAL_STT_URL")); sttURL != "" {
 		local, err := intake.NewLocalHTTPTranscriber(sttURL, nil)
 		if err != nil {
@@ -436,12 +436,14 @@ func configureIntake(ctx context.Context, enabled bool, getenv func(string) stri
 		}
 		transcriber = local
 	} else if model := strings.TrimSpace(getenv("OPENAI_TRANSCRIBE_MODEL")); model != "" {
-		externalVoice, err = intake.NewOpenAI(intake.OpenAIConfig{
+		remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{
 			BaseURL: getenv("OPENAI_BASE_URL"), APIKey: getenv("OPENAI_API_KEY"),
 			TranscribeModel: model,
 		})
 		if err != nil {
-			return nil, nil, err
+			slog.Warn("external voice transcription disabled; use LOCAL_STT_URL for a loopback sidecar or a public HTTPS OPENAI_BASE_URL for external transcription", "reason", err)
+		} else {
+			externalVoice = remote
 		}
 	}
 	intakeEngine := intake.NewEngine(intakeOCR, transcriber, externalVoice)

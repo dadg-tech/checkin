@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"checkin/server/internal/ai"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/httpapi"
 	"checkin/server/internal/intake"
@@ -132,11 +133,11 @@ func TestVoiceStatus(t *testing.T) {
 
 	t.Run("external stt disclosure", func(t *testing.T) {
 		t.Parallel()
-		service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		service := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"text":"мойка 900"}`)
 		}))
 		defer service.Close()
-		remote, err := intake.NewOpenAI(intake.OpenAIConfig{BaseURL: service.URL, TranscribeModel: "whisper-1"})
+		remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{HTTPClient: service.Client(), BaseURL: service.URL, TranscribeModel: "whisper-1"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,7 +146,7 @@ func TestVoiceStatus(t *testing.T) {
 		owner := devLogin(t, api)
 		path := carPath(listCars(t, api, owner)[0].ID) + "/voice/status"
 		status := response[voiceStatusBody](t, request(api, "GET", path, "", owner), http.StatusOK)
-		wantHost := strings.TrimPrefix(service.URL, "http://")
+		wantHost := strings.TrimPrefix(service.URL, "https://")
 		if !status.AudioAvailable || status.AIParserAvailable || status.ExternalHost != wantHost || status.ConsentKey == "" {
 			t.Fatalf("status = %+v, host = %q", status, wantHost)
 		}
@@ -170,11 +171,11 @@ func TestVoiceStatus(t *testing.T) {
 
 	t.Run("read-only hides audio and external disclosure", func(t *testing.T) {
 		t.Parallel()
-		service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		service := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"text":"мойка 900"}`)
 		}))
 		defer service.Close()
-		remote, err := intake.NewOpenAI(intake.OpenAIConfig{BaseURL: service.URL, TranscribeModel: "whisper-1"})
+		remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{HTTPClient: service.Client(), BaseURL: service.URL, TranscribeModel: "whisper-1"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,11 +197,11 @@ func TestVoiceStatus(t *testing.T) {
 
 	t.Run("archived car hides audio, ai, and disclosure", func(t *testing.T) {
 		t.Parallel()
-		service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		service := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"text":"мойка 900"}`)
 		}))
 		defer service.Close()
-		remote, err := intake.NewOpenAI(intake.OpenAIConfig{BaseURL: service.URL, TranscribeModel: "whisper-1"})
+		remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{HTTPClient: service.Client(), BaseURL: service.URL, TranscribeModel: "whisper-1"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -391,7 +392,7 @@ func TestVoiceParseAudio(t *testing.T) {
 	t.Run("external stt requires matching consent", func(t *testing.T) {
 		t.Parallel()
 		var calls atomic.Int32
-		service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		service := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			call := calls.Add(1)
 			if r.URL.Path != "/audio/transcriptions" || r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer test-key" {
 				t.Errorf("transcription request mismatch: %s %s", r.Method, r.URL.Path)
@@ -413,7 +414,7 @@ func TestVoiceParseAudio(t *testing.T) {
 			_, _ = io.WriteString(w, `{"text":"мойка 900"}`)
 		}))
 		defer service.Close()
-		remote, err := intake.NewOpenAI(intake.OpenAIConfig{BaseURL: service.URL, APIKey: "test-key", TranscribeModel: "whisper-1"})
+		remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{HTTPClient: service.Client(), BaseURL: service.URL, APIKey: "test-key", TranscribeModel: "whisper-1"})
 		if err != nil {
 			t.Fatal(err)
 		}

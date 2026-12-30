@@ -53,7 +53,7 @@ func TestExternalVoiceConsentBindsOneRecordingToProvider(t *testing.T) {
 		_, _ = w.Write([]byte(`{"text":"мойка 900"}`))
 	}))
 	defer provider.Close()
-	remote, err := intake.NewOpenAI(intake.OpenAIConfig{
+	remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{
 		BaseURL: provider.URL + "/v1", TranscribeModel: "whisper-1", APIKey: "test-key", HTTPClient: provider.Client(),
 	})
 	if err != nil {

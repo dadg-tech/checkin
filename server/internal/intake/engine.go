@@ -23,25 +23,35 @@ type Transcriber interface {
 	Transcribe(context.Context, []byte, string) (string, error)
 }
 
+// ExternalTranscriber provides remote speech-to-text. The engine requires a
+// provider-specific VoiceDisclosure before it can send audio. It deliberately
+// has no Transcribe method matching local Transcriber so a remote provider
+// can never be used to bypass consent.
+type ExternalTranscriber interface {
+	Configured() bool
+	VoiceDisclosure() (string, string)
+	TranscribeExternal(ctx context.Context, data []byte, contentType string, record func(context.Context, string, string, string, domain.AICallStatus, int64)) (string, error)
+}
+
 type Engine struct {
 	ocr         TextRecognizer
 	transcriber Transcriber
-	remoteVoice *OpenAI
+	remoteVoice ExternalTranscriber
 }
 
-func NewEngine(ocr TextRecognizer, transcriber Transcriber, remoteVoice *OpenAI) *Engine {
+func NewEngine(ocr TextRecognizer, transcriber Transcriber, remoteVoice ExternalTranscriber) *Engine {
 	return &Engine{ocr: ocr, transcriber: transcriber, remoteVoice: remoteVoice}
 }
 
 func (e *Engine) CanTranscribe() bool {
-	return e != nil && (e.transcriber != nil || e.remoteVoice != nil)
+	return e != nil && (e.transcriber != nil || (e.remoteVoice != nil && e.remoteVoice.Configured()))
 }
 
 func (e *Engine) VoiceDisclosure() (host, consentKey string) {
 	if e == nil || e.transcriber != nil || e.remoteVoice == nil {
 		return "", ""
 	}
-	return e.remoteVoice.host, e.remoteVoice.consentKey
+	return e.remoteVoice.VoiceDisclosure()
 }
 
 // DocumentText performs local extraction only. Callers can identify private
@@ -115,7 +125,20 @@ func (e *Engine) TranscribeExternalVoice(ctx context.Context, consentKey string,
 	if expected == "" || consentKey != expected {
 		return "", errors.New("external transcription requires consent")
 	}
-	text, err := e.remoteVoice.transcribe(ctx, data, contentType, record)
+	if !e.remoteVoice.Configured() {
+		return appendCaption("", caption), ErrNoTranscriber
+	}
+	var write func(context.Context, string, string, string, domain.AICallStatus, int64)
+	if len(record) > 0 {
+		write = func(ctx context.Context, feature, model, host string, status domain.AICallStatus, latency int64) {
+			for _, recorder := range record {
+				if recorder != nil {
+					recorder(ctx, feature, model, host, status, latency)
+				}
+			}
+		}
+	}
+	text, err := e.remoteVoice.TranscribeExternal(ctx, data, contentType, write)
 	return appendCaption(text, caption), err
 }
 

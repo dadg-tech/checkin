@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/outbound"
 )
 
 type WhisperCLI struct {
@@ -81,7 +82,7 @@ func (w *WhisperCLI) Transcribe(ctx context.Context, data []byte, contentType st
 	if err != nil {
 		mediaType = strings.TrimSpace(contentType)
 	}
-	ext := audioExtension(mediaType)
+	ext := outbound.AudioExtension(mediaType)
 	if ext == "" {
 		return "", errors.New("unsupported audio MIME type")
 	}
