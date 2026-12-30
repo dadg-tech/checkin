@@ -13,24 +13,35 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+[data-layout="compact"] .tabbar .dock-row {
+  @apply absolute left-0 right-0;
+  container: dock-row / inline-size;
+  bottom: calc(100% + var(--dock-gap));
+  height: var(--dock-compose-size);
+}
+[data-layout="compact"] .tabbar .dock-row:empty { @apply hidden; }
+[data-layout="compact"] .tabbar:has(.tab-plus) .dock-row { right: calc(var(--dock-compose-size) + var(--dock-gap)); }
+.app-viewport[data-layout="compact"]:has(.dock-row > .service-tabs) {
+  --dock-extra: calc(var(--dock-compose-size) + var(--dock-gap));
+}
 [data-layout="compact"] .service-tabs {
-  @apply gap-0 frame-reset;
-  padding: 0 var(--space-1);
-  background: var(--selection-track);
-  @apply rounded-ui-sm;
+  @apply grid gap-0 h-full p-1 rounded-control;
+  grid-template-columns: 1fr 1.1fr 1.4fr;
 }
 [data-layout="compact"] .service-tabs button {
-  @apply text-secondary text-label-copy system-weight-medium;
-  border-radius: var(--selection-radius);
-  @apply scale-none;
+  @apply min-h-0 px-0 text-content text-label-copy system-weight-medium rounded-control scale-none;
 }
-[data-layout="compact"] .service-tabs button:is([aria-selected="true"], [aria-pressed="true"]) {
-  @apply text-action system-weight-semibold;
+[data-layout="compact"] .service-tabs button[aria-selected="true"] {
+  @apply system-weight-semibold;
+  color: var(--dock-active);
 }
-[data-layout="compact"] .service-tabs .selection-pill { inset: var(--space-1) 0; }
-[data-layout="compact"] .service-tabs .selection-pill {
-  background: var(--selection-fill);
-  @apply elevation-control;
+[data-layout="compact"] .service-tabs .selection-pill { @apply surface-dock-indicator elevation-flat; }
+@container dock-row (width < 18rem) {
+  [data-layout="compact"] .service-tabs button { @apply text-ui-meta; }
+}
+/* Matches the width where the in-page section picker takes over. */
+@container dock-row (width < 15.1rem) {
+  [data-layout="compact"] .service-tabs { @apply hidden; }
 }
 [data-platform] .service-menu { @apply absolute w-max; padding: 4px 14px; background: var(--glass-fill); @apply frame-glass rounded-ui-lg elevation-panel; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
 @media (prefers-reduced-transparency: reduce) {
@@ -281,13 +292,8 @@
 }
 
 [data-layout="compact"] .service-sections { container: service-sections / inline-size; }
-[data-layout="compact"] .service-sections .service-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.25fr;
-}
 [data-platform] .m-view .service-sections .service-section-picker { @apply hidden; }
 @container service-sections (width < 17rem) {
-  [data-layout="compact"] .service-sections .service-tabs { @apply hidden; }
   [data-layout="compact"] .m-view .service-sections .service-section-picker {
     @apply flex w-full min-h-tap mb-4;
     padding: var(--space-1) var(--space-3);

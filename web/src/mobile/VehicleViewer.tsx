@@ -1,8 +1,7 @@
 import type { CarResponse } from "@shared/types";
-import { defaultCarName, displayCarName } from "../lib/car-name.ts";
+import { displayCarName } from "../lib/car-name.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { t } from "../lib/i18n.ts";
-import { useCarPassportQuery } from "../lib/queries.ts";
 import { zoneNames } from "../lib/service-map.ts";
 import { useMobile } from "./context.ts";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
@@ -15,22 +14,16 @@ function matchingBmw(car: CarResponse) {
   return car.bodyCode.toUpperCase() === "G30" || /\bG30\b/i.test(identity) || (!car.bodyCode && /\bBMW\s+530i\b/i.test(identity));
 }
 
-export function useDefaultStudio(car: CarResponse, vin?: string) {
-  return useModuleFeatures().bmw && car.name === defaultCarName && !car.spec && !car.plate && !car.photoUrl && vin === "";
-}
-
-export function homeVehicleImage(car: CarResponse, defaultStudio = false) {
+export function homeVehicleImage(car: CarResponse) {
   if (car.coverSource === "custom" || car.photoUrl) return car.photoPreviewUrl || car.photoUrl || car.coverUrl;
-  if (defaultStudio || matchingBmw(car)) return studioCar;
+  if (matchingBmw(car)) return studioCar;
   return car.coverUrl || undefined;
 }
 
 export function VehicleViewer({ onClose }: { onClose: () => void }) {
   const { car, sheets, openVehicleView, isOnline, platform } = useMobile();
-  const passport = useCarPassportQuery(true);
   const telemetry = useLatestTelemetry();
-  const defaultStudio = useDefaultStudio(car, passport.data?.vin);
-  const bmw = useModuleFeatures().bmw && (defaultStudio || matchingBmw(car));
+  const bmw = useModuleFeatures().bmw && matchingBmw(car);
   const name = displayCarName(car.name);
   const reading = telemetry.data;
   const hasSample = hasTelemetryReadings(reading);

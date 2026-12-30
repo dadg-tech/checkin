@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openSearch, test } from "./garage.ts";
 
 async function prepareGarage(page: Page, account: number) {
   test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
@@ -144,16 +144,15 @@ test("an OSAGO coverage gap shows the next start date and keeps the previous exp
 test("garage search keeps the old vehicle commands and opens the intended destination", async ({ page }) => {
   await prepareGarage(page, 747534000);
   await page.goto("/");
-  const search = page.getByRole("button", { name: "Поиск по приложению" });
   const dialog = page.getByRole("dialog", { name: "Поиск по приложению" });
-  await search.click();
+  await openSearch(page);
   await dialog.getByRole("combobox").fill("Мои авто");
   await dialog.getByRole("option", { name: "Сменить автомобиль" }).click();
   const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await expect(picker).toBeVisible();
   await picker.locator(".panel-close").click();
   await page.locator("#tab-maintenance").click();
-  await search.click();
+  await openSearch(page);
   await dialog.getByRole("combobox").fill("авто");
   const commands = dialog.getByRole("option");
   await expect(commands.nth(0)).toHaveText("Сменить автомобиль");
@@ -187,7 +186,7 @@ test("vehicle reference opens from the car card and the previous search term", a
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Закрыть", exact: true }).click();
   await expect(reference).toBeFocused();
-  await page.getByRole("button", { name: "Поиск по приложению" }).click();
+  await openSearch(page);
   const search = page.getByRole("dialog", { name: "Поиск по приложению" });
   await search.getByRole("combobox").fill("Шпаргалка");
   await search.getByRole("option", { name: "Масла, лампы и шины", exact: true }).click();

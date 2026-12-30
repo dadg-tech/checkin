@@ -22,7 +22,7 @@
   .auth-primary-btn > svg,
   .mileage-label .ic,
   .ask-welcome > .ic,
-  .more-grid > button > .ic:first-child,
+  .more-road > .ic:first-child,
   .service-menu > button > .ic:first-child,
   .mobile-profile-id > .avatar,
   .road-new > .ic,
@@ -32,9 +32,8 @@
     animation: ci-confirm var(--duration-enter) var(--ease-out) backwards;
   }
 
-  :is(.more-grid, .service-menu) > button:nth-child(2) > .ic:first-child { animation-delay: 25ms; }
-  :is(.more-grid, .service-menu) > button:nth-child(3) > .ic:first-child { animation-delay: 50ms; }
-  .more-grid > button:nth-child(n+4) > .ic:first-child { animation-delay: 75ms; }
+  .service-menu > button:nth-child(2) > .ic:first-child { animation-delay: 25ms; }
+  .service-menu > button:nth-child(3) > .ic:first-child { animation-delay: 50ms; }
 
   .auto-setup-link,
   .parking-actions button[aria-pressed="true"],
@@ -77,11 +76,11 @@
     animation: ci-arrive var(--duration-tab) var(--ease-out) 35ms backwards;
   }
 
-  :is(button.auto-row, .more-grid > button, .auto-next, .m-back, .panel-close) > .ic:last-child {
+  :is(button.auto-row, .more-road, .auto-next, .m-back, .panel-close) > .ic:last-child {
     transition: translate var(--duration-state) var(--ease-out), rotate var(--duration-state) var(--ease-out);
   }
 
-  :is(button.auto-row, .more-grid > button, .auto-next):enabled:active > .ic:last-child:not(:first-child) { translate: 3px 0; }
+  :is(button.auto-row, .more-road, .auto-next):enabled:active > .ic:last-child:not(:first-child) { translate: 3px 0; }
   .m-back:enabled:active > .ic { translate: -3px 0; }
   .panel-close:enabled:active > .ic { rotate: -12deg; }
 }

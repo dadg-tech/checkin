@@ -393,7 +393,8 @@
   min-height: min(18rem, 100% - max(12px, var(--safe-top)));
 }
 [data-layout="compact"] .mobile-record-sheet button.panel-grab {
-  @apply w-28 h-tap mx-auto my-0 frame-reset surface-none;
+  @apply w-28 h-tap frame-reset surface-none;
+  margin: -11px auto -13px;
 }
 [data-layout="compact"] .mobile-record-sheet button.panel-grab::before {
   @apply inset-0 m-auto w-[38px] h-[5px] rounded-control;
@@ -406,8 +407,8 @@
   @apply items-center gap-[4px];
   padding: 8px var(--record-inset) 6px;
 }
-[data-platform] .mobile-record-sheet .panel-head > div { @apply flex-1; }
-.app-viewport[data-platform] .mobile-record-sheet .panel-head h2 { @apply text-title; }
+[data-layout="wide"] .mobile-record-sheet .panel-head > div { @apply flex-1; }
+.app-viewport[data-layout="wide"] .mobile-record-sheet .panel-head h2 { @apply text-title; }
 [data-platform] .mobile-record-sheet .record-mic {
   @apply flex items-center justify-center gap-1 min-h-tap rounded-ui-sm text-action text-caption wrap-anywhere;
   max-inline-size: min(45vw, 13rem);
@@ -424,33 +425,7 @@
   @apply surface-none max-h-[30%] overflow-y-auto;
 }
 .app-viewport[data-platform] .mobile-record-sheet .panel-foot #rec-submit { @apply min-h-[50px] text-label-copy; }
-.app-viewport[data-layout="compact"] .mobile-record-sheet .panel-head {
-  @apply grid items-center gap-x-2 gap-y-0 py-1;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-.app-viewport[data-layout="compact"] .mobile-record-sheet .panel-head h2 {
-  @apply text-body-copy system-weight-semibold text-balance;
-  line-height: 1.25;
-}
-[data-layout="compact"] .mobile-record-sheet .panel-head button {
-  @apply min-h-tap min-w-tap max-w-full wrap-anywhere text-label-copy;
-}
-[data-layout="compact"] .mobile-record-sheet .panel-cancel {
-  @apply order-first justify-self-start text-secondary;
-}
-[data-layout="compact"] .mobile-record-sheet .panel-confirm {
-  @apply justify-self-end text-action system-weight-semibold text-end;
-}
-[data-layout="compact"] .mobile-record-sheet .panel-head button:disabled { @apply text-muted; }
-[data-layout="compact"] .mobile-record-sheet .panel-head button:enabled:active { @apply opacity-62; }
-[data-layout="compact"] .mobile-record-sheet .panel-head > div {
-  @apply grid text-center;
-}
 [data-layout="compact"] .mobile-record-sheet .panel-head .sub { @apply mt-0; font-variant-numeric: tabular-nums; }
-@container record-sheet (width < 23rem) {
-  .app-viewport[data-layout="compact"] .mobile-record-sheet .panel-head { @apply grid-cols-2; }
-  [data-layout="compact"] .mobile-record-sheet .panel-head > div { @apply col-span-full row-start-1; }
-}
 
 [data-platform] .mobile-record-sheet #record-form {
   container: expense-entry / inline-size;
@@ -588,7 +563,6 @@
   .app-viewport[data-platform] .mobile-record-sheet .panel-foot.stack { padding-block: 5px max(8px, var(--safe-bottom)); }
 }
 @media (max-width: 360px) {
-  .app-viewport[data-platform] .mobile-record-sheet { --record-inset: 14px; }
   .app-viewport[data-platform] .mobile-record-sheet #rec-amount[data-long] { @apply text-size-24; }
   [data-platform] .mobile-record-sheet .record-amount-head .chat-context > span:last-child:not(.ci) { @apply hidden; }
 }

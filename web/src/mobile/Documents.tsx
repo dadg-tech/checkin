@@ -10,7 +10,7 @@ import { queryKeys, type useCarPassportQuery, type useMobileRecordsQuery } from 
 import { AlertDialog } from "../ui/AlertDialog.tsx";
 import { useSheetTelegramBack, useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { useMobile } from "./context.ts";
-import { deadlineProgress, deadlineTermStart, documentOsagoCoverage } from "./DocumentsPolicy.ts";
+import { deadlineProgress, deadlineTermStart, documentOsagoCoverage, plannedDocument } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import { DocumentInboxSheet } from "./DocumentInboxSheet.tsx";
 import "./DocumentRings.css";
@@ -178,7 +178,16 @@ export function Documents({ records, passport, documents, request, clearRequest 
   const today = todayIso();
   const coverage = documentOsagoCoverage(policies, records.data?.osagoExpiry, today);
   const osago = coverage.primary;
-  const dates = { osago: coverage.endDate, license: records.data?.licenseExpiry };
+  // Wait for the saved dates before falling back to a document from the service plan.
+  const planned = {
+    osago: records.data && !policyStatus && !osago && !coverage.endDate ? plannedDocument("osago", documents) : undefined,
+    license: records.data && !records.data.licenseExpiry ? plannedDocument("license", documents) : undefined,
+  };
+  const dates = {
+    osago: coverage.endDate || planned.osago?.dueDate,
+    license: records.data?.licenseExpiry || planned.license?.dueDate,
+  };
+  const otherDocuments = documents.filter(item => item !== planned.osago && item !== planned.license);
   const upcoming = coverage.afterGap && isValidIsoDate(coverage.afterGap.startDate) ? new Date(coverage.afterGap.startDate) : null;
   const nextStart = upcoming ? t("Documents.nextPolicyStarts", { date: dateFormat.format(upcoming) }) : undefined;
   function policyInfo(policy: InsurancePolicy) {
@@ -204,7 +213,7 @@ export function Documents({ records, passport, documents, request, clearRequest 
     ? localPanel?.kind === "date" ? kindPanel(localPanel.dateKind, localPanel.fromList) : localPanel
     : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? request : kindPanel(request.kind, false);
   const policyExpiry = panel?.kind === "policy" ? policyInfo(panel.policy) : null;
-  const nearest = documents.reduce<MaintenanceItem | undefined>((first, item) =>
+  const nearest = otherDocuments.reduce<MaintenanceItem | undefined>((first, item) =>
     item.dueDate && isValidIsoDate(item.dueDate) && (!first?.dueDate || item.dueDate < first.dueDate) ? item : first, undefined);
   const setPanel = (next: DocumentPanel | null) => { clearRequest(); setLocalPanel(next); };
   const listOpener = useRef<HTMLButtonElement | null>(null);
@@ -239,7 +248,12 @@ export function Documents({ records, passport, documents, request, clearRequest 
       else if (document.activeElement === document.body) directOpener.current?.focus({ preventScroll: true });
     });
   }
-  const openKind = (kind: DateKind, fromList: boolean) => setPanel(kindPanel(kind, fromList));
+  const openKind = (kind: DateKind, fromList: boolean) => {
+    const item = planned[kind];
+    if (!item) return setPanel(kindPanel(kind, fromList));
+    if (fromList) returnRow.current = kind;
+    forms.openMaintenanceItem(item);
+  };
   const closeDetail = () => {
     if (!panel || panel.kind === "list" || panel.kind === "inbox" || !panel.fromList) return closeList();
     returnRow.current = panel.kind === "date" ? panel.dateKind : `policy-${panel.policy.id}`;
@@ -270,7 +284,7 @@ export function Documents({ records, passport, documents, request, clearRequest 
           const policy = kind === "osago" ? osago : undefined;
           const empty = !policy && !isValidIsoDate(dates[kind] ?? "") && canEdit(kind);
           return <DeadlineRing key={kind} kind={kind} title={kinds[kind].short} icon={empty ? "plus" : kinds[kind].icon}
-            info={deadline(kind, true)} progress={deadlineProgress(policy?.startDate, dates[kind], today)}
+            info={deadline(kind, true)} progress={deadlineProgress(policy?.startDate ?? deadlineTermStart(planned[kind]?.dueDate, planned[kind]?.intervalMonths), dates[kind], today)}
             expiryKey={policy ? undefined : kind}
             onOpen={opener => { listOpener.current = opener; openKind(kind, false); }} />;
         })}
@@ -295,7 +309,7 @@ export function Documents({ records, passport, documents, request, clearRequest 
             const info = policyInfo(policy);
             return <Fragment key={"policy-" + policy.id}>{row(policyTitle(policy), [policy.company, info.text].filter(Boolean).join(" · "), "shield", "teal", info.status, () => setPanel({ kind: "policy", policy, fromList: true }), `policy-${policy.id}`)}</Fragment>;
           })}
-          {documents.map(item => {
+          {otherDocuments.map(item => {
             const info = expiry(item.dueDate, true);
             return <Fragment key={"item-" + item.id}>{row(item.title, info.text, "doc", "violet", info.status, () => {
               returnRow.current = "item-" + item.id;

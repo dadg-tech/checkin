@@ -1,6 +1,6 @@
 import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
 import type { AdminSummary, AdminUsersResponse, CreateCarResponse, CreateExpenseRequest, SessionResponse } from "../../shared/types.ts";
-import { getActiveCar, installTelegramBackButton, openProfile, withGarageServer } from "./garage.ts";
+import { getActiveCar, installTelegramBackButton, openProfile, openSettings, withGarageServer } from "./garage.ts";
 
 const basePort = Number(process.env.CHECKIN_ADMIN_E2E_PORT ?? 18739);
 const adminTest = base.extend({
@@ -111,7 +111,7 @@ test("админка из встроенного гаража открывает
   }));
   await page.goto("/embedded-garage");
   const garage = page.frameLocator('iframe[title="Garage"]');
-  await garage.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
+  await openSettings(garage);
   await garage.getByRole("button", { name: "Вход и сессии", exact: true }).press("Enter");
   const profile = garage.getByRole("dialog", { name: "Вход и сессии", exact: true });
   await expect(profile.getByText("Администратор", { exact: true })).toBeVisible();
@@ -593,7 +593,7 @@ test("у разделов свои адреса, история сохраняе
   await expect(panel.getByText("Полезные действия")).toBeVisible();
   await panel.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeFocused();
+  await expect(page.locator(".rail-profile, [data-layout=compact] .auto-id h1 button")).toBeFocused();
 });
 
 test("прямой вход в аналитику после авторизации не загружает список участников", async ({ page }) => {
@@ -608,7 +608,7 @@ test("прямой вход в аналитику после авторизац�
   expect([...new Set(requests)]).toEqual(["/api/v1/admin/analytics"]);
   await page.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeFocused();
+  await expect(page.locator(".rail-profile, [data-layout=compact] .auto-id h1 button")).toBeFocused();
 });
 
 test("участнику клуба недоступны кнопка профиля, прямые ссылки и административные запросы", async ({ page }) => {
@@ -647,7 +647,7 @@ test("an unattended admin page locks on the server deadline without a new reques
   await expect(page.getByRole("heading", { name: "Подтвердите вход в раздел управления" })).toBeVisible();
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "В гараж" }).click();
-  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeVisible();
+  await expect(page.locator(".home-dashboard .auto-head")).toBeVisible();
 });
 
 test("admin expiry hides private data and keeps the garage open", async ({ page }) => {
@@ -673,7 +673,7 @@ test("admin expiry hides private data and keeps the garage open", async ({ page 
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeVisible();
+  await expect(page.locator(".home-dashboard .auto-head")).toBeVisible();
 });
 
 test("после смены аккаунта ответ 403 закрывает админку и убирает данные из профиля", async ({ page }) => {

@@ -65,20 +65,14 @@ test("assistant example fills an editable draft and history starts with the sent
   await input.fill("Когда меняли колодки?");
 
   const history = page.locator(".assistant-history-sheet");
-  await page.locator("[data-chat-history]").tap();
-  const first = history.getByRole("button", { name: "Задать первый вопрос" });
-  await expect(history.locator(".panel-body button")).toHaveCount(1);
-  await expect(history.locator(".mobile-empty")).toContainText("при перезагрузке, закрытии страницы или выходе из аккаунта");
-  expect((await first.boundingBox())!.y).toBeLessThan((await history.locator(".mobile-empty").boundingBox())!.y);
-  await first.tap();
-  await expect(input).toBeFocused();
-  await expect(input).toHaveValue("Когда меняли колодки?");
+  await expect(page.locator("[data-chat-history], [data-action=garage-list]")).toHaveCount(0);
   await send.tap();
   await expect(page.locator(".bubble.user")).toHaveText("Когда меняли колодки?");
   await page.locator("[data-chat-history]").tap();
-  await expect(history.locator(".ask-current span")).toHaveText("Когда меняли колодки?");
-  await expect(history.locator(".ask-current small")).toHaveText("Сейчас");
-  await expect(first).toBeHidden();
+  await expect(history.locator("[data-current-thread] .t")).toHaveText("Когда меняли колодки?");
+  await expect(history.locator("[data-current-thread] .m")).toHaveText("Сейчас");
+  await expect(history.locator(".mobile-empty")).toContainText("при перезагрузке, закрытии страницы или выходе из аккаунта");
+  expect((await history.boundingBox())!.y).toBeLessThan(60);
   await page.keyboard.press("Escape");
   await input.fill("Уточнить стоимость колодок");
   await page.locator("[data-chat-new]").tap();

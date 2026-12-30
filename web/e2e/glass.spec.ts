@@ -16,17 +16,9 @@ test("compact glass stays on controls and the active hero uses one source", asyn
   const dock = page.locator(".tabbar .glass-dock");
   await expect(dock).toBeVisible();
   const drawer = page.locator(".event-drawer .events-trigger");
-  const header = page.locator(".garage-bar");
-  for (const surface of [drawer, header]) {
-    await expect(surface).toHaveCSS("backdrop-filter", /blur\(/);
-    await expect(surface).toHaveCSS("border-bottom-left-radius", "28px");
-  }
-  for (const control of await header.getByRole("button").all()) {
-    await expect(control).toHaveCSS("backdrop-filter", "none");
-    expect((await control.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-    await expect(control).toHaveCSS("height", "44px");
-  }
-  await expect(header.locator(".avatar")).toHaveCSS("width", "44px");
+  const header = page.locator(".auto-head");
+  await expect(drawer).toHaveCSS("backdrop-filter", /blur\(/);
+  await expect(drawer).toHaveCSS("border-bottom-left-radius", "28px");
   await expect(drawer.locator(".events-trigger-label")).toHaveText("Замена свечей зажигания");
   await expect(drawer.locator(".events-detail")).toBeVisible();
   const notification = (await drawer.boundingBox())!;
@@ -47,12 +39,19 @@ test("compact glass stays on controls and the active hero uses one source", asyn
     await session.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
     });
-    for (const node of [dock, drawer, header, page.locator(".tabbar .tab-plus")]) {
+    for (const node of [dock, drawer, page.locator(".tabbar .tab-plus")]) {
       await expect(node).toHaveCSS("backdrop-filter", "none");
       await expect(node).toHaveCSS("background-color", /^rgb\(/);
     }
   }
   await page.locator("#tab-maintenance").click();
+  await expect(page.locator("#mobile-view .m-head")).toHaveCount(0);
+  const sections = (await page.locator(".dock-row .service-tabs").boundingBox())!;
+  const plus = (await page.locator(".tab-plus").boundingBox())!;
+  const main = (await page.locator(".tabbar .tabs").boundingBox())!;
+  expect(sections.y).toBeCloseTo(plus.y, 0);
+  expect(sections.x + sections.width).toBeLessThanOrEqual(plus.x);
+  expect(sections.y + sections.height).toBeLessThanOrEqual(main.y);
   await expect(page.locator(".service-tabs .glass-pill")).toHaveCSS("backdrop-filter", "none");
   await page.locator(".service-tabs button").nth(1).click();
   await expect(page.locator(".service-tabs [aria-selected=true] .glass-pill")).toHaveCount(1);

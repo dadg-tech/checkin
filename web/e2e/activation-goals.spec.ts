@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openSearch, test } from "./garage.ts";
 
 async function loginCar(
   page: Page,
@@ -93,7 +93,7 @@ test("goal selection, skip, resume after expense and reload, and vehicle isolati
 
   await page.getByRole("tab", { name: "Ещё" }).click();
   await expect(page.locator('[data-action="choose-goal"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Поиск по приложению" }).first().click();
+  await openSearch(page);
   const search = page.getByRole("dialog", { name: "Поиск по приложению" });
   await search.getByRole("combobox").fill("Цель");
   await search.getByRole("option", { name: "Выбрать цель", exact: true }).click();

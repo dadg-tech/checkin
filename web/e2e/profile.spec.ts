@@ -1,4 +1,4 @@
-import { closeProfile, expect, installTelegramBackButton, openProfile, openServiceSection, test } from "./garage.ts";
+import { closeProfile, expect, installTelegramBackButton, isMobileGarage, openProfile, openServiceSection, openSettings, test } from "./garage.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -43,9 +43,9 @@ test("профиль сохраняет настройки аккаунта, п�
   if (wide) {
     await expect(page.getByRole("tablist", { name: "Разделы гаража" })).toHaveAttribute("aria-orientation", "vertical");
   }
-  const opener = page.getByRole("button", { name: "Профиль и настройки", exact: true });
-  await expect(opener).toContainText("А");
-  await opener.press("Enter");
+  if (wide) await expect(page.locator(".rail-profile")).toContainText("А");
+  else await expect(page.locator(".mobile-scroll .avatar, .garage-bar, .mobile-scroll [data-route-opener=search]")).toHaveCount(0);
+  await openSettings(page);
   const profile = page.getByRole("dialog", { name: "Напоминания", exact: true });
   const reminders = page.getByRole("button", { name: /^Напоминания(?: |$)/ });
   const security = page.getByRole("dialog", { name: "Вход и сессии", exact: true });
@@ -150,7 +150,7 @@ test("settings hide unconfigured connections and give an administrator receipt e
   }));
   await page.goto("/");
   const loaded = page.waitForResponse("**/api/v1/cars/*/inbound-email");
-  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).click();
+  await openSettings(page);
   await loaded;
   const groups = page.locator(".settings-groups");
   await expect(groups.getByRole("button", { name: /^Календарь/ })).toBeVisible();
@@ -186,10 +186,12 @@ test("в Mini App без сети переключатели недоступн�
   await expect(profile).toBeHidden();
   await expect(page.getByRole("tab", { name: "Ещё", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Авто", exact: true }).click();
-  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
+  await openSettings(page);
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
   await telegramBack();
-  await expect(page.getByRole("tab", { name: "Авто", exact: true })).toHaveAttribute("aria-selected", "true");
+  const origin = await isMobileGarage(page) ? "Ещё" : "Авто";
+  await expect(page.getByRole("tab", { name: origin, exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await expect(page.getByRole("button", { name: "Создать запись", exact: true })).toBeEnabled();
 });
 

@@ -1,4 +1,4 @@
-import { expect, test } from "./garage.ts";
+import { expect, openSearch, test } from "./garage.ts";
 
 test("keyboard search keeps early input while its results load and on reopen", async ({ page }) => {
   test.skip(page.viewportSize()!.width < 768, "Desktop shortcuts");
@@ -57,7 +57,7 @@ test("short search explains the minimum and configured support is searchable", a
   await page.route("**/api/v1/info", route => route.fulfill({ json: { version: "test", supportBotUrl: "https://t.me/example_bot" } }));
   await page.goto("/");
   await page.getByRole("button", { name: "Открыть демогараж" }).click();
-  await page.getByRole("button", { name: "Поиск по приложению" }).first().click();
+  await openSearch(page);
   const search = page.getByRole("dialog", { name: "Поиск по приложению" });
   await search.getByRole("combobox").fill("Я");
   await expect(search.getByRole("status")).toContainText("хотя бы два символа");
@@ -77,7 +77,7 @@ test("search opens family, goals, data and connection settings on both layouts",
     ["Цель", "Выбрать цель"], ["Установка", "Установка и офлайн-режим"], ["Календарь", "Календарь"],
   ] as const) {
     await page.goto("/");
-    await page.getByRole("button", { name: "Поиск по приложению" }).first().click();
+    await openSearch(page);
     await input.fill(query);
     expect(await input.evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
     await search.getByRole("option", { name, exact: true }).click();
@@ -105,7 +105,7 @@ test("search opens calendar and reminders and both can recover from a read failu
       status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
     }) : route.continue());
     await page.goto("/");
-    await page.getByRole("button", { name: "Поиск по приложению" }).first().click();
+    await openSearch(page);
     await search.getByRole("combobox").fill(title);
     await search.getByRole("option", { name: title, exact: true }).click();
     const sheet = page.getByRole("dialog", { name: title, exact: true });
@@ -147,7 +147,7 @@ test("compact search keeps its heading and input in place as results change and 
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Поиск по приложению" }).click();
+  await openSearch(page);
   const dialog = page.getByRole("dialog", { name: "Поиск по приложению" });
   const input = dialog.getByRole("combobox");
   const results = dialog.getByRole("listbox");
@@ -185,7 +185,7 @@ test("search keeps commands and query available on failure, retries and opens in
     status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
   }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Поиск по приложению" }).first().click();
+  await openSearch(page);
   const dialog = page.getByRole("dialog", { name: "Поиск по приложению" });
   const input = dialog.getByRole("combobox");
   await input.fill("Чеки и черновики");

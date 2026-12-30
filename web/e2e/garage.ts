@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test as base, request as playwrightRequest, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test as base, request as playwrightRequest, type APIRequestContext, type FrameLocator, type Page } from "@playwright/test";
 
 import type { CarsResponse } from "../../shared/types.ts";
 
@@ -127,6 +127,38 @@ export async function isMobileGarage(page: Page) {
   const viewport = page.locator(".app-viewport[data-platform]");
   await expect(viewport).toBeVisible();
   return await viewport.getAttribute("data-platform") === "mobile";
+}
+
+/** Settings live under More on phones and in the sidebar on wide screens. */
+export async function openSettings(page: Page | FrameLocator) {
+  const viewport = page.locator(".app-viewport[data-platform]");
+  await expect(viewport).toBeVisible();
+  if (await viewport.getAttribute("data-platform") === "mobile") {
+    await page.getByRole("tab", { name: /^(Ещё|More)$/ }).click();
+    await page.locator('.more-grid [data-route="profile"]').press("Enter");
+  } else await page.locator(".rail-profile").press("Enter");
+}
+
+/** On phones search is in the menu that opens when the plus on the home screen is held. */
+export async function openSearch(page: Page) {
+  if (!await isMobileGarage(page)) {
+    await page.locator(".workspace-find").click();
+    return;
+  }
+  await page.locator("#tab-overview").click();
+  await expect(page.locator(".home-dashboard .auto-head")).toBeVisible();
+  await expect(page.locator(".home-settling")).toHaveCount(0);
+  // An empty home replaces the plus with its own first-record buttons.
+  if (await page.locator(".home-first").isVisible()) {
+    const { path } = await getActiveCar(page.request);
+    await expect(await page.request.post(path + "/expenses", {
+      data: { date: "2026-01-01", category: "wash", amountKopecks: 65000 },
+    })).toBeOK();
+    await page.reload();
+    await expect(page.locator(".home-settling")).toHaveCount(0);
+  }
+  await page.locator(".tab-plus").press("ArrowUp");
+  await page.locator('.record-menu [data-source="search"]').click();
 }
 
 type Section = "data" | "subscription" | "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";

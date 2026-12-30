@@ -7,12 +7,20 @@ import { captureAnchor } from "../lib/motion/sharedElement.ts";
 
 const sources = ["camera", "voice", "file"] as const;
 type Source = typeof sources[number];
+type MenuItem = Source | "search";
 const labels = {
-  camera: t("App.recordCamera"), voice: t("App.voiceInput"), file: t("App.recordFile"),
+  camera: t("App.recordCamera"), voice: t("App.voiceInput"), file: t("App.recordFile"), search: t("WorkspaceChrome.searchTheApp"),
 };
+const icons = { camera: "camera", voice: "mic", file: "clip", search: "search" } as const;
 const radius = 52 * 1.85;
 const diagonal = radius / Math.SQRT2;
-const centers = { camera: [-radius, 0], voice: [-diagonal, -diagonal], file: [0, -radius] } as const;
+const centers: Partial<Record<MenuItem, readonly [number, number]>> = { camera: [-radius, 0], voice: [-diagonal, -diagonal], file: [0, -radius] };
+// Four items need a wider arc, 30 degrees apart. Keep in sync with .record-menu[data-search].
+const wideRadius = 52 * 2.4;
+const far = wideRadius * Math.sqrt(3) / 2;
+const centersWithSearch: typeof centers = {
+  camera: [-wideRadius, 0], voice: [-far, -wideRadius / 2], file: [-wideRadius / 2, -far], search: [0, -wideRadius],
+};
 
 interface RecordButtonProps {
   compact: boolean;
@@ -26,15 +34,19 @@ interface RecordButtonProps {
   service: boolean;
   expense: boolean;
   onSource: (source: Source) => void;
+  onSearch?: () => void;
 }
 
-export function RecordButton({ compact, disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, label, service, expense }: RecordButtonProps) {
+export function RecordButton({ compact, disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, onSearch, label, service, expense }: RecordButtonProps) {
+  const items: MenuItem[] = [...(allowSources ? sources : []), ...(onSearch ? ["search" as const] : [])];
+  const hintText = onSearch ? t("App.recordHintWithSearch") : t("App.recordHint");
+  const hasMenu = items.length > 0;
   const ToolButton = compact ? GlassButton : "button";
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [highlight, setHighlight] = useState<Source | null>(null);
+  const [highlight, setHighlight] = useState<MenuItem | null>(null);
   const [hint, setHint] = useState(false);
   const hintKey = `checkin.record-menu.${userId}`;
   const learned = useRef(false);
@@ -54,8 +66,8 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
   }
 
   useEffect(() => {
-    if (disabled || !allowSources) dismiss();
-  }, [disabled, allowSources, dismiss]);
+    if (disabled || !hasMenu) dismiss();
+  }, [disabled, hasMenu, dismiss]);
 
   useEffect(() => {
     if (freshId === null || learned.current || !allowSources) return;
@@ -91,7 +103,7 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
   }, [open, closeMenu]);
 
   function reveal() {
-    if (disabled || !allowSources || open) return;
+    if (disabled || !hasMenu || open) return;
     suppressClick.current = true;
     rememberHint();
     setHint(false);
@@ -99,9 +111,11 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
     selectionHaptic();
   }
 
-  function choose(source: Source) {
+  function choose(source: MenuItem) {
     closeMenu();
-    if (disabled || !allowSources) return;
+    if (disabled) return;
+    if (source === "search") return onSearch?.();
+    if (!allowSources) return;
     if (button.current) captureAnchor("record-entry", button.current);
     onSource(source);
   }
@@ -109,7 +123,7 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
   function down(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
     suppressClick.current = false;
-    if (!allowSources || disabled || open) return;
+    if (!hasMenu || disabled || open) return;
     const { pointerId, clientX, clientY } = event;
     event.currentTarget.setPointerCapture(pointerId);
     press.current = { id: pointerId, x: clientX, y: clientY, held: false, timer: window.setTimeout(() => {
@@ -134,7 +148,11 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
       return;
     }
     // Use final positions even when the reveal animation is still running.
-    const target = sources.find(key => Math.hypot(dx - centers[key][0], dy - centers[key][1]) <= 32) ?? null;
+    const places = onSearch ? centersWithSearch : centers;
+    const target = items.find(key => {
+      const center = places[key];
+      return center && Math.hypot(dx - center[0], dy - center[1]) <= 32;
+    }) ?? null;
     if (released) {
       press.current = null;
       setHighlight(null);
@@ -164,24 +182,24 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
         buttons[next]?.focus();
       }
     }}>
-      {showHint && <button type="button" className="record-hint" onClick={reveal}>{t("App.recordHint")}</button>}
+      {showHint && <button type="button" className="record-hint" onClick={reveal}>{hintText}</button>}
       {open && <div aria-hidden="true" className="record-scrim" onClick={closeMenu} />}
       <ToolButton
-        type="button" className="tab-plus" ref={button} data-service-pencil={service || undefined}
-        title={allowSources ? label + t("RecordButton.holdToChoose") : label} disabled={disabled}
-        aria-label={label} aria-haspopup={allowSources ? "menu" : undefined}
-        aria-expanded={allowSources ? open : undefined} aria-controls={open ? id : undefined}
-        aria-description={allowSources ? t("App.recordHint") : undefined}
+        type="button" className="tab-plus" ref={button} data-service-pencil={service || undefined} data-route-opener={onSearch && "search"}
+        title={hasMenu ? label + t("RecordButton.holdToChoose") : label} disabled={disabled}
+        aria-label={label} aria-haspopup={hasMenu ? "menu" : undefined}
+        aria-expanded={hasMenu ? open : undefined} aria-controls={open ? id : undefined}
+        aria-description={allowSources ? hintText : undefined}
         onPointerDown={down} onPointerMove={event => track(event, false)} onPointerUp={event => track(event, true)}
         onPointerCancel={dismiss} onLostPointerCapture={() => { if (press.current) dismiss(); }}
         onKeyDown={event => {
-          if (!open && allowSources && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+          if (!open && hasMenu && ["ArrowUp", "ArrowDown"].includes(event.key)) {
             event.preventDefault();
             reveal();
           }
         }}
         onContextMenu={event => {
-          if (allowSources) {
+          if (hasMenu) {
             event.preventDefault();
             if (!press.current) reveal();
           }
@@ -199,12 +217,12 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
         }}>
         <RecordFace freshId={freshId} icon={compact || expense ? "plus" : service ? "wrench" : "compose"} />
       </ToolButton>
-      {open && <div className="record-menu" role="menu" ref={menu} id={id} aria-label={label}>
-        {sources.map(source => (
+      {open && <div className="record-menu" role="menu" data-search={onSearch ? "" : undefined} ref={menu} id={id} aria-label={label}>
+        {items.map(source => (
           <button key={source} type="button" role="menuitem" tabIndex={-1} aria-label={labels[source]}
             data-source={source === "voice" ? "mic" : source}
             className={highlight === source ? "target" : undefined} onClick={() => choose(source)}>
-            <Glyph name={source === "camera" ? "camera" : source === "voice" ? "mic" : "clip"} />
+            <Glyph name={icons[source]} />
           </button>
         ))}
       </div>}

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openSearch, test } from "./garage.ts";
 
 async function openReserve(page: Page) {
   await page.locator("#tab-expenses").click();
@@ -56,11 +56,12 @@ test("Expenses reserve itemizes bills for the active car and reports missing dat
   await page.goto("/");
   const region = page.getByRole("region", { name: label("Резерв на 90 дней", "Reserve for 90 days") });
   if (isMobile) {
-    await page.getByRole("button", { name: label("Поиск по приложению", "Search the app") }).click();
+    await openSearch(page);
     const search = page.getByRole("dialog", { name: label("Поиск по приложению", "Search the app") });
     await expect(search.getByRole("combobox")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(search).toBeHidden();
+    await page.getByRole("tab", { name: label("Авто", "Car"), exact: true }).click();
   }
   const carPicker = page.getByRole("dialog", { name: label("Мои авто", "My cars"), exact: true });
   await page.getByRole("heading", { name: /City car|Family car/ }).getByRole("button").click();

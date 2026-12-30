@@ -60,6 +60,7 @@ function isDesktopModal(): boolean {
 }
 
 interface SheetActionProps {
+  type?: string;
   children?: ReactNode;
   className?: string;
   "aria-label"?: string;
@@ -83,7 +84,8 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right", compact: 
     } else if (label === t("DraggableSheet.back")) {
       glyph = "back";
     }
-  } else if (side === "right" && (label === t("DraggableSheet.save") || label === t("DraggableSheet.done"))) {
+  } else if (side === "right" && (label === t("DraggableSheet.save") || label === t("DraggableSheet.done") ||
+      (compact && action.props.type === "submit"))) {
     glyph = "check";
     primary = true;
   }
@@ -102,6 +104,13 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right", compact: 
       </>
     ),
   });
+}
+
+// Close belongs on the left of every phone sheet, whichever slot the caller used.
+function isDismiss(action: ReactNode) {
+  if (!isValidElement<SheetActionProps>(action)) return false;
+  const label = action.props.children;
+  return label === t("DraggableSheet.close") || label === t("DraggableSheet.cancel");
 }
 
 export function Sheet({
@@ -168,6 +177,7 @@ export function Sheet({
   } | null>(null);
   const wide = viewport?.dataset.layout === "wide";
   const compact = viewport?.dataset.layout === "compact";
+  const swapActions = compact && !leftAction && isDismiss(rightAction);
   const swipe = open && swipeToDismiss && !dismissDisabled && !wide;
   const mobile = Boolean(mobilePanel);
   // The registered form already has a modal host, focus restoration and a
@@ -489,9 +499,9 @@ export function Sheet({
         <div className="sheet-header relative shrink-0" data-swipe={swipe || undefined} data-scrolled={bodyScrolled || undefined}
           onPointerDown={event => startDrag(event, "header")}>
           <div className="sheet-nav grid gap-x-2 items-center">
-            <div>{enhanceSheetAction(leftAction, "left", compact)}</div>
+            <div>{enhanceSheetAction(swapActions ? rightAction : leftAction, "left", compact)}</div>
             <Drawer.Title id={titleId} className="sheet-nav-title">{title}</Drawer.Title>
-            <div>{enhanceSheetAction(rightAction, "right", compact)}</div>
+            <div>{enhanceSheetAction(swapActions ? null : rightAction, "right", compact)}</div>
           </div>
         </div>
       )}

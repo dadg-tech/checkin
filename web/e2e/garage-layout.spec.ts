@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test, withGarageServer } from "./garage.ts";
+import { expect, getActiveCar, openSettings, test, withGarageServer } from "./garage.ts";
 
 test("светлая тема открывается по умолчанию, выбор темы сохраняется", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -10,10 +10,9 @@ test("светлая тема открывается по умолчанию, в
   })).toBeOK();
   await page.goto("/");
   const root = page.locator("html");
-  const avatar = page.getByRole("button", { name: "Профиль и настройки", exact: true });
   await expect(page.locator(".auto-id")).toContainText("BMW 320Li");
   await expect(root).toHaveAttribute("data-theme", "light");
-  await avatar.click();
+  await openSettings(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Настройки");
   await expect(page.locator(".theme-toggle, .workspace-theme")).toHaveCount(1);
   await page.locator(".theme-toggle").click();
@@ -21,9 +20,8 @@ test("светлая тема открывается по умолчанию, в
   await page.locator(".appearance").getByRole("menuitemradio", { name: "Тёмная" }).click();
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.reload();
-  await expect(avatar).toBeVisible();
   await expect(root).toHaveAttribute("data-theme", "dark");
-  await avatar.click();
+  await openSettings(page);
   await page.locator(".theme-toggle").click();
   await page.locator(".appearance").getByRole("menuitemradio", { name: "Светлая" }).click();
   await expect(root).toHaveAttribute("data-theme", "light");

@@ -35,7 +35,7 @@ test("первая запись: заметка с файлом, права и �
   await expect(events).toHaveAccessibleName(/Водительские права.*Непрочитанных/);
   if (page.viewportSize()!.width < 768) {
     await expect(events.locator(".events-trigger-label")).toContainText("Водительские права");
-    await expect(page.locator(".garage-bar")).toBeVisible();
+    await expect(page.locator(".auto-head")).toBeVisible();
   }
   await events.click();
   const markAll = page.getByRole("button", { name: "Отметить все как прочитанные" });
@@ -483,7 +483,7 @@ test("Mini App: системные отступы, тема, ввод и воз�
   await expect(page.locator("html")).toHaveAttribute("data-telegram-bottom", "#000000");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-header", "#000000");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-background", "#000000");
-  expect((await page.locator(".garage-bar").boundingBox())!.y).toBeGreaterThanOrEqual(42);
+  expect((await page.locator(".auto-head").boundingBox())!.y).toBeGreaterThanOrEqual(42);
   const dock = (await page.locator(".tabbar").boundingBox())!;
   expect(dock.y + dock.height).toBeLessThanOrEqual(page.viewportSize()!.height - 30);
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();

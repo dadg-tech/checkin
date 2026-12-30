@@ -495,15 +495,16 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     mobile.notify(feedback);
   }} />;
 
-  const iconSave = mobile.platform === "mobile" && review && !replay && !saving && reviewKind !== "work";
+  const compact = mobile.platform === "mobile";
   const sampleAmount = currency === "RUB" ? "2 080 ₽" : `60 ${currency}`;
   const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : reviewKind === "work" ? t("Composer.next") : review ? t("Composer.save") : t("Composer.next");
-  const proceed = <button type="button" className={iconSave ? "compose-next compose-save" : "compose-next"}
+  const backLabel = review && !pending ? t("Composer.back") : t("Composer.cancel");
+  const proceed = <button type="button" className="compose-next" title={proceedLabel}
     aria-label={proceedLabel} aria-describedby={review ? undefined : "compose-next-hint"}
     aria-busy={saving || undefined}
     disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file && !hasEdits && !repeated)}
     onClick={() => review ? form.current?.requestSubmit() : openReview()}>
-    {iconSave ? <Glyph name="check" /> : proceedLabel}
+    {compact ? <Glyph name={review ? "check" : "chevron-right"} /> : proceedLabel}
   </button>;
 
   return <ComposerFrame review={Boolean(review)} panelRef={root} onDragStart={cancelMorph} onClose={back} onFocusEditor={focusEditor} onOpen={() => {
@@ -516,8 +517,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     if (navigator.userActivation?.isActive !== false) pickFile(source);
   }}>
     <header className="compose-head">
-      <button type="button" className="compose-back" disabled={saving} onClick={back}>
-        {review && !pending ? t("Composer.back") : t("Composer.cancel")}
+      <button type="button" className="compose-back" aria-label={backLabel} title={backLabel} disabled={saving} onClick={back}>
+        {compact ? <Glyph name={review && !pending ? "chevron-left" : "xmark"} /> : backLabel}
       </button>
       <h2 id="compose-heading" tabIndex={-1}>{review ? t("Composer.review") : t("Composer.newEntry")}</h2>
       {proceed}

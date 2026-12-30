@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { SessionResponse } from "../../shared/types.ts";
-import { closeProfile, expect, getActiveCar, openCarTab, openProfile, openServiceSection, test } from "./garage.ts";
+import { closeProfile, expect, getActiveCar, openCarTab, openProfile, openServiceSection, openSettings, test } from "./garage.ts";
 
 const tribute = "https://t.me/tribute/app?startapp=test_garage";
 const checkout = "/api/v1/access/subscribe";
@@ -212,7 +212,7 @@ test("режим просмотра сохраняет все машины и э
   await expect(invite.getByLabel("Роль по приглашению")).toHaveCount(0);
   await expect(invite.getByRole("region", { name: "Пригласить друга" })).toHaveCount(0);
   await closeProfile(page);
-  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).click();
+  await openSettings(page);
   await page.getByRole("button", { name: /^Перенос данных/ }).click();
   const settings = page.getByRole("dialog", { name: "Перенос данных", exact: true });
   await expect(settings.getByRole("link", { name: /Скачать расходы таблицей/ })).toHaveAttribute("href", /\/expenses\/csv\/export$/);

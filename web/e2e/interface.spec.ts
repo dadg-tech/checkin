@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, expenseAmount, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, getActiveCar, openSearch, test } from "./garage.ts";
 
 // Use the bundled typeface for the pixel comparisons on both macOS and Linux.
 // The full size matrix below also runs with unmodified platform fonts.
@@ -509,6 +509,7 @@ test("mobile assistant keeps entry and voice controls usable across dock changes
 });
 
 test("empty chat history returns to the current car's question field without clearing a draft", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 768, "Phones show history only after a question");
   await seedGarage(page, 749439000 + page.viewportSize()!.width);
   await page.locator("#tab-assistant").click();
   const input = page.locator("#chat-input");
@@ -1293,8 +1294,8 @@ test("nested pages restore the initiating control and Escape ends selection befo
   await expect(content).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(map).toBeFocused();
-  const search = page.locator(".home-search-bar, .workspace-find").first();
-  await search.press("Enter");
+  const search = page.locator('[data-route-opener="search"]');
+  await openSearch(page);
   await page.getByRole("option", { name: "Журнал операций", exact: true }).click();
   await expect(page.locator("[data-journal-period]")).toBeVisible();
   await expect(content).toBeFocused();

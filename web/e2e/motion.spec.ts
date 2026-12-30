@@ -214,7 +214,7 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   await swipe(cdp, 220, 165, -120);
   await expect(active).toHaveAccessibleName("Сервис");
   // The tab changes before the lazy page mounts and starts its entrance.
-  await expect(panel.locator(".m-title").first()).toContainText("Сервис");
+  await expect(panel.locator("h1")).toHaveText("Сервис");
   await settle(panel);
   // Linux Chromium suppresses the click of a tap immediately following a CDP fling.
   // Separate the two gestures even if the lazy panel has already finished animating.
@@ -390,7 +390,7 @@ test("pulling at the top refreshes the current car on Home, Service and Journal"
   await expect(page.locator(".auto-id")).toContainText("New name");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.locator("#tab-maintenance").tap();
-  await expect(page.locator(".m-title").first()).toContainText("Сервис");
+  await expect(page.locator("#mobile-view h1")).toHaveText("Сервис");
   await refresh("/maintenance");
   await page.locator("#tab-expenses").tap();
   await page.getByRole("button", { name: /Журнал операций$/ }).tap();

@@ -328,7 +328,7 @@ function Marketplace() {
 }
 
 export default function More(props: MoreProps) {
-  const { page, car, navigate, openGarage, openProfile, setting, openSetting, canChooseGoal, showGoalPrompt, goalActivation, runOnboardingAction, sheets } = useMobile();
+  const { page, platform, car, navigate, openGarage, openProfile, setting, openSetting, canChooseGoal, showGoalPrompt, goalActivation, runOnboardingAction, sheets } = useMobile();
   const [panel, setPanel] = useState<"family" | "reminders" | "inbox" | "goal" | null>(null);
   const partsHref = buildPartsAppHref({ carId: car.id });
   if (page === "market") return <Marketplace />;
@@ -350,11 +350,14 @@ export default function More(props: MoreProps) {
   ) : null;
   if (page === "profile") return <><Settings {...props} />{actionSheet}</>;
   return <>
-    <MobileHead title={t("More.more")} />
+    {platform === "mobile" ? <h1 className="sr-only">{t("More.more")}</h1> : <MobileHead title={t("More.more")} />}
     <div className="more-grid">
-      <button type="button" className="more-road" data-route-opener="road" onClick={() => navigate("road")}>
-        <Glyph name="map" /><b>{t("More.onTheRoad")}</b><RoadSummary carId={car.id} /><Glyph name="chevron-right" className="sm" />
-      </button>
+      <section className="more-group" aria-labelledby="more-driving-heading">
+        <h2 id="more-driving-heading">{t("R5Account.moreDriving")}</h2>
+        <button type="button" className="more-road" data-route-opener="road" onClick={() => navigate("road")}>
+          <Glyph name="map" /><b>{t("More.onTheRoad")}</b><RoadSummary carId={car.id} /><Glyph name="chevron-right" className="sm" />
+        </button>
+      </section>
       <section className="more-group" aria-labelledby="more-vehicle-heading">
         <h2 id="more-vehicle-heading">{t("R5Account.moreVehicle")}</h2>
         <a href={partsHref} className="row-link" data-route-opener="market" onClick={event => {

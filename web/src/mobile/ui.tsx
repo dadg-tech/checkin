@@ -1,4 +1,3 @@
-import { GlassButton } from "../ui/GlassSurface.tsx";
 import { cloneElement, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Sheet } from "../ui/Sheet.tsx";
 import { SheetPresence } from "../components/SheetHost.ts";
@@ -19,17 +18,6 @@ export function AvatarImage() {
     : user.displayName.trim().slice(0, 1).toUpperCase() || <Glyph name="person" />;
 }
 
-export function MobileAvatar() {
-  const { platform, page, openProfile, profileRef } = useMobile();
-  if (platform !== "mobile") return null;
-  const ProfileButton = page === "garage" ? "button" : GlassButton;
-  return (
-    <ProfileButton ref={profileRef} className="avatar" data-route-opener="profile" type="button" onClick={openProfile} aria-label={t("ui.profileAndSettings")}>
-      <AvatarImage />
-    </ProfileButton>
-  );
-}
-
 export function BackButton({ className = "", ...props }: ComponentPropsWithRef<"button">) {
   return <button type="button" className={`m-back icon-only ${className}`.trim()} aria-label={t("ui.back")} {...props}>
     <Glyph name="chevron-left" />
@@ -43,7 +31,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   action?: ReactNode;
   onSwipe?: (step: number) => void | false;
 }) {
-  const { page, platform, openSearch } = useMobile();
+  const { platform } = useMobile();
   const Heading = platform === "mobile" ? "h1" : "h2";
   const swipe = useHorizontalSwipe(Boolean(onSwipe), step => onSwipe?.(step), true);
   return (
@@ -57,11 +45,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
           </div>
         </div>
       </div>
-      {action === undefined && !onBack ? <div className="m-actions">
-        {platform === "mobile" && <GlassButton type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
-          title={t("WorkspaceChrome.searchTheApp")} data-route-opener="search" onClick={openSearch}><Glyph name="search" /></GlassButton>}
-        {(page !== "more" || platform !== "mobile") && <MobileAvatar />}
-      </div> : action}
+      {action}
     </header>
   );
 }
@@ -86,11 +70,13 @@ export function MobileSheet({ title, sub, onClose, onBack = onClose, children, f
   sharedHeaderKey?: string;
 }) {
   const compact = useOptionalWorkspaceSession()?.platform === "mobile";
-  const textActions = Boolean(compact && cancelLabel && submitAction);
   const save = compact && submitAction && cloneElement(submitAction, {
-    className: textActions ? "panel-confirm" : "panel-save",
-    children: textActions ? submitAction.props.children : <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
+    className: "panel-save",
+    children: <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
   });
+  const dismiss = <button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={cancelLabel ?? t("ui.close")}>
+    <Glyph name="xmark" className="sm" />
+  </button>;
   const visible = useContext(SheetPresence)?.open ?? true;
   const close = useRef(onBack);
   useLayoutEffect(() => { close.current = onBack; }, [onBack]);
@@ -110,11 +96,9 @@ export function MobileSheet({ title, sub, onClose, onBack = onClose, children, f
   return (
     <Sheet open instantOpen={instantOpen} title={title} mobilePanel={{ className, sub, footerClassName, registered, medium, sharedHeaderKey }}
       dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onBack}
-      leftAction={textActions ? <button type="button" className="panel-cancel" onClick={onClose} disabled={busy}>{cancelLabel}</button> : save || headerAction}
+      leftAction={compact ? headerAction || dismiss : headerAction}
       bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
-      rightAction={textActions ? save : <button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
-        <Glyph name="xmark" className="sm" />
-      </button>}>
+      rightAction={compact && !headerAction ? save : dismiss}>
       {children}
     </Sheet>
   );

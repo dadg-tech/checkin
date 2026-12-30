@@ -166,6 +166,7 @@
   --showroom-light: rgb(134 193 255 / .22);
   --showroom-line: rgb(195 221 253 / .19);
   --showroom-alert: #ffc783;
+  --showroom-danger: #ff8a83;
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand);
   --danger: #c8231b;
   --danger-soft: #fdecea;
@@ -276,6 +277,8 @@
   --selection-fill: var(--grouped-row);
   --grouped-bg: #f2f2f7;
   --grouped-row: var(--n-0);
+  --sheet-bg: #f2f2f7;
+  --sheet-row: var(--n-0);
   --ink-2: #626268;
   --ink-3: #67676e;
   --brand: #0064d7;
@@ -283,8 +286,6 @@
   --dock-glass: var(--glass-fill);
   --garage-bar-radius: 28px;
   --garage-glass-fill: rgb(255 255 255 / .68);
-  --garage-search-fill: rgb(66 82 106 / .08);
-  --garage-search-ink: #3a414e;
   --dock-indicator: color-mix(in srgb, var(--brand) 10%, transparent);
   --brand-soft: #e0edff;
   --line: rgb(60 60 67 / .17);
@@ -295,6 +296,8 @@
 :root[data-theme="dark"] :is(.app-viewport, .service-book-page)[data-layout="compact"] {
   --grouped-bg: var(--n-1000);
   --grouped-row: #1c1c1e;
+  --sheet-bg: #1c1c1e;
+  --sheet-row: #2c2c2e;
   --selection-track: color-mix(in srgb, var(--ink-1) 12%, transparent);
   --selection-fill: #38383a;
   --ink-2: #aeaeb2;
@@ -303,8 +306,6 @@
   --dock-active: #9acfff;
   --dock-glass: rgb(30 30 33 / .72);
   --garage-glass-fill: rgb(45 45 50 / .68);
-  --garage-search-fill: rgb(255 255 255 / .1);
-  --garage-search-ink: #f2f2f7;
   --brand-soft: #142d49;
   --line: rgb(235 235 245 / .15);
   --glass-fill: rgb(40 40 43 / .82);

@@ -67,7 +67,7 @@ function PullToRefresh() {
 }
 
 function Pencil({ disabled }: { disabled: boolean }) {
-  const { page, platform, user, expenses, isOnline, readOnly, openComposer, openExpense } = useMobile();
+  const { page, platform, user, expenses, isOnline, readOnly, openComposer, openExpense, openSearch } = useMobile();
   const feedbackVisible = useFeedbackVisible(expenses.feedback);
   const [serviceMenu, setServiceMenu] = useState(false);
   const closeMenu = useCallback(() => setServiceMenu(false), []);
@@ -87,7 +87,8 @@ function Pencil({ disabled }: { disabled: boolean }) {
   return <>
     <RecordButton compact={platform === "mobile"} label={label} service={page === "service"} expense={page === "expenses" || page === "journal" || (page === "road" && !!trip)} userId={user.id}
       disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline && !readOnly}
-      freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer} />
+      freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer}
+      onSearch={platform === "mobile" && page === "garage" ? openSearch : undefined} />
     <Suspense fallback={null}>
       {serviceMenu && <ServiceMenu onClose={closeMenu} />}
     </Suspense>
@@ -418,7 +419,7 @@ export default function Workspace(props: WorkspaceProps) {
         </div>
       </main>
       {!wide && <nav className="tabbar" aria-label={t("Workspace.mainNavigation")}>
-        {pencil}{navigation}
+        {pencil}<div className="dock-row" />{navigation}
       </nav>}
     </div>
     {source && <Suspense fallback={null}><Composer source={source} initialKind={composeKind} onClose={props.closeComposer} /></Suspense>}

@@ -2215,7 +2215,7 @@ details.odo-history-row {
   font: var(--fw-medium) var(--fs-15)/1.25 var(--font);
   @apply p-0 text-end text-ellipsis;
 }
-[data-layout="compact"] .ios-sheet:has(.car-settings) { background: var(--grouped-bg); }.service-book-page[data-layout="compact"],
+.service-book-page[data-layout="compact"],
 [data-layout="compact"] :is(.mobile-tools, .ios-sheet, .mobile-profile-sheet) {
   --accent: var(--brand);
   --accent-soft: var(--brand-soft);
@@ -2248,29 +2248,12 @@ details.odo-history-row {
 [data-layout="compact"] :is(.ios-sheet, .mobile-profile-sheet) :is(.sheet-primary-btn, .odo-save-btn, .own-primary),
 .service-book-page[data-layout="compact"] .service-book-btn.primary {
   @apply min-h-tap frame-reset rounded-ui-sm surface-action text-on-action elevation-flat text-label-copy system-weight-semibold;
-}[data-layout="compact"] .ios-sheet .sheet-nav :is(.sheet-glass-btn:not(.sheet-glass-primary), .sheet-nav-btn:not(.sheet-glass-btn)) {
-  @apply text-action frame-none surface-none elevation-flat;
-  backdrop-filter: none;
-}[data-layout="compact"] .ios-sheet .sheet-nav:has(.right.sheet-glass-btn):has(> div:first-child:empty),
-[data-layout="compact"] .ios-sheet:has(.car-settings) .sheet-nav {
-  grid-template-columns: 1fr auto;
-  @apply gap-2;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
-}[data-layout="compact"] .ios-sheet .sheet-nav:has(.right.sheet-glass-btn) > div:first-child:empty,
-[data-layout="compact"] .ios-sheet:has(.car-settings) .sheet-nav > div:first-child:empty { @apply hidden; }[data-layout="compact"] .ios-sheet .sheet-nav:has(.right.sheet-glass-btn):has(> div:first-child:empty) .sheet-nav-title,
-[data-layout="compact"] .ios-sheet:has(.car-settings) .sheet-nav-title {
-  @apply text-title text-start;
-  letter-spacing: var(--tracking-title);
-  @apply weight-bold;
-}[data-layout="compact"] .ios-sheet .sheet-nav .sheet-glass-btn:not(.sheet-glass-primary) {
-  @apply text-content;
-  background: radial-gradient(circle closest-side, var(--surface-2) 70%, transparent 74%);
-}[data-layout="compact"] .ios-sheet .sheet-nav .sheet-glass-btn svg { @apply size-[22px]; }[data-layout="compact"] .ios-sheet :is(.maintenance-fields, .zone-picker) { @apply frame-reset surface-clear elevation-flat p-0; }[data-layout="compact"] .ios-sheet :is(.maintenance-field, .passport-field, .odo-inline-row, .ownership) :is(input:not([type="checkbox"],[type="radio"],[type="file"]), select, textarea) {
+}[data-layout="compact"] .ios-sheet :is(.maintenance-fields, .zone-picker) { @apply frame-reset surface-clear elevation-flat p-0; }[data-layout="compact"] .ios-sheet :is(.maintenance-field, .passport-field, .odo-inline-row, .ownership) :is(input:not([type="checkbox"],[type="radio"],[type="file"]), select, textarea) {
   @apply frame-outline surface-base text-content rounded-ui-sm;
   font: var(--fw-medium) var(--text-body)/1.3 var(--font);
   padding: 10px 12px;
   @apply min-h-tap min-w-0;
-}[data-layout="compact"] .ios-sheet:has(.maintenance-form) { background: var(--grouped-bg); }
+}
 
 [data-layout="compact"] .mobile-tools .m-head.has-back .m-title {
   font-size: min(var(--text-title), 8vw);

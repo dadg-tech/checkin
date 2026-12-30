@@ -1,4 +1,4 @@
-import type { InsurancePolicy } from "@shared/types";
+import type { InsurancePolicy, MaintenanceItem } from "@shared/types";
 import { daysBetweenIsoDates, isValidIsoDate } from "../lib/date.ts";
 
 export function deadlineTermStart(end: string | null | undefined, intervalMonths?: number | null) {
@@ -49,4 +49,21 @@ export function documentOsagoCoverage(policies: readonly InsurancePolicy[] | und
     primary: current ?? (endDate && endDate >= today ? undefined : upcoming),
     afterGap: upcoming && (!endDate || endDate < today) ? upcoming : undefined,
   };
+}
+
+/** Recognises a plan document that belongs to one of the two shortcut cards. */
+export function documentKind(title: string): "osago" | "license" | null {
+  if (/осаго|osago/iu.test(title)) return "osago";
+  if (/водительск|^\s*права(?:\s|$)|driver['’]?s?\s+licen[cs]e|driving\s+licen[cs]e/iu.test(title)) return "license";
+  return null;
+}
+
+/** The latest expiry wins, so a renewed document replaces the previous one. */
+export function plannedDocument(kind: "osago" | "license", items: readonly MaintenanceItem[]) {
+  let latest: MaintenanceItem | undefined;
+  for (const item of items) {
+    if (!item.dueDate || documentKind(item.title) !== kind) continue;
+    if (!latest?.dueDate || item.dueDate > latest.dueDate) latest = item;
+  }
+  return latest;
 }

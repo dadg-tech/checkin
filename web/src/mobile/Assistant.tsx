@@ -21,9 +21,12 @@ import { prefersReducedMotion } from "../lib/motion.ts";
 import { zoneNames } from "../lib/service-map.ts";
 import { stopResponse, useAssistantSession, type ChatTurn } from "./AssistantSession.ts";
 import { followUpKeys, type FollowUpKey } from "./assistant-followups.ts";
+import { GlassButton, glassSurface } from "../ui/GlassSurface.tsx";
 import { useMobile } from "./context.ts";
 import { Dictation } from "./Dictation.tsx";
-import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
+import { Glyph, MobileSheet } from "./ui.tsx";
+import { usePull } from "./usePull.ts";
+import "./EventDrawer.css";
 import "./AssistantAdaptive.css";
 
 function followUps(answer: GarageAnswer) {
@@ -59,6 +62,21 @@ type Review = AssistantReview & { turnId: string };
 export default function Assistant() {
   const { userId, carId } = useCarScope();
   return <Chat key={`${userId}/${carId}`} />;
+}
+
+/** The compact history opens like notifications: tap the pill or pull it down. */
+function HistoryTrigger({ recent, open, onOpen }: { recent: string; open: boolean; onOpen: () => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const suppressClick = usePull(trigger, !open, onOpen, "events");
+  return <button ref={trigger} type="button" className={glassSurface({ variant: "pill", className: "events-trigger" })}
+    data-events-trigger="" data-chat-history="" aria-haspopup="dialog" aria-expanded={open} aria-description={t("Events.pullDownOrTapToOpen")}
+    onClick={event => {
+      if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; }
+      onOpen();
+    }}>
+    <Glyph name="history" /><span className="sr-only">{historyTitle}: </span>
+    <span className="events-trigger-label">{recent}</span>
+  </button>;
 }
 
 function Chat() {
@@ -233,27 +251,34 @@ function Chat() {
 
   const draftText = action && [action.title, action.zone && zoneNames[action.zone], action.note].filter(Boolean).join("\n");
   const newChatTitle = t("Assistant.newChat");
-  const carPicker = <button type="button" data-action="garage-list" aria-haspopup="dialog" onClick={mobile.openGarage}
-    aria-label={t("Assistant.carsCarNameSelected", { carName: carName })}>
-    <span>{carName}</span> <Glyph name="chevron-right" />
-  </button>;
+
+  const threads = history.map((thread, index) => ({ id: thread.id, index, title: thread.turns[0]?.question ?? thread.draft, unsent: Boolean(thread.draft.trim()) }));
+  const recent = threads[0]?.title || current[0]?.question;
 
   return <>
-    <header className="ask-head">
-      {!wide && <MobileAvatar />}
-      {wide ? carPicker : <h1>{carPicker}</h1>}
+    {wide ? <header className="ask-head">
+      <button type="button" data-action="garage-list" aria-haspopup="dialog" onClick={mobile.openGarage}
+        aria-label={t("Assistant.carsCarNameSelected", { carName: carName })}>
+        <span>{carName}</span> <Glyph name="chevron-right" />
+      </button>
       <div>
-        {(current.length > 0 || (wide && !!question.trim())) && <button type="button" data-chat-new aria-label={newChatTitle} title={newChatTitle} onClick={() => switchThread()}>
-          <Glyph name="compose" />
-          {wide && <span>{newChatTitle}</span>}
+        {(current.length > 0 || !!question.trim()) && <button type="button" data-chat-new aria-label={newChatTitle} title={newChatTitle} onClick={() => switchThread()}>
+          <Glyph name="compose" /><span>{newChatTitle}</span>
         </button>}
         <button type="button" data-chat-history aria-label={historyTitle} title={historyTitle}
           aria-haspopup="dialog" onClick={() => setPanel("history")}>
-          <Glyph name="history" />
-          {wide && <span>{historyTitle}</span>}
+          <Glyph name="history" /><span>{historyTitle}</span>
         </button>
       </div>
-    </header>
+    </header> : <>
+      <h1 className="sr-only">{t("App.assistant")}</h1>
+      {recent && <div className="event-drawer chat-drawer">
+        <HistoryTrigger recent={recent} open={panel === "history"} onOpen={() => setPanel("history")} />
+        {current.length > 0 && <GlassButton data-chat-new aria-label={newChatTitle} title={newChatTitle} onClick={() => switchThread()}>
+          <Glyph name="compose" />
+        </GlassButton>}
+      </div>}
+    </>}
     <div className="ask-conversation">
       {wide ? <Glyph name="sparkles" className="ask-mark" /> : !current.length && <div className="ask-welcome">
         <Glyph name="sparkles" /><h2>{t("Assistant.welcome")}</h2>
@@ -346,14 +371,14 @@ function Chat() {
       </div>
     </form>
 
-    {panel === "history" && <MobileSheet className="assistant-history-sheet" title={historyTitle} sub={carName}
+    {panel === "history" && wide && <MobileSheet className="assistant-history-sheet" title={historyTitle} sub={carName}
       onClose={() => setPanel(null)}>
       {current[0] && <div className="ask-current">
         <span>{current[0].question}</span>
         <small>{t("Assistant.current")}</small>
       </div>}
-      {history.map((thread, index) => <button type="button" className="auto-row" data-thread={index} key={thread.id} onClick={() => switchThread(index)}>
-        <Glyph name="clock" /><span>{thread.turns[0]?.question ?? thread.draft}{thread.draft.trim() && <small>{t("Assistant.unsent")}</small>}</span><Glyph name="chevron-right" />
+      {threads.map(({ id, index, title, unsent }) => <button type="button" className="auto-row" data-thread={index} key={id} onClick={() => switchThread(index)}>
+        <Glyph name="clock" /><span>{title}{unsent && <small>{t("Assistant.unsent")}</small>}</span><Glyph name="chevron-right" />
       </button>)}
       {!current.length && !history.length && <button type="button" className="auto-row" onClick={() => {
         // Restore the chat's interactivity before the tap ends so iOS can focus the field.
@@ -362,6 +387,21 @@ function Chat() {
       }}>
         <Glyph name="compose" /><span>{t("Assistant.askYourFirstQuestion")}</span><Glyph name="chevron-right" />
       </button>}
+      <p className="mobile-empty">{t("Assistant.historyClearsWhenYouReloadOrCloseThe")}</p>
+    </MobileSheet>}
+    {panel === "history" && !wide && <MobileSheet className="events-panel assistant-history-sheet" title={historyTitle} sub={carName}
+      onClose={() => setPanel(null)}>
+      <div className="notif-list">
+        {current[0] && <div className="notif-item" data-current-thread="">
+          <span className="op-ico tint-teal"><Glyph name="sparkles" /></span>
+          <span className="body"><span className="t">{current[0].question}</span><span className="m">{t("Assistant.current")}</span></span>
+        </div>}
+        {threads.map(({ id, index, title, unsent }) => <button type="button" className="notif-item" data-thread={index} key={id} onClick={() => switchThread(index)}>
+          <span className="op-ico tint-amber"><Glyph name="clock" /></span>
+          <span className="body"><span className="t">{title}</span>{unsent && <span className="m">{t("Assistant.unsent")}</span>}</span>
+          <Glyph name="chevron-right" className="xs text-muted" />
+        </button>)}
+      </div>
       <p className="mobile-empty">{t("Assistant.historyClearsWhenYouReloadOrCloseThe")}</p>
     </MobileSheet>}
     {panel === "record" && <MobileSheet title={t("Assistant.addToJournal")} onClose={() => setPanel(null)}>

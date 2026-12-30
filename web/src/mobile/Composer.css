@@ -1,10 +1,5 @@
 @reference "../styles/utilities.css";
 
-[data-layout="compact"] .compose-sheet .compose-head .compose-save {
-  @apply grid place-items-center size-tap rounded-circle text-on-action surface-action;
-}
-[data-layout="compact"] .compose-head .compose-save:disabled { @apply opacity-50; }
-
 [data-platform] .compose-sheet #compose-heading:focus { @apply elevation-flat; }
 [data-platform] .compose-sheet .compose-text:focus-visible,
 [data-platform] .compose-head button:focus-visible,
@@ -94,10 +89,6 @@
   [data-layout="compact"] .compose-sheet:not([data-dragging]) { transition: translate .32s var(--ease-spring); }
 }
 
-[data-layout="compact"] .compose-head .compose-next:not(.compose-save):disabled {
-  @apply text-muted;
-}
-
 [data-platform] .composer-overlay {
   @apply fixed inset-0 size-full max-w-none max-h-none m-0 p-0 frame-reset text-inherit surface-clear overflow-hidden;
 }
@@ -124,8 +115,8 @@
   @apply px-2 text-size-12;
 }
 @container composer (width < 18rem) {
-  [data-platform] .compose-head { @apply grid-cols-2; }
-  [data-platform] .compose-head h2 {
+  [data-layout="wide"] .compose-head { @apply grid-cols-2; }
+  [data-layout="wide"] .compose-head h2 {
     @apply col-span-full row-start-1 text-center whitespace-normal wrap-anywhere;
   }
   [data-platform] .compose-head button { @apply max-w-full wrap-anywhere; }

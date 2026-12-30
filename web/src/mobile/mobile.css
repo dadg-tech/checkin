@@ -74,7 +74,6 @@
 [data-platform] .m-head .m-title { font-size: clamp(1.625rem, 7.5vw, 2rem); @apply weight-bold; letter-spacing: var(--tracking-title); line-height: var(--leading-tight); }
 [data-platform] .m-head .m-sub { @apply mt-[4px] text-size-11 weight-medium text-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[250px]; }
 [data-platform] .m-actions { @apply flex items-center gap-2 flex-none; }
-[data-platform] .m-actions .avatar { @apply size-[36px] text-size-11; }
 [data-platform] .m-back { @apply inline-flex items-center gap-[4px] h-[30px]; padding: 0 10px 0 6px; margin-left: -4px; @apply mb-[4px] rounded-control surface-base frame-outline text-secondary text-size-11 weight-bold; transition: transform .25s var(--spring), scale var(--duration-press) var(--ease-out); }
 [data-platform] .m-back:hover { @apply surface-raised text-content; transform: translateX(-2px); }
 [data-platform] .m-back .ic { @apply size-[14px]; }
@@ -182,7 +181,6 @@
   transition: transform .25s var(--spring), scale var(--duration-press) var(--ease-out);
 }
 [data-platform] .m-icon:hover { @apply surface-raised; transform: translateY(-1px); }
-[data-platform] .m-actions .avatar { @apply size-[36px] text-size-11; }
 .app-viewport[data-platform] .overlay .overlay-backdrop { border-radius: inherit; }
 .app-viewport[data-platform] .panel-foot.stack { @apply flex-col items-stretch gap-0; border-top: 0; @apply pt-[8px]; }
 
@@ -197,7 +195,7 @@
   @apply grid place-items-center flex-none size-tap m-0 p-0 elevation-flat surface-none text-action frame-reset transform-none;
   & .ic { @apply size-[22px]; }
 }
-.app-viewport[data-platform] :is(.m-actions .m-icon, .m-actions .avatar, .mobile-profile-id .avatar, .panel-close, .master-detail-close) {
+.app-viewport[data-platform] :is(.m-actions .m-icon, .mobile-profile-id .avatar, .panel-close, .master-detail-close) {
   @apply grid place-items-center flex-none size-tap m-0 p-0 rounded-circle frame-glass text-content text-label-copy;
   background: var(--grouped-row);
   @apply elevation-control transform-none;
@@ -337,7 +335,7 @@
   z-index: -1;
 }
 
-.app-viewport[data-layout="compact"] :is(.settings-group .r-row, .garage-bar, .auto-highlights, .auto-row, .auto-next, .auto-mileage, .auto-section-title, .task-row-main, .events-panel .notif-item) .ic {
+.app-viewport[data-layout="compact"] :is(.settings-group .r-row, .auto-highlights, .auto-row, .auto-next, .auto-mileage, .auto-section-title, .task-row-main, .events-panel .notif-item) .ic {
   @apply size-[22px];
 }
 [data-layout="compact"] :is(.service-tabs, .garage-modes, .bmw-xray) button:active { @apply opacity-62; }
@@ -493,6 +491,14 @@
 [data-platform] .record-menu [data-source="mic"] { --x: calc(-1 * var(--diagonal)); --y: calc(-1 * var(--diagonal)); --delay: 105ms; }
 [data-platform] .record-menu [data-source="mic"] .ic { @apply size-[56%]; }
 [data-platform] .record-menu [data-source="file"] { --x: 0px; --y: calc(-1 * var(--radius)); --delay: 150ms; }
+[data-platform] .record-menu[data-search] {
+  --radius: calc(var(--key) * 2.4);
+  --far: calc(var(--radius) * -.8660254);
+  --near: calc(var(--radius) * -.5);
+  & [data-source="mic"] { --x: var(--far); --y: var(--near); }
+  & [data-source="file"] { --x: var(--near); --y: var(--far); }
+  & [data-source="search"] { --x: 0px; --y: calc(-1 * var(--radius)); --delay: 195ms; }
+}
 [data-platform] .record-menu button:is(:active, :focus-visible) { @apply text-content; outline: 2px solid var(--accent); outline-offset: 2px; }
 [data-platform] .record-menu button.target { @apply text-content; outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) { [data-platform] .record-menu button:hover { @apply text-content; } }

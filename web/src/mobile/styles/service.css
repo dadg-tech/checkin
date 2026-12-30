@@ -1,20 +1,10 @@
 @reference "../../styles/utilities.css";
 
-[data-platform] .service-tabs { @apply mb-4; }
-[data-layout="compact"] .service-tabs {
-  container: service-tabs / inline-size;
-  @apply flex-wrap;
-}
-@container service-tabs (width < 16rem) {
-  [data-layout="compact"] .service-tabs button { flex: 1 0 auto; padding-inline: 4px; }
-}
+[data-layout="wide"] .service-tabs { @apply mb-4; }
 [data-platform] .service-panel > .auto-section:first-child { @apply frame-none pt-0; }
 [data-platform] .service-panel .r-row { @apply min-h-[44px]; }
 [data-platform] .service-panel .mobile-metrics { @apply mt-[4px]; }
 
-@container service-tabs (width < 20rem) {
-  [data-layout="compact"] .service-sections .service-tabs button { padding-inline: 2px; @apply text-ui-meta; }
-}
 [data-platform] .service-panel .service-rows .r-title { @apply text-ui-body wrap-anywhere; }
 [data-platform] .service-panel .service-rows .r-meta { @apply text-ui-meta; font-variant-numeric: tabular-nums; }
 [data-platform] .service-rows .r-val { @apply text-ui-label; }

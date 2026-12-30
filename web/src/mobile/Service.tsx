@@ -5,6 +5,7 @@ import { Tabs } from "../ui/Tabs.tsx";
 import { Popover } from "../ui/Popover.tsx";
 import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
+import { createPortal } from "react-dom";
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { SheetHost } from "../components/SheetHost.ts";
@@ -602,6 +603,10 @@ export default function Service() {
     .map(task => ({ task, ...taskLabels(task, currency, freshMileage) }))
     .sort((a, b) => Number(b.warn) - Number(a.warn));
 
+  // On phones the section tabs sit in the dock, above the main navigation.
+  const [dockRow, setDockRow] = useState<Element | null>(null);
+  useLayoutEffect(() => setDockRow(document.querySelector(".tabbar .dock-row")), []);
+
   const lastServiceTabSeq = useRef(serviceTabRequest?.seq ?? 0);
   useEffect(() => {
     if (!serviceTabRequest || serviceTabRequest.seq === lastServiceTabSeq.current) return;
@@ -654,20 +659,23 @@ export default function Service() {
     notify(message);
   }
 
+  const sections = <Tabs.List className="service-tabs" aria-label={t("Service.serviceSections")}
+      render={platform === "mobile" ? <GlassSurface variant="dock" /> : undefined}>
+      {tabs.map(([key, title], index) => <Tabs.Tab key={key} value={key} id={`svc-tab-${key}`} aria-controls={`m-svc-${key}`} data-service-tab={key}
+        indicator={key === tab ? "service-tab" : undefined} ref={button => { tabButtons.current[index] = button; }}>
+        {title}
+      </Tabs.Tab>)}
+    </Tabs.List>;
+
   return <>
-    <MobileHead title={t("Service.service")} />
+    {platform === "mobile" ? <h1 className="sr-only">{t("Service.service")}</h1> : <MobileHead title={t("Service.service")} />}
     <Tabs.Root value={tab} onValueChange={value => select(tabs.findIndex(([key]) => key === value))}
       className={`service-sections${splitHistory ? " service-sections-split" : ""}`}>
       <select className="service-section-picker" aria-label={t("Service.serviceSections")} value={tab}
         aria-controls={`m-svc-${tab}`} onChange={event => select(event.target.selectedIndex)}>
         {tabs.map(([key, title]) => <option key={key} value={key}>{title}</option>)}
       </select>
-      <Tabs.List className="service-tabs" aria-label={t("Service.serviceSections")}>
-        {tabs.map(([key, title], index) => <Tabs.Tab key={key} value={key} id={`svc-tab-${key}`} aria-controls={`m-svc-${key}`} data-service-tab={key}
-          indicator={key === tab ? "service-tab" : undefined} ref={button => { tabButtons.current[index] = button; }}>
-          {title}
-        </Tabs.Tab>)}
-      </Tabs.List>
+      {platform !== "mobile" ? sections : dockRow && createPortal(sections, dockRow)}
       <div className={splitHistory ? "service-panels service-split" : "service-panels"}>
       {tabs.map(([key], index) => <Tabs.Panel key={key} value={key} keepMounted
         data-back={index < previous.current || undefined} className="service-panel" id={`m-svc-${key}`} aria-labelledby={`svc-tab-${key}`}>

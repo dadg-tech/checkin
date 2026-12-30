@@ -1,12 +1,12 @@
 import "../styles/secondary.css";
 import { AnimatedMoney, AnimatedOdometer } from "../ui/Number.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
-import { displayCarName } from "../lib/car-name.ts";
+import { defaultCarName, displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { formatDateRu, todayIso } from "../lib/date.ts";
@@ -29,21 +29,19 @@ import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { GarageOrder } from "./GarageOrder.tsx";
-import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { Events } from "./Events.tsx";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
 import { isMoneyRefund, moneyCategories, moneyDay, moneyOperationCount, signedMoneyAmount } from "./MoneyData.ts";
 import { detectAccountingGaps } from "../lib/accounting-gaps.ts";
 import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
 import { useLatestTelemetry } from "./telemetry.ts";
-import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
+import { Glyph, MobileSheet } from "./ui.tsx";
 import { HeroImage } from "../ui/HeroImage.tsx";
-import { VehicleViewer, homeVehicleImage, useDefaultStudio } from "./VehicleViewer.tsx";
+import { VehicleViewer, homeVehicleImage } from "./VehicleViewer.tsx";
 import "./Home.css";
 
 const statusPanel = "auto-start home-data-status flex flex-wrap items-center justify-between gap-x-3 gap-y-2";
 const statusCopy = "home-data-status-copy flex min-w-0 flex-[1_1_180px] items-center gap-2";
-const vehicleAction = "flex min-h-tap min-w-0 flex-[1_1_5rem] flex-col items-center gap-1 rounded-control py-1 text-center text-caption leading-[1.25] text-balance wrap-anywhere text-(--sky) active:bg-(--showroom-line) md:flex-row md:justify-center md:gap-2";
 const MoneyExpenseDetails = lazy(() => import("./MoneyExpenseDetails.tsx").then(m => ({ default: m.MoneyExpenseDetails })));
 const RoadTripDetails = lazy(() => import("./RoadTripDetails.tsx").then(m => ({ default: m.RoadTripDetails })));
 
@@ -103,7 +101,7 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
       <span className="road-place"><Glyph name="parking" /> {parking.spotNote || parking.zoneCode || t("Home.parking")}</span>
       <span className={offline ? "road-time home-parking-cached" : "road-time"} data-urgent={!offline && timed && seconds <= 600 ? "" : undefined} aria-live="off">
         {offline ? t("Home.lastKnownLocation") : <>
-          {timed ? seconds > 0 ? t("Home.parking") : t("Home.timeExpired") : t("Home.parked")}{!timed || seconds > 0 ? " " + parts.join(":") : ""}
+          {timed ? seconds > 0 ? t("Home.remaining") : t("Home.timeExpired") : t("Home.parked")}{!timed || seconds > 0 ? " " + parts.join(":") : ""}
         </>}
       </span>
       <span className="road-pin" aria-hidden="true" /><Glyph name="chevron-right" className="sm" />
@@ -124,6 +122,19 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
   </div>;
 }
 
+// Reveal the dashboard in one step so late answers do not push blocks around, but never wait on a slow request for long.
+const settleLimitMs = 1500;
+
+function useSettled(carId: number, loading: boolean) {
+  const [settledCar, setSettledCar] = useState<number | null>(null);
+  useEffect(() => {
+    if (settledCar === carId) return;
+    const timer = window.setTimeout(() => setSettledCar(carId), loading ? settleLimitMs : 0);
+    return () => window.clearTimeout(timer);
+  }, [carId, loading, settledCar]);
+  return settledCar === carId || !loading;
+}
+
 function homeTaskStatus(task: MaintenanceItem, hasMileage: boolean, staleMileage: boolean) {
   if (!staleMileage || task.dueOdometerKm == null) return task.status;
   // A reached limit is still meaningful; an old reading cannot predict what's next.
@@ -137,7 +148,6 @@ function observeFirstRecord(button: HTMLButtonElement | null) {
   if (!button) return;
   const root = button.closest(".mobile-scroll");
   if (!root) return;
-  const header = root.querySelector<HTMLElement>(".garage-bar");
   const dock = root.nextElementSibling;
   const bottom = dock ? root.getBoundingClientRect().bottom - dock.getBoundingClientRect().top : 0;
   const observer = new IntersectionObserver(([entry]) => {
@@ -146,7 +156,7 @@ function observeFirstRecord(button: HTMLButtonElement | null) {
       button.focus({ preventScroll: true });
     }
     button.toggleAttribute("data-first-record-visible", entry.isIntersecting);
-  }, { root, rootMargin: `-${header?.offsetHeight ?? 0}px 0px -${Math.max(0, bottom)}px` });
+  }, { root, rootMargin: `0px 0px -${Math.max(0, bottom)}px` });
   observer.observe(button);
   return () => observer.disconnect();
 }
@@ -187,8 +197,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const activeParking = isArchived ? null : parking.data?.active;
   const trip = isArchived ? null : trips.data?.items.find(item => !item.endDate);
   const name = displayCarName(car.name);
-  const defaultStudio = useDefaultStudio(car, passport.data?.vin);
-  const cover = homeVehicleImage(car, defaultStudio);
+  const cover = homeVehicleImage(car);
   const notes = records.data?.notes ?? [];
   const plan = maintenance.maintenanceQuery.data?.items;
   const issues = maintenance.issuesQuery.data?.items;
@@ -225,6 +234,8 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const setup = canWrite && isOnline ? mobile.openSetup : undefined;
   const firstUseQueries = [records, expenses, service, maintenance.maintenanceQuery, maintenance.issuesQuery];
   const homeQueries = isArchived ? [...firstUseQueries, summary] : [...firstUseQueries, summary, parking, trips];
+  // Paused and failed requests are not loading, so offline and error states show at once.
+  const settled = useSettled(carId, [...homeQueries, odometer, passport].some(query => query.isLoading));
   const missing = homeQueries.filter(query => query === summary ? !month : query.data === undefined);
   const retry = missing.filter(query => query.isError);
   const hasPausedOffline = missing.some(query => query.isPaused);
@@ -352,23 +363,21 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   return <div className="home-dashboard contents grid-cols-2 content-start items-start gap-4">
     <Events key={carId} sources={[records, passport, maintenance.maintenanceQuery, maintenance.issuesQuery, ...(isArchived ? [] : [parking, trips])]}
         records={records.data} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={setDocumentRequest} />
-    {compactMobile && <GlassSurface variant="dock" className="garage-bar">
-      <MobileAvatar />
-      <button type="button" className="home-search-bar" data-route-opener="search" aria-label={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}>
-        <Glyph name="search" /><span>{t("WorkspaceChrome.search")}</span>
-      </button>
-    </GlassSurface>}
     <header className="auto-head relative isolate grid items-center gap-x-[10px] gap-y-1 overflow-hidden px-4 py-3" {...swipe}>
       <div className="auto-id col-start-1 row-start-1 min-w-0">
         <div className="auto-id-row flex items-center justify-between gap-2">
-          <VehicleHeading className="min-w-0"><button className="inline-flex items-center min-h-tap max-w-full wrap-anywhere" ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}><span>{name}</span></button></VehicleHeading>
+          <VehicleHeading className="min-w-0"><button className="inline-flex items-center min-h-tap max-w-full wrap-anywhere" ref={node => {
+            carPicker.current = node;
+            // The phone layout has no profile button, so leaving the admin area returns focus here.
+            if (compactMobile) mobile.profileRef(node);
+          }} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}><span>{name}</span></button></VehicleHeading>
           {canArrange && <button type="button" className="auto-arrange-btn grid size-tap flex-none place-items-center rounded-circle"
             aria-haspopup="dialog" aria-label={t("Home.arrange")} title={t("Home.arrange")} onClick={() => setEditing(true)}>
             <Glyph name="sort" className="sm" />
           </button>}
         </div>
-        <p className="auto-fact line-clamp-2 min-h-[18px] wrap-anywhere leading-[1.35]">{[car.spec || car.bodyCode, car.plate].filter(Boolean).join(" · ") || (defaultStudio ? "BMW 5 Series · G30" : "")}</p>
-        {homeState.empty === "first_write" && setup && <button type="button" className="auto-setup-link min-h-tap text-start" onClick={setup}>
+        <p className="auto-fact line-clamp-2 min-h-[18px] wrap-anywhere leading-[1.35]">{[car.spec || car.bodyCode, car.plate].filter(Boolean).join(" · ") || (canWrite && car.name === defaultCarName ? t("Home.specifyModel") : "")}</p>
+        {settled && homeState.empty === "first_write" && setup && <button type="button" className="auto-setup-link min-h-tap text-start" onClick={setup}>
           {t("Home.setUpVehicle")}
         </button>}
         {access && <p className="home-access mt-[3px] leading-[1.35]" role="status">{access}</p>}
@@ -388,7 +397,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
           data-custom={car.coverSource === "custom" || car.photoUrl ? "" : undefined} /> : <Glyph name="car" />}
         <span className="auto-map-label">{t("VehicleViewer.systemsMap")}</span>
       </button>
-      {issue ? <button type="button" className="auto-next col-span-full mt-1 flex min-h-tap items-center gap-3 text-start" data-tone="overdue" onClick={() => forms.serviceControls.onOpenIssue(issue)}>
+      {!settled ? null : issue ? <button type="button" className="auto-next col-span-full mt-1 flex min-h-tap items-center gap-3 text-start" data-tone="overdue" onClick={() => forms.serviceControls.onOpenIssue(issue)}>
         <Glyph name="alert" className="sm" />
         <span className="min-w-0 flex-1 wrap-anywhere"><small className="block text-caption">{t("Home.highPriorityIssue")}</small>
           <b>{issue.title}</b></span><Glyph name="chevron-right" className="sm" />
@@ -397,15 +406,15 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         <span className="min-w-0 flex-1 wrap-anywhere"><small className="block text-caption">{taskStatus === "overdue" ? t("Home.serviceOverdue") : taskStatus === "due_soon" ? t("Home.serviceDueSoon") : t("Home.nextService")}{nextDeadline && " · " + nextDeadline}</small>
           <b>{nextTask.title}</b></span><Glyph name="chevron-right" className="sm" />
       </button>}
-      <div role="group" aria-label={name} className="auto-references col-span-full mt-1 flex flex-wrap gap-1 pt-1 [border-top:1px_solid_var(--showroom-line)]">
-        <button type="button" className={vehicleAction} onClick={event => sheets.handleOpenServiceBook(event.currentTarget, "car")}>
-          <Glyph name="journal" className="sm" />{t("ServiceBook.serviceBook")}
+      <div role="group" aria-label={name} className="auto-references col-span-full mt-2 grid grid-cols-3 gap-2">
+        <button type="button" className="vehicle-action" onClick={event => sheets.handleOpenServiceBook(event.currentTarget, "car")}>
+          <Glyph name="journal" />{t("ServiceBook.serviceBook")}
         </button>
-        <button type="button" className={vehicleAction} aria-haspopup="dialog" onClick={() => sheets.handleOpenCarSheet("passport")}>
-          <Glyph name="doc" className="sm" />{t("CarPassportSection.vehiclePassport")}
+        <button type="button" className="vehicle-action" aria-haspopup="dialog" onClick={() => sheets.handleOpenCarSheet("passport")}>
+          <Glyph name="doc" />{t("CarPassportSection.vehiclePassport")}
         </button>
-        <button type="button" className={vehicleAction} aria-haspopup="dialog" onClick={sheets.handleOpenCheatSheet}>
-          <Glyph name="checklist" className="sm" />{t("More.oilsBulbsAndTires")}
+        <button type="button" className="vehicle-action" aria-haspopup="dialog" onClick={sheets.handleOpenCheatSheet}>
+          <Glyph name="checklist" />{t("More.oilsBulbsAndTires")}
         </button>
       </div>
       {canSwipe && <div className="car-position pointer-events-none absolute bottom-[7px] left-1/2 flex gap-2" aria-hidden="true">
@@ -413,6 +422,10 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       </div>}
     </header>
     <PendingDraftsQueue />
+    {!settled ? <div className="home-settling grid gap-3" role="status">
+      <span className="sr-only">{t("Home.loadingRecords")}</span>
+      <div className="skeleton-card skeleton-list" aria-hidden="true" /><div className="skeleton-card skeleton-list" aria-hidden="true" />
+    </div> : <>
     {homeState.status === "offline" ? <section className={statusPanel} data-status="offline"><div className={statusCopy}><Glyph name="info" className="sm" /><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></div></section>
       : homeState.status === "error" ? <section className={statusPanel} data-status="error"><div className={statusCopy}><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" disabled={retry.some(query => query.isFetching)} aria-busy={retry.some(query => query.isFetching) || undefined} onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
       : homeState.status === "loading" && <section className={statusPanel} data-status="loading"><div className={statusCopy}><Glyph name="clock" className="sm" /><p role="status">{t("Home.loadingRecords")}</p></div></section>}
@@ -491,6 +504,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       </section>}
     </>}
     <GarageOrder editing={editing} onEdit={setEditing} blocks={blocks} />
+    </>}
     {showTelemetry && <VehicleViewer onClose={() => setShowTelemetry(false)} />}
     {(linkedTrip != null || selectedExpense) && <Suspense fallback={<MobileSheet title={t("Home.loadingRecords")} onClose={() => closeExpense(true)}><p role="status">{t("Home.loadingRecords")}</p></MobileSheet>}>
       {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeExpense(true)} onBack={() => setLinkedTrip(null)} />
