@@ -1,74 +1,54 @@
+@reference "../styles/utilities.css";
+
 .maintenance-tab {
   container: maintenance / inline-size;
 }
 
 .maintenance-tab .section-head {
   gap: 0 var(--space-2);
-  min-height: var(--tap-size);
-  flex-wrap: wrap;
-  align-items: center;
+  @apply min-h-tap flex-wrap items-center;
 }
 
 .maintenance-tab .section-title {
-  justify-content: flex-start;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
+  @apply justify-start text-balance wrap-anywhere;
 }
 
 .maintenance-tab .section-action {
-  min-height: var(--tap-size);
-  margin-inline-start: auto;
+  @apply min-h-tap ms-auto;
 }
 
 .maintenance-tab > .mini-seg {
-  max-width: 28rem;
-  background: var(--glass-bg);
+  @apply max-w-[28rem] surface-glass;
   border: 1px solid var(--line);
-  box-shadow: var(--glass-specular);
+  @apply elevation-glass;
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
   border-color: var(--glass-border);
-  padding: 3px;
-  border-radius: var(--radius-pill);
+  @apply p-[3px] rounded-control;
 }
 
 .maintenance-tab > .mini-seg button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  @apply inline-flex items-center justify-center gap-[5px];
   flex: 1 1 auto;
-  min-width: 0;
-  min-height: var(--tap-size);
-  font-size: var(--text-row);
-  overflow-wrap: anywhere;
-  border-radius: var(--radius-pill);
+  @apply min-w-0 min-h-tap text-ui-row wrap-anywhere rounded-control;
   transition: scale var(--duration-press) var(--ease-out);
 }
 
 .maintenance-seg-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
+  @apply inline-flex items-center justify-center min-w-[18px] h-[18px];
   padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-3);
-  color: var(--ink-2);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
+  @apply rounded-control surface-raised text-secondary text-ui-caption weight-semibold;
   line-height: 1;
   flex: 0 0 auto;
 }
 
 .maintenance-tab > .mini-seg button[aria-pressed="true"] .maintenance-seg-count {
-  background: var(--accent-soft);
-  color: color-mix(in srgb, var(--ink-1) 76%, var(--ink-1));
+  @apply surface-tinted;
+  @apply text-content;
 }
 
 .maintenance-tab > .mini-seg button[aria-pressed="true"] {
-  background: var(--glass-bg);
+  @apply surface-glass;
   box-shadow: var(--glass-specular), var(--glass-ring, 0 0 0 1px var(--line));
 }
 
@@ -77,13 +57,12 @@
 }
 
 .maintenance-tab > .mini-seg button[aria-pressed="false"] {
-  color: var(--ink-2);
+  @apply text-secondary;
 }
 
 @container maintenance (max-width: 17.5rem) {
   .maintenance-tab > .mini-seg {
-    flex-direction: column;
-    border-radius: var(--control-radius);
+    @apply flex-col rounded-input;
   }
   .maintenance-tab > .mini-seg button {
     border-radius: calc(var(--control-radius) - 3px);
@@ -91,9 +70,7 @@
 }
 
 .maintenance-tab .ios-group.maintenance-visit {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  @apply grid gap-3 p-4;
   border-color: color-mix(in srgb, var(--ink-1) 24%, var(--glass-border));
   background: radial-gradient(ellipse at top left, var(--accent-soft), transparent 72%),
     var(--glass-bg);
@@ -102,32 +79,27 @@
 @media (max-width: 767px) {
 
   .maintenance-tab > .mini-seg {
-    max-width: none;
-    background: var(--surface-2);
-    border-color: transparent;
-    box-shadow: none;
+    @apply max-w-none surface-group border-transparent elevation-flat;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
 
   .maintenance-tab > .mini-seg button[aria-pressed="true"] {
-    background: var(--surface-1);
-    box-shadow: none;
-    font-weight: var(--weight-bold);
+    @apply surface-base elevation-flat weight-bold;
   }
 
   .maintenance-tab .maintenance-row-main,
   .maintenance-tab .operation-row {
-    min-height: var(--tap-size);
+    @apply min-h-tap;
   }
 
   .maintenance-tab .maintenance-row-title {
-    font-size: var(--text-body);
+    @apply text-ui-body;
   }
 
   .maintenance-tab .section-title > svg {
-    display: none;
+    @apply hidden;
   }
 }
-[data-layout="compact"] .maintenance-tab > .mini-seg button { flex-wrap: wrap; gap: 3px; }
-[data-layout="compact"] .mobile-tools .maintenance-seg-count { color: inherit; background: none; min-width: 0; padding: 0; }
+[data-layout="compact"] .maintenance-tab > .mini-seg button { @apply flex-wrap gap-[3px]; }
+[data-layout="compact"] .mobile-tools .maintenance-seg-count { @apply text-inherit surface-none min-w-0 p-0; }

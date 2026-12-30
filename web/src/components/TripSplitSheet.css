@@ -1,61 +1,43 @@
+@reference "../styles/utilities.css";
+
 .trip-split, .trip-split fieldset, .trip-split-group {
-  display: grid;
-  gap: var(--space-3);
+  @apply grid gap-3;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  overflow-wrap: anywhere;
+  @apply min-w-0 wrap-anywhere;
 }
 
-.trip-split h3, .trip-split p, .trip-split fieldset { margin: 0; }
-.trip-split fieldset { padding: 0; border: 0; }
+.trip-split h3, .trip-split p, .trip-split fieldset { @apply m-0; }
+.trip-split fieldset { @apply p-0 frame-reset; }
 .trip-split .section-title { line-height: var(--leading-tight); }
 
 .trip-split-result-row + .trip-split-result-row {
   border-block-start: 1px solid var(--line-strong);
-  padding-block-start: var(--space-3);
+  @apply pbs-3;
 }
 
-.trip-split .form-cell input { text-align: left; min-width: 0; flex: 1; }
-.trip-split .form-cell button { flex: none; min-width: var(--tap-size); }
-.trip-split .section-block { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr); }
+.trip-split .form-cell input { @apply text-left min-w-0 flex-1; }
+.trip-split .form-cell button { @apply flex-none min-w-tap; }
+.trip-split .section-block { @apply grid gap-2; grid-template-columns: minmax(0, 1fr); }
 
 .trip-split select, .trip-split textarea {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  min-height: var(--tap-size);
-  padding: var(--space-2);
-  background: var(--surface-2);
-  border: 0;
-  border-radius: var(--radius-xs);
-  color: var(--ink-1);
-  font-size: var(--text-body);
+  @apply w-full min-w-0 max-w-full min-h-tap p-2 surface-group frame-reset rounded-ui-xs text-content text-ui-body;
 }
 
 .trip-split-group label.trip-line {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.trip-split select option { color: var(--ink-1); background: var(--surface-sheet); }
+.trip-split select option { @apply text-content surface-panel; }
 
-.trip-split-shares > span { width: 100%; }
+.trip-split-shares > span { @apply w-full; }
 
 .trip-split-shares label {
-  display: flex;
-  align-items: center;
-  max-width: 100%;
-  min-height: var(--tap-size);
-  gap: var(--space-1);
+  @apply flex items-center max-w-full min-h-tap gap-1;
   padding: 0 var(--space-2);
-  border-radius: var(--radius-xs);
-  background: var(--surface-2);
-  font-size: var(--text-row);
+  @apply rounded-ui-xs surface-group text-ui-row;
 }
 
 .trip-split-shares input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--ink-1);
+  @apply flex-none size-[18px] accent-content;
 }

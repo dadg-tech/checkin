@@ -1,5 +1,6 @@
 @layer theme, utilities;
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../styles/utilities.css";
 @source "./";
 @source "../mobile";
 @source "../app";
@@ -7,38 +8,10 @@
 @source "../apps/parts";
 @source "../features";
 
-@theme inline {
-  --color-canvas: var(--bg);
-  --color-panel: var(--surface-sheet);
-  --color-content: var(--ink-1);
-  --color-secondary: var(--ink-2);
-  --color-action: var(--brand);
-  --color-divider: var(--line);
-  --color-group: var(--surface-2);
-  --color-muted: var(--ink-3);
-  --color-glass: var(--glass-fill);
-  --color-on-action: var(--on-accent);
-  --spacing: var(--space-1);
-  --spacing-gutter: var(--page-gutter);
-  --radius-field: var(--radius-small);
-  --radius-drawer: var(--radius-sheet);
-  --shadow-control: var(--control-shadow);
-  --shadow-panel: var(--elev-2);
-  --shadow-drawer: var(--elev-3);
-  --font-weight-semibold: var(--weight-semibold);
-  --text-title: var(--fs-20);
-  --text-label-copy: var(--fs-15);
-  --spacing-tap: var(--tap-size);
-  --radius-control: var(--radius-pill);
-  --radius-card: var(--radius-group);
-  --text-caption: var(--fs-13);
-  --text-body-copy: var(--fs-17);
-}
 
 .glass-surface {
   --glass-optics: blur(22px) saturate(190%) brightness(1.04);
-  background-color: var(--glass-fill);
-  border: 1px solid var(--glass-border);
+  @apply bg-glass frame-glass;
   box-shadow: var(--glass-specular), inset 0 -1px 1px var(--glass-border), var(--elev-2);
   -webkit-backdrop-filter: var(--glass-optics);
   backdrop-filter: var(--lens,) var(--glass-optics);
@@ -46,38 +19,35 @@
 :root[data-theme="dark"] .glass-surface {
   --glass-optics: blur(24px) saturate(155%) brightness(.97);
 }
-.glass-dock, .glass-button { position: relative; }
+.glass-dock, .glass-button { @apply relative; }
 .app-viewport[data-platform] button.glass-button:not(.tab-plus) {
-  background-color: var(--glass-fill);
+  @apply bg-glass;
 }
 .app-viewport[data-platform] button.glass-surface.glass-button {
   border-color: var(--glass-border);
   box-shadow: var(--glass-specular), inset 0 -1px 1px var(--glass-border), var(--elev-1);
 }
 [data-platform] .glass-pill.selection-pill {
-  border: 0;
+  @apply frame-reset;
   background-color: var(--selection-fill, var(--glass-fill));
 }
 .glass-surface::before {
   content: "";
-  position: absolute;
-  inset: 0;
+  @apply absolute inset-0;
   border-radius: inherit;
-  padding: 1px;
+  @apply p-px;
   background: linear-gradient(135deg, var(--glass-hi), transparent 42%, var(--glass-border) 82%, var(--glass-hi));
   mask: linear-gradient(var(--n-0), var(--n-0)) content-box, linear-gradient(var(--n-0), var(--n-0));
   mask-composite: exclude;
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .glass-dock:active::after, .glass-pill:active::after {
     content: "";
-    position: absolute;
-    inset: 0;
+    @apply absolute inset-0;
     border-radius: inherit;
     background: radial-gradient(circle 70px at var(--press-x, 50%) var(--press-y, 50%), var(--glass-hi), transparent);
-    opacity: .22;
-    pointer-events: none;
+    @apply opacity-22 pointer-events-none;
   }
   .glass-button { transition: scale var(--duration-press) var(--ease-out); }
   .app-viewport[data-platform] button.glass-button:enabled:active {
@@ -89,12 +59,12 @@
   .glass-surface,
   .app-viewport[data-platform] .glass-surface:is(.glass-button, .glass-dock, .glass-pill, .glass-sheet) {
     background: var(--surface-sheet) !important;
-    border-color: var(--line-strong);
+    @apply border-divider-strong;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    box-shadow: none;
+    @apply elevation-flat;
   }
-  .glass-surface::before, .glass-dock::after, .glass-pill::after { display: none; }
+  .glass-surface::before, .glass-dock::after, .glass-pill::after { @apply hidden; }
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

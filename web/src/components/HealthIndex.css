@@ -1,3 +1,5 @@
+@reference "../styles/utilities.css";
+
 .health-index,
 .garage-health-card {
   --health-accent: var(--success);
@@ -27,17 +29,9 @@
 }
 
 .garage-health-card {
-  appearance: none;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  text-align: left;
-  color: var(--ink-1);
+  @apply appearance-none w-full flex items-center justify-between gap-3 p-4 text-left text-content;
   font: inherit;
-  cursor: pointer;
+  @apply cursor-pointer;
   transition: scale var(--duration-press) var(--ease-spring);
 }
 
@@ -52,62 +46,46 @@
 }
 
 .garage-health-body {
-  display: flex;
+  @apply flex;
   flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+  @apply gap-[3px] min-w-0;
   flex: 1;
 }
 
 .garage-health-kicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-2);
+  @apply flex flex-wrap items-center gap-[6px] text-ui-meta weight-semibold text-secondary;
 }
 
 .garage-health-pill {
-  display: inline-flex;
-  align-items: center;
+  @apply inline-flex items-center;
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
+  @apply rounded-control;
   background: var(--health-soft);
   color: color-mix(in srgb, var(--health-accent) 65%, var(--ink-1));
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-caption weight-semibold;
 }
 
 .garage-health-score {
   font-size: clamp(1.375rem, 6cqi, var(--text-heading));
-  font-weight: var(--weight-bold);
+  @apply weight-bold;
   letter-spacing: var(--tracking-title);
   line-height: 1.1;
 }
 
 .garage-health-score span {
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-  color: var(--ink-3);
-  margin-left: 2px;
+  @apply text-ui-label weight-medium text-muted ml-[2px];
 }
 
 .garage-health-meta {
-  font-size: var(--text-caption);
-  color: var(--ink-2);
+  @apply text-ui-caption text-secondary;
 }
 
 .garage-health-right {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
+  @apply inline-flex items-center gap-2 shrink-0;
 }
 
 .garage-health-right .chevron {
-  color: var(--ink-3);
+  @apply text-muted;
 }
 
 .ios-group.health-index {
@@ -116,20 +94,18 @@
 }
 
 .health-gauge {
-  gap: 2px;
+  @apply gap-[2px];
   inline-size: 72px;
   block-size: 72px;
 }
 
 .health-gauge svg {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
+  @apply absolute inset-0 overflow-visible;
 }
 
 .health-gauge-track,
 .health-gauge-arc {
-  fill: none;
+  @apply fill-none;
   stroke-width: 5;
 }
 
@@ -143,34 +119,26 @@
 }
 
 .health-index .health-index-hero {
-  min-height: 108px;
-  padding: var(--space-4);
-  gap: var(--space-3);
+  @apply min-h-[108px] p-4 gap-3;
 }
 
 .health-index-title {
-  font-size: var(--text-title);
-  font-weight: var(--weight-bold);
+  @apply text-ui-title weight-bold;
   line-height: 1.15;
 }
 
 .health-index-pills {
-  margin-top: var(--space-1);
+  @apply mt-1;
 }
 
 .health-index-pills > span,
 .health-class {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  background: var(--glass-bg);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
+  @apply frame-glass rounded-control surface-glass weight-semibold whitespace-nowrap;
 }
 
 .health-index-pills > span {
   padding: 3px 8px;
-  box-shadow: var(--glass-specular);
-  font-size: var(--text-meta);
+  @apply elevation-glass text-ui-meta;
 }
 
 .health-index-pills > :last-child,
@@ -180,14 +148,12 @@
 
 .health-class {
   padding: 1px 5px;
-  font-size: var(--fs-11);
+  @apply text-size-11;
   line-height: 1.25;
 }
 
 .health-score {
-  color: var(--ink-1);
-  font-size: var(--fs-24);
-  font-weight: var(--weight-bold);
+  @apply text-content text-size-24 weight-bold;
   letter-spacing: -0.03em;
   line-height: 1;
 }
@@ -202,19 +168,18 @@
 
 @container maintenance (max-width: 22rem) {
   .health-index .health-index-hero {
-    padding: var(--space-3);
-    gap: var(--space-2);
+    @apply p-3 gap-2;
   }
 
   .health-index-pills {
-    gap: var(--space-1);
+    @apply gap-1;
   }
 }
 
 .health-explanation {
   padding: var(--space-3) var(--space-4);
   border-top: 0.5px solid var(--line-strong);
-  font-size: var(--text-row);
+  @apply text-ui-row;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -224,6 +189,6 @@
   }
 
   .garage-health-card:active {
-    scale: none;
+    @apply scale-none;
   }
 }

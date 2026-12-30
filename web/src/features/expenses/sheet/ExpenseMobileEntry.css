@@ -1,25 +1,22 @@
+@reference "../../../styles/utilities.css";
+
 .app-viewport[data-layout="compact"] .mobile-record-sheet #record-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  @apply flex flex-col gap-3;
   padding-bottom: max(var(--space-2), var(--safe-bottom));
 }
 [data-layout="compact"] .mobile-record-sheet :is(#rec-manual, .record-context, .record-fuel, .record-details, .record-presets) {
   background: var(--grouped-row);
   padding: var(--space-2) var(--space-3);
-  border: none;
-  border-radius: var(--r-card);
+  @apply frame-none rounded-mobile-card;
 }
 .app-viewport[data-layout="compact"] .mobile-record-sheet #record-form .input:not([aria-invalid="true"]) {
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
+  @apply surface-clear frame-reset rounded-ui-sm;
   padding-inline: 4px;
 }
 .app-viewport[data-layout="compact"] .mobile-record-sheet #record-form #rec-amount {
   padding-inline: 4px 40px;
   font-size: clamp(var(--fs-24), 9vw, var(--fs-32));
-  font-weight: var(--fw-semibold);
+  @apply system-weight-semibold;
 }
 .app-viewport[data-layout="compact"] .mobile-record-sheet #record-form #rec-amount[data-long] {
   font-size: clamp(var(--fs-17), 6.6vw, var(--fs-24));
@@ -37,99 +34,74 @@
   }
 }
 @container expense-entry (width < 17rem) {
-  [data-layout="compact"] .mobile-record-sheet .cat-pick { height: auto; overflow-wrap: anywhere; }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick { @apply h-auto wrap-anywhere; }
 }
 @container expense-entry (width < 17rem) {
-  [data-layout="compact"] .mobile-record-sheet .cat-pick .ic { display: none; }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick .ic { @apply hidden; }
 }
 @container expense-entry (width < 11rem) {
   [data-layout="compact"] .mobile-record-sheet .record-fuel-fields { grid-template-columns: minmax(0, 1fr); }
 }
 
-[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick-row { display: flex; gap: 6px; flex-wrap: wrap; }
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick-row { @apply flex gap-[6px] flex-wrap; }
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick {
-  height: 34px;
+  @apply h-[34px];
   padding: 0 11px;
-  border-radius: var(--r-control);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  color: var(--ink-2);
-  font-size: var(--fs-11);
-  font-weight: var(--weight-semibold);
+  @apply rounded-mobile-control inline-flex items-center gap-[6px] surface-base frame-outline text-secondary text-size-11 weight-semibold;
   transition: transform .2s var(--spring), scale var(--duration-press) var(--ease-out);
 }
-[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick .ic { width: 18px; height: 18px; }
-@media (hover: hover) { [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick:hover { background: var(--surface-3); color: var(--ink-1); } }
-[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick.on { background: var(--ink-1); border-color: var(--ink-1); color: var(--surface-1); transform: translateY(-1px); }
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick .ic { @apply size-[18px]; }
+@media (hover: hover) { [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick:hover { @apply surface-raised text-content; } }
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick.on { background: var(--ink-1); @apply border-content text-surface; transform: translateY(-1px); }
 @media (max-width: 360px) {
-  [data-layout="compact"] .mobile-record-sheet .record-amount-head .chat-context > span:last-of-type:not(.ci) { display: none; }
+  [data-layout="compact"] .mobile-record-sheet .record-amount-head .chat-context > span:last-of-type:not(.ci) { @apply hidden; }
 }
 [data-layout="compact"] .mobile-record-sheet .record-amount-head .record-mic {
   margin-block: -6px;
-  color: var(--brand);
-  background: none;
+  @apply text-action surface-none;
 }
 [data-layout="compact"] .mobile-record-sheet .record-context:has(.field[hidden]) > .field:not([hidden]) {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  @apply items-center;
 }
-[data-layout="compact"] .mobile-record-sheet .record-context input[type="date"] { color: var(--brand); }
+[data-layout="compact"] .mobile-record-sheet .record-context input[type="date"] { @apply text-action; }
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] .mobile-record-sheet .record-fuel { animation: fuel-reveal .18s ease-out; }
 }
 [data-layout="compact"] .mobile-record-sheet .record-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
+  @apply flex flex-wrap;
 }
 [data-layout="compact"] .mobile-record-sheet .record-shortcuts button {
   flex: 1 1 auto;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  border: 0;
-  background: none;
-  color: var(--brand);
+  @apply max-w-full wrap-anywhere frame-reset surface-none text-action;
   font: var(--fw-medium) var(--fs-15)/1.25 var(--font);
-  padding: 4px;
+  @apply p-[4px];
 }
-[data-layout="compact"] .mobile-record-sheet .record-shortcuts button[aria-expanded="true"] { background: var(--brand-soft); box-shadow: none; }
-[data-layout="compact"] .mobile-record-sheet .record-template-use { border: none; background: var(--selection-track); }
+[data-layout="compact"] .mobile-record-sheet .record-shortcuts button[aria-expanded="true"] { background: var(--brand-soft); @apply elevation-flat; }
+[data-layout="compact"] .mobile-record-sheet .record-template-use { @apply frame-none; background: var(--selection-track); }
 [data-layout="compact"] .mobile-record-sheet .cat-pick-row { background: var(--selection-track); }
 
 /* Compact quick-add presets: Fuel & Wash */
 
 .compact-category-pill {
-  min-height: 36px;
+  @apply min-h-[36px];
   padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply rounded-control surface-tinted text-content text-ui-label weight-semibold;
 }
 
 .compact-preset-date {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-medium);
+  @apply text-secondary text-ui-meta weight-medium;
 }
 
 .compact-change-btn {
-  appearance: none;
-  min-width: var(--tap-size);
-  margin-inline-start: auto;
+  @apply appearance-none min-w-tap ms-auto;
   padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply frame-reset rounded-control surface-group text-content;
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .compact-change-btn:focus-visible,
@@ -139,15 +111,11 @@
 }
 
 .compact-change-btn:active {
-  opacity: .72;
+  @apply opacity-72;
 }
 
 .compact-more-toggle {
-  border-radius: var(--control-radius);
-  background: var(--surface-3);
-  color: var(--ink-1);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply rounded-input surface-raised text-content text-ui-label weight-semibold;
 }
 
 .compact-more-toggle[aria-expanded="true"] .chevron {
@@ -155,15 +123,15 @@
 }
 
 .compact-more-panel[hidden] {
-  display: none;
+  @apply hidden;
 }
 
 .compact-more-panel > .expense-capture {
-  padding: var(--space-2);
+  @apply p-2;
 }
 
 .expense-readings--compact .form-cell {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -181,12 +149,12 @@
 }
 
 .expense-body :is(.date-chip, .cat-pill, input):disabled {
-  cursor: default;
+  @apply cursor-default;
 }
 
 @container (max-width: 22rem) {
   .sheet-nav-title {
-    font-size: var(--text-row);
+    @apply text-ui-row;
   }
 }
 
@@ -198,7 +166,7 @@
 
 @container (max-width: 22rem) {
   .date-cell > label {
-    display: none;
+    @apply hidden;
   }
 
   .expense-details .date-cell {
@@ -211,40 +179,35 @@
 
   .draft-resume button,
   .expense-body .expense-photo-entry .upload-label-btn:not(:only-child) {
-    gap: 5px;
-    font-size: var(--text-meta);
+    @apply gap-[5px] text-ui-meta;
   }
 }
 
 @container (max-width: 17.75rem) {
   .expense-body .cat-pills {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    @apply grid-cols-2;
   }
 
   .date-cell-controls {
-    flex-wrap: wrap;
+    @apply flex-wrap;
   }
 
   .date-quick-chips {
-    width: 100%;
+    @apply w-full;
   }
 
   .date-chip {
-    flex: 1;
+    @apply flex-1;
   }
 
   .expense-details .date-cell > label {
-    display: block;
-    flex-basis: 100%;
-    padding-block: var(--space-1);
+    @apply block basis-full py-1;
   }
 }
 
 @container (max-width: 15rem) {
   .amount-hero {
-    flex-wrap: wrap;
-    padding-block-start: var(--space-2);
-    row-gap: 0;
+    @apply flex-wrap pbs-2 gap-y-0;
   }
 
   .amount-hero-input {
@@ -253,42 +216,39 @@
 }
 
 :root[data-keyboard-open="true"] .sheet-header:has(+ .sheet-body > .expense-sheet-form) .sheet-nav {
-  padding-bottom: 0;
+  @apply pb-0;
 }
 
 :root[data-keyboard-open="true"] .sheet-footer:has(.expense-save) {
-  padding-block: var(--space-1);
+  @apply py-1;
 }
 
 :root[data-keyboard-open="true"] .expense-save {
-  min-height: var(--tap-size);
-  padding-block: var(--space-2);
+  @apply min-h-tap py-2;
 }
 
 :root[data-keyboard-open="true"] .expense-sheet-form {
-  gap: 6px;
+  @apply gap-[6px];
 }
 
 :root[data-keyboard-open="true"] .expense-readings .form-cell {
-  min-height: var(--tap-size);
-  padding-block: 0;
+  @apply min-h-tap py-0;
 }
 
 :root[data-keyboard-open="true"] .expense-body .cat-pills {
-  row-gap: var(--space-1);
+  @apply gap-y-1;
 }
 
 @container (min-width: 18rem) {
   /* Keep seven categories in two rows above the keyboard. The second row
      gives longer labels such as Документы more room. */
   :root[data-keyboard-open="true"] .expense-body .cat-pills {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: var(--space-1);
+    @apply grid-cols-12 gap-x-1;
   }
 
   :root[data-keyboard-open="true"] .expense-body .cat-pill {
     grid-column: span 3;
-    font-size: var(--text-caption);
+    @apply text-ui-caption;
   }
 
   :root[data-keyboard-open="true"] .expense-body .cat-pill:nth-last-child(-n+3) {
@@ -297,18 +257,15 @@
 }
 
 .amount-hero-value {
-  display: contents;
+  @apply contents;
 }
 
 .expense-body[data-add] .amount-hero {
   --amount-size: clamp(2rem, 12cqi, 3.75rem);
-  position: relative;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-1);
+  @apply relative flex-col justify-center gap-1;
   padding: var(--space-3) var(--space-2);
   background: radial-gradient(ellipse at 50% 0%, var(--accent-soft), transparent 75%);
-  box-shadow: none;
+  @apply elevation-flat;
 }
 
 .expense-body[data-add] .amount-hero:has([data-size="medium"]) {
@@ -320,15 +277,14 @@
 }
 
 .expense-body[data-add] .amount-hero-value {
-  display: inline-grid;
+  @apply inline-grid;
   grid-template-columns: minmax(0, auto) auto;
-  align-items: baseline;
+  @apply items-baseline;
   gap: .2em;
-  max-width: 100%;
-  color: var(--ink-1);
+  @apply max-w-full text-content;
   font-size: var(--amount-size);
   font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-bold);
+  @apply weight-bold;
   letter-spacing: -.03em;
   line-height: 1.2;
 }
@@ -342,15 +298,15 @@
 }
 
 .expense-body[data-add] .amount-hero-input {
-  width: 100%;
+  @apply w-full;
   height: max(var(--tap-size), 1.2em);
-  text-align: center;
+  @apply text-center;
 }
 
 .amount-hero-sizing {
-  visibility: hidden;
+  @apply invisible;
   padding-inline: .06em;
-  white-space: pre;
+  @apply whitespace-pre;
 }
 
 .expense-body[data-add] .amount-rub {
@@ -359,61 +315,48 @@
 }
 
 .expense-body[data-add] .recognized-check {
-  position: absolute;
-  inset-block-start: var(--space-3);
-  inset-inline-end: var(--space-2);
+  @apply absolute inset-bs-3 inset-e-2;
 }
 
 .expense-capture,
 .expense-capture .expense-photo-entry > .car-photo-actions:first-child {
-  display: flex;
-  gap: var(--space-2);
+  @apply flex gap-2;
 }
 
 .expense-capture[data-expanded] {
-  flex-direction: column;
+  @apply flex-col;
 }
 
 .expense-capture > .expense-photo-entry {
-  flex: 2;
-  min-width: 0;
-  background: transparent;
+  @apply flex-2 min-w-0 surface-clear;
 }
 
 .expense-capture > .expense-photo-entry:not(:has(.qr-scan-btn)),
 .expense-capture > div:has(> .template-save-toggle) {
-  flex: 1;
-  min-width: 0;
+  @apply flex-1 min-w-0;
 }
 
 .expense-capture .expense-photo-entry > .car-photo-actions:first-child {
-  padding: 0;
+  @apply p-0;
 }
 
 .expense-body .expense-capture .expense-photo-entry > .car-photo-actions:first-child > .upload-label-btn,
 .expense-capture .template-save-toggle {
   --capture-color: var(--ink-1);
-  display: flex;
+  @apply flex;
   flex: 1 1 0;
   flex-direction: var(--capture-direction, column);
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-width: 0;
+  @apply items-center justify-center gap-1 min-w-0;
   min-height: var(--capture-height, max(var(--tap-size), 3.875rem));
-  width: 100%;
+  @apply w-full;
   padding: var(--space-2) var(--space-1);
   border: 1px solid color-mix(in srgb, var(--capture-color) 24%, var(--line));
-  border-radius: var(--control-radius);
+  @apply rounded-input;
   background: linear-gradient(150deg, color-mix(in srgb, var(--capture-color) 12%, transparent), transparent),
     var(--glass-bg);
-  box-shadow: var(--glass-specular);
-  color: var(--ink-1);
-  font-size: var(--text-caption);
+  @apply elevation-glass text-content text-ui-caption;
   line-height: 1.25;
-  text-align: center;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
+  @apply text-center text-balance wrap-anywhere;
 }
 
 .expense-body .expense-capture .expense-photo-entry .qr-scan-btn {
@@ -426,11 +369,11 @@
 
 .expense-capture :is(.template-save-toggle, .upload-label-btn) svg {
   color: var(--capture-color, currentColor);
-  flex: none;
+  @apply flex-none;
 }
 
 :root[data-keyboard-open="true"] .expense-body[data-add] .amount-hero {
-  padding-block: var(--space-1);
+  @apply py-1;
 }
 
 :root[data-keyboard-open="true"] .expense-capture {
@@ -440,25 +383,23 @@
 
 @media (prefers-reduced-motion: reduce) {
   .expense-body[data-add] :is(.cat-pill, .cat-pill svg, .upload-label-btn, .template-save-toggle) {
-    animation: none;
+    @apply animate-none;
     transition: none;
   }
 }
 
 :root[data-keyboard-open="true"] .expense-body .cat-pill {
-  min-height: var(--tap-size);
-  gap: 2px;
+  @apply min-h-tap gap-[2px];
   padding-block: 3px;
 }
 
 :root[data-keyboard-open="true"] .expense-body .cat-pill > svg {
-  width: 16px;
-  height: 16px;
+  @apply size-[16px];
 }
 
 :root[data-keyboard-open="true"] .expense-body .car-photo-actions,
 :root[data-keyboard-open="true"] .expense-details .date-cell {
-  padding-block: 0;
+  @apply py-0;
 }
 
 .app-viewport[data-platform] .mobile-record-sheet {
@@ -466,238 +407,176 @@
   max-height: calc(var(--app-height, 100dvh) - 48px);
 }
 [data-platform] .mobile-record-sheet .panel-head {
-  align-items: center;
-  gap: 4px;
+  @apply items-center gap-[4px];
   padding: 8px var(--record-inset) 6px;
 }
-[data-platform] .mobile-record-sheet .panel-head > div { flex: 1; }
-.app-viewport[data-platform] .mobile-record-sheet .panel-head h2 { font-size: var(--fs-20); }
+[data-platform] .mobile-record-sheet .panel-head > div { @apply flex-1; }
+.app-viewport[data-platform] .mobile-record-sheet .panel-head h2 { @apply text-title; }
 [data-platform] .mobile-record-sheet .record-mic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: var(--ink-1);
-  background: var(--surface-2);
+  @apply flex-none grid place-items-center size-[44px] rounded-circle text-content surface-group;
 }
-[data-platform] .mobile-record-sheet .record-mic:active { background: var(--surface-2); }
-.app-viewport[data-platform] .mobile-record-sheet .panel-close { width: 44px; height: 44px; }
+[data-platform] .mobile-record-sheet .record-mic:active { @apply surface-group; }
+.app-viewport[data-platform] .mobile-record-sheet .panel-close { @apply size-[44px]; }
 .app-viewport[data-platform] .mobile-record-sheet .panel-body {
   padding: var(--space-1) var(--record-inset) var(--space-2);
   scroll-padding-block: 8px;
-  overscroll-behavior-y: contain;
+  @apply overscroll-y-contain;
 }
 .app-viewport[data-platform] .mobile-record-sheet .panel-foot.stack {
   padding: 8px var(--record-inset) max(12px, var(--safe-bottom));
   border-top: 1px solid var(--line);
-  background: none;
+  @apply surface-none;
 }
-.app-viewport[data-platform] .mobile-record-sheet .panel-foot #rec-submit { min-height: 50px; font-size: var(--fs-15); }
+.app-viewport[data-platform] .mobile-record-sheet .panel-foot #rec-submit { @apply min-h-[50px] text-label-copy; }
 [data-layout="compact"] .mobile-record-sheet .panel-head #rec-submit:disabled {
   background: var(--selection-track);
-  color: var(--ink-3);
-  box-shadow: none;
+  @apply text-muted elevation-flat;
   opacity: 1;
 }
 [data-layout="compact"] .mobile-record-sheet .panel-head > div {
-  display: grid;
+  @apply grid;
   grid-template-rows: auto minmax(calc(1.4 * var(--fs-13)), auto);
 }
-[data-layout="compact"] .mobile-record-sheet .panel-head .sub { margin-top: 0; font-variant-numeric: tabular-nums; }
+[data-layout="compact"] .mobile-record-sheet .panel-head .sub { @apply mt-0; font-variant-numeric: tabular-nums; }
 
 [data-platform] .mobile-record-sheet #record-form {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  @apply gap-[8px];
 }
-[data-platform] .mobile-record-sheet #record-form [hidden] { display: none; }
+[data-platform] .mobile-record-sheet #record-form [hidden] { @apply hidden; }
 [data-platform] .mobile-record-sheet #record-form :is(.field-label, .field > label, .record-amount-head > label) {
-  font-size: var(--fs-13);
-  font-weight: var(--weight-semibold);
+  @apply text-caption weight-semibold;
   letter-spacing: normal;
-  text-transform: none;
-  color: var(--ink-2);
+  @apply normal-case text-secondary;
 }
-[data-platform] .mobile-record-sheet .input { min-width: 0; min-height: 44px; font-size: max(16px, var(--text-body)); }
-[data-platform] .mobile-record-sheet .input:is(.invalid, [aria-invalid="true"]) { border-color: var(--danger); }
-[data-platform] .mobile-record-sheet #rec-error { font-size: var(--fs-13); color: var(--ink-1); margin-bottom: 8px; }
-[data-platform] .mobile-record-sheet .record-amount-head { min-height: 25px; }
+[data-platform] .mobile-record-sheet .input { @apply min-w-0 min-h-[44px]; font-size: max(16px, var(--text-body)); }
+[data-platform] .mobile-record-sheet .input:is(.invalid, [aria-invalid="true"]) { @apply border-danger; }
+[data-platform] .mobile-record-sheet #rec-error { @apply text-caption text-content mb-[8px]; }
+[data-platform] .mobile-record-sheet .record-amount-head { @apply min-h-[25px]; }
 [data-platform] .mobile-record-sheet .record-amount-head .chat-context {
-  align-self: auto;
+  @apply self-auto;
   margin: 0 0 2px;
-  min-width: 0;
-  height: auto;
-  padding: 0;
-  gap: 5px;
-  border: 0;
-  background: none;
-  font-size: var(--fs-11);
-  white-space: nowrap;
+  @apply min-w-0 h-auto p-0 gap-[5px] frame-reset surface-none text-size-11 whitespace-nowrap;
 }
-[data-platform] .mobile-record-sheet .record-amount-head .chat-context b { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
-[data-platform] .mobile-record-sheet .record-amount-head .chat-context .ci { flex: none; background: none; color: var(--ink-2); }
+[data-platform] .mobile-record-sheet .record-amount-head .chat-context b { @apply overflow-hidden text-ellipsis text-secondary; }
+[data-platform] .mobile-record-sheet .record-amount-head .chat-context .ci { @apply flex-none surface-none text-secondary; }
 .app-viewport[data-platform] .mobile-record-sheet #rec-amount {
-  height: 56px;
-  background: var(--surface-2);
-  caret-color: var(--ink-1);
+  @apply h-[56px] surface-group caret-content;
   padding-inline: 14px 46px;
-  border-radius: var(--r-control);
+  @apply rounded-mobile-control;
   font-size: var(--fs-32);
-  font-weight: var(--weight-bold);
+  @apply weight-bold;
 }
-[data-platform] .mobile-record-sheet .amount-input > span { font-size: var(--fs-20); }
+[data-platform] .mobile-record-sheet .amount-input > span { @apply text-title; }
 
 [data-platform] .mobile-record-sheet .cat-pick-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-  background: var(--surface-2);
-  padding: var(--space-1);
-  border-radius: var(--r-card);
+  @apply grid grid-cols-3 gap-[2px] surface-group p-1 rounded-mobile-card;
 }
 [data-platform] .mobile-record-sheet .cat-pick {
-  justify-content: center;
-  min-height: 44px;
+  @apply justify-center min-h-[44px];
   padding: 0 2px;
-  gap: 5px;
-  font-size: var(--fs-13);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--ink-2);
+  @apply gap-[5px] text-caption frame-none rounded-ui-sm surface-none text-secondary;
 }
 [data-platform] .mobile-record-sheet .cat-pick.on {
-  color: var(--on-accent);
-  background: transparent;
-  transform: none;
+  @apply text-on-action surface-clear transform-none;
 }
 [data-platform] .mobile-record-sheet .record-context:has(.field[hidden]) { grid-template-columns: minmax(0, 1fr); }
 [data-platform] .mobile-record-sheet .record-context .input {
-  width: 100%;
-  text-align: start;
+  @apply w-full text-start;
   padding-inline: 8px;
 }
-[data-platform] .mobile-record-sheet #rec-day::-webkit-date-and-time-value { text-align: start; }
-[data-platform] .mobile-record-sheet #rec-trip { text-overflow: ellipsis; }
+[data-platform] .mobile-record-sheet #rec-day::-webkit-date-and-time-value { @apply text-start; }
+[data-platform] .mobile-record-sheet #rec-trip { @apply text-ellipsis; }
 [data-platform] .mobile-record-sheet .record-shortcuts:has(button[hidden]) { grid-template-columns: minmax(0, 1fr); }
 [data-platform] .mobile-record-sheet .record-shortcuts button {
-  min-height: 44px;
+  @apply min-h-[44px];
   padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--ink-1);
-  background: var(--surface-1);
-  font-size: var(--fs-13);
-  font-weight: var(--weight-semibold);
-  text-align: center;
+  @apply frame-outline rounded-ui-sm text-content surface-base text-caption weight-semibold text-center;
 }
 [data-platform] .mobile-record-sheet .record-shortcuts button:is(:active, [aria-expanded="true"]) {
-  color: var(--ink-1);
-  background: var(--accent-soft);
+  @apply text-content surface-tinted;
 }
 @media (max-width: 370px) {
-  [data-platform] .mobile-record-sheet .cat-pick .ic { display: none; }
+  [data-platform] .mobile-record-sheet .cat-pick .ic { @apply hidden; }
 }
 
 [data-platform] .mobile-record-sheet .record-fuel-fields .input { font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-record-sheet .record-fuel-fields .input::placeholder {
-  color: var(--ink-2);
-  font-size: var(--fs-15);
+  @apply text-secondary text-label-copy;
 }
 @container expense-entry (width < 21rem) {
   [data-layout="compact"] .mobile-record-sheet .record-fuel-fields { grid-template-columns: minmax(0, 1fr); }
 }
-[data-platform] .mobile-record-sheet #rec-fuel-hint { color: var(--ink-2); font-size: var(--fs-11); line-height: 1.35; }
+[data-platform] .mobile-record-sheet #rec-fuel-hint { @apply text-secondary text-size-11; line-height: 1.35; }
 
-[data-platform] .mobile-record-sheet .record-template-use:active { background: var(--accent-soft); }
+[data-platform] .mobile-record-sheet .record-template-use:active { @apply surface-tinted; }
 
 [data-platform] .mobile-record-sheet :is(.record-presets, .record-details) {
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  @apply p-[8px] frame-outline rounded-ui-sm;
 }
 [data-platform] .mobile-record-sheet .record-template-use {
   padding: 6px 4px;
-  text-align: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-1);
-  font-size: var(--fs-13);
-  font-weight: var(--weight-semibold);
+  @apply text-center frame-outline rounded-ui-sm surface-base text-caption weight-semibold;
 }
-[data-platform] .mobile-record-sheet .record-template-item .record-template-use { padding-inline: 10px; text-align: start; }
-[data-platform] .mobile-record-sheet .record-template-feedback:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-platform] .mobile-record-sheet .record-template-item .record-template-use { padding-inline: 10px; @apply text-start; }
+[data-platform] .mobile-record-sheet .record-template-feedback:empty { @apply absolute size-px overflow-hidden; clip-path: inset(50%); }
 [data-platform] .mobile-record-sheet :is(.record-template-link, #rec-receipt-remove) {
-  min-width: 44px;
-  min-height: 44px;
+  @apply min-w-[44px] min-h-[44px];
   padding-inline: 6px;
-  border-radius: var(--radius-xs);
-  color: var(--ink-1);
-  font-size: var(--fs-13);
-  font-weight: var(--weight-semibold);
+  @apply rounded-ui-xs text-content text-caption weight-semibold;
 }
-[data-platform] .mobile-record-sheet .record-template-link:active { background: var(--accent-soft); }
-[data-platform] .mobile-record-sheet .record-template-link[data-template-delete] { color: var(--danger); }
+[data-platform] .mobile-record-sheet .record-template-link:active { @apply surface-tinted; }
+[data-platform] .mobile-record-sheet .record-template-link[data-template-delete] { @apply text-danger; }
 [data-platform] .mobile-record-sheet .record-receipt-actions button {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
   padding: var(--space-2) 0;
-  color: var(--brand);
-  text-align: start;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-15);
-  font-weight: var(--fw-medium);
+  @apply text-action text-start wrap-anywhere text-label-copy system-weight-medium;
 }
 [data-platform] .mobile-record-sheet .record-receipt-actions button + button { border-top: 1px solid var(--line); }
-[data-platform] .mobile-record-sheet .record-receipt-actions button:active { opacity: .62; }
-[data-platform] .mobile-record-sheet .record-receipt-selection:has(#rec-receipt-remove[hidden]) { display: none; }
+[data-platform] .mobile-record-sheet .record-receipt-actions button:active { @apply opacity-62; }
+[data-platform] .mobile-record-sheet .record-receipt-selection:has(#rec-receipt-remove[hidden]) { @apply hidden; }
 
 @media (max-width: 520px) and (max-height: 760px) {
   .app-viewport[data-platform] .mobile-record-sheet { max-height: calc(100dvh - max(16px, var(--safe-top))); }
-  [data-platform] .mobile-record-sheet #record-form { gap: 6px; }
-  [data-platform] .mobile-record-sheet #record-form .field { gap: 3px; }
-  [data-platform] .mobile-record-sheet .record-amount-head { min-height: 20px; }
-  [data-platform] .mobile-record-sheet #rec-fuel-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-platform] .mobile-record-sheet #record-form { @apply gap-[6px]; }
+  [data-platform] .mobile-record-sheet #record-form .field { @apply gap-[3px]; }
+  [data-platform] .mobile-record-sheet .record-amount-head { @apply min-h-[20px]; }
+  [data-platform] .mobile-record-sheet #rec-fuel-hint { @apply absolute size-px overflow-hidden; clip-path: inset(50%); }
   [data-platform] .mobile-record-sheet .panel-head { padding-block: 4px; }
-  .app-viewport[data-platform] .mobile-record-sheet #rec-amount { height: 58px; }
+  .app-viewport[data-platform] .mobile-record-sheet #rec-amount { @apply h-[58px]; }
 }
 @media (max-height: 665px) {
-  [data-platform] .mobile-record-sheet #record-form { gap: 5px; }
-  [data-platform] .mobile-record-sheet .panel-head { padding-block: 0; }
-  .app-viewport[data-platform] .mobile-record-sheet #rec-amount { height: 48px; }
+  [data-platform] .mobile-record-sheet #record-form { @apply gap-[5px]; }
+  [data-platform] .mobile-record-sheet .panel-head { @apply py-0; }
+  .app-viewport[data-platform] .mobile-record-sheet #rec-amount { @apply h-[48px]; }
   .app-viewport[data-platform] .mobile-record-sheet .panel-foot.stack { padding-block: 5px max(8px, var(--safe-bottom)); }
 }
 @media (max-width: 360px) {
   .app-viewport[data-platform] .mobile-record-sheet { --record-inset: 14px; }
-  .app-viewport[data-platform] .mobile-record-sheet #rec-amount[data-long] { font-size: var(--fs-24); }
-  [data-platform] .mobile-record-sheet .record-amount-head .chat-context > span:last-child:not(.ci) { display: none; }
+  .app-viewport[data-platform] .mobile-record-sheet #rec-amount[data-long] { @apply text-size-24; }
+  [data-platform] .mobile-record-sheet .record-amount-head .chat-context > span:last-child:not(.ci) { @apply hidden; }
 }
 
 [data-layout="wide"] .mobile-record-sheet .cat-pick .selection-pill,
-[data-layout="wide"] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)) { background: var(--brand); color: var(--on-accent); }
-[data-layout="compact"] .mobile-record-sheet .cat-pick-row { border-radius: var(--radius-sm); background: var(--selection-track); }
-[data-layout="compact"] .mobile-record-sheet .cat-pick { border-radius: var(--selection-radius); font-weight: var(--fw-medium); }
-[data-layout="compact"] .mobile-record-sheet .cat-pick.on { color: var(--brand); font-weight: var(--fw-semibold); }
+[data-layout="wide"] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)) { @apply surface-action text-on-action; }
+[data-layout="compact"] .mobile-record-sheet .cat-pick-row { @apply rounded-ui-sm; background: var(--selection-track); }
+[data-layout="compact"] .mobile-record-sheet .cat-pick { border-radius: var(--selection-radius); @apply system-weight-medium; }
+[data-layout="compact"] .mobile-record-sheet .cat-pick.on { @apply text-action system-weight-semibold; }
 [data-layout="compact"] .mobile-record-sheet .cat-pick .selection-pill,
 [data-layout="compact"] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)),
 [data-layout="compact"] .mobile-record-sheet .record-shortcuts button[aria-expanded="true"] {
   background: var(--selection-fill);
-  color: var(--brand);
-  box-shadow: var(--control-shadow);
+  @apply text-action elevation-control;
 }
-[data-platform] .mobile-record-sheet #rec-submit { gap: var(--space-1); }
+[data-platform] .mobile-record-sheet #rec-submit { @apply gap-1; }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .mobile-record-sheet .cat-pick.on .ic { animation: category-select .28s var(--ease-spring); }
   @keyframes category-select { from { opacity: .4; transform: scale(.7) rotate(-12deg); } }
 }
 
 [data-platform] .mobile-record-sheet .record-extra summary {
-  min-height: 44px;
-  align-content: center;
-  color: var(--ink-2);
-  cursor: pointer;
-  font-size: var(--fs-13);
+  @apply min-h-[44px] content-center text-secondary cursor-pointer text-caption;
 }
 
 [data-platform] .mobile-record-sheet button:focus-visible {

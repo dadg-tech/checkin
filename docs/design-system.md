@@ -35,7 +35,7 @@ Use `--line` for hairlines, `--line-strong` for separators and `--focus-ring` fo
 
 ## Choosing a control
 
-Start with [the shared UI components](../web/src/ui/). [Tailwind utilities](../web/src/ui/theme.css) read the same semantic tokens as the existing CSS. The utilities layer omits Preflight so global resets and existing form styles stay in effect. When replacing a selector, check whether an unlayered rule still overrides the utility.
+Start with [the shared UI components](../web/src/ui/). The [Tailwind entry point](../web/src/ui/theme.css) imports the [shared utilities](../web/src/styles/utilities.css). Use `@reference` to access those utilities from a lazy screen and `@apply` for stateful or scoped rules. Keep safe-area calculations, complex selectors and keyframes in the owning stylesheet. The utilities layer omits Preflight so global resets and existing form styles stay in effect. When replacing a selector, check whether an unlayered rule still overrides the utility. Run `npm run check:bundle` after a production build to catch uncompiled directives. The standalone MCP widget compiles its own utilities during `npm run build:mcp`.
 
 | Interaction | Component | Ownership |
 | --- | --- | --- |

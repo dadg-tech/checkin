@@ -1,38 +1,2190 @@
-@import "./list.css";
-@import "./sheet/forms.css";
-@import "./maintenance.css";
+@reference "./utilities.css";
 
-[data-layout="compact"] :is(.panel-body, .car-settings) summary::-webkit-details-marker { display: none; }
+/* list */
+.section-block {
+  @apply flex flex-col gap-2;
+}
+
+.section-head {
+  padding: 0 var(--space-1);
+}
+
+.section-title {
+  @apply m-0 text-ui-title text-balance wrap-anywhere weight-bold;
+  letter-spacing: -0.02em;
+}
+
+.section-action {
+  @apply appearance-none frame-none surface-clear text-content;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  @apply min-h-tap;
+  padding: 2px 0;
+  @apply cursor-pointer;
+  transition: opacity var(--duration-state) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .section-action:hover {
+    @apply opacity-72;
+  }
+}
+
+.section-action:active {
+  @apply opacity-50;
+}
+
+/* Inset group material shared by journal and overview panels. */
+:is(.ios-group, .overview-tools, .recent-ops) {
+  @apply surface-glass frame-glass rounded-card;
+  box-shadow: var(--glass-specular), var(--elev-1);
+}
+
+.ios-group {
+  @apply rounded-panel overflow-hidden;
+}
+
+/* Grouped rows with an inset separator. */
+.ios-row {
+  @apply appearance-none w-full text-left frame-none surface-clear text-content;
+  font: inherit;
+  padding: var(--space-3) var(--space-4);
+  @apply flex items-center justify-between gap-3 cursor-pointer relative;
+}
+
+.ios-row.static {
+  @apply cursor-default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ios-row:not(.static):hover {
+    @apply surface-raised;
+  }
+}
+
+.ios-row:not(.static):active {
+  @apply surface-raised;
+}
+
+.ios-row + .ios-row::before {
+  content: "";
+  @apply absolute top-0 left-[61px] right-0 h-px;
+  background: var(--line-strong);
+}
+
+.ios-row.plain-sep + .ios-row.plain-sep::before {
+  @apply left-[15px];
+}
+
+/* Amounts remain intact, even if they need their own line on a narrow screen. */
+.operation-row {
+  --row-glyph-size: 36px;
+  --row-gap: var(--space-3);
+  --row-inset: var(--space-4);
+  @apply flex-wrap;
+  gap: var(--space-1) var(--row-gap);
+  padding-inline: var(--row-inset);
+}
+
+.operation-row + .operation-row::before {
+  left: calc(var(--row-inset) + var(--row-glyph-size) + var(--row-gap));
+}
+
+.row-left {
+  flex: 1 1 calc(var(--row-glyph-size) + var(--row-gap) + 6rem);
+  gap: var(--row-gap);
+}
+
+.row-glyph {
+  --icon-accent: var(--ink-1);
+  @apply size-[34px] rounded-field surface-base elevation-low text-secondary inline-flex items-center justify-center shrink-0;
+}
+
+.row-glyph.fuel {
+  @apply surface-tinted text-content;
+}
+
+.operation-row .row-glyph {
+  width: var(--row-glyph-size);
+  height: var(--row-glyph-size);
+  background: var(--cat-soft);
+  color: var(--cat-color);
+  --icon-accent: currentColor;
+  @apply elevation-flat rounded-circle;
+}
+
+.row-text {
+  @apply flex-1;
+}
+
+.row-title,
+.row-sub,
+.operation-row .record-byline {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  @apply overflow-hidden;
+}
+
+.row-title {
+  @apply text-ui-row weight-semibold;
+  letter-spacing: -.01em;
+  line-height: 1.3;
+}
+
+.row-sub,
+.operation-row .record-byline {
+  @apply text-ui-meta text-secondary mt-[2px];
+  line-height: 1.35;
+}
+
+.row-right {
+  @apply ms-auto max-w-full;
+}
+
+.row-amount {
+  @apply text-ui-row weight-semibold;
+  letter-spacing: -.015em;
+  @apply text-end wrap-anywhere;
+}
+
+.att-count-pill {
+  @apply inline-flex items-center gap-[2px] text-secondary text-ui-caption weight-semibold;
+}
+
+.chevron {
+  @apply text-muted inline-flex items-center;
+}
+
+/* Month switcher */
+
+.month-pill {
+  @apply surface-base frame-outline rounded-input;
+}
+
+.month-arrow {
+  @apply appearance-none frame-none surface-clear text-content;
+  flex: 0 0 var(--tap-size);
+  @apply h-tap p-0 rounded-control cursor-pointer;
+  transition: scale var(--duration-press) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .month-arrow:not(:disabled):hover {
+    @apply surface-group;
+  }
+}
+
+.month-arrow:not(:disabled):active {
+  scale: .94;
+}
+
+.month-arrow:disabled {
+  @apply text-muted cursor-default;
+}
+
+.month-name {
+  @apply min-w-0 text-ui-label weight-semibold text-center;
+}
+
+.month-summary-badge {
+  @apply grid justify-items-end ms-auto text-ui-body weight-bold;
+  letter-spacing: -.02em;
+  line-height: 1.3;
+  @apply text-end wrap-anywhere;
+}
+
+.month-summary-badge small {
+  @apply text-ui-caption weight-medium;
+  letter-spacing: normal;
+  @apply text-secondary;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .empty-cta:hover {
+    @apply opacity-85;
+  }
+}
+
+/* Responsive multi-column tab grids */
+.overview-grid,
+.overview-col,
+.journal-layout,
+.journal-controls,
+.journal-main {
+  @apply flex flex-col gap-4 min-w-0;
+}
+
+.journal-layout {
+  @apply w-full;
+}
+
+.journal-search-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.journal-history-open {
+  @apply min-w-tap px-3 surface-base text-content frame-outline rounded-input;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  @apply cursor-pointer;
+}
+
+.journal-history-open:is(:hover, :focus-visible) {
+  @apply surface-tinted;
+}
+
+@media (max-width: 374px) {
+  .journal-history-open span { @apply hidden; }
+}
+
+.journal-date-heading {
+  @apply m-0 text-ui-row weight-semibold;
+  letter-spacing: -.01em;
+}
+
+.journal-date-heading span {
+  @apply text-secondary weight-medium text-ui-meta;
+}
+
+.journal-main .month-pill {
+  @apply elevation-low;
+}
+
+.journal-main .empty-state > svg {
+  @apply text-content mb-1;
+}
+
+.search-bar-wrap {
+  @apply surface-base rounded-input;
+  padding-inline: var(--space-3) var(--space-1);
+  @apply frame-outline text-secondary;
+}
+
+.search-bar-wrap:focus-within {
+  @apply border-content;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  @apply text-content;
+}
+
+.search-bar-input {
+  @apply flex-1 appearance-none frame-none surface-clear text-content;
+  font: inherit;
+  font-size: max(16px, var(--text-body));
+  padding: var(--space-2) 0;
+  @apply text-ellipsis;
+}
+
+.search-bar-input:focus-visible {
+  outline: none;
+}
+
+.search-bar-input::-webkit-search-cancel-button {
+  @apply hidden;
+}
+
+.search-bar-input::placeholder {
+  @apply text-muted;
+  opacity: 1;
+}
+
+.search-clear-btn {
+  @apply appearance-none;
+  flex: 0 0 var(--tap-size);
+  @apply h-tap rounded-control p-0 text-secondary frame-none surface-clear cursor-pointer;
+}
+
+.search-clear-btn svg {
+  @apply size-[24px] p-1;
+  border-radius: inherit;
+  @apply surface-group;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filter-pill:not([aria-pressed="true"]):hover {
+    @apply surface-group;
+  }
+
+  .search-clear-btn:hover {
+    @apply text-content;
+  }
+}
+
+.search-summary-row {
+  padding: 0 var(--space-1);
+  @apply text-secondary text-ui-meta;
+}
+
+.search-summary-row .month-summary-badge {
+  @apply text-content;
+}
+
+.summary-caption {
+  flex: 1 1 10rem;
+  @apply text-pretty;
+}
+
+@media (min-width: 375px) {
+  .journal-main .row-title,
+  .journal-main .row-amount {
+    @apply text-ui-body;
+  }
+}
+
+/* Reserve a full month name and two arrow targets before wrapping the total. */
+.journal-main .month-pill {
+  flex: 0 1 calc(8.5rem + var(--tap-size) * 2 + var(--space-2) + 2px);
+}
+
+.journal-main .month-name {
+  @apply flex-1;
+}
+
+@media (max-width: 374px) {
+  .search-bar-input::placeholder { @apply text-ui-label; }
+  .journal-main .month-pill {
+    @apply gap-0;
+    flex-basis: calc(7rem + var(--tap-size) * 2 + 2px);
+  }
+  .journal-main .month-name svg { @apply hidden; }
+  .journal-main .month-name { @apply text-ui-meta; }
+  .journal-main .month-summary-badge { @apply text-ui-label; }
+}
+
+@media (min-width: 768px) {
+  .month-pill {
+    @apply elevation-low;
+  }
+
+  .section-head {
+    padding: 0 2px;
+  }
+}
+
+@media (min-width: 768px) {
+  .overview-grid {
+    --overview-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    --overview-gap: var(--space-5);
+    @apply grid;
+    grid-template-columns: var(--overview-columns);
+    gap: var(--overview-gap);
+    align-items: start;
+  }
+
+  .overview-grid > [data-section] {
+    @apply col-span-full min-w-0;
+  }
+
+  .overview-grid .tire-sets > [role="group"]:has(.tire-set-row) {
+    @apply grid;
+    grid-template-columns: var(--overview-columns);
+    column-gap: var(--overview-gap);
+    @apply surface-clear frame-reset elevation-flat rounded-none;
+  }
+
+  .overview-grid .tire-set-row {
+    @apply surface-base rounded-card;
+  }
+
+  .overview-grid .tire-set-row + .tire-set-row::before { content: none; }
+}
+
+@media (min-width: 900px) {
+  .journal-main,
+  .journal-layout {
+    @apply gap-5;
+  }
+}
+
+.section-title svg {
+  @apply shrink-0 text-content;
+}
+
+.overview-tools {
+  @apply gap-0 overflow-hidden;
+}
+
+.overview-tools :is(.ios-group, .ownership-entry) {
+  @apply elevation-flat frame-reset rounded-none;
+}
+
+.overview-tools .ios-group,
+.recent-ops .ios-group {
+  @apply surface-clear;
+}
+
+.overview-tools > * + * { border-top: 1px solid var(--line-strong); }
+.overview-tools > .ownership-entry { border-top: 1px solid var(--line-strong); @apply p-2; }
+.overview-tools .section-block { @apply gap-0; }
+.overview-tools .section-head { @apply px-4; }
+.overview-tools .section-title { @apply text-ui-body; }
+.overview-tools .ownership-entry .ownership-ask {
+  @apply surface-clear text-content text-ui-row;
+  padding: var(--space-2) var(--space-3);
+  @apply gap-4;
+}
+
+.overview-tools .ownership-entry svg { @apply text-secondary; }
+.overview-tools .ownership-links { @apply pt-1; }
+.overview-tools .ownership-entry .ownership-ask:active { @apply surface-raised; }
+
+@media (hover: hover) and (pointer: fine) {
+  .overview-tools .ownership-entry .ownership-ask:hover { @apply surface-raised; }
+}
+
+.season-icon {
+  @apply inline-flex;
+  color: var(--cat-service);
+  @apply mr-1;
+}
+
+.season-icon[data-season="winter"] {
+  color: var(--cat-fuel);
+}
+
+.deferred-section .section-title {
+  @apply justify-start;
+  padding: 0 var(--space-1);
+  @apply min-h-[40px];
+}
+
+.deferred-content {
+  @apply flex-1 p-5 rounded-panel surface-base frame-outline;
+}
+
+.deferred-content span {
+  @apply w-[60%] h-[12px] rounded-ui-xs surface-group;
+}
+
+.deferred-content span:nth-child(2) { @apply w-[84%]; }
+.deferred-content span:last-child { @apply w-[44%]; }
+
+.recent-ops {
+  @apply gap-0;
+}
+
+.recent-ops .section-head {
+  padding: var(--space-1) var(--space-4) 0;
+}
+
+.recent-ops .section-title { @apply text-ui-body; }
+
+.recent-ops .ios-group {
+  border-radius: 0 0 var(--radius-group) var(--radius-group);
+  @apply frame-reset elevation-flat;
+}
+
+.recent-ops .operation-row {
+  --row-glyph-size: 22px;
+  --row-gap: var(--space-2);
+  @apply py-2 min-h-[56px];
+}
+
+.recent-ops .row-glyph {
+  @apply surface-none text-secondary;
+}
+
+.recent-ops .row-sub { @apply text-ui-caption; }
+.recent-ops .row-right { @apply gap-1; }
+
+@media (max-width: 374px) and (max-height: 700px) {
+  .overview-grid { @apply gap-3; }
+}
+
+.ios-group .ios-row:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 899px) {
+  .recent-ops .empty-state {
+    padding: var(--space-3) var(--space-4) var(--space-5);
+  }
+}
+
+@media (max-width: 374px) {
+  .section-title {
+    @apply text-ui-body;
+  }
+
+  .section-action {
+    @apply text-ui-meta;
+  }
+
+  .recent-ops .section-head {
+    padding: 0 var(--space-3);
+  }
+
+  .ios-row {
+    @apply px-3 gap-2;
+  }
+
+  .operation-row {
+    --row-inset: var(--space-3);
+    --row-gap: var(--space-2);
+  }
+}
+
+/* forms */
+.expense-car-label {
+  @apply mb-2 text-secondary text-ui-label weight-medium;
+  line-height: 1.3;
+  @apply text-center wrap-anywhere;
+  max-height: 2lh;
+  @apply overflow-y-auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sheet-footer .expense-save:not(:disabled):hover {
+    background: color-mix(in srgb, var(--ink-1) 90%, var(--bg));
+  }
+}
+
+.expense-body {
+  @apply p-0 m-0 frame-reset min-inline-0;
+}
+
+.expense-sheet-form,
+.expense-body {
+  @apply flex flex-col;
+  gap: inherit;
+}
+
+.expense-sheet-form {
+  container-type: inline-size;
+}
+
+.fuel-payment {
+  @apply flex-wrap text-ui-row;
+}
+
+.fuel-payment strong {
+  @apply text-ui-title wrap-anywhere;
+}
+
+.expense-fuel-insight {
+  @apply justify-items-start;
+  padding: 10px 13px;
+  @apply frame-outline rounded-input surface-raised text-secondary text-ui-meta;
+  line-height: 1.4;
+}
+
+.expense-fuel-insight__range {
+  @apply m-0 text-content text-ui-row weight-semibold;
+  font-variant-numeric: tabular-nums;
+  @apply wrap-anywhere;
+}
+
+.expense-fuel-insight__anomaly {
+  @apply m-0;
+  padding: 3px 9px;
+  @apply rounded-control;
+  @apply surface-warning-soft;
+  @apply text-warning-strong;
+  @apply text-ui-caption weight-semibold;
+  line-height: 1.35;
+  @apply wrap-anywhere;
+}
+
+.expense-anomaly-guard {
+  @apply grid gap-3;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  @apply rounded-input;
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface-sheet));
+  @apply text-content text-ui-meta;
+  line-height: 1.4;
+}
+
+.expense-anomaly-item {
+  @apply grid gap-[2px];
+}
+
+.expense-anomaly-item strong {
+  @apply text-ui-label weight-semibold;
+}
+
+.expense-anomaly-item p {
+  @apply m-0 text-secondary wrap-anywhere;
+}
+
+.expense-anomaly-confirm,
+.expense-anomaly-fix {
+  @apply appearance-none inline-flex items-center justify-center;
+  flex: 1 1 8rem;
+  @apply min-h-tap;
+  padding: 8px 12px;
+  @apply frame-reset rounded-field;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  @apply cursor-pointer wrap-anywhere;
+}
+
+.expense-anomaly-confirm {
+  @apply surface-accent text-on-action;
+}
+
+.expense-anomaly-fix {
+  @apply surface-group text-content;
+}
+
+.expense-anomaly-confirm:active,
+.expense-anomaly-fix:active {
+  @apply opacity-80;
+}
+
+.expense-anomaly-confirm:disabled,
+.expense-anomaly-fix:disabled {
+  @apply opacity-45 cursor-not-allowed;
+}
+
+.expense-sheet-form input {
+  @apply scroll-my-2;
+}
+
+.expense-sheet-form input[aria-invalid] {
+  scroll-margin-block-end: 4rem;
+}
+
+.expense-field-error {
+  @apply block basis-full m-0 pbe-2 text-danger text-ui-meta weight-medium;
+  line-height: 1.4;
+  @apply text-pretty;
+}
+
+.amount-field .expense-field-error {
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+.amount-field:has([aria-invalid]) .amount-hero {
+  outline: 2px solid var(--danger);
+  outline-offset: -2px;
+}
+
+.expense-details .form-cell:not(.fuel-flag) {
+  @apply flex-wrap gap-y-0 py-1;
+}
+
+.expense-details .form-cell > input:not([type="checkbox"]) {
+  flex: 1 1 7rem;
+  @apply min-h-tap;
+  font-variant-numeric: tabular-nums;
+  @apply caret-content;
+}
+
+.expense-details .form-cell > input:not([type="checkbox"]):focus-visible {
+  @apply rounded-field;
+  outline-offset: 0;
+}
+
+.expense-details .form-cell input[aria-invalid] {
+  @apply text-danger;
+}
+
+.expense-details .form-cell:has([aria-invalid]) {
+  background: var(--danger-soft);
+}
+
+.expense-details .disclosure-btn:focus-visible {
+  outline-offset: -3px;
+}
+
+.expense-body .template-save-head .att-text-btn {
+  @apply min-h-tap;
+}
+
+.template-save-panel .odo-inline-row {
+  @apply flex-wrap p-0;
+}
+
+.template-save-panel .odo-inline-row input {
+  flex: 1 1 12rem;
+}
+
+.template-save-panel .odo-save-btn {
+  flex: 1 1 auto;
+}
+
+/* The whole amount row is a label. Its right edge stays fixed as digits are entered. */
+.amount-hero {
+  @apply cursor-text px-4 surface-panel rounded-input text-secondary text-ui-row weight-semibold;
+}
+
+.amount-hero:has([readonly]) {
+  @apply cursor-default;
+}
+
+.amount-hero:focus-within {
+  outline: 2px solid var(--ink-1);
+  outline-offset: -2px;
+}
+
+.amount-hero-input {
+  @apply appearance-none flex-1 min-w-0;
+  height: max(56px, 3.5rem);
+  @apply p-0 m-0 frame-reset surface-clear text-right text-content caret-content;
+  font-size: clamp(var(--text-body), 11cqi, var(--text-display));
+  line-height: 1.2;
+  @apply weight-bold;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount-hero-input[data-size="medium"] {
+  font-size: clamp(var(--text-body), 8.5cqi, var(--text-display));
+}
+
+.amount-hero-input[data-size="long"] {
+  font-size: clamp(1rem, 6.25cqi, var(--text-heading));
+}
+
+.amount-hero-input::placeholder {
+  @apply text-muted;
+  opacity: 1;
+}
+
+.amount-hero-input:focus-visible {
+  outline: none;
+}
+
+.amount-rub {
+  @apply text-ui-title weight-semibold;
+}
+
+.recognized-check {
+  @apply size-[20px] text-success rounded-circle;
+  background: var(--success-soft);
+}
+
+.expense-draft-offer {
+  @apply rounded-input surface-tinted text-ui-meta;
+  line-height: 1.4;
+  @apply text-secondary;
+}
+
+.expense-draft-summary {
+  padding: var(--space-2) var(--space-3);
+}
+
+.expense-draft-summary strong {
+  @apply text-content text-ui-label weight-semibold;
+}
+
+.expense-draft-summary > svg {
+  @apply flex-none text-content;
+}
+
+.expense-draft-summary button {
+  @apply flex items-center justify-center ml-auto min-w-tap min-h-tap text-content;
+  font: inherit;
+  @apply surface-clear frame-reset cursor-pointer;
+}
+
+.expense-draft-offer p {
+  margin: 0 var(--space-3) var(--space-2);
+}
+
+.expense-draft-offer .draft-resume {
+  @apply surface-clear;
+  border-top: 1px solid var(--line);
+  @apply rounded-none;
+}
+
+.expense-draft-offer .draft-resume button {
+  @apply justify-center flex-1;
+}
+
+.draft-resume,
+.repeat-expense {
+  @apply flex items-center rounded-input surface-tinted text-content;
+}
+
+.draft-resume button,
+.repeat-expense {
+  @apply appearance-none flex items-center justify-center;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  @apply frame-reset cursor-pointer gap-2 min-h-tap min-w-tap;
+  padding: 6px 10px;
+}
+
+.draft-resume button {
+  @apply text-inherit surface-clear;
+  border-radius: inherit;
+}
+
+.draft-resume > :last-child {
+  @apply text-secondary;
+}
+
+.draft-resume > :first-child {
+  @apply flex-1 justify-start text-left;
+}
+
+.draft-resume svg {
+  @apply shrink-0;
+}
+
+.draft-resume button:active,
+.repeat-expense:active {
+  @apply opacity-68;
+}
+
+/* Category 1-tap pills */
+
+.cat-pill {
+  @apply appearance-none frame-none surface-panel text-content;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--fw-medium);
+  @apply min-h-tap;
+  padding: 8px 12px;
+  @apply rounded-control cursor-pointer;
+  transition: scale var(--duration-press) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cat-pill:not([aria-pressed="true"], :disabled):hover {
+    @apply surface-group;
+  }
+}
+
+.cat-pill:not(:disabled):active {
+  scale: 0.96;
+}
+
+.cat-pill[aria-pressed="true"] {
+  @apply surface-accent text-on-action;
+}
+
+/* Grouped form rows inside sheets */
+.form-group {
+  @apply surface-panel rounded-card overflow-hidden;
+}
+
+.form-group-label {
+  @apply text-ui-label weight-semibold text-secondary;
+  padding: 0 4px 6px;
+}
+
+.fuel-flag {
+  @apply text-ui-row text-content cursor-pointer touch-manipulation;
+}
+
+.fuel-flag input {
+  @apply flex-none size-[18px] m-0 accent-content;
+}
+
+/* Keep the entire 48px label tappable and the native checkbox in forced colours. */
+@media (forced-colors: none) {
+  .expense-details .fuel-flag input {
+    @apply appearance-none grid items-center w-[46px] h-[28px] p-[2px] rounded-control;
+    background: var(--ink-3);
+    @apply cursor-pointer;
+  }
+
+  .expense-details .fuel-flag input::before {
+    content: "";
+    @apply size-[24px] rounded-circle;
+    background: var(--on-accent);
+    @apply elevation-low;
+    transition: transform var(--duration-tab) var(--ease-out);
+  }
+
+  .expense-details .fuel-flag input:checked {
+    @apply surface-accent;
+  }
+
+  .expense-details .fuel-flag input:checked::before {
+    transform: translateX(18px);
+  }
+}
+
+.expense-body > .form-group,
+.expense-body .amount-hero {
+  @apply rounded-input;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.expense-body .amount-hero:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.expense-body .car-photo-actions {
+  padding: 2px 8px;
+  @apply gap-1;
+}
+
+.expense-body .expense-photo-entry .upload-label-btn {
+  flex: 1 1 110px;
+  @apply justify-center surface-clear rounded-ui-xs p-1;
+  line-height: 1.25;
+  @apply text-center text-content;
+}
+
+.expense-body .expense-photo-entry .upload-label-btn:only-child {
+  @apply justify-start;
+  padding-inline: 6px;
+}
+
+.expense-body .expense-photo-entry .upload-label-btn:focus-within {
+  outline-offset: -2px;
+}
+
+.expense-details .date-cell {
+  padding: 4px 12px;
+  @apply min-h-tap gap-2;
+}
+
+.date-cell-controls {
+  @apply flex-1;
+}
+
+.date-quick-chips {
+  @apply flex surface-group rounded-field;
+}
+
+.date-chip {
+  @apply appearance-none;
+  background: transparent;
+  @apply text-secondary;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+  @apply min-h-tap;
+  padding: 4px 7px;
+  @apply cursor-pointer rounded-field;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+.date-chip[aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--surface-1) 83%, var(--n-0));
+  @apply text-content weight-bold;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.date-cell-controls input[type="date"] {
+  @apply min-h-tap max-w-full ms-auto text-content;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .date-chip:not([aria-pressed="true"], :disabled):hover,
+  .expense-body .expense-photo-entry .upload-label-btn:hover {
+    @apply surface-raised text-content;
+  }
+}
+
+.date-chip:not(:disabled):active {
+  @apply opacity-75;
+}
+
+/* Long values need their own line: left-aligned text reads better than a ragged right column. */
+
+.service-log-title {
+  @apply m-0 text-content text-ui-body weight-semibold;
+  line-height: 1.35;
+  @apply text-pretty;
+}
+
+.service-log-note-header > label {
+  @apply text-ui-meta;
+  line-height: 1.3;
+  @apply text-secondary;
+}
+
+.service-log-note-toggle {
+  @apply appearance-none;
+  margin-block: -12px;
+  padding: 0 0 0 var(--space-3);
+  @apply frame-reset surface-clear text-content;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+  @apply cursor-pointer touch-manipulation;
+}
+
+.service-log-note-toggle:active {
+  @apply opacity-70;
+}
+
+.service-log-note-toggle:focus-visible {
+  outline: 2px solid var(--ink-1);
+  outline-offset: 2px;
+  @apply rounded-ui-xs;
+}
+
+.service-log-note-toggle-icon {
+  @apply inline-flex;
+  transition: transform var(--duration-state) var(--ease-out);
+}
+
+.service-log-note-toggle[aria-expanded="true"] .service-log-note-toggle-icon {
+  transform: rotate(90deg);
+}
+
+.service-log-note-cell {
+  @apply text-ui-label;
+  line-height: 1.5;
+  @apply text-secondary;
+}
+
+.service-log-note-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  @apply m-0 overflow-hidden text-ui-label;
+  line-height: 1.45;
+  @apply text-secondary;
+}
+
+.service-log-note-text {
+  @apply m-0 whitespace-pre-line wrap-anywhere text-pretty;
+}
+
+.destructive-cell {
+  @apply appearance-none frame-none w-full surface-panel text-danger;
+  font: inherit;
+  font-size: var(--text-row);
+  font-weight: var(--fw-medium);
+  padding: 13px 16px;
+  @apply rounded-card cursor-pointer text-center;
+}
+
+.destructive-cell:active {
+  @apply surface-raised;
+}
+
+.destructive-cell:disabled {
+  @apply opacity-45 cursor-not-allowed;
+}
+
+/* Photo -> Draft shared-element lift and receipt preview. */
+.receipt-preview-thumb {
+  @apply w-[72px] h-[56px];
+  margin: 0 14px 9px;
+  @apply frame-outline rounded-ui-sm surface-group elevation-low overflow-hidden;
+  transition: border-color var(--duration-state) var(--ease-out);
+}
+
+.receipt-preview-thumb img {
+  @apply block size-full object-cover;
+}
+
+.receipt-preview-thumb[data-reading="true"] {
+  @apply border-action;
+}
+
+.shared-lift-chip {
+  z-index: var(--layer-toast);
+  @apply flex items-center justify-center;
+  padding: 0 var(--space-2);
+  @apply overflow-hidden surface-accent text-on-action elevation-panel;
+  font-family: var(--font);
+  @apply text-ui-caption weight-semibold;
+  line-height: 1;
+  @apply whitespace-nowrap;
+  will-change: transform, opacity;
+}
+
+[data-field-lifted="true"] {
+  @apply border-action;
+  background-color: var(--brand-soft);
+  @apply elevation-focus;
+  transition: border-color var(--duration-state) var(--ease-out),
+    background-color var(--duration-state) var(--ease-out),
+    box-shadow var(--duration-state) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-preview-thumb,
+  [data-field-lifted="true"] {
+    transition: none;
+  }
+
+  .shared-lift-chip {
+    @apply hidden;
+  }
+}/* Primary action button inside CarSheet */
+.sheet-primary-btn {
+  @apply appearance-none frame-none w-full surface-accent text-on-action;
+  font: inherit;
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  padding: 12px 16px;
+  @apply rounded-input cursor-pointer;
+  transition: scale var(--duration-press) var(--ease-out), opacity var(--duration-state) var(--ease-out);
+}
+
+.sheet-primary-btn:active {
+  scale: 0.98;
+  @apply opacity-88;
+}
+
+.sheet-primary-btn:disabled {
+  @apply opacity-40 cursor-not-allowed;
+}
+
+/* Car photo preview & controls in CarSheet */
+.car-photo-preview {
+  @apply relative h-[150px];
+  background: var(--n-900);
+  @apply overflow-hidden;
+}
+
+.car-photo-preview img {
+  @apply size-full object-cover block;
+}
+
+.car-photo-actions {
+  padding: 10px 14px;
+}
+
+.upload-label-btn {
+  @apply inline-flex items-center gap-[6px] surface-tinted text-content text-ui-label weight-semibold;
+  padding: 7px 13px;
+  @apply min-h-tap rounded-control cursor-pointer;
+}
+
+.upload-label-btn:active {
+  @apply opacity-72;
+}
+
+.expense-photo-entry .car-photo-actions {
+  @apply flex-wrap justify-start;
+}
+
+.expense-photo-entry .upload-label-btn {
+  @apply min-h-tap max-w-full;
+}
+
+.qr-scan-btn {
+  @apply appearance-none frame-none text-content;
+  font-family: inherit;
+}
+
+.qr-scan-btn:disabled {
+  @apply opacity-40 cursor-not-allowed;
+}
+
+.expense-photo-entry .inline-danger-btn {
+  @apply min-h-tap ml-auto;
+}
+
+.expense-photo-entry .upload-label-btn:focus-within {
+  outline: 2px solid var(--ink-1);
+  outline-offset: 2px;
+}
+
+.expense-photo-file,
+.expense-photo-status:not(:empty) {
+  padding: 0 14px 9px;
+  @apply text-secondary text-ui-meta wrap-anywhere;
+}
+
+.inline-danger-btn {
+  @apply appearance-none frame-none surface-clear text-danger;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--fw-medium);
+  padding: 6px 4px;
+  @apply cursor-pointer;
+}
+
+.inline-danger-btn:disabled {
+  @apply opacity-40;
+}
+
+.mini-seg {
+  @apply inline-flex surface-group;
+  border: 0.5px solid var(--line);
+  @apply rounded-control p-[3px] gap-[2px];
+}
+
+.mini-seg button {
+  @apply appearance-none frame-none surface-clear text-secondary;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  padding: 5px 12px;
+  @apply min-h-tap rounded-control cursor-pointer;
+}
+
+.mini-seg button[aria-pressed="true"] {
+  @apply surface-base text-content weight-semibold;
+  box-shadow: var(--glass-specular), var(--elev-1);
+}
+
+.odo-inline-row {
+  padding: 10px 14px;
+}
+
+.odo-inline-row input {
+  @apply frame-none surface-raised text-content rounded-field;
+  padding: 9px 12px;
+  @apply min-h-tap text-ui-body weight-semibold w-full min-w-0;
+  font-variant-numeric: tabular-nums;
+}
+
+.odo-save-btn {
+  @apply appearance-none frame-none surface-accent text-on-action;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  padding: 9px 14px;
+  @apply rounded-field cursor-pointer;
+}
+
+.odo-save-btn:disabled {
+  @apply opacity-40 cursor-not-allowed;
+}
+
+.odo-history-row {
+  padding: 10px 14px;
+  @apply text-ui-label;
+}
+
+details.odo-history-row {
+  @apply block py-0;
+}
+
+.odo-history-row summary {
+  @apply flex flex-wrap items-center justify-between min-h-tap gap-1 cursor-pointer;
+  list-style: none;
+}
+
+.odo-history-row summary::-webkit-details-marker { @apply hidden; }
+.odo-history-row summary .odo-history-meta { @apply ms-auto text-action; }
+.odo-history-row summary svg { @apply text-action flex-none; }
+.odo-history-row[open] summary svg { transform: rotate(180deg); }
+
+.odo-history-row ul {
+  @apply m-0;
+  padding: 0 0 var(--space-3);
+  @apply flex;
+  gap: var(--space-2) var(--space-4);
+  @apply flex-wrap;
+  list-style: none;
+  @apply text-ui-meta;
+}
+
+.odo-history-row li,
+.odo-source-link {
+  @apply inline-flex items-center;
+}
+
+.odo-history-row .odo-source-link {
+  @apply min-h-tap gap-1 p-0 frame-reset surface-none text-action;
+  font: inherit;
+}
+
+.odo-history-row + .odo-history-row::before {
+  content: "";
+  @apply absolute top-0 left-[14px] right-0 h-[0.5px];
+  background: var(--line-strong);
+}
+
+.odo-history-meta {
+  @apply text-ui-meta text-secondary;
+}
+
+.pwa-install-row {
+  @apply appearance-none frame-none w-full surface-clear text-content;
+  font: inherit;
+  font-size: var(--text-row);
+  font-weight: var(--fw-medium);
+  padding: 12px 14px;
+  @apply min-h-tap flex items-center justify-between gap-[10px] cursor-pointer text-left;
+}
+
+.pwa-install-row:active {
+  @apply surface-raised;
+}
+
+.pwa-install-row:focus-within {
+  outline: 2px solid var(--ink-1);
+  outline-offset: -2px;
+}
+
+.pwa-hint-cell {
+  padding: 12px 14px;
+  @apply text-ui-meta;
+  line-height: 1.45;
+  @apply text-secondary;
+}
+
+/* Narrow phone screens (320px–360px) */
+
+.mcp-setup .assistant-launch {
+  @apply justify-center text-center surface-accent text-on-action;
+}
+
+.mcp-setup summary,
+.mcp-setup .assistant-link {
+  @apply flex items-center min-h-tap cursor-pointer text-accent;
+}
+
+.mcp-setup summary::after {
+  content: "+";
+  @apply ml-auto;
+}
+.mcp-setup details[open] summary::after { content: "−"; }
+.mcp-setup details > :not(summary) { @apply mt-2; }
+
+.mcp-panel {
+  @apply grid;
+  grid-template-columns: minmax(0, 1fr);
+  @apply gap-3;
+  padding: 12px 14px 14px;
+  border-top: 0.5px solid var(--line-strong);
+  @apply text-ui-label;
+}
+
+.mcp-panel :is(p, h3) {
+  @apply m-0;
+  font-size: inherit;
+  @apply wrap-anywhere;
+}
+
+.mcp-panel p {
+  @apply text-secondary;
+  line-height: 1.45;
+}
+
+.mcp-panel :is(.mcp-copy, .mcp-token-row) {
+  @apply flex;
+  align-items: end;
+  @apply gap-2;
+}
+
+.mcp-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.mcp-panel .mcp-form {
+  @apply grid;
+  grid-template-columns: minmax(0, 1fr);
+  @apply gap-1;
+}
+
+.mcp-panel label {
+  @apply grid gap-1 flex-1 min-w-0;
+}
+
+.mcp-panel :is(input:not([type="checkbox"]), textarea) {
+  @apply min-w-0 min-h-tap frame-reset rounded-field surface-raised text-content text-ui-body;
+  padding: 8px 10px;
+}
+
+.mcp-panel :is(input, textarea)[readonly] {
+  user-select: text;
+  font-family: ui-monospace, monospace;
+}
+
+.mcp-setup .mini-seg {
+  @apply grid grid-cols-3;
+}
+
+.mcp-setup .mini-seg button {
+  @apply wrap-anywhere;
+  padding-inline: 2px;
+}
+
+.mcp-setup .mcp-copy:has(textarea) {
+  @apply grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mcp-setup textarea {
+  @apply resize-y;
+}
+
+.mcp-form[hidden] {
+  @apply hidden;
+}
+
+.mcp-setup code {
+  @apply wrap-anywhere;
+}
+
+.mcp-panel .mcp-expiring {
+  @apply text-danger weight-semibold;
+}
+
+.mcp-scopes {
+  @apply min-w-0 frame-reset p-0;
+  margin: 10px 0 4px;
+}
+
+.mcp-scopes legend {
+  @apply p-0 mb-[4px] weight-bold;
+}
+
+.mcp-scopes label {
+  grid-template-columns: 20px minmax(0, 1fr);
+  @apply gap-[10px];
+  align-items: start;
+  @apply min-h-tap;
+  padding: 10px 0;
+  @apply cursor-pointer;
+}
+
+.mcp-scopes label + label {
+  border-top: 0.5px solid var(--line-strong);
+}
+
+.mcp-scopes input {
+  @apply size-[20px] m-0 accent-accent;
+  cursor: inherit;
+}
+
+.mcp-scopes small {
+  @apply block mt-[2px] text-ui-meta text-secondary;
+}
+
+.mcp-panel button {
+  @apply min-h-tap shrink-0;
+}
+
+.mcp-issued,
+.mcp-confirm {
+  @apply grid gap-2 wrap-anywhere p-[10px] rounded-field surface-raised;
+}
+
+.mcp-tokens {
+  @apply m-0 p-0;
+  list-style: none;
+}
+
+.mcp-tokens li + li {
+  border-top: 0.5px solid var(--line-strong);
+}
+
+.mcp-panel .mcp-token-row {
+  @apply justify-between items-center min-h-[52px];
+  padding: 8px 0;
+  @apply wrap-anywhere;
+}
+
+.mcp-confirm {
+  grid-template-columns: auto auto;
+  @apply justify-between mb-[8px];
+}
+
+.mcp-confirm p {
+  @apply col-span-full;
+}
+
+.mcp-token-meta,
+.automation-panel,
+.automation-panel details {
+  @apply min-w-0 wrap-anywhere;
+}
+
+.inbound-address-actions,
+.inbound-draft-actions {
+  @apply flex flex-wrap gap-2 justify-end;
+}
+
+.automation-panel .mcp-token-row {
+  @apply flex-wrap gap-2;
+}
+
+.automation-choice {
+  @apply grid grid-cols-3;
+}
+
+.automation-panel .mcp-issued input[readonly] {
+  @apply surface-base;
+}
+
+.automation-panel summary,
+.automation-download {
+  @apply flex items-center min-h-tap text-accent weight-semibold cursor-pointer;
+}
+
+.automation-panel summary::after {
+  content: "+";
+  @apply ml-auto;
+}
+
+.automation-panel details[open] summary::after {
+  content: "−";
+}
+
+.automation-download {
+  @apply justify-between;
+  padding: 0 12px;
+  @apply rounded-field surface-raised;
+  text-decoration: none;
+}
+
+.automation-download span {
+  @apply text-ui-caption text-secondary;
+}
+
+.garage-panel {
+  @apply grid gap-2 min-w-0;
+}
+
+.garage-panel-heading {
+  @apply flex flex-wrap items-baseline justify-between;
+  gap: 4px 10px;
+}
+
+.garage-panel-heading h2,
+.garage-panel h3 {
+  @apply m-0;
+  font: inherit;
+}
+
+.garage-panel h3 {
+  @apply text-ui-caption weight-semibold;
+}
+
+.garage-panel p {
+  @apply m-0;
+}
+
+.garage-car-list {
+  list-style: none;
+  @apply m-0 p-0;
+}
+
+.garage-car-row {
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.garage-car-row:last-child {
+  border-bottom: 0;
+}
+
+.garage-car-name {
+  @apply text-start;
+}
+
+.garage-car-row button {
+  @apply min-h-tap frame-reset p-1 surface-clear text-content;
+  font: inherit;
+  font-size: var(--text-label);
+  @apply cursor-pointer;
+}
+
+.garage-car-action {
+  flex: 0 0 auto;
+}
+
+.garage-car-row button:disabled {
+  @apply opacity-52 cursor-default;
+}
+
+.garage-name-input {
+  flex: 1 1 175px;
+  padding: 0 12px;
+  @apply frame-strong rounded-field surface-panel text-content;
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+.garage-create-form .empty-cta {
+  @apply min-h-tap m-0;
+}
+
+.invite-card {
+  @apply grid gap-2 p-3;
+}
+
+.record-byline {
+  @apply block text-secondary text-ui-meta;
+}
+
+.garage-car-role {
+  @apply text-secondary text-ui-meta;
+}
+
+.invite-card p {
+  @apply m-0;
+}
+
+.invite-link a {
+  @apply flex items-center min-h-tap;
+}
+
+.cat-pills .cat-pill {
+  @apply flex flex-col items-center justify-center gap-[5px];
+  padding: 9px 2px;
+  @apply text-ui-meta wrap-anywhere weight-semibold rounded-input;
+}
+
+.cat-pills .cat-pill:not([aria-pressed="true"]) svg {
+  @apply text-secondary;
+}
+
+.expense-sheet-form .disclosure-btn > span:first-child,
+.template-save-toggle {
+  @apply inline-flex items-center gap-2;
+}
+
+.upload-label-btn:focus-within {
+  outline: 2px solid var(--ink-1);
+  outline-offset: -2px;
+}
+
+.form-group-label svg {
+  @apply align-middle mr-[3px];
+}
+
+.expense-body .cat-pill {
+  min-height: clamp(56px, 16vw, 68px);
+  @apply gap-1;
+  padding: 6px 2px;
+  @apply relative;
+  line-height: 1.25;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: transform var(--duration-state) var(--ease-out);
+}
+
+.expense-body .cat-pill[aria-pressed="true"] {
+  @apply surface-tinted text-content;
+  box-shadow: inset 0 0 0 1px var(--ink-1);
+}
+
+.expense-body .cat-pill svg {
+  @apply text-inherit;
+  transition: transform var(--duration-enter) var(--ease-out);
+}
+
+.category-check {
+  @apply top-1 right-1;
+}
+
+/* maintenance */
+.maintenance-tab,
+.maintenance-form,
+.maintenance-grid,
+.maintenance-col {
+  @apply flex flex-col gap-4 min-w-0;
+}
+
+.maintenance-view {
+  @apply flex flex-col gap-4 min-w-0;
+}
+
+.maintenance-view > .maintenance-grid,
+.maintenance-view > .maintenance-col {
+  @apply min-w-0;
+}
+
+@container maintenance (max-width: 24rem) {
+  .maintenance-tab > .mini-seg:has(:nth-child(3)) button {
+    @apply px-1 text-ui-meta;
+  }
+}
+
+.supply-quantity {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  @apply text-ui-row;
+}
+
+.supply-amount-fields {
+  @apply grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: start;
+  border-block: 0.5px solid var(--line-strong);
+}
+
+.supply-amount-fields .maintenance-field + .maintenance-field {
+  border-top: 0;
+  @apply pl-0;
+}
+
+.maintenance-odometer,
+.maintenance-detail {
+  @apply flex flex-wrap items-center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.maintenance-odometer {
+  @apply p-4;
+}
+
+.maintenance-odometer .maintenance-row-text {
+  flex: 1 1 min-content;
+}
+
+.maintenance-odometer .maintenance-row-title {
+  /* Keep the reading together and let the update button wrap first. */
+  @apply wrap-break-word text-ui-title;
+  letter-spacing: -.025em;
+  @apply weight-bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.maintenance-odometer .maintenance-action {
+  @apply grow max-w-full;
+}
+
+.maintenance-tab .ios-group:not(.health-index) {
+  @apply surface-glass frame-outline elevation-glass;
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+}
+
+.maintenance-priority-issue .row-glyph {
+  @apply text-danger-strong;
+  background: var(--danger-soft);
+}
+
+.maintenance-priority-empty {
+  @apply py-0;
+}
+
+.maintenance-visit h2 {
+  @apply m-0 text-ui-title;
+  line-height: 1.2;
+}
+
+.maintenance-visit-steps {
+  @apply grid grid-cols-4 m-0 p-0;
+  list-style: none;
+  @apply text-center;
+}
+
+.maintenance-visit-steps li {
+  @apply relative wrap-anywhere grid justify-items-center;
+  align-content: start;
+  @apply gap-2 text-secondary text-ui-meta;
+  line-height: 1.25;
+}
+
+.maintenance-visit-steps li + li::before {
+  content: "";
+  @apply absolute;
+  inset: 6px calc(50% + 10px) auto calc(-50% + 10px);
+  @apply h-[2px] rounded-control surface-raised;
+}
+
+.maintenance-visit-dot {
+  @apply size-[14px] rounded-circle frame-glass surface-raised;
+}
+
+.maintenance-visit-steps li[data-state="current"],
+.maintenance-visit-steps li[data-state="done"] {
+  @apply text-content weight-semibold;
+}
+
+.maintenance-visit-steps li[data-state="done"] .maintenance-visit-dot,
+.maintenance-visit-steps li[data-state="done"]::before,
+.maintenance-visit-steps li[data-state="current"]::before {
+  background: var(--ink-1);
+}
+
+.maintenance-visit-steps li[data-state="current"] .maintenance-visit-dot {
+  @apply surface-tinted;
+  border: 2px solid var(--ink-1);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.maintenance-visit .maintenance-visit-actions {
+  @apply p-0;
+}
+
+.maintenance-visit-actions .maintenance-action {
+  flex: 1 1 auto;
+  @apply max-w-full surface-glass frame-glass elevation-glass;
+}
+
+.maintenance-deadline {
+  @apply m-0 text-ui-label;
+}
+
+.maintenance-deadline .maintenance-badge {
+  @apply frame-reset;
+  font-size: inherit;
+}
+
+.maintenance-next .maintenance-actions > button {
+  flex: 1 1 6rem;
+}
+
+@container maintenance (max-width: 21.5rem) {
+  .maintenance-odometer {
+    @apply p-3 gap-2;
+  }
+
+  .maintenance-odometer .maintenance-action { padding-inline: 8px; }
+  .maintenance-odometer .row-glyph { @apply hidden; }
+}
+
+@container maintenance (min-width: 43rem) {
+  .maintenance-odometer .maintenance-action {
+    @apply grow-0;
+  }
+
+  .maintenance-next .maintenance-row:has(.maintenance-row-actions) {
+    @apply grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    @apply items-center;
+  }
+
+  .maintenance-next .maintenance-row-actions {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .maintenance-next .maintenance-row-actions > button {
+    @apply basis-auto;
+  }
+}
+
+.maintenance-detail {
+  @apply justify-between min-w-0;
+}
+
+.maintenance-detail strong,
+.maintenance-sheet-summary strong {
+  @apply wrap-anywhere;
+}
+
+.maintenance-detail .row-glyph + strong {
+  @apply flex-1;
+}
+
+.maintenance-row {
+  @apply relative;
+  container-type: inline-size;
+}
+
+.maintenance-row + .maintenance-row,
+.maintenance-reminder + .maintenance-row {
+  border-top: 1px solid var(--line);
+}
+
+.maintenance-row-main {
+  @apply gap-x-3;
+}
+
+.maintenance-summary .row-glyph,
+.maintenance-tools .row-glyph,
+.maintenance-links .row-glyph {
+  @apply text-content surface-tinted;
+}
+
+@container maintenance (min-width: 40rem) {
+  .maintenance-tools {
+    @apply grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .maintenance-tools .ios-row + .ios-row::before {
+    inset: 12px auto 12px 0;
+    @apply w-px h-auto;
+  }
+}
+
+.maintenance-row-main:focus-visible {
+  outline-offset: -3px;
+}
+
+.maintenance-row-text {
+  flex: 1 1 120px;
+}
+
+.maintenance-row-title {
+  @apply text-ui-row weight-semibold;
+  line-height: 1.3;
+  letter-spacing: -.012em;
+  @apply wrap-anywhere;
+}
+
+.maintenance-meta,
+.maintenance-empty,
+.maintenance-note {
+  @apply m-0 text-ui-meta;
+  line-height: 1.4;
+  @apply text-secondary wrap-anywhere;
+}
+
+.maintenance-meta.is-stale {
+  @apply text-warning-strong;
+}
+
+.maintenance-progress {
+  @apply block h-[6px] mt-1 rounded-control surface-raised overflow-hidden;
+}
+
+.maintenance-progress > span {
+  @apply block h-full;
+  border-radius: inherit;
+  @apply max-w-full;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--progress-fill, var(--ink-1)) 70%, transparent),
+    var(--progress-fill, var(--ink-1)));
+}
+
+.maintenance-progress[data-level="ok"] {
+  --progress-fill: var(--success);
+}
+
+.maintenance-progress[data-level="due_soon"] {
+  --progress-fill: var(--warning);
+}
+
+.maintenance-progress[data-level="overdue"] {
+  --progress-fill: var(--danger);
+}
+
+.maintenance-empty,
+.maintenance-query-state {
+  @apply p-4;
+}
+
+.maintenance-query-state {
+  @apply flex items-center flex-wrap gap-2 justify-between text-secondary text-ui-meta;
+}
+
+.maintenance-badge {
+  @apply rounded-control;
+  flex: 0 0 auto;
+  @apply frame-outline surface-group text-content text-ui-caption;
+  line-height: 1.2;
+  @apply weight-semibold;
+  padding: var(--space-1) var(--space-2);
+  @apply max-w-full;
+}
+
+.maintenance-badge[data-level="overdue"],
+.maintenance-badge[data-level="high"] {
+  background: var(--danger-soft);
+  @apply text-danger-strong;
+}
+
+.maintenance-badge[data-level="due_soon"],
+.maintenance-badge[data-level="medium"] {
+  @apply surface-warning-soft;
+  @apply text-warning-strong;
+}
+
+.maintenance-actions {
+  @apply flex flex-wrap items-center;
+  gap: 6px var(--space-2);
+}
+
+.maintenance-row-actions {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.maintenance-action {
+  @apply appearance-none min-h-tap;
+  padding: 6px var(--space-3);
+  @apply frame-reset rounded-input surface-group text-content;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--fw-semibold);
+  @apply cursor-pointer inline-flex items-center justify-center gap-[5px];
+  line-height: 1.3;
+  @apply wrap-anywhere;
+  transition: opacity var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .maintenance-action:not(:disabled):hover {
+    @apply opacity-82;
+  }
+}
+
+.maintenance-action:not(:disabled):active {
+  @apply opacity-76;
+  scale: .98;
+}
+
+.maintenance-action:disabled {
+  @apply opacity-45 cursor-not-allowed;
+}
+
+.maintenance-action.primary {
+  @apply surface-tinted;
+  @apply text-content;
+}
+
+.maintenance-action.danger {
+  background: var(--danger-soft);
+  @apply text-danger-strong;
+}
+
+@container maintenance (min-width: 46rem) {
+  .maintenance-col {
+    @apply gap-6;
+  }
+
+  .maintenance-grid {
+    @apply grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    @apply gap-6;
+    align-items: start;
+  }
+}
+
+/* Long repair notes and warranty dates use the full row below the price. */
+.maintenance-history .operation-row {
+  @apply grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  @apply items-baseline wrap-anywhere;
+}
+
+.maintenance-history .operation-row + .operation-row::before { left: var(--row-inset); }
+.maintenance-history .row-glyph { @apply hidden; }
+.maintenance-history :is(.row-left, .row-text) { @apply contents; }
+.maintenance-history .row-title { @apply block; }
+
+.maintenance-history :is(.row-sub, .record-byline) {
+  @apply block col-span-full m-0;
+}
+
+.maintenance-history .row-right {
+  grid-area: 1 / 2;
+  @apply min-w-0;
+}
+
+.maintenance-reminder,
+.maintenance-sheet-summary {
+  @apply grid gap-2 p-4;
+}
+
+.maintenance-confirm {
+  @apply grid gap-2;
+  padding: 10px var(--space-3);
+  @apply rounded-ui-xs surface-raised;
+}
+
+.maintenance-confirm p {
+  @apply m-0 text-ui-row wrap-anywhere;
+}
+
+.maintenance-fields {
+  @apply min-inline-0 m-0 p-0 frame-reset;
+}
+
+.maintenance-fields legend {
+  padding: 0 var(--space-1) var(--space-1);
+  @apply text-ui-meta system-weight-semibold text-secondary;
+}
+
+.maintenance-recurrence > summary {
+  @apply flex items-center justify-between gap-2;
+  list-style: none;
+  @apply min-h-tap;
+  padding: var(--space-3) var(--space-4);
+  @apply text-action text-ui-row cursor-pointer;
+}
+.maintenance-recurrence > summary::-webkit-details-marker { @apply hidden; }
+.maintenance-recurrence > summary svg { @apply flex-none; }
+.maintenance-recurrence[open] > summary svg { transform: rotate(90deg); }
+
+.maintenance-field {
+  @apply grid gap-1 min-w-0;
+  padding: var(--space-2) var(--space-4);
+}
+
+.maintenance-field + .maintenance-field {
+  border-top: 0.5px solid var(--line-strong);
+}
+
+.maintenance-field label,
+.maintenance-toggle {
+  @apply text-ui-meta system-weight-semibold text-secondary;
+}
+
+.maintenance-field :is(input, select, textarea) {
+  @apply frame-reset surface-raised text-content w-full min-w-0 min-h-tap scroll-my-4;
+  padding: var(--space-2) var(--space-3);
+  border-radius: calc(var(--control-radius) - var(--space-1));
+}
+
+.maintenance-field input[type="date"] {
+  @apply appearance-none;
+  -webkit-appearance: none;
+  @apply text-start;
+}
+
+.maintenance-field textarea {
+  @apply resize-y;
+}
+
+.maintenance-field [aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.maintenance-field-error {
+  @apply text-danger-strong;
+  @apply text-ui-meta;
+}
+
+.maintenance-toggle {
+  @apply flex items-center gap-[9px] min-h-tap;
+  padding: 6px 14px;
+  @apply text-content;
+}
+
+.maintenance-toggle input {
+  @apply m-0 size-[18px] accent-content;
+}
+
+.maintenance-presets,
+.maintenance-note {
+  padding: var(--space-2) var(--space-4);
+}
+
+.maintenance-presets .cat-pill {
+  @apply surface-group;
+}
+
+.maintenance-presets .cat-pill[aria-pressed="true"] {
+  @apply surface-tinted;
+  @apply text-content;
+}
+
+.car-odometer-heading {
+  @apply flex flex-wrap justify-between;
+  gap: 2px var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .maintenance-tab .ios-group:not(.health-index),
+  .maintenance-tab .ios-group.maintenance-visit {
+    @apply surface-base elevation-flat;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .maintenance-visit-actions .maintenance-action {
+    @apply surface-group elevation-flat;
+  }
+}
+
+
+[data-layout="compact"] :is(.panel-body, .car-settings) summary::-webkit-details-marker { @apply hidden; }
 [data-layout="compact"] :is(.panel-body, .car-settings) details > summary {
   list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  @apply flex items-center justify-between gap-2;
 }
 [data-layout="compact"] :is(.panel-body, .car-settings) details > summary:not(:has(> svg:last-child))::after {
   content: "";
-  width: 7px;
-  height: 7px;
-  flex: none;
-  margin-right: 5px;
+  @apply size-[7px] flex-none mr-[5px];
   border: solid var(--ink-2);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg);
 }
 [data-layout="compact"] :is(.panel-body, .car-settings) details[open] > summary:not(:has(> svg:last-child))::after { transform: rotate(45deg); }
 [data-layout="compact"] :is(.bmw-guide .bmw-result select, .mobile-tools .journal-filter select) {
-  width: auto;
-  min-width: 0;
-  max-width: 100%;
-  min-height: var(--tap-size);
-  border: none;
-  background: transparent;
-  color: var(--brand);
+  @apply w-auto min-w-0 max-w-full min-h-tap frame-none surface-clear text-action;
   font: var(--fw-medium) var(--fs-15)/1.25 var(--font);
-  padding: 0;
-  text-align: end;
-  text-overflow: ellipsis;
+  @apply p-0 text-end text-ellipsis;
 }
 [data-layout="compact"] .ios-sheet:has(.car-settings) { background: var(--grouped-bg); }.service-book-page[data-layout="compact"],
 [data-layout="compact"] :is(.mobile-tools, .ios-sheet, .mobile-profile-sheet) {
@@ -42,320 +2194,227 @@
   --control-radius: var(--radius-sm);
   --card-radius: var(--radius-lg);
   font-family: var(--font);
-  accent-color: var(--brand);
+  @apply accent-action;
 }[data-layout="compact"] :is(.mobile-tools, .ios-sheet) :is(.maintenance-tab > .mini-seg, .expenses-mode, .expenses-period, .bmw-tabs, .own-switch) {
-  display: grid;
-  grid-template-columns: none;
+  @apply grid grid-cols-none;
   grid-template-rows: auto;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  width: 100%;
-  max-width: none;
-  gap: 0;
-  padding: 4px;
+  @apply grid-flow-col auto-cols-fr w-full max-w-none gap-0 p-[4px];
   background: var(--selection-track);
-  box-shadow: none;
-  border: 0;
-  border-radius: var(--radius-sm);
+  @apply elevation-flat frame-reset rounded-ui-sm;
 }[data-layout="compact"] :is(.mobile-tools, .ios-sheet) :is(.maintenance-tab > .mini-seg, .expenses-mode, .expenses-period, .bmw-tabs, .own-switch) > button {
-  width: auto;
-  min-width: 0;
-  min-height: 36px;
-  height: auto;
+  @apply size-auto min-w-0 min-h-[36px];
   padding: 4px 2px;
   font: var(--fw-medium) var(--fs-13)/1.2 var(--font);
-  text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: var(--ink-2);
-  border: 0;
-  background: none;
-  box-shadow: none;
+  @apply text-center whitespace-normal wrap-anywhere text-secondary frame-reset surface-none elevation-flat;
   border-radius: var(--selection-radius);
 }[data-layout="compact"] :is(.mobile-tools, .ios-sheet) :is(.maintenance-tab > .mini-seg, .expenses-mode, .expenses-period, .bmw-tabs, .own-switch) > button[aria-pressed="true"] {
   background: var(--selection-fill);
-  color: var(--brand);
-  font-weight: var(--fw-semibold);
-  box-shadow: var(--control-shadow);
-}[data-layout="compact"] .mobile-tools :is(.section-action, .expenses-control, .month-arrow, .journal-history-open) { color: var(--brand); }[data-layout="compact"] .mobile-tools :is(.ios-group, .expenses-panel, .maintenance-empty, .hero-hub, .hero-stats > *) {
+  @apply text-action system-weight-semibold elevation-control;
+}[data-layout="compact"] .mobile-tools :is(.section-action, .expenses-control, .month-arrow, .journal-history-open) { @apply text-action; }[data-layout="compact"] .mobile-tools :is(.ios-group, .expenses-panel, .maintenance-empty, .hero-hub, .hero-stats > *) {
   background: var(--grouped-row);
-  border-color: transparent;
-  box-shadow: none;
+  @apply border-transparent elevation-flat;
 }[data-layout="compact"] .mobile-tools:not(:has(.car-hero)) { background: var(--grouped-bg); --page-bg: var(--grouped-bg); }[data-layout="compact"] .mobile-tools :is(.maintenance-action.primary, .onboarding-primary-btn, .own-primary),
 [data-layout="compact"] :is(.ios-sheet, .mobile-profile-sheet) :is(.sheet-primary-btn, .odo-save-btn, .own-primary),
 .service-book-page[data-layout="compact"] .service-book-btn.primary {
-  min-height: var(--tap-size);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--brand);
-  color: var(--on-accent);
-  box-shadow: none;
-  font-size: var(--fs-15);
-  font-weight: var(--fw-semibold);
+  @apply min-h-tap frame-reset rounded-ui-sm surface-action text-on-action elevation-flat text-label-copy system-weight-semibold;
 }[data-layout="compact"] .ios-sheet .sheet-nav :is(.sheet-glass-btn:not(.sheet-glass-primary), .sheet-nav-btn:not(.sheet-glass-btn)) {
-  color: var(--brand);
-  border: none;
-  background: none;
-  box-shadow: none;
+  @apply text-action frame-none surface-none elevation-flat;
   backdrop-filter: none;
 }[data-layout="compact"] .ios-sheet .sheet-nav:has(.right.sheet-glass-btn):has(> div:first-child:empty),
 [data-layout="compact"] .ios-sheet:has(.car-settings) .sheet-nav {
   grid-template-columns: 1fr auto;
-  gap: var(--space-2);
+  @apply gap-2;
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
 }[data-layout="compact"] .ios-sheet .sheet-nav:has(.right.sheet-glass-btn) > div:first-child:empty,
-[data-layout="compact"] .ios-sheet:has(.car-settings) .sheet-nav > div:first-child:empty { display: none; }[data-layout="compact"] .ios-sheet .sheet-nav:has(.right.sheet-glass-btn):has(> div:first-child:empty) .sheet-nav-title,
+[data-layout="compact"] .ios-sheet:has(.car-settings) .sheet-nav > div:first-child:empty { @apply hidden; }[data-layout="compact"] .ios-sheet .sheet-nav:has(.right.sheet-glass-btn):has(> div:first-child:empty) .sheet-nav-title,
 [data-layout="compact"] .ios-sheet:has(.car-settings) .sheet-nav-title {
-  font-size: var(--fs-20);
-  text-align: start;
+  @apply text-title text-start;
   letter-spacing: var(--tracking-title);
-  font-weight: var(--weight-bold);
+  @apply weight-bold;
 }[data-layout="compact"] .ios-sheet .sheet-nav .sheet-glass-btn:not(.sheet-glass-primary) {
-  color: var(--ink-1);
+  @apply text-content;
   background: radial-gradient(circle closest-side, var(--surface-2) 70%, transparent 74%);
-}[data-layout="compact"] .ios-sheet .sheet-nav .sheet-glass-btn svg { width: 22px; height: 22px; }[data-layout="compact"] .ios-sheet :is(.maintenance-fields, .zone-picker) { border: 0; background: transparent; box-shadow: none; padding: 0; }[data-layout="compact"] .ios-sheet :is(.maintenance-field, .passport-field, .odo-inline-row, .ownership) :is(input:not([type="checkbox"],[type="radio"],[type="file"]), select, textarea) {
-  border: 1px solid var(--line);
-  background: var(--surface-1);
-  color: var(--ink-1);
-  border-radius: var(--radius-sm);
+}[data-layout="compact"] .ios-sheet .sheet-nav .sheet-glass-btn svg { @apply size-[22px]; }[data-layout="compact"] .ios-sheet :is(.maintenance-fields, .zone-picker) { @apply frame-reset surface-clear elevation-flat p-0; }[data-layout="compact"] .ios-sheet :is(.maintenance-field, .passport-field, .odo-inline-row, .ownership) :is(input:not([type="checkbox"],[type="radio"],[type="file"]), select, textarea) {
+  @apply frame-outline surface-base text-content rounded-ui-sm;
   font: var(--fw-medium) var(--text-body)/1.3 var(--font);
   padding: 10px 12px;
-  min-height: var(--tap-size);
-  min-width: 0;
+  @apply min-h-tap min-w-0;
 }[data-layout="compact"] .ios-sheet:has(.maintenance-form) { background: var(--grouped-bg); }
 
-[data-layout="compact"] .mobile-tools .m-head.has-back .m-title { font-size: var(--fs-20); }
-[data-layout="compact"] .mobile-tools .expenses-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: 0; border: 0; }
-[data-layout="compact"] .mobile-tools .expenses-overview { border: 0; box-shadow: none; padding: 0; background: transparent; }
-[data-layout="compact"] .mobile-tools .expenses-header-title { display: none; }
-[data-layout="compact"] .mobile-tools .expenses-header { margin: 0; }
-[data-layout="compact"] .mobile-tools .journal-layout .row-action { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
-[data-layout="compact"] .mobile-tools .journal-layout .row-title { font-weight: var(--fw-medium); }
-[data-layout="compact"] .mobile-tools .journal-layout .row-sub { font-size: var(--fs-13); font-weight: var(--fw-regular); }
-[data-layout="compact"] .mobile-tools .journal-filter { font-size: var(--fs-13); font-weight: var(--fw-medium); color: var(--ink-2); }
-[data-layout="compact"] .mobile-tools .journal-layout .row-glyph { background: transparent; }
-[data-layout="compact"] .mobile-tools .month-pill { border: 0; background: var(--grouped-row); box-shadow: none; }
-[data-layout="compact"] .ios-sheet .sheet-footer .sheet-primary-btn { min-height: 50px; width: 100%; }
-[data-layout="compact"] .ios-sheet .maintenance-field { padding: 0; border: none; }
-[data-layout="compact"] .ios-sheet .maintenance-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); overflow: visible; border-radius: 0; }
+[data-layout="compact"] .mobile-tools .m-head.has-back .m-title { @apply text-title; }
+[data-layout="compact"] .mobile-tools .expenses-options { @apply grid; grid-template-columns: minmax(0, 1fr); @apply gap-2 p-0 frame-reset; }
+[data-layout="compact"] .mobile-tools .expenses-overview { @apply frame-reset elevation-flat p-0 surface-clear; }
+[data-layout="compact"] .mobile-tools .expenses-header-title { @apply hidden; }
+[data-layout="compact"] .mobile-tools .expenses-header { @apply m-0; }
+[data-layout="compact"] .mobile-tools .journal-layout .row-action { @apply absolute; clip-path: inset(50%); @apply size-px overflow-hidden whitespace-nowrap; }
+[data-layout="compact"] .mobile-tools .journal-layout .row-title { @apply system-weight-medium; }
+[data-layout="compact"] .mobile-tools .journal-layout .row-sub { @apply text-caption system-weight-regular; }
+[data-layout="compact"] .mobile-tools .journal-filter { @apply text-caption system-weight-medium text-secondary; }
+[data-layout="compact"] .mobile-tools .journal-layout .row-glyph { @apply surface-clear; }
+[data-layout="compact"] .mobile-tools .month-pill { @apply frame-reset; background: var(--grouped-row); @apply elevation-flat; }
+[data-layout="compact"] .ios-sheet .sheet-footer .sheet-primary-btn { @apply min-h-[50px] w-full; }
+[data-layout="compact"] .ios-sheet .maintenance-field { @apply p-0 frame-none; }
+[data-layout="compact"] .ios-sheet .maintenance-fields { @apply grid; grid-template-columns: minmax(0, 1fr); @apply gap-3 overflow-visible rounded-none; }
 [data-layout="compact"] .ios-sheet .maintenance-form .maintenance-fields,
 [data-layout="compact"] .ios-sheet .zone-picker-options {
   background: var(--grouped-row);
-  border-radius: var(--r-card);
-  padding-inline: var(--space-4);
-  gap: 0;
+  @apply rounded-mobile-card px-4 gap-0;
 }
 [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field {
   padding: var(--space-2) 0 0;
-  gap: 0;
+  @apply gap-0;
 }
 [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field + .maintenance-field {
   border-top: .5px solid var(--line);
 }
 [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field label,
 [data-layout="compact"] .ios-sheet .zone-picker legend {
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
+  @apply text-caption system-weight-medium;
 }
 [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field :is(input:not([type="checkbox"],[type="radio"],[type="file"]), select, textarea) {
   font: var(--fw-regular) var(--fs-17)/1.3 var(--font);
-  background: transparent;
+  @apply surface-clear;
   padding: var(--space-2) 0;
-  border: 0;
-  border-radius: 0;
+  @apply frame-reset rounded-none;
 }
 [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field :is(select, input[type="date"]) {
-  color: var(--brand);
-  appearance: auto;
+  @apply text-action appearance-auto;
 }
 [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field > select:not([multiple]) {
-  appearance: none;
-  min-height: var(--tap-size);
+  @apply appearance-none min-h-tap;
   padding-inline-end: 28px;
-  text-overflow: ellipsis;
+  @apply text-ellipsis;
   background-image: linear-gradient(45deg, transparent 43%, currentColor 44% 60%, transparent 61%),
     linear-gradient(-45deg, transparent 43%, currentColor 44% 60%, transparent 61%);
   background-position: right 12px center, right 6px center;
   background-size: 6px 6px;
-  background-repeat: no-repeat;
+  @apply bg-no-repeat;
 }
 [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field :is(input,select,textarea):focus-visible {
   outline-offset: -2px;
 }
-[data-layout="compact"] .ios-sheet .maintenance-field-error { padding-bottom: var(--space-2); }
-[data-layout="compact"] .ios-sheet .zone-picker-options { column-gap: var(--space-4); }
+[data-layout="compact"] .ios-sheet .maintenance-field-error { @apply pb-2; }
+[data-layout="compact"] .ios-sheet .zone-picker-options { @apply gap-x-4; }
 [data-layout="compact"] .ios-sheet .zone-picker-options label {
-  flex-direction: row-reverse;
-  justify-content: space-between;
+  @apply flex-row-reverse justify-between;
   padding: 6px 0;
-  gap: 4px;
-  border: 0;
-  background: none;
-  border-radius: 0;
-  min-height: var(--tap-size);
-  font-size: var(--fs-15);
-  font-weight: var(--fw-regular);
+  @apply gap-[4px] frame-reset surface-none rounded-none min-h-tap text-label-copy system-weight-regular;
 }
 [data-layout="compact"] .ios-sheet .zone-picker-options label:nth-child(n+3) { border-top: .5px solid var(--line); }
-[data-layout="compact"] .ios-sheet .zone-picker-options label:has(:checked) { color: var(--brand); box-shadow: none; }
+[data-layout="compact"] .ios-sheet .zone-picker-options label:has(:checked) { @apply text-action elevation-flat; }
 @media (forced-colors: none) {
   [data-layout="compact"] .ios-sheet .zone-picker-options input {
-    appearance: none;
-    background: none;
-    border: none;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
+    @apply appearance-none surface-none frame-none grid place-items-center cursor-pointer;
   }
 }
 @media (forced-colors: none) {
   [data-layout="compact"] .ios-sheet .zone-picker-options input:checked::after {
     content: "";
-    width: 6px;
-    height: 12px;
+    @apply w-[6px] h-[12px];
     border: solid var(--brand);
     border-width: 0 2px 2px 0;
     transform: rotate(42deg) translateY(-2px);
   }
 }
 @media (max-width: 360px) {
-  [data-layout="compact"] .ios-sheet .zone-picker-options { padding-inline: var(--space-3); column-gap: var(--space-2); }
+  [data-layout="compact"] .ios-sheet .zone-picker-options { @apply px-3 gap-x-2; }
 }
 @media (max-width: 360px) {
-  [data-layout="compact"] .ios-sheet .zone-picker-options label { font-size: var(--fs-13); }
+  [data-layout="compact"] .ios-sheet .zone-picker-options label { @apply text-caption; }
 }
 [data-layout="compact"] .car-data .pwa-install-row > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  text-align: start;
+  @apply flex items-center gap-3 min-w-0 text-start;
 }
-[data-layout="compact"] .car-data .pwa-install-row > span:first-child > svg { flex: none; color: var(--brand); width: 18px; height: 18px; }
-[data-layout="compact"] .hero-hub .hero-subsystems { grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-layout="compact"] .car-data .pwa-install-row > span:first-child > svg { @apply flex-none text-action size-[18px]; }
+[data-layout="compact"] .hero-hub .hero-subsystems { grid-template-columns: minmax(0, 1fr); @apply gap-0; }
 [data-layout="compact"] .hero-hub .hero-subsystem {
   grid-template-columns: 24px minmax(0, 1fr) 8px 16px;
-  justify-items: start;
-  align-items: center;
-  align-content: center;
-  min-height: var(--tap-size);
-  gap: 6px;
+  @apply justify-items-start items-center content-center min-h-tap gap-[6px];
   padding: 5px 0;
-  background: transparent;
-  text-align: start;
-  border-radius: 0;
+  @apply surface-clear text-start rounded-none;
   border: 0;
   border-top: .5px solid var(--line);
 }
-[data-layout="compact"] .hero-hub .hero-subsystem-label { font: var(--fw-regular) var(--fs-15)/1.3 var(--font); color: var(--ink-1); }
+[data-layout="compact"] .hero-hub .hero-subsystem-label { font: var(--fw-regular) var(--fs-15)/1.3 var(--font); @apply text-content; }
 [data-layout="compact"] .hero-hub .hero-subsystem::after {
   grid-column: 4;
   content: "";
-  justify-self: center;
-  width: 7px;
-  height: 7px;
+  @apply justify-self-center size-[7px];
   border: solid var(--ink-3);
   border-width: 1.5px 1.5px 0 0;
   transform: rotate(45deg);
 }
-[data-layout="compact"] .hero-hub .hero-subsystem-dot { position: static; grid-column: 3; }
-[data-layout="compact"] .hero-hub .hero-subsystem .hero-subsystem-icon { color: var(--ink-2); }
-[data-layout="compact"] .hero-hub .hero-subsystem-icon svg { width: 22px; height: 22px; }
-[data-layout="compact"] .hero-hub { padding-inline: var(--space-4); }
-[data-layout="compact"] .hero-hub-links { width: 100%; display: grid; gap: 0; }
-[data-layout="compact"] .hero-hub .hero-subsystem-dot[data-status="no_data"] { display: none; }
-[data-layout="compact"] .hero-hub .hero-subsystem[data-status="no_data"] .hero-subsystem-icon { color: var(--ink-2); opacity: 1; }
-[data-layout="compact"] .hero-hub .hero-subsystem:active { opacity: .6; }
-[data-layout="compact"] .mobile-tools .maintenance-empty { border-radius: var(--radius-md); }
-[data-layout="compact"] .mobile-tools .maintenance-odometer .maintenance-action { background: none; color: var(--brand); padding-inline: 4px; }
-[data-layout="compact"] .mobile-tools .maintenance-quick-setup .onboarding-card-actions { display: grid; grid-template-columns: 1fr; }
-[data-layout="compact"] .mobile-tools .maintenance-quick-setup .onboarding-secondary-btn { color: var(--brand); background: none; }
-[data-layout="compact"] .ios-sheet .own-stack select { width: 100%; height: 44px; padding-inline: 10px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+[data-layout="compact"] .hero-hub .hero-subsystem-dot { @apply static; grid-column: 3; }
+[data-layout="compact"] .hero-hub .hero-subsystem .hero-subsystem-icon { @apply text-secondary; }
+[data-layout="compact"] .hero-hub .hero-subsystem-icon svg { @apply size-[22px]; }
+[data-layout="compact"] .hero-hub { @apply px-4; }
+[data-layout="compact"] .hero-hub-links { @apply w-full grid gap-0; }
+[data-layout="compact"] .hero-hub .hero-subsystem-dot[data-status="no_data"] { @apply hidden; }
+[data-layout="compact"] .hero-hub .hero-subsystem[data-status="no_data"] .hero-subsystem-icon { @apply text-secondary; opacity: 1; }
+[data-layout="compact"] .hero-hub .hero-subsystem:active { @apply opacity-60; }
+[data-layout="compact"] .mobile-tools .maintenance-empty { @apply rounded-ui-md; }
+[data-layout="compact"] .mobile-tools .maintenance-odometer .maintenance-action { @apply surface-none text-action; padding-inline: 4px; }
+[data-layout="compact"] .mobile-tools .maintenance-quick-setup .onboarding-card-actions { @apply grid; grid-template-columns: 1fr; }
+[data-layout="compact"] .mobile-tools .maintenance-quick-setup .onboarding-secondary-btn { @apply text-action surface-none; }
+[data-layout="compact"] .ios-sheet .own-stack select { @apply w-full h-[44px]; padding-inline: 10px; @apply surface-base frame-outline rounded-ui-sm; }
 [data-layout="compact"] .ios-sheet .car-passport .passport-field {
   border-bottom: .5px solid var(--line);
-  gap: 0;
+  @apply gap-0;
 }
 [data-layout="compact"] .ios-sheet .car-passport .passport-field input[name="vin"] {
-  margin-block: var(--space-2);
+  @apply my-2;
 }
-[data-layout="compact"] .ios-sheet .car-passport .passport-field label { font-size: var(--fs-13); font-weight: var(--fw-medium); }
+[data-layout="compact"] .ios-sheet .car-passport .passport-field label { @apply text-caption system-weight-medium; }
 [data-layout="compact"] .ios-sheet .car-passport .passport-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  @apply flex flex-wrap justify-between;
 }
 [data-layout="compact"] .ios-sheet .car-passport .passport-form-actions button {
   flex: 1 0 auto;
-  width: auto;
-  max-width: 100%;
-  min-height: var(--tap-size);
-  font-size: var(--fs-15);
-  color: var(--brand);
-  background: transparent;
-  box-shadow: none;
-  border: none;
+  @apply w-auto max-w-full min-h-tap text-label-copy text-action surface-clear elevation-flat frame-none;
 }
 [data-layout="compact"] .ios-sheet .car-visual-panel :is(select, .upload-label-btn) {
-  color: var(--brand);
-  background: none;
-  border: 0;
-  box-shadow: none;
-  min-height: var(--tap-size);
+  @apply text-action surface-none frame-reset elevation-flat min-h-tap;
   font: var(--fw-medium) var(--fs-15)/1.3 var(--font);
 }
 [data-layout="compact"] .mobile-profile-sheet .family-card :is(select, input) {
-  min-height: var(--tap-size);
-  border: 0;
-  border-radius: var(--radius-sm);
+  @apply min-h-tap frame-reset rounded-ui-sm;
   background: var(--selection-track);
-  padding-inline: var(--space-2);
-  font-size: var(--fs-17);
+  @apply px-2 text-body-copy;
 }
 [data-layout="compact"] .mobile-tools .expenses-dashboard .expenses-options {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr) var(--tap-size);
-  gap: var(--space-2);
+  @apply gap-2;
 }
-[data-layout="compact"] .mobile-tools .expenses-overview { margin-top: var(--space-2); }
+[data-layout="compact"] .mobile-tools .expenses-overview { @apply mt-2; }
 [data-layout="compact"] .mobile-tools .journal-controls {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-1);
-  padding: 0;
+  @apply gap-1 p-0;
 }
-[data-layout="compact"] .mobile-tools .journal-search-row { grid-column: 1 / -1; display: flex; gap: var(--space-1); }
+[data-layout="compact"] .mobile-tools .journal-search-row { @apply col-span-full flex gap-1; }
 [data-layout="compact"] .mobile-tools .journal-search-row .search-bar-wrap {
-  flex: 1;
-  min-width: 0;
+  @apply flex-1 min-w-0;
   background: color-mix(in srgb, var(--ink-2) 11%, transparent);
-  border: none;
-  border-radius: var(--radius-sm);
+  @apply frame-none rounded-ui-sm;
 }
-[data-layout="compact"] .mobile-tools .journal-search-row .search-bar-input { border: 0; background: none; font-size: var(--text-body); }
+[data-layout="compact"] .mobile-tools .journal-search-row .search-bar-input { @apply frame-reset surface-none text-ui-body; }
 [data-layout="compact"] .mobile-tools .journal-history-open {
-  min-width: var(--tap-size);
-  min-height: var(--tap-size);
-  padding: 0;
-  border: none;
-  background: none;
+  @apply min-w-tap min-h-tap p-0 frame-none surface-none;
 }
-[data-layout="compact"] .mobile-tools .journal-history-open span { display: none; }
-[data-layout="compact"] .mobile-tools .journal-controls .journal-filter { grid-column: 2; display: flex; justify-content: flex-end; min-width: 0; }
-[data-layout="compact"] .mobile-tools .journal-filter > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+[data-layout="compact"] .mobile-tools .journal-history-open span { @apply hidden; }
+[data-layout="compact"] .mobile-tools .journal-controls .journal-filter { grid-column: 2; @apply flex justify-end min-w-0; }
+[data-layout="compact"] .mobile-tools .journal-filter > span { @apply absolute; clip-path: inset(50%); @apply size-px overflow-hidden; }
 [data-layout="compact"] .mobile-tools .journal-controls :is(.month-row,.month-pill) {
-  width: auto;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  background: transparent;
+  @apply w-auto min-w-0 m-0 p-0 surface-clear;
   justify-content: start;
 }
-[data-layout="compact"] .mobile-tools .journal-controls .month-arrow { display: none; }
-[data-layout="compact"] .mobile-tools .journal-controls .month-name { color: var(--brand); font-size: var(--fs-15); padding: 0; min-height: var(--tap-size); }
-[data-layout="compact"] .mobile-tools .journal-main .mobile-journal-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); color: var(--ink-2); font-size: var(--fs-13); }
-[data-layout="compact"] .mobile-tools .journal-main .mobile-journal-summary b { font-size: var(--fs-24); color: var(--ink-1); letter-spacing: var(--tracking-title); }
-[data-layout="compact"] .mobile-tools .journal-layout .row-title { font-size: var(--fs-17); font-weight: var(--fw-regular); }
-[data-layout="compact"] .ios-sheet .car-settings .form-group { border: 0; background: var(--grouped-row); }
+[data-layout="compact"] .mobile-tools .journal-controls .month-arrow { @apply hidden; }
+[data-layout="compact"] .mobile-tools .journal-controls .month-name { @apply text-action text-label-copy p-0 min-h-tap; }
+[data-layout="compact"] .mobile-tools .journal-main .mobile-journal-summary { @apply flex items-center justify-between gap-2 text-secondary text-caption; }
+[data-layout="compact"] .mobile-tools .journal-main .mobile-journal-summary b { @apply text-size-24 text-content; letter-spacing: var(--tracking-title); }
+[data-layout="compact"] .mobile-tools .journal-layout .row-title { @apply text-body-copy system-weight-regular; }
+[data-layout="compact"] .ios-sheet .car-settings .form-group { @apply frame-reset; background: var(--grouped-row); }
 [data-layout="compact"] .ios-sheet .car-passport .passport-field :is(input,select,textarea):focus-visible {
   outline: 0;
   box-shadow: inset 0 -2px var(--brand);

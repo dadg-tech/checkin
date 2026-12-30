@@ -1,5 +1,641 @@
-@import "./layout/shell.css";
-@import "./layout/chrome.css";
-@import "./layout/toast-skeletons.css";
-@import "./layout/responsive.css";
-@import "./layout/bottom-dock.css";
+@reference "./utilities.css";
+
+/* shell */
+.update-notice {
+  @apply fixed;
+  z-index: var(--layer-update);
+  top: calc(var(--safe-top) + 10px);
+  inset-inline: 8px;
+  @apply mx-auto w-fit;
+  max-width: calc(100% - 16px);
+  @apply pl-[14px] rounded-card surface-panel;
+  box-shadow: inset 0 0 0 1px var(--line), var(--elev-2);
+  @apply text-content text-ui-meta;
+}
+
+.update-notice button {
+  @apply grid place-items-center min-w-tap min-h-tap px-2 rounded-ui-sm text-content frame-none surface-clear;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  @apply cursor-pointer;
+}
+
+@media (hover: hover) {
+  .update-notice button:hover {
+    @apply surface-group;
+  }
+}
+
+.update-notice button:last-child { @apply text-secondary; }
+
+.app-stage {
+  @apply fixed left-0 right-0;
+  top: var(--vv-offset-top, 0px);
+  @apply w-full;
+  height: 100vh;
+  height: 100dvh;
+  height: var(--app-height, 100dvh);
+  @apply overflow-hidden surface-canvas;
+}
+
+.app-viewport {
+  @apply size-full max-w-[520px] overflow-hidden surface-canvas;
+}
+
+@media (min-width: 560px) and (max-width: 767px) {
+  .app-stage {
+    @apply surface-canvas;
+  }
+
+  .app-viewport {
+    box-shadow: 0 0 0 0.5px var(--line-strong);
+  }
+}
+
+.app-canvas {
+  @apply flex-1 surface-canvas text-content;
+  transform-origin: center top;
+  transition: transform var(--duration-state) var(--ease-drawer);
+  @apply overflow-hidden;
+}
+
+.app-viewport[data-recess="true"] .app-canvas {
+  transform: scale(0.985) translateY(4px);
+  @apply rounded-ui-md;
+}
+
+/* Offline / network status banner */
+.offline-banner {
+  @apply surface-base text-content;
+  border-bottom: 0.5px solid var(--line-strong);
+  padding: calc(8px + var(--safe-top)) calc(var(--page-gutter) + var(--safe-right)) 8px calc(var(--page-gutter) + var(--safe-left));
+  @apply text-ui-meta;
+  line-height: 1.35;
+  z-index: var(--layer-connection);
+}
+
+.offline-dot {
+  @apply size-[8px] rounded-control;
+  background: var(--warning);
+  @apply shrink-0;
+}
+
+.offline-banner[data-status="synced"] .offline-dot {
+  background: var(--success);
+}
+
+.offline-banner[data-status="failed"] .offline-dot {
+  background: var(--danger);
+}
+
+.offline-banner[data-status="synced"] {
+  @apply text-content;
+}
+
+.offline-banner-main > span:last-child {
+  @apply wrap-anywhere;
+}
+
+.dadg-notice {
+  @apply fixed;
+  top: calc(8px + var(--safe-top));
+  @apply left-[50%];
+  transform: translateX(-50%);
+  z-index: var(--layer-connection);
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 10px 12px;
+  @apply rounded-control surface-base text-content;
+  border: 0.5px solid var(--line-strong);
+  @apply elevation-panel text-ui-meta;
+  line-height: 1.35;
+}
+
+.dadg-notice[data-status="error"] {
+  @apply border-danger;
+}
+
+.dadg-notice-dismiss {
+  @apply frame-reset surface-clear text-inherit min-w-tap;
+  margin: -8px -6px -8px 0;
+  @apply rounded-control text-body-copy;
+  line-height: 1;
+  @apply cursor-pointer;
+}
+
+.dadg-notice-dismiss:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+.offline-queue-list {
+  list-style: none;
+  @apply m-0 p-0;
+}
+
+.offline-queue-row {
+  padding: 12px 14px;
+  @apply rounded-ui-md surface-base;
+  border: 0.5px solid var(--line-strong);
+  @apply text-ui-row;
+}
+
+.offline-queue-kind {
+  @apply system-weight-semibold;
+}
+
+.offline-queue-status {
+  @apply text-ui-meta system-weight-semibold text-secondary whitespace-nowrap;
+}
+
+.offline-queue-status[data-status="pending"],
+.offline-queue-status[data-status="syncing"] {
+  @apply text-warning;
+}
+
+.offline-queue-status[data-status="failed"] {
+  @apply text-danger;
+}
+
+.offline-queue-status[data-status="synced"] {
+  @apply text-success;
+}
+
+.offline-queue-meta,
+.offline-queue-details,
+.offline-queue-reason {
+  @apply text-ui-meta text-secondary wrap-anywhere;
+}
+
+.offline-queue-reason {
+  @apply text-danger;
+}
+
+.offline-queue-actions {
+  @apply mt-[4px];
+}
+
+.offline-queue-action {
+  @apply appearance-none min-h-tap;
+  padding: 4px 12px;
+  @apply rounded-ui-sm;
+  border: 0.5px solid var(--line-strong);
+  @apply surface-base text-content;
+  font: inherit;
+  font-size: var(--text-label);
+  @apply cursor-pointer;
+}
+
+.offline-queue-action.danger {
+  @apply text-danger;
+}
+
+.offline-queue-action:disabled {
+  @apply opacity-45 cursor-not-allowed;
+}
+
+@media (hover: hover) {
+  .offline-queue-action:not(:disabled):hover {
+    @apply surface-group;
+  }
+}
+
+.access-banner {
+  @apply surface-base text-content;
+  border-bottom: 0.5px solid var(--line-strong);
+  padding: 10px calc(var(--page-gutter) + var(--safe-right)) 10px calc(var(--page-gutter) + var(--safe-left));
+}
+
+.app-canvas:not([data-has-offline="true"]) .access-banner {
+  padding-top: calc(10px + var(--safe-top));
+}
+
+.access-banner p {
+  @apply m-0 text-ui-meta;
+  line-height: 1.4;
+}
+
+.access-banner-btn {
+  flex: 1 1 0;
+  @apply max-w-[240px] text-center appearance-none;
+  padding: 4px 8px;
+  @apply rounded-ui-sm;
+  border: 0.5px solid var(--line-strong);
+  @apply surface-base text-content;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+  @apply cursor-pointer;
+}
+
+@media (hover: hover) {
+  .access-banner-btn:not(:disabled):hover {
+    @apply surface-group;
+  }
+}
+
+.access-banner-btn:disabled {
+  @apply opacity-55 cursor-not-allowed;
+}
+
+.offline-retry-btn {
+  @apply appearance-none frame-none rounded-ui-xs surface-clear text-content;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--fw-semibold);
+  padding: var(--space-1) var(--space-2);
+  margin-right: calc(-1 * var(--space-2));
+  @apply cursor-pointer;
+}
+
+@media (hover: hover) {
+  .offline-retry-btn:hover {
+    @apply surface-group;
+  }
+}
+
+.offline-retry-btn:active {
+  @apply opacity-55;
+}
+
+.service-book-fallback {
+  @apply max-w-[820px];
+  margin: 0 auto;
+  padding: max(var(--space-6), var(--safe-top)) max(var(--page-gutter), var(--safe-right)) max(var(--space-6), var(--safe-bottom)) max(var(--page-gutter), var(--safe-left));
+  @apply text-content;
+}
+
+.service-book-fallback-title {
+  @apply m-0 text-ui-heading weight-bold;
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-tight);
+}
+
+.service-book-fallback-back {
+  @apply appearance-none;
+  padding: 0 var(--space-4);
+  @apply rounded-input frame-outline surface-base text-content;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  @apply cursor-pointer;
+}
+
+.service-book-fallback-back:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+@media (hover: hover) {
+  .service-book-fallback-back:hover {
+    @apply surface-group border-divider-strong;
+  }
+}
+
+.service-book-fallback-status {
+  @apply m-0 text-secondary text-ui-label;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ios-sheet {
+    @apply surface-panel;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* chrome */
+.chrome-title {
+  @apply m-0 text-ui-title weight-bold;
+  letter-spacing: -0.04em;
+  line-height: var(--leading-tight);
+  @apply wrap-anywhere;
+}
+
+/* Main scroll view */
+.app-scroll {
+  @apply relative z-0 isolate flex-1 min-h-0 overflow-y-auto overscroll-contain;
+  padding: 6px calc(var(--page-gutter) + var(--safe-right)) calc(32px + var(--safe-bottom)) calc(var(--page-gutter) + var(--safe-left));
+}
+
+.app-canvas:not(:has(.offline-banner, .access-banner)) .app-scroll {
+  padding-top: max(var(--space-2), var(--safe-top));
+}
+
+.app-scroll-inner {
+  @apply w-full flex flex-col gap-4;
+}
+
+/* Tab panel rhythm — prevents sections from touching on all screen sizes */
+
+.tab-panel-body {
+  gap: inherit;
+}
+
+.tab-panel > *,
+.tab-panel-body > * {
+  @apply min-w-0;
+}
+
+/* toast skeletons */
+/* Forgiving floating Liquid Glass Toast / Undo pill */
+.toast-pill {
+  @apply absolute;
+  left: calc(var(--page-gutter) + var(--safe-left));
+  right: calc(var(--page-gutter) + var(--safe-right));
+  @apply top-auto;
+  bottom: calc(86px + var(--safe-bottom));
+  @apply surface-glass;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 0.75px solid var(--glass-border);
+  @apply text-content text-ui-label weight-medium;
+  padding: 4px 14px;
+  @apply min-h-[48px] rounded-panel flex items-center justify-between gap-2;
+  z-index: var(--layer-toast);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .saved-check path { stroke-dasharray: 1; animation: draw-check var(--duration-tab) ease-out; }
+  @keyframes draw-check { from { stroke-dashoffset: 1; } }
+}
+
+.toast-action-btn {
+  @apply appearance-none frame-none surface-clear text-content min-w-tap;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  @apply cursor-pointer;
+  padding: 2px 6px;
+  @apply rounded-ui-sm;
+}
+
+.toast-message {
+  @apply flex-1 wrap-anywhere;
+}
+
+.toast-dismiss {
+  @apply frame-reset surface-clear text-secondary size-tap;
+  margin-right: -8px;
+  @apply rounded-control cursor-pointer;
+}
+
+.toast-action-btn:focus-visible,
+.toast-dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  @apply elevation-flat;
+}
+
+@media (hover: hover) {
+  .toast-action-btn:hover,
+  .toast-dismiss:hover {
+    @apply opacity-80;
+  }
+}
+
+.saved-check {
+  @apply size-[22px] rounded-circle;
+  background: var(--success-soft);
+  @apply text-success;
+}
+
+.toast-dismiss:active,
+.toast-action-btn:active {
+  @apply opacity-60;
+}
+
+/* Structural shimmer skeletons (zero layout shift on lazy tab switch) */
+.loading-shell {
+  --loading-row: 210px;
+  min-height: calc(var(--loading-row) + var(--space-4) + 168px);
+  @apply block;
+}
+
+.app-canvas > .loading-shell {
+  @apply w-full;
+  max-width: var(--content-max);
+  @apply mx-auto;
+  padding: max(var(--space-4), var(--safe-top)) max(var(--page-gutter), var(--safe-right)) max(var(--space-6), var(--safe-bottom)) max(var(--page-gutter), var(--safe-left));
+}
+
+.skeleton-stack {
+  @apply w-full;
+}
+
+.skeleton-card {
+  @apply h-[88px] rounded-panel frame-outline relative overflow-hidden surface-group;
+}
+
+.skeleton-hero {
+  height: var(--loading-row);
+}
+
+.skeleton-list {
+  @apply h-[152px];
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-card::after {
+    content: "";
+    @apply absolute inset-0;
+    background: linear-gradient(100deg, transparent 15%, var(--surface-3), transparent 85%);
+    animation: skeleton-shimmer 1.4s linear infinite;
+  }
+  @keyframes skeleton-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+
+  .app-canvas > .screen #garage-content, .tab-panel-body > :not(.loading-shell) {
+    animation: content-reveal var(--duration-state) var(--ease-out);
+  }
+  @keyframes content-reveal { from { opacity: 0; } }
+}
+
+.tab-panel:not([data-tab="overview"]) .loading-shell {
+  --loading-row: 168px;
+}
+
+.skip-content {
+  top: calc(var(--safe-top) + var(--space-1));
+  left: max(var(--page-gutter), var(--safe-left));
+  z-index: var(--layer-update);
+  @apply surface-panel text-content frame-strong elevation-panel;
+  padding: 0 var(--space-4);
+  @apply rounded-input text-ui-label weight-semibold;
+  text-decoration: none;
+}
+
+.skip-content:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring), var(--elev-2);
+}
+
+.skip-content:not(:focus) {
+  clip-path: inset(50%);
+  @apply pointer-events-none;
+}
+
+.app-scroll:focus-visible {
+  outline: 2px solid var(--ink-1);
+  outline-offset: -2px;
+}
+
+/* responsive */
+@media (max-width: 374px) and (max-height: 700px) {
+  .app-scroll { @apply pt-[2px]; }
+}
+
+@media (min-width: 768px) {
+  .app-stage {
+    @apply surface-canvas;
+  }
+
+  .app-viewport {
+    @apply max-w-none surface-canvas elevation-flat;
+  }
+
+  .app-canvas {
+    @apply surface-canvas;
+  }
+
+  .app-viewport[data-recess="true"] .app-canvas {
+    @apply transform-none rounded-none;
+  }
+
+  .app-scroll {
+    padding: max(var(--space-6), var(--safe-top)) max(var(--space-6), var(--safe-right)) max(48px, var(--safe-bottom)) max(var(--space-6), var(--safe-left));
+  }
+
+  .app-canvas:has(.offline-banner, .access-banner) .app-scroll {
+    @apply pt-6;
+  }
+
+  .app-scroll-inner {
+    @apply max-w-[1080px];
+    margin: 0 auto;
+    @apply gap-5;
+  }
+
+  .tab-panel {
+    @apply gap-6;
+  }
+
+  .toast-pill {
+    @apply left-auto;
+    right: max(var(--space-6), var(--safe-right));
+    @apply top-auto;
+    bottom: max(var(--space-6), var(--safe-bottom));
+    @apply w-auto min-w-[260px] max-w-[420px];
+  }
+
+  .loading-shell {
+    min-height: var(--loading-row);
+  }
+}
+
+/* bottom dock */
+.garage-empty {
+  @apply max-w-[540px];
+  padding: var(--space-5) 0;
+}
+
+.garage-empty .empty-state {
+  @apply w-full;
+  padding: var(--space-6) var(--space-4);
+  @apply rounded-panel surface-base frame-outline elevation-low;
+}
+
+.garage-empty .empty-state-title {
+  @apply m-0 text-ui-title;
+  letter-spacing: var(--tracking-title);
+}
+
+.garage-empty .empty-state-sub {
+  @apply m-0;
+}
+
+.garage-empty .empty-cta {
+  @apply surface-accent text-on-action min-w-[140px];
+}
+
+.garage-empty .empty-cta:disabled {
+  @apply opacity-45 cursor-not-allowed;
+}
+
+.garage-empty .empty-cta:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+.garage-notice {
+  @apply m-0;
+  padding: var(--space-3) var(--space-4);
+  @apply rounded-ui-sm surface-base frame-outline text-secondary text-ui-label;
+  line-height: var(--leading-body);
+  @apply wrap-anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ios-row[data-just-saved] {
+    animation: expense-saved var(--duration-state) var(--ease-out);
+  }
+
+  .recognized-check {
+    animation: check-in var(--duration-state) var(--ease-out);
+  }
+
+  .expense-details:not(.compact-more-panel) .date-cell ~ .form-cell {
+    animation: expense-detail var(--duration-state) var(--ease-out);
+  }
+
+  @keyframes expense-saved {
+    from { opacity: 0; transform: translateY(-6px); }
+  }
+
+  @keyframes expense-detail {
+    from { opacity: .35; transform: translateY(4px); }
+  }
+
+  @keyframes check-in {
+    from { opacity: 0; transform: scale(.8); }
+  }
+
+  .hero-camera,
+  .hero-stats button {
+    transition: scale var(--duration-press) var(--ease-out);
+  }
+
+  .cat-pill svg,
+  .section-action svg {
+    transition: transform var(--duration-state) var(--ease-out);
+  }
+
+  .hero-camera:active,
+  .hero-stats button:active {
+    scale: .96;
+  }
+
+  .cat-pill[aria-pressed="true"]:not(:focus-visible) svg {
+    transform: translateY(-1px) scale(1.06);
+  }
+
+  .expense-sheet-form .cat-pills {
+    transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-enter) var(--ease-out);
+  }
+
+  @starting-style {
+    .expense-sheet-form .cat-pills {
+      @apply opacity-35;
+      transform: translateY(7px);
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .section-action:hover svg {
+    transform: translateX(3px);
+  }
+}

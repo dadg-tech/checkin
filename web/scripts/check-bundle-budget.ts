@@ -15,6 +15,21 @@ if (!existsSync(assets)) {
 }
 
 const files = readdirSync(assets, { withFileTypes: true }).filter(file => file.isFile());
+for (const { name } of files) {
+  if (!name.endsWith(".css")) continue;
+  const css = readFileSync(new URL(name, assets), "utf8");
+  const directive = css.match(/@(?:apply|theme|utility|reference|tailwind|source|custom-variant|variant)\b/);
+  if (directive) {
+    console.error(`${name}: uncompiled Tailwind directive ${directive[0]}`);
+    process.exitCode = 1;
+  }
+  const cycle = css.match(/(--[\w-]+):\s*var\(\1\)/);
+  if (cycle) {
+    console.error(`${name}: circular CSS token ${cycle[1]}`);
+    process.exitCode = 1;
+  }
+}
+
 for (const { label, prefix, bytes, rawCss } of budgets) {
   const pattern = new RegExp(`^${prefix}-[\\w-]+\\.${rawCss ? "css" : "js"}$`);
   const matches = files.filter(file => pattern.test(file.name));

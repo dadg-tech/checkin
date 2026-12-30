@@ -1,34 +1,33 @@
+@reference "../styles/utilities.css";
+
 .symptom-car,
 .symptom-entry {
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .symptom-entry {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  @apply gap-[6px];
   padding: 6px 14px 14px;
-  font-size: var(--text-row);
+  @apply text-ui-row;
 }
 
 .symptom-entry strong,
 .symptom-entry .section-action {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
 }
 
 .symptom-entry p {
-  margin: 0;
+  @apply m-0;
   line-height: 1.45;
-  white-space: pre-wrap;
+  @apply whitespace-pre-wrap;
 }
 
 .symptom-entry :is(video, audio, img) {
-  width: 100%;
-  min-width: 0;
+  @apply w-full min-w-0;
   max-height: 34dvh;
-  border-radius: var(--radius-sm);
-  margin-top: var(--space-1);
+  @apply rounded-ui-sm mt-1;
 }
 
 .symptom-download {
@@ -36,14 +35,11 @@
 }
 
 .symptom-picker {
-  position: relative;
+  @apply relative;
 }
 
 .symptom-picker input[type="file"] {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  cursor: pointer;
+  @apply absolute inset-0 h-full cursor-pointer;
   opacity: 0;
 }
 
@@ -53,11 +49,9 @@
 }
 
 .symptom-file {
-  font-size: var(--text-meta);
-  overflow-wrap: anywhere;
+  @apply text-ui-meta wrap-anywhere;
 }
 
 .symptom-file button {
-  flex-shrink: 0;
-  min-height: var(--tap-size);
+  @apply shrink-0 min-h-tap;
 }

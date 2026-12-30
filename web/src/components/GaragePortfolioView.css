@@ -1,217 +1,157 @@
+@reference "../styles/utilities.css";
+
 .gp-page {
   max-width: var(--content-max);
   margin: 0 auto;
   padding: calc(var(--safe-top) + var(--space-4)) var(--page-gutter) calc(var(--safe-bottom) + var(--space-8));
-  color: var(--ink-1);
+  @apply text-content;
 }
 
 .gp-header {
-  margin-bottom: var(--space-5);
+  @apply mb-5;
 }
 
 .gp-back-btn {
-  min-height: 36px;
+  @apply min-h-[36px];
   padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background: var(--surface-1);
-  color: var(--ink-1);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
+  @apply rounded-control frame-outline surface-base text-content text-ui-label weight-medium cursor-pointer;
 }
 
 .gp-back-btn:hover {
-  background: var(--surface-2);
+  @apply surface-group;
 }
 
 .gp-month-nav {
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  @apply surface-base frame-outline rounded-control;
   padding: 4px 10px;
 }
 
 .gp-month-btn {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-1);
-  font-size: var(--fs-17);
+  @apply size-[28px] frame-reset rounded-circle surface-clear text-content text-body-copy;
   line-height: 1;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .gp-month-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
+  @apply opacity-35 cursor-default;
 }
 
 .gp-month-label {
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  min-width: 112px;
-  text-align: center;
+  @apply text-ui-label weight-semibold min-w-[112px] text-center;
 }
 
 .gp-title {
-  margin: 0;
-  font-size: var(--text-heading);
-  font-weight: var(--weight-bold);
+  @apply m-0 text-ui-heading weight-bold;
   letter-spacing: var(--tracking-title);
   line-height: var(--leading-tight);
 }
 
 .gp-subtitle {
   margin: 4px 0 0;
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
 }
 
 .gp-card,
 .gp-status-card {
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  box-shadow: var(--elev-1);
-  padding: var(--space-5);
+  @apply surface-base frame-outline rounded-panel elevation-low p-5;
 }
 
 .gp-status-card {
-  text-align: center;
-  color: var(--ink-2);
+  @apply text-center text-secondary;
 }
 
 .gp-card-head {
-  margin-bottom: var(--space-4);
+  @apply mb-4;
 }
 
 .gp-card-title {
-  margin: 0;
-  font-size: var(--text-title);
-  font-weight: var(--weight-semibold);
+  @apply m-0 text-ui-title weight-semibold;
   letter-spacing: var(--tracking-title);
 }
 
 .gp-card-sub {
   margin: 4px 0 0;
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
 }
 
 .gp-kpi-grid {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  @apply gap-3 mb-4;
 }
 
 .gp-kpi-box {
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-group);
-  padding: var(--space-4);
+  @apply surface-raised frame-outline rounded-card p-4;
 }
 
 .gp-kpi-label {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-  margin-bottom: 6px;
+  @apply text-ui-meta text-secondary mb-[6px];
 }
 
 .gp-kpi-value {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-bold);
+  @apply text-ui-heading weight-bold;
   letter-spacing: var(--tracking-title);
   line-height: 1.15;
 }
 
 .gp-kpi-unit {
-  font-size: var(--text-body);
-  font-weight: var(--weight-medium);
-  color: var(--ink-2);
-  margin-left: 2px;
+  @apply text-ui-body weight-medium text-secondary ml-[2px];
 }
 
 .gp-kpi-breakdown {
-  margin-top: var(--space-2);
+  @apply mt-2;
   gap: 6px 12px;
-  font-size: var(--text-caption);
-  color: var(--ink-2);
+  @apply text-ui-caption text-secondary;
 }
 
 .gp-inline-check {
-  font-size: var(--text-caption);
-  color: var(--ink-2);
-  cursor: pointer;
+  @apply text-ui-caption text-secondary cursor-pointer;
 }
 
 .gp-coverage {
   padding: 10px 12px;
-  border-radius: var(--control-radius);
-  background: var(--surface-3);
-  margin-bottom: var(--space-4);
-  font-size: var(--text-caption);
+  @apply rounded-input surface-raised mb-4 text-ui-caption;
 }
 
 .gp-coverage-title {
-  font-weight: var(--weight-semibold);
-  color: var(--ink-2);
+  @apply weight-semibold text-secondary;
 }
 
 .gp-pill {
-  display: inline-flex;
-  align-items: center;
+  @apply inline-flex items-center;
   padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  color: var(--ink-1);
+  @apply rounded-control surface-base frame-outline text-content;
 }
 
 .gp-pill-muted {
-  color: var(--ink-2);
+  @apply text-secondary;
 }
 
 .gp-pill-warn,
 .gp-badge-warn {
   background: var(--warning-soft);
-  color: var(--warning);
+  @apply text-warning;
   border-color: color-mix(in srgb, var(--warning) 28%, transparent);
 }
 
 .gp-warn-text {
-  color: var(--warning);
-  font-weight: var(--weight-medium);
+  @apply text-warning weight-medium;
 }
 
 .gp-car-rollup-list,
 .gp-calendar-list,
 .gp-incomplete-list {
   list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  @apply m-0 p-0 flex flex-col gap-[8px];
 }
 
 .gp-car-rollup-row {
   padding: 10px 12px;
-  border-radius: var(--radius-small);
-  border: 1px solid var(--line);
+  @apply rounded-field frame-outline;
 }
 
 .gp-car-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-1);
-  font-size: var(--text-row);
-  cursor: pointer;
-  text-align: left;
+  @apply p-0 frame-reset surface-clear text-content text-ui-row cursor-pointer text-left;
 }
 
 .gp-car-link:hover {
@@ -219,34 +159,26 @@
 }
 
 .gp-role-tag {
-  font-size: var(--text-caption);
-  color: var(--ink-2);
+  @apply text-ui-caption text-secondary;
   padding: 1px 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
+  @apply rounded-control surface-group;
 }
 
 .gp-car-rollup-nums {
-  gap: 2px;
-  font-size: var(--text-label);
+  @apply gap-[2px] text-ui-label;
 }
 
 .gp-muted {
-  color: var(--ink-2);
-  font-size: var(--text-caption);
+  @apply text-secondary text-ui-caption;
 }
 
 .gp-empty-note {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-label);
+  @apply m-0 text-secondary text-ui-label;
 }
 
 .gp-cal-row {
   padding: 12px 14px;
-  border-radius: var(--radius-small);
-  border: 1px solid var(--line);
-  background: var(--surface-3);
+  @apply rounded-field frame-outline surface-raised;
 }
 
 .gp-cal-row[data-trigger="overdue"] {
@@ -256,204 +188,152 @@
 
 .gp-cal-badges,
 .gp-tco-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  @apply flex flex-wrap items-center gap-[6px];
 }
 
 .gp-cal-car {
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background: var(--surface-1);
-  color: var(--ink-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply rounded-control frame-outline surface-base text-content text-ui-caption weight-semibold cursor-pointer;
 }
 
 .gp-badge {
-  display: inline-flex;
-  align-items: center;
+  @apply inline-flex items-center;
   padding: 2px 7px;
-  border-radius: var(--radius-pill);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  background: var(--surface-2);
-  color: var(--ink-2);
+  @apply rounded-control text-ui-caption weight-medium surface-group text-secondary;
   border: 1px solid transparent;
 }
 
 .gp-badge[data-trigger="overdue"] {
   background: var(--danger-soft);
-  color: var(--danger);
+  @apply text-danger;
 }
 
 .gp-badge[data-trigger="mileage"] {
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply surface-tinted text-content;
 }
 
 .gp-badge-censored {
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply surface-tinted text-content;
 }
 
 .gp-badge-archived {
-  background: var(--surface-2);
-  color: var(--ink-2);
+  @apply surface-group text-secondary;
 }
 
 .gp-badge-nominal {
-  background: var(--surface-3);
-  border-color: var(--line);
-  color: var(--ink-2);
+  @apply surface-raised border-divider text-secondary;
 }
 
 .gp-cal-title,
 .gp-incomplete-item-title {
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-row weight-semibold;
 }
 
 .gp-cal-detail {
-  font-size: var(--text-caption);
-  color: var(--ink-2);
+  @apply text-ui-caption text-secondary;
 }
 
 .gp-cal-side {
-  gap: 3px;
-  text-align: right;
+  @apply gap-[3px] text-right;
 }
 
 .gp-cal-date {
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
+  @apply text-ui-label weight-medium;
 }
 
 .gp-cal-amount {
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-label weight-semibold;
 }
 
 .gp-incomplete-box {
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-  border-radius: var(--control-radius);
+  @apply mt-4 p-4 rounded-input;
   border: 1px dashed color-mix(in srgb, var(--warning) 45%, transparent);
   background: var(--warning-soft);
 }
 
 .gp-incomplete-title {
   margin: 0 0 var(--space-3);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  color: var(--warning);
+  @apply text-ui-label weight-semibold text-warning;
 }
 
 .gp-incomplete-row {
-  gap: 3px;
+  @apply gap-[3px];
   padding: 8px 10px;
-  border-radius: var(--radius-small);
-  background: var(--surface-1);
-  border: 1px solid var(--line);
+  @apply rounded-field surface-base frame-outline;
 }
 
 .gp-tco-controls {
-  margin-bottom: var(--space-3);
+  @apply mb-3;
 }
 
 .gp-car-chip {
   padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background: var(--surface-3);
-  color: var(--ink-2);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
+  @apply rounded-control frame-outline surface-raised text-secondary text-ui-caption weight-medium cursor-pointer;
 }
 
 .gp-car-chip[aria-pressed="true"] {
-  background: var(--accent-soft);
-  border-color: var(--ink-1);
-  color: var(--ink-1);
+  @apply surface-tinted border-content text-content;
 }
 
 .gp-chip-tag {
-  font-size: var(--fs-11);
-  opacity: 0.85;
+  @apply text-size-11 opacity-85;
 }
 
 .gp-nominal-banner {
-  margin-bottom: var(--space-3);
+  @apply mb-3;
   padding: 10px 14px;
-  border-radius: var(--radius-small);
+  @apply rounded-field;
   background: var(--warning-soft);
   border: 1px solid color-mix(in srgb, var(--warning) 25%, transparent);
-  font-size: var(--text-caption);
-  color: var(--ink-1);
+  @apply text-ui-caption text-content;
   line-height: 1.45;
 }
 
 .gp-table-wrap {
-  overflow-x: auto;
+  @apply overflow-x-auto;
   -webkit-overflow-scrolling: touch;
 }
 
 .gp-tco-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 680px;
+  @apply w-full border-collapse min-w-[680px];
 }
 
 .gp-tco-table th,
 .gp-tco-table td {
   padding: 12px 10px;
   border-bottom: 1px solid var(--line-strong);
-  text-align: left;
-  vertical-align: top;
+  @apply text-left align-top;
 }
 
 .gp-tco-table th {
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-2);
+  @apply text-ui-caption weight-semibold text-secondary;
 }
 
 .gp-th-sub {
-  display: block;
-  font-weight: var(--fw-regular);
-  font-size: var(--fs-11);
-  margin-top: 2px;
+  @apply block system-weight-regular text-size-11 mt-[2px];
 }
 
 .gp-tco-meta,
 .gp-cell-sub {
-  font-size: var(--text-caption);
-  color: var(--ink-2);
-  margin-top: 2px;
+  @apply text-ui-caption text-secondary mt-[2px];
 }
 
 .gp-cell-primary {
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-row weight-semibold;
 }
 
 .gp-tco-total-row td {
   border-top: 2px solid var(--line-strong);
   border-bottom: 0;
-  background: var(--surface-3);
+  @apply surface-raised;
 }
 
 .gp-spark {
-  min-width: 128px;
+  @apply min-w-[128px];
 }
 
 .gp-spark-svg {
-  display: block;
-  overflow: visible;
+  @apply block overflow-visible;
 }
 
 .gp-spark-axis {
@@ -462,9 +342,7 @@
 }
 
 .gp-spark-bar {
-  fill: var(--ink-1);
-  opacity: 0.85;
-  cursor: pointer;
+  @apply fill-content opacity-85 cursor-pointer;
   transition: fill 0.12s ease, opacity 0.12s ease;
 }
 
@@ -474,7 +352,7 @@
 
 .gp-spark-bar[data-hovered],
 .gp-spark-bar:hover {
-  fill: var(--brand);
+  @apply fill-action;
   opacity: 1;
 }
 
@@ -488,18 +366,16 @@
 }
 
 .gp-spark-hit {
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .gp-spark-readout {
   min-height: 1.2em;
-  color: var(--ink-2);
-  font-size: var(--text-caption);
+  @apply text-secondary text-ui-caption;
   line-height: 1.2;
-  white-space: nowrap;
+  @apply whitespace-nowrap;
 }
 
 .gp-spark-empty {
-  color: var(--ink-2);
-  font-size: var(--text-caption);
+  @apply text-secondary text-ui-caption;
 }

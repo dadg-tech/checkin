@@ -1,4 +1,4 @@
-@reference "../ui/theme.css";
+@reference "./utilities.css";
 
 /* Shared with recovery, transfer, and admin sign-in. */
 .auth-screen {
@@ -31,7 +31,7 @@
 }
 
 .auth-cover-header {
-  padding: var(--space-4);
+  @apply p-4;
 }
 .auth-language {
   background: color-mix(in srgb, var(--graphite) 80%, transparent);
@@ -41,52 +41,49 @@
 }
 .auth-wordmark {
   color: var(--n-0);
-  font-size: var(--text-title);
-  font-weight: var(--weight-bold);
+  @apply text-ui-title weight-bold;
   letter-spacing: var(--tracking-title);
 }
 
 .auth-body {
-  gap: var(--space-6);
+  @apply gap-6;
   padding: clamp(var(--space-5), 6vw, var(--space-8));
 }
 
 @media (min-width: 840px) {
   .auth-garage {
-    max-width: 1024px;
+    @apply max-w-[1024px];
     grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
-    min-height: 390px;
+    @apply min-h-[390px];
   }
 
   .auth-cover {
-    aspect-ratio: auto;
+    @apply aspect-auto;
   }
 
-  .auth-cover-header { padding: var(--space-6); }
+  .auth-cover-header { @apply p-6; }
   .auth-garage .auth-title { font-size: clamp(1.875rem, 2.8vw, 2.25rem); }
 
   .auth-body {
     padding: clamp(var(--space-8), 4vw, 48px);
-    gap: var(--space-8);
+    @apply gap-8;
   }
 }
 
 .auth-title {
-  margin: 0;
+  @apply m-0;
   color: var(--panel-ink);
   font-size: clamp(1.625rem, 7.5vw, 2rem);
-  font-weight: var(--weight-bold);
+  @apply weight-bold;
   letter-spacing: var(--tracking-title);
   line-height: var(--leading-tight);
-  text-wrap: balance;
+  @apply text-balance;
 }
 
 .auth-subtitle {
-  margin: 0;
-  font-size: var(--text-row);
-  color: var(--ink-2);
+  @apply m-0 text-ui-row text-secondary;
   line-height: 1.55;
-  text-wrap: pretty;
+  @apply text-pretty;
 }
 
 .auth-actions input {
@@ -95,8 +92,7 @@
 
 .support-link {
   @apply inline-flex min-h-tap items-center justify-center gap-2 rounded-[var(--radius-sm)] px-2 text-content no-underline;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-label weight-semibold;
 }
 
 .auth-links .support-link { @apply text-secondary text-caption; }
@@ -108,7 +104,7 @@
 
 .auth-primary-btn, .auth-secondary-btn {
   @apply inline-flex w-full cursor-pointer appearance-none items-center justify-center gap-2 rounded-[var(--radius-sm)] px-4 py-3 no-underline;
-  border: none;
+  @apply frame-none;
   font: inherit;
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
@@ -118,29 +114,26 @@
 .auth-primary-btn {
   background: var(--primary-action);
   color: var(--porcelain);
-  min-height: 54px;
+  @apply min-h-[54px];
 }
-.auth-primary-btn svg { color: var(--sky); flex: none; }
+.auth-primary-btn svg { color: var(--sky); @apply flex-none; }
 [data-theme="dark"] .auth-primary-btn {
   color: var(--graphite);
 }
-[data-theme="dark"] .auth-primary-btn svg { color: inherit; }
+[data-theme="dark"] .auth-primary-btn svg { @apply text-inherit; }
 .auth-garage .auth-cover {
   border-bottom: 1px solid var(--showroom-line);
 }
 
 .auth-secondary-btn {
-  min-height: 50px;
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  color: var(--ink-1);
+  @apply min-h-[50px] frame-strong surface-clear text-content;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .auth-primary-btn:enabled:hover { background: var(--brand-hover); }
-  .auth-primary-btn:enabled:hover svg { color: inherit; }
+  .auth-primary-btn:enabled:hover svg { @apply text-inherit; }
   .auth-language:hover { border-color: var(--sky); }
-  .auth-secondary-btn:enabled:hover { background: var(--surface-3); }
+  .auth-secondary-btn:enabled:hover { @apply surface-raised; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -150,13 +143,12 @@
 }
 
 .auth-primary-btn:disabled, .auth-secondary-btn:disabled {
-  opacity: .68;
-  cursor: wait;
+  @apply opacity-68 cursor-wait;
 }
 
 .auth-notice, .auth-error {
   @apply rounded-[var(--radius-sm)] bg-(--surface-1) px-4 py-3 text-pretty text-secondary;
-  font-size: var(--text-label);
+  @apply text-ui-label;
   line-height: 1.45;
 }
 
@@ -166,17 +158,17 @@
 
 .auth-notice a {
   @apply -mb-2 flex min-h-tap items-center gap-2 text-content underline-offset-[3px];
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
 }
 
 .auth-error {
   background: var(--danger-soft);
-  color: var(--danger);
+  @apply text-danger;
 }
 
 .auth-screen :is(button, a, input):focus-visible {
   outline: 2px solid transparent;
-  box-shadow: var(--focus-ring);
+  @apply elevation-focus;
 }
 @media (prefers-reduced-motion: no-preference) {
   .auth-language svg, .auth-actions button svg { transition: transform var(--duration-enter) var(--ease-out); }
@@ -201,49 +193,45 @@
 }
 
 @media (max-width: 360px) {
-  .auth-cover-header { padding: var(--space-3); }
-  .auth-wordmark { font-size: var(--fs-17); }
-  .auth-wordmark img { width: 36px; height: 36px; }
-  .auth-language { gap: var(--space-1); padding-inline: var(--space-2); }
-  .auth-body { gap: var(--space-4); }
+  .auth-cover-header { @apply p-3; }
+  .auth-wordmark { @apply text-body-copy; }
+  .auth-wordmark img { @apply size-[36px]; }
+  .auth-language { @apply gap-1 px-2; }
+  .auth-body { @apply gap-4; }
 }
 
 .auth-goals {
-  width: 100%;
+  @apply w-full;
 }
 
 .auth-goals summary {
-  display: flex;
-  cursor: pointer;
+  @apply flex cursor-pointer;
 }
 
-.auth-goals summary::-webkit-details-marker { display: none; }
-.auth-goals summary svg { flex: none; }
+.auth-goals summary::-webkit-details-marker { @apply hidden; }
+.auth-goals summary svg { @apply flex-none; }
 .auth-goals[open] summary svg { transform: rotate(180deg); }
 
 .auth-goals .auth-actions {
-  padding-block: var(--space-3);
+  @apply py-3;
 }
 
 .auth-quote-totals {
   @apply mx-0 mt-0 mb-2 grid grid-cols-2 gap-3;
 }
-.auth-quote-totals dt { color: var(--ink-2); font-size: var(--text-label); }
+.auth-quote-totals dt { @apply text-secondary text-ui-label; }
 .auth-quote-totals dd {
-  margin: 0;
-  font-size: var(--text-title);
-  font-weight: var(--weight-semibold);
+  @apply m-0 text-ui-title weight-semibold;
   font-variant-numeric: tabular-nums;
 }
 
 .auth-goals label {
   @apply flex min-h-tap items-center gap-2;
-  font-size: var(--text-row);
+  @apply text-ui-row;
 }
 
 .auth-goals input[type="checkbox"] {
-  width: auto;
-  min-height: 0;
+  @apply w-auto min-h-0;
   accent-color: var(--primary-action);
 }
 

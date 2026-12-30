@@ -1,5 +1,91 @@
 @import "../ui/theme.css";
-@import "./interaction-motion.css";
+/* interaction motion */
+/* Leave the drag, swipe and shared-element transforms on their owners. */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  @keyframes ci-arrive {
+    from { opacity: .5; translate: 0 6px; }
+  }
+
+  @keyframes ci-reveal {
+    from { opacity: .65; scale: .965; }
+  }
+
+  @keyframes ci-confirm {
+    from { opacity: .4; scale: .75; rotate: -12deg; }
+    70% { scale: 1.05; rotate: 2deg; }
+  }
+
+  @keyframes ci-forward {
+    from { opacity: .65; translate: -6px 0; }
+  }
+
+  .auth-primary-btn > svg,
+  .mileage-label .ic,
+  .ask-welcome > .ic,
+  .more-grid > button > .ic:first-child,
+  .service-menu > button > .ic:first-child,
+  .mobile-profile-id > .avatar,
+  .road-new > .ic,
+  .compose-mic > .ic,
+  .journal-check[data-checked] > .ic,
+  .panel-save:enabled > .ic {
+    animation: ci-confirm var(--duration-enter) var(--ease-out) backwards;
+  }
+
+  :is(.more-grid, .service-menu) > button:nth-child(2) > .ic:first-child { animation-delay: 25ms; }
+  :is(.more-grid, .service-menu) > button:nth-child(3) > .ic:first-child { animation-delay: 50ms; }
+  .more-grid > button:nth-child(n+4) > .ic:first-child { animation-delay: 75ms; }
+
+  .auto-setup-link,
+  .parking-actions button[aria-pressed="true"],
+  .tire-quick-btn[aria-pressed="true"],
+  .journal-category [data-filter][aria-pressed="true"],
+  .auth-links,
+  .money-overview-total,
+  .ask-conversation .bubble.user:last-child,
+  .parts-app-tabs button[aria-pressed="true"],
+  .parts-panel > h2,
+  .tire-sets .section-title,
+  .journal-batch-actions,
+  .compose-quick,
+  .record-menu > button {
+    animation: ci-reveal var(--duration-tab) var(--ease-out) backwards;
+  }
+
+  .panel-head h2,
+  .sheet-header h2,
+  .hero-identity,
+  .service-book-title,
+  .mobile-journal-summary,
+  .ask-conversation .bubble.bot:last-child,
+  .command-result-main,
+  .more-car-picker > button > span {
+    animation: ci-forward var(--duration-tab) var(--ease-out) backwards;
+  }
+
+  .panel-head .sub,
+  .m-head .m-actions,
+  .service-panel:not([hidden]) .auto-section-title,
+  .service-panel:not([hidden]) .plan-empty > p:first-of-type,
+  .compose-head,
+  .ask-welcome h2,
+  .mobile-trip-status,
+  .mobile-profile-id,
+  .journal-batch-summary,
+  .sheet-notice,
+  .parts-toast {
+    animation: ci-arrive var(--duration-tab) var(--ease-out) 35ms backwards;
+  }
+
+  :is(button.auto-row, .more-grid > button, .auto-next, .m-back, .panel-close) > .ic:last-child {
+    transition: translate var(--duration-state) var(--ease-out), rotate var(--duration-state) var(--ease-out);
+  }
+
+  :is(button.auto-row, .more-grid > button, .auto-next):enabled:active > .ic:last-child:not(:first-child) { translate: 3px 0; }
+  .m-back:enabled:active > .ic { translate: -3px 0; }
+  .panel-close:enabled:active > .ic { rotate: -12deg; }
+}
+
 
 @font-face {
   font-family: Manrope;
@@ -31,32 +117,26 @@
 *,
 *::before,
 *::after {
-  box-sizing: border-box;
+  @apply box-border;
 }
 
 html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
-  background: var(--bg);
-  color: var(--ink-1);
+  @apply overscroll-none surface-canvas text-content;
 }
 
 html,
 body,
 #root {
-  margin: 0;
-  padding: 0;
-  height: 100%;
+  @apply m-0 p-0 h-full;
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
   font-optical-sizing: auto;
 }
 
 body {
-  overscroll-behavior: none;
-  background: var(--bg);
-  color: var(--ink-1);
+  @apply overscroll-none surface-canvas text-content;
   line-height: var(--leading-body);
   font-kerning: normal;
 }
@@ -66,7 +146,7 @@ a,
 [role="button"],
 [role="tab"],
 label.btn-control {
-  touch-action: manipulation;
+  @apply touch-manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -78,52 +158,41 @@ textarea,
 select {
   font-family: inherit;
   font-size: max(16px, var(--text-body));
-  color: inherit;
+  @apply text-inherit;
 }
 
 /* Keep the native popup on engines without customizable selects. */
 :where(select:not([multiple], [size]:not([size="0"], [size="1"]))) {
-  min-width: 0;
-  max-width: 100%;
-  min-height: var(--tap-size);
+  @apply min-w-0 max-w-full min-h-tap;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background-color: var(--surface-sheet);
-  text-overflow: ellipsis;
-  cursor: pointer;
+  @apply frame-outline rounded-input bg-panel text-ellipsis cursor-pointer;
 }
 
-select:disabled { cursor: default; }
+select:disabled { @apply cursor-default; }
 
 @supports (appearance: base-select) and selector(::picker(select)) {
   @media (forced-colors: none) {
     /* Some closed controls turn off native appearance to supply their own arrow. */
     select:not([hidden], [multiple], [size]:not([size="0"], [size="1"])) {
       appearance: base-select !important;
-      display: inline-flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2);
+      @apply inline-flex items-center justify-between gap-2;
     }
 
     select::picker-icon {
       content: "";
-      flex: none;
-      width: 9px;
-      height: 9px;
+      @apply flex-none size-[9px];
       margin-inline: 3px;
       border-inline-end: 2px solid currentColor;
       border-block-end: 2px solid currentColor;
-      color: var(--ink-2);
+      @apply text-secondary;
       transform: translateY(-2px) rotate(45deg);
     }
 
-    select:open::picker-icon { transform: translateY(2px) rotate(225deg); color: var(--brand); }
+    select:open::picker-icon { transform: translateY(2px) rotate(225deg); @apply text-action; }
     .car-cover-select select::picker-icon,
     [data-layout="compact"] .month-picker-label select::picker-icon,
     [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field > select::picker-icon {
-      display: none;
+      @apply hidden;
     }
 
     select::picker(select) {
@@ -132,67 +201,49 @@ select:disabled { cursor: default; }
       max-inline-size: calc(100% - 24px);
       max-block-size: min(60dvh, 30rem);
       margin-block: 6px;
-      padding: var(--space-1);
-      overflow: auto;
-      overscroll-behavior: contain;
-      border: 1px solid var(--line);
-      border-radius: var(--control-radius);
-      background: var(--surface-sheet);
-      box-shadow: var(--elev-2);
-      color: var(--ink-1);
+      @apply p-1 overflow-auto overscroll-contain frame-outline rounded-input surface-panel elevation-panel text-content;
       text-align: start;
       text-align-last: auto;
     }
 
     select:not([multiple], [size]:not([size="0"], [size="1"])) option {
       font: var(--fw-regular) var(--text-body)/1.3 var(--font);
-      min-height: var(--tap-size);
+      @apply min-h-tap;
       padding: var(--space-2) var(--space-3);
-      gap: var(--space-3);
-      border-radius: var(--radius-sm);
-      color: var(--ink-1);
-      background: transparent;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      cursor: pointer;
+      @apply gap-3 rounded-ui-sm text-content surface-clear whitespace-normal wrap-anywhere cursor-pointer;
     }
 
     select option::checkmark {
       content: "";
-      order: 1;
-      flex: none;
-      margin-inline-start: auto;
-      width: 8px;
-      height: 14px;
+      @apply order-1 flex-none ms-auto w-[8px] h-[14px];
       border-inline-end: 2px solid currentColor;
       border-block-end: 2px solid currentColor;
       transform: translate(-3px, -2px) rotate(45deg);
     }
 
     select:not([multiple], [size]:not([size="0"], [size="1"])) option:checked {
-      color: var(--brand);
+      @apply text-action;
       background: var(--brand-soft);
-      font-weight: var(--weight-semibold);
+      @apply weight-semibold;
     }
 
     select:not([multiple], [size]:not([size="0"], [size="1"])) option:disabled {
-      color: var(--ink-3);
-      cursor: default;
+      @apply text-muted cursor-default;
     }
 
     select option:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
     @media (hover: hover) {
-      select option:enabled:not(:checked):hover { background: var(--surface-2); }
+      select option:enabled:not(:checked):hover { @apply surface-group; }
     }
   }
 }
 
 h1, h2, h3 {
-  text-wrap: balance;
+  @apply text-balance;
 }
 
 p, .empty-state-sub, .sheet-error-box, .toast-message {
-  text-wrap: pretty;
+  @apply text-pretty;
 }
 
 button:focus-visible,
@@ -209,15 +260,11 @@ textarea:focus-visible {
 }
 
 .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
+  @apply absolute size-px p-0;
   margin: -1px;
-  overflow: hidden;
+  @apply overflow-hidden;
   clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  @apply whitespace-nowrap frame-reset;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -282,25 +329,24 @@ textarea:focus-visible {
 @media (hover: hover) and (pointer: fine) {
   .app-scroll,
   .sheet-body {
-    scrollbar-width: thin;
+    @apply scrollbar-thin;
     scrollbar-color: var(--line-strong) transparent;
   }
 
   .app-scroll::-webkit-scrollbar,
   .sheet-body::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    @apply size-[8px];
   }
 
   .app-scroll::-webkit-scrollbar-track,
   .sheet-body::-webkit-scrollbar-track {
-    background: transparent;
+    @apply surface-clear;
   }
 
   .app-scroll::-webkit-scrollbar-thumb,
   .sheet-body::-webkit-scrollbar-thumb {
     background: var(--line-strong);
-    border-radius: var(--radius-pill);
+    @apply rounded-control;
     border: 2px solid transparent;
     background-clip: content-box;
   }
@@ -342,7 +388,7 @@ textarea:focus-visible {
     transform: translateY(-4px);
     transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-tab) var(--ease-out);
   }
-  details[open]::details-content { opacity: 1; transform: none; }
+  details[open]::details-content { opacity: 1; @apply transform-none; }
   :is(.disclosure-btn, .service-book-disclosure)[aria-expanded="true"] + div,
   .overview-disclosure-body:not([hidden]),
   .oil-hours-editor,

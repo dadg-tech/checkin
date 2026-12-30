@@ -1,56 +1,46 @@
+@reference "../styles/utilities.css";
+
 .car-cover {
-  position: relative;
+  @apply relative;
   aspect-ratio: 16 / 9;
-  background: var(--surface-1);
-  overflow: hidden;
+  @apply surface-base overflow-hidden;
 }
 
 .car-cover[data-state="loading"] {
-  background: var(--surface-2);
+  @apply surface-group;
 }
 
 .car-cover[data-state="loading"]::after {
   content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--n-0) 6%, transparent) 50%, transparent 80%);
+  @apply absolute inset-0;
+  background: linear-gradient(100deg, transparent 20%, var(--n-0-a6) 50%, transparent 80%);
 }
 
 .car-cover-open {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
+  @apply block size-full p-0 frame-reset surface-none text-inherit cursor-pointer;
 }
 
 div.car-cover-open {
-  cursor: default;
+  @apply cursor-default;
 }
 
 .car-cover-frame,
 .car-cover .car-hero-img {
-  display: block;
-  width: 100%;
-  height: 100%;
+  @apply block size-full;
 }
 
 .car-cover-frame {
-  position: absolute;
-  inset: 0;
+  @apply absolute inset-0;
 }
 
 .car-cover .car-hero-img {
-  object-fit: contain;
+  @apply object-contain;
   opacity: 0;
   mask-image: linear-gradient(var(--n-1000) 88%, transparent);
 }
 
 .car-cover[data-mask="side"] .car-hero-img {
-  object-fit: cover;
+  @apply object-cover;
   mask-image: linear-gradient(to right, transparent, var(--n-1000) 28%);
 }
 
@@ -59,21 +49,19 @@ div.car-cover-open {
 }
 
 .car-cover-glyph {
-  inset: 0;
+  @apply inset-0;
   color: var(--n-400);
 }
 
 .car-cover-chip {
-  position: absolute;
-  top: 3%;
-  left: 10px;
+  @apply absolute top-[3%] left-[10px];
   z-index: 1;
   max-width: calc(100% - 72px);
-  margin: 0;
+  @apply m-0;
   padding: 2px 8px;
-  border: 1px solid color-mix(in srgb, var(--n-0) 6%, transparent);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--n-1000) 72%, transparent);
+  border: 1px solid var(--n-0-a6);
+  @apply rounded-control;
+  background: var(--n-1000-a72);
   color: var(--n-50);
   font: inherit;
   font-size: var(--text-caption);
@@ -82,16 +70,8 @@ div.car-cover-open {
 }
 
 button.car-cover-chip {
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  top: 4px;
-  left: 4px;
-  height: var(--tap-size);
-  width: var(--tap-size);
-  padding: 0;
-  border: 0;
-  background: radial-gradient(circle, color-mix(in srgb, var(--n-1000) 68%, transparent) 55%, transparent 58%);
+  @apply cursor-pointer grid place-items-center top-[4px] left-[4px] size-tap p-0 frame-reset;
+  background: radial-gradient(circle, var(--n-1000-a68) 55%, transparent 58%);
 }
 
 .car-cover-open:focus-visible,

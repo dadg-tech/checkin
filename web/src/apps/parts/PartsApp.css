@@ -1,56 +1,40 @@
+@reference "../../styles/utilities.css";
+
 .parts-app :is(.parts-app-tabs, .own-switch) {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: 0;
-  border-radius: var(--control-radius);
+  @apply grid grid-flow-col auto-cols-fr gap-1 p-1 frame-reset rounded-input;
   background: var(--selection-track);
 }
 
 .parts-app :is(.parts-app-tabs, .own-switch) > button {
-  min-width: 0;
-  min-height: var(--tap-size);
+  @apply min-w-0 min-h-tap;
   padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-small);
-  background: transparent;
-  color: var(--ink-2);
+  @apply frame-reset rounded-field surface-clear text-secondary;
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   line-height: 1.25;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
+  @apply text-balance wrap-anywhere;
 }
 
 .parts-app :is(.parts-app-tabs, .own-switch) > button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--elev-1);
+  @apply surface-accent text-on-action elevation-low;
 }
 
 .parts-app .parts-view > :is(.own-actions, .own-row),
 .parts-app .tire-quick-actions {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  align-items: stretch;
-  gap: var(--space-2);
+  @apply items-stretch gap-2;
 }
 
 .parts-app :is(.parts-view > .own-actions, .parts-view > .own-row, .tire-quick-actions) > button {
-  min-height: var(--tap-size);
-  padding: var(--space-2);
-  border-radius: var(--control-radius);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply min-h-tap p-2 rounded-input text-ui-label weight-semibold;
   line-height: 1.25;
-  box-shadow: none;
+  @apply elevation-flat;
 }
 
 .parts-app .parts-view > .own-actions > button:not(:only-child) {
-  padding-inline: var(--space-4);
+  @apply px-4;
 }
 
 .parts-app :is(.parts-control, .parts-app-tabs button, .tire-quick-btn):enabled:active {
@@ -58,61 +42,44 @@
 }
 
 .parts-app .tire-sets {
-  min-width: 0;
-  gap: var(--space-3);
+  @apply min-w-0 gap-3;
 }
 
 .parts-app .tire-sets > .ios-group,
 .parts-panel > details.own-card {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-  border-radius: 0;
+  @apply m-0 p-0 frame-reset elevation-flat surface-clear rounded-none;
 }
 
 .parts-app .tire-sets :is(.section-head, .ios-row, summary) {
-  padding-inline: 0;
+  @apply px-0;
 }
 
 .parts-app .tire-sets .tire-set-row {
-  display: grid;
+  @apply grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto;
-  gap: var(--space-2);
+  @apply gap-2;
 }
 
-.parts-app .tire-set-usage { max-width: 9rem; }
-.parts-app .tire-empty-note { margin: 0; }
+.parts-app .tire-set-usage { @apply max-w-[9rem]; }
+.parts-app .tire-empty-note { @apply m-0; }
 
 .parts-app .tire-sets > [role="group"],
 .parts-panel.ownership > :is(.own-actions, details.own-card) {
   border-block-start: 1px solid var(--line);
 }
 
-.parts-panel.ownership > .tire-sets { margin-bottom: var(--space-3); }
+.parts-panel.ownership > .tire-sets { @apply mb-3; }
 .parts-panel.ownership > .own-actions a,
 .parts-panel.ownership > details.own-card > summary,
 .parts-app .tire-history > summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap-size);
-  padding-block: var(--space-3);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply flex justify-between items-center gap-2 w-full min-h-tap py-3 text-ui-label weight-semibold;
 }
 
-.parts-panel.ownership summary::-webkit-details-marker { display: none; }
+.parts-panel.ownership summary::-webkit-details-marker { @apply hidden; }
 
 .parts-panel.ownership summary::after {
   content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  margin-inline-end: var(--space-1);
+  @apply flex-none size-[7px] me-1;
   border-bottom: 2px solid var(--ink-2);
   border-right: 2px solid var(--ink-2);
   transform: rotate(45deg);
@@ -124,7 +91,7 @@
 
 .parts-app :is(button, a, select, input, textarea):focus-visible {
   outline: 2px solid transparent;
-  box-shadow: var(--focus-ring);
+  @apply elevation-focus;
 }
 @media (prefers-reduced-motion: no-preference) {
   .parts-app-tabs button, .parts-app .tire-quick-btn, .parts-app button.parts-control {

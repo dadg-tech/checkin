@@ -1,27 +1,22 @@
+@reference "../styles/utilities.css";
+
 .webhook-panel select {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
-  border: 0;
-  border-radius: var(--radius-small);
+  @apply w-full min-w-0 min-h-tap frame-reset rounded-field;
   padding: 8px 10px;
-  background: var(--surface-3);
-  color: var(--ink-1);
-  font-size: var(--text-body);
+  @apply surface-raised text-content text-ui-body;
 }
 
 .webhook-item {
-  padding-block: var(--space-2);
-  overflow-wrap: anywhere;
+  @apply py-2 wrap-anywhere;
 }
 
 .webhook-panel .mcp-confirm,
 .webhook-panel .mcp-issued,
 .webhook-panel .mcp-copy {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
 .webhook-panel .mcp-copy input {
-  width: 100%;
+  @apply w-full;
 }

@@ -1,85 +1,65 @@
+@reference "../styles/utilities.css";
+
 .recommendations {
-  display: grid;
-  gap: var(--space-3);
+  @apply grid gap-3;
 }
 .recommendations-meta {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply m-0 text-secondary text-ui-meta;
 }
 .recommendations-status {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 .recommendations-error {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--text-meta);
+  @apply m-0 text-danger text-ui-meta;
 }
 .recommendations-list {
-  margin: 0;
-  padding: 0;
+  @apply m-0 p-0;
   list-style: none;
 }
 .recommendation-card {
-  padding: var(--space-3);
+  @apply p-3;
   border: 1px solid var(--line);
   border-left: 3px solid var(--brand);
-  border-radius: var(--radius-group);
-  background: var(--surface-1);
+  @apply rounded-card surface-base;
 }
 .recommendation-card[data-severity="urgent"] {
-  border-left-color: var(--danger);
+  @apply border-l-danger;
 }
 .recommendation-card[data-severity="warning"] {
-  border-left-color: var(--warning);
+  @apply border-l-warning;
 }
 .recommendation-severity {
   padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  color: var(--ink-2);
-  font-size: var(--text-caption);
+  @apply rounded-control surface-group text-secondary text-ui-caption;
 }
 .recommendation-severity[data-severity="urgent"] {
   background: var(--danger-soft);
-  color: var(--danger);
+  @apply text-danger;
 }
 .recommendation-severity[data-severity="warning"] {
   background: var(--warning-soft);
-  color: var(--warning);
+  @apply text-warning;
 }
 .recommendation-reason {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply m-0 text-secondary text-ui-meta;
   line-height: var(--leading-body);
 }
 .recommendation-action {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply frame-outline rounded-ui-sm surface-group text-content;
   font: inherit;
   font-size: var(--text-meta);
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 .recommendation-action.primary {
-  background: var(--brand);
-  color: var(--on-accent);
-  border-color: var(--brand);
+  @apply surface-action text-on-action border-action;
 }
 .recommendation-action.link {
-  background: none;
-  border-color: transparent;
-  color: var(--brand);
+  @apply surface-none border-transparent text-action;
   text-decoration: underline;
-  display: inline-flex;
-  align-items: center;
+  @apply inline-flex items-center;
 }
 .recommendation-action:disabled {
-  opacity: .55;
-  cursor: default;
+  @apply opacity-55 cursor-default;
 }

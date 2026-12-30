@@ -1,200 +1,167 @@
+@reference "../styles/utilities.css";
+
 .csv-form {
-  font-size: var(--text-row);
+  @apply text-ui-row;
   line-height: var(--leading-body);
 }
 
-.csv-form :is(h3, p, dl, dd, ul) { margin: 0; }
-.csv-form svg { flex: none; }
+.csv-form :is(h3, p, dl, dd, ul) { @apply m-0; }
+.csv-form svg { @apply flex-none; }
 .csv-form small,
 .csv-note,
 .csv-footer {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
 .csv-between,
 .csv-totals dl > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  @apply flex items-baseline justify-between gap-2;
 }
 
-.csv-form > .csv-between { align-items: center; }
-.csv-between > button { flex: none; }
+.csv-form > .csv-between { @apply items-center; }
+.csv-between > button { @apply flex-none; }
 .csv-totals h3,
 .csv-values strong {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  @apply flex items-center gap-2;
 }
 
 .csv-car {
-  font-size: var(--text-label);
-  color: var(--ink-2);
+  @apply text-ui-label text-secondary;
 }
 
 .csv-lead,
 .csv-totals h3 {
-  font-size: var(--text-title);
+  @apply text-ui-title;
   letter-spacing: var(--tracking-title);
   line-height: 1.25;
-  text-wrap: pretty;
+  @apply text-pretty;
 }
 
 .csv-group {
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-group);
-  background: var(--surface-sheet);
-  border: 1px solid var(--line);
+  @apply rounded-card surface-panel frame-outline;
 }
 
-.csv-guide { padding-bottom: 0; }
+.csv-guide { @apply pb-0; }
 
 .csv-guide .csv-between {
   padding-block: 6px;
-  font-size: var(--text-label);
+  @apply text-ui-label;
 }
 
-.csv-guide .csv-between span + span { color: var(--ink-2); }
+.csv-guide .csv-between span + span { @apply text-secondary; }
 
 .csv-guide > strong {
-  display: block;
-  margin-bottom: var(--space-2);
+  @apply block mb-2;
 }
 
 .csv-group p {
-  color: var(--ink-2);
-  font-size: var(--text-label);
-  margin-top: var(--space-2);
+  @apply text-secondary text-ui-label mt-2;
 }
 
 .csv-download {
-  color: var(--ink-1);
+  @apply text-content;
   text-decoration: none;
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
 }
 
 .csv-guide .csv-download { border-top: 1px solid var(--line-strong); }
 
 .csv-form summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  @apply flex items-center gap-2;
   list-style: none;
-  cursor: pointer;
-  min-height: var(--tap-size);
-  padding-block: var(--space-3);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply cursor-pointer min-h-tap py-3 text-ui-label weight-semibold text-content;
 }
 
-.csv-form summary::-webkit-details-marker { display: none; }
+.csv-form summary::-webkit-details-marker { @apply hidden; }
 .csv-form summary::before {
   content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
+  @apply flex-none size-[7px];
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(-45deg);
 }
 .csv-form details[open] > summary::before { transform: rotate(45deg); }
 
-.csv-guide details[open] { padding-bottom: var(--space-3); }
+.csv-guide details[open] { @apply pb-3; }
 .csv-form summary:focus-visible { outline: 2px solid var(--ink-1); }
 
 .csv-amount {
-  font-size: var(--text-heading);
+  @apply text-ui-heading;
 }
 
 .csv-totals h3 {
-  color: var(--success);
-  margin-bottom: var(--space-4);
+  @apply text-success mb-4;
 }
 
 .csv-totals dl {
-  margin-top: var(--space-3);
-  padding-top: var(--space-2);
+  @apply mt-3 pt-2;
   border-top: 1px solid var(--line-strong);
-  font-size: var(--text-label);
+  @apply text-ui-label;
 }
 
 .csv-totals dl > div { padding-block: 2px; }
-.csv-totals dd { font-weight: var(--weight-bold); }
+.csv-totals dd { @apply weight-bold; }
 
 .csv-choice {
-  padding: var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--accent-soft);
-  font-size: var(--text-label);
-  cursor: pointer;
+  @apply p-3 rounded-input surface-tinted text-ui-label cursor-pointer;
 }
 
 .csv-choice input {
-  flex: none;
-  margin: 0;
-  width: 20px;
-  height: 20px;
-  accent-color: var(--ink-1);
+  @apply flex-none m-0 size-[20px] accent-content;
 }
 
-.csv-choice small { display: block; }
+.csv-choice small { @apply block; }
 
-.csv-columns { padding-block: 0; }
-.csv-columns[open] { padding-bottom: var(--space-3); }
+.csv-columns { @apply py-0; }
+.csv-columns[open] { @apply pb-3; }
 .csv-mapping {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   padding-block: 6px;
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
 }
 
-.csv-mapping svg { color: var(--ink-3); }
+.csv-mapping svg { @apply text-muted; }
 .csv-mapping:nth-child(n+3) { border-top: 1px solid var(--line-strong); }
 
 .csv-problems {
-  padding: var(--space-3);
-  border-radius: var(--control-radius);
-  font-size: var(--text-label);
+  @apply p-3 rounded-input text-ui-label;
   background: var(--danger-soft);
 }
 
 .csv-problems,
 .csv-error,
-.csv-row p.csv-error { color: var(--danger); }
+.csv-row p.csv-error { @apply text-danger; }
 
-.csv-form ul { list-style: none; padding: 0; }
+.csv-form ul { list-style: none; @apply p-0; }
 .csv-row {
   border-top: 1px solid var(--line-strong);
   padding: var(--space-3) 0;
 }
 
-.csv-rows h3 { font-size: var(--text-row); padding-bottom: var(--space-3); }
-.csv-row:last-child { padding-bottom: 0; }
-.csv-row p { margin: 0; }
+.csv-rows h3 { @apply text-ui-row pb-3; }
+.csv-row:last-child { @apply pb-0; }
+.csv-row p { @apply m-0; }
 .csv-values strong svg { color: var(--cat-color); }
-.csv-values .csv-between { align-items: center; }
-.csv-values b { text-align: right; }
-.csv-values small { display: block; margin-block: 3px; }
-.csv-skip { font-size: var(--text-meta); color: var(--ink-2); }
+.csv-values .csv-between { @apply items-center; }
+.csv-values b { @apply text-right; }
+.csv-values small { @apply block; margin-block: 3px; }
+.csv-skip { @apply text-ui-meta text-secondary; }
 .csv-match {
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-small);
-  background: var(--surface-3);
+  @apply rounded-field surface-raised;
 }
-.csv-match > small { display: block; margin-bottom: 6px; }
+.csv-match > small { @apply block mb-[6px]; }
 
 .csv-options,
 .csv-filters {
-  display: flex;
-  gap: var(--space-1);
+  @apply flex gap-1;
 }
 
 .csv-filters {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
-  padding-bottom: var(--space-2);
+  @apply pb-2;
 }
 
 .csv-options button,
@@ -203,42 +170,31 @@
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
-  color: var(--ink-1);
-  background: var(--surface-3);
-  border: 0;
-  border-radius: var(--radius-small);
-  min-height: var(--tap-size);
-  cursor: pointer;
+  @apply text-content surface-raised frame-reset rounded-field min-h-tap cursor-pointer;
 }
 
 .csv-options button[aria-pressed="true"],
-.csv-filters button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.csv-filters button[aria-pressed="true"] { @apply surface-accent text-on-action; }
 
-.csv-footer .sheet-error-box { text-align: start; }
+.csv-footer .sheet-error-box { @apply text-start; }
 
 .migration-source,
 .migration-controls,
 .migration-controls label:not(.csv-choice) {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+  @apply gap-2;
 }
 
-.migration-controls strong:not(:first-child) { margin-top: var(--space-3); }
+.migration-controls strong:not(:first-child) { @apply mt-3; }
 
 .migration-source select,
 .migration-controls select,
 .migration-controls input[type="file"] {
-  width: 100%;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: var(--tap-size);
-  padding: var(--space-2);
-  background: var(--surface-sheet);
-  color: inherit;
+  @apply w-full box-border min-w-0 min-h-tap p-2 surface-panel text-inherit;
   font: inherit;
-  border: 1px solid var(--line);
+  @apply frame-outline;
   border-radius: var(--space-2);
 }
 
-.migration-controls [role="alert"] { color: var(--danger); }
+.migration-controls [role="alert"] { @apply text-danger; }

@@ -1,32 +1,26 @@
+@reference "../styles/utilities.css";
+
 .transport-tax-card {
   align-content: start;
 }
 
 .transport-tax-field {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-medium);
+  @apply text-secondary text-ui-meta weight-medium;
 }
 
 .transport-tax-field input,
 .transport-tax-field select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
+  @apply box-border w-full min-w-0 min-h-tap;
   padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--glass-bg);
-  color: var(--ink-1);
+  @apply frame-outline rounded-field surface-glass text-content;
   font: inherit;
   font-size: var(--text-row);
   font-variant-numeric: tabular-nums;
-  box-shadow: var(--glass-specular);
+  @apply elevation-glass;
 }
 
 .transport-tax-field input::placeholder {
-  color: var(--ink-3);
+  @apply text-muted;
 }
 
 .transport-tax-field input:focus-visible,
@@ -38,42 +32,32 @@
 .transport-tax-hint,
 .transport-tax-status,
 .transport-tax-detail {
-  margin: 0;
+  @apply m-0;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .transport-tax-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  min-width: 0;
+  @apply grid grid-cols-2 gap-2 m-0 min-w-0;
 }
 
 .transport-tax-metrics > div {
-  min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-specular);
+  @apply min-w-0 p-3 frame-outline rounded-field surface-glass elevation-glass;
 }
 
 .transport-tax-metrics dt {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
 .transport-tax-metrics dd {
   margin: var(--space-1) 0 0;
-  color: var(--ink-1);
+  @apply text-content;
   font-size: clamp(var(--text-row), 4.5cqi, var(--text-title));
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
   line-height: 1.2;
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 @container expenses-dashboard (min-width: 22rem) {

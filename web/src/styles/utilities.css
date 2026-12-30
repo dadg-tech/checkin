@@ -1,0 +1,99 @@
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-panel: var(--surface-sheet);
+  --color-content: var(--ink-1);
+  --color-secondary: var(--ink-2);
+  --color-action: var(--brand);
+  --color-divider: var(--line);
+  --color-group: var(--surface-2);
+  --color-muted: var(--ink-3);
+  --color-glass: var(--glass-fill);
+  --color-on-action: var(--on-accent);
+  --spacing: var(--space-1);
+  --spacing-gutter: var(--page-gutter);
+  --radius-field: var(--radius-small);
+  --radius-drawer: var(--radius-sheet);
+  --shadow-control: var(--control-shadow);
+  --shadow-panel: var(--elev-2);
+  --shadow-drawer: var(--elev-3);
+  --font-weight-semibold: var(--weight-semibold);
+  --text-title: var(--fs-20);
+  --text-label-copy: var(--fs-15);
+  --spacing-tap: var(--tap-size);
+  --radius-control: var(--radius-pill);
+  --radius-card: var(--radius-group);
+  --text-caption: var(--fs-13);
+  --text-body-copy: var(--fs-17);
+  --spacing-0: 0;
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-5: var(--space-5);
+  --spacing-6: var(--space-6);
+  --spacing-8: var(--space-8);
+  --text-ui-caption: var(--text-caption);
+  --text-ui-meta: var(--text-meta);
+  --text-ui-label: var(--text-label);
+  --text-ui-row: var(--text-row);
+  --text-ui-body: var(--text-body);
+  --text-ui-title: var(--text-title);
+  --text-ui-heading: var(--text-heading);
+  --text-ui-display: var(--text-display);
+  --text-size-11: var(--fs-11);
+  --text-size-12: var(--fs-12);
+  --text-size-24: var(--fs-24);
+  --radius-circle: 50%;
+  --radius-input: var(--control-radius);
+  --radius-panel: var(--card-radius);
+  --radius-mobile-card: var(--r-card);
+  --radius-mobile-control: var(--r-control);
+  --radius-ui-xs: var(--radius-xs);
+  --radius-ui-sm: var(--radius-sm);
+  --radius-ui-md: var(--radius-md);
+  --radius-ui-lg: var(--radius-lg);
+  --radius-ui-xl: var(--radius-xl);
+  --color-danger-strong: var(--danger-strong);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-surface: var(--surface-1);
+  --color-raised: var(--surface-3);
+  --color-divider-strong: var(--line-strong);
+}
+
+@utility surface-dialog-scrim { background: var(--scrim-dialog); }
+@utility surface-record-scrim { background: var(--scrim-record); }
+@utility surface-dock-indicator { background: var(--dock-indicator); }
+@utility surface-warning-soft { background: var(--warning-soft-fill); }
+@utility surface-clear { background: transparent; }
+@utility surface-none { background: none; }
+@utility surface-base { background: var(--surface-1); }
+@utility surface-group { background: var(--surface-2); }
+@utility surface-raised { background: var(--surface-3); }
+@utility surface-panel { background: var(--surface-sheet); }
+@utility surface-glass { background: var(--glass-bg); }
+@utility surface-accent { background: var(--accent); }
+@utility surface-tinted { background: var(--accent-soft); }
+@utility surface-canvas { background: var(--bg); }
+@utility surface-action { background: var(--brand); }
+@utility frame-outline { border: 1px solid var(--line); }
+@utility frame-strong { border: 1px solid var(--line-strong); }
+@utility frame-glass { border: 1px solid var(--glass-border); }
+@utility frame-reset { border: 0; }
+@utility frame-none { border: none; }
+@utility weight-medium { font-weight: var(--weight-medium); }
+@utility system-weight-medium { font-weight: var(--fw-medium); }
+@utility weight-bold { font-weight: var(--weight-bold); }
+@utility weight-semibold { font-weight: var(--weight-semibold); }
+@utility system-weight-semibold { font-weight: var(--fw-semibold); }
+@utility system-weight-regular { font-weight: var(--fw-regular); }
+@utility elevation-flat { box-shadow: none; }
+@utility elevation-glass { box-shadow: var(--glass-specular); }
+@utility elevation-low { box-shadow: var(--elev-1); }
+@utility elevation-panel { box-shadow: var(--elev-2); }
+@utility elevation-focus { box-shadow: var(--focus-ring); }
+@utility elevation-control { box-shadow: var(--control-shadow); }

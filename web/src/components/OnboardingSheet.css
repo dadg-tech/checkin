@@ -1,158 +1,114 @@
+@reference "../styles/utilities.css";
+
 .setup-body, .setup-body fieldset {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  border: 0;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  overflow-wrap: anywhere;
+  @apply gap-4 frame-reset min-w-0 m-0 p-0 wrap-anywhere;
 }
 
 .setup-body h3 {
   margin: 0 0 calc(-1 * var(--space-2));
   font-size: clamp(var(--text-title), 6.3vw, var(--text-heading));
-  font-weight: var(--weight-bold);
+  @apply weight-bold;
   letter-spacing: var(--tracking-title);
   line-height: var(--leading-tight);
-  text-wrap: balance;
+  @apply text-balance;
   outline: 0;
 }
 
 .setup-body p {
-  margin: 0;
-  display: block;
-  color: var(--ink-2);
-  font-size: var(--text-row);
-  font-weight: var(--fw-medium);
+  @apply m-0 block text-secondary text-ui-row system-weight-medium;
   line-height: 1.45;
-  text-wrap: pretty;
+  @apply text-pretty;
 }
 
 .setup-sts-card {
-  padding: var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--surface-sheet);
+  @apply p-3 rounded-input surface-panel;
 }
 
 .setup-sts-head {
-  color: var(--ink-1);
-  font-size: var(--text-label);
+  @apply text-content text-ui-label;
 }
 
 .setup-sts-head strong {
-  color: var(--ink-1);
-  font-weight: var(--weight-bold);
+  @apply text-content weight-bold;
 }
 
 .setup-sts-card .sts-scan-button {
-  justify-self: stretch;
-  justify-content: center;
-  text-align: center;
+  @apply justify-self-stretch justify-center text-center;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--surface-sheet);
-  color: var(--ink-1);
-  font-weight: var(--weight-semibold);
+  @apply rounded-input surface-panel text-content weight-semibold;
 }
 
 .setup-sts-card .sts-review {
-  background: var(--surface-sheet);
+  @apply surface-panel;
 }
 
 .setup-field {
-  display: grid;
+  @apply grid;
   align-content: start;
-  gap: var(--space-2);
-  min-width: 0;
-  scroll-margin-block: var(--space-2);
+  @apply gap-2 min-w-0 scroll-my-2;
 }
 
 .setup-field > label,
 .setup-body label {
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-label weight-semibold;
 }
 
 .setup-optional {
-  min-width: 0;
-  background: var(--surface-sheet);
-  border-radius: var(--control-radius);
+  @apply min-w-0 surface-panel rounded-input;
 }
 
 .setup-optional > summary {
   list-style: none;
-  gap: var(--space-2);
-  border-radius: var(--control-radius);
-  text-align: start;
+  @apply gap-2 rounded-input text-start;
 }
 
-.setup-optional > summary::-webkit-details-marker { display: none; }
-.setup-optional > summary svg { flex: none; }
+.setup-optional > summary::-webkit-details-marker { @apply hidden; }
+.setup-optional > summary svg { @apply flex-none; }
 .setup-optional[open] > summary svg { transform: rotate(90deg); }
 
 .setup-optional-fields {
-  padding: var(--space-3);
+  @apply p-3;
   border-top: 1px solid var(--line-strong);
 }
 
 .setup-return-btn {
-  width: 100%;
-  font-weight: var(--weight-semibold);
+  @apply w-full weight-semibold;
 }
 
 .setup-body h4 {
-  margin: 0;
+  @apply m-0;
 }
 
 .setup-field select,
 .setup-body input {
-  min-width: 0;
-  width: 100%;
-  min-height: 48px;
-  padding: var(--space-3);
-  font-size: var(--text-body);
-  font-weight: var(--fw-medium);
+  @apply min-w-0 w-full min-h-[48px] p-3 text-ui-body system-weight-medium;
   font-variant-numeric: tabular-nums;
-  background: var(--surface-sheet);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--control-radius);
+  @apply surface-panel frame-strong rounded-input;
 }
 
 .setup-body input::placeholder {
-  color: var(--ink-3);
+  @apply text-muted;
   opacity: 1;
 }
 
 .setup-body input[aria-invalid="true"] {
-  border-color: var(--danger);
-  outline-color: var(--danger);
+  @apply border-danger outline-danger;
 }
 
 .setup-error {
-  color: var(--danger);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-medium);
-  text-wrap: pretty;
+  @apply text-danger text-ui-meta weight-medium text-pretty;
 }
 
 .setup-body fieldset .sheet-nav-btn {
-  height: auto;
-  min-height: var(--tap-size);
-  white-space: normal;
-  font-size: var(--text-row);
+  @apply h-auto min-h-tap whitespace-normal text-ui-row;
 }
 
 .setup-link {
-  padding: var(--space-3);
-  font-size: var(--text-row);
-  width: 100%;
-  text-align: start;
-  color: inherit;
+  @apply p-3 text-ui-row w-full text-start text-inherit;
   font-family: inherit;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
+  @apply surface-clear frame-reset cursor-pointer;
   transition: background-color var(--duration-state) var(--ease-out);
 }
 
@@ -165,71 +121,64 @@
 }
 
 .setup-link:not(:disabled):active {
-  background: var(--surface-3);
+  @apply surface-raised;
   transition-duration: var(--duration-press);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .setup-link:not(:disabled):hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 }
 
 .setup-link svg {
-  flex: none;
-  color: var(--ink-1);
+  @apply flex-none text-content;
 }
 
 .setup-link svg:first-child {
-  width: 20px;
-  height: 20px;
+  @apply size-[20px];
 }
 
 .setup-link svg:last-child {
-  color: var(--ink-3);
+  @apply text-muted;
 }
 
 .setup-link span {
-  flex: 1;
+  @apply flex-1;
 }
 
 .setup-external-link {
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--control-radius);
-  background: var(--surface-sheet);
-  border: 1px solid var(--line-strong);
-  color: var(--ink-1);
+  @apply rounded-input surface-panel frame-strong text-content;
   text-decoration: none;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-label weight-semibold;
   transition: background-color var(--duration-state) var(--ease-out);
 }
 
 .setup-external-link span {
-  flex: 1;
+  @apply flex-1;
 }
 
 .setup-external-link svg {
-  flex: none;
+  @apply flex-none;
 }
 
 .setup-external-link svg:last-child {
-  color: var(--ink-3);
+  @apply text-muted;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .setup-external-link:hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 }
 
 .setup-tour-list {
-  background: var(--surface-sheet);
-  border-radius: var(--radius-group);
+  @apply surface-panel rounded-card;
 }
 
 .setup-tour-card {
-  padding: var(--space-4);
+  @apply p-4;
 }
 
 .setup-tour-card + .setup-tour-card {
@@ -237,40 +186,31 @@
 }
 
 .setup-tour-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-small);
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply size-[36px] rounded-field surface-tinted text-content;
 }
 
 .setup-tour-text strong {
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply text-ui-row weight-semibold text-content;
 }
 
 .setup-tour-text p {
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
 }
 
 .setup-tour-try {
-  appearance: none;
-  border: 0;
+  @apply appearance-none frame-reset;
   justify-self: start;
   padding: 6px var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply rounded-control surface-tinted text-content;
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply cursor-pointer;
   transition: opacity var(--duration-state) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .setup-tour-try:hover {
-    opacity: 0.85;
+    @apply opacity-85;
   }
 }

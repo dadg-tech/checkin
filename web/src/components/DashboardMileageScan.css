@@ -1,32 +1,20 @@
+@reference "../styles/utilities.css";
+
 .mileage-scan, .mileage-scan > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+  @apply flex flex-wrap items-center gap-2 min-w-0;
 }
 .mileage-scan button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
+  @apply inline-flex items-center justify-center gap-2 min-h-tap;
   padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply frame-reset rounded-ui-sm surface-group text-content;
   font: var(--fw-medium) var(--fs-15)/1.3 var(--font);
 }
-.mileage-scan button > svg { flex: none; }
+.mileage-scan button > svg { @apply flex-none; }
 .mileage-scan button:enabled:is(:hover, :active) { background: var(--selection-track); }
-.mileage-scan p { margin: 0; font-size: var(--fs-13); }
+.mileage-scan p { @apply m-0 text-caption; }
 .car-settings .mileage-scan { padding: 0 var(--space-4) var(--space-2); }
-.car-settings .odo-inline-row { padding-inline: var(--space-4); }
-.car-settings .car-odometer-heading { flex-wrap: wrap; }
+.car-settings .odo-inline-row { @apply px-4; }
+.car-settings .car-odometer-heading { @apply flex-wrap; }
 [data-platform] .mileage-scan img {
-  display: block;
-  max-width: 100%;
-  max-height: 160px;
-  object-fit: contain;
+  @apply block max-w-full max-h-[160px] object-contain;
 }

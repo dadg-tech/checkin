@@ -1,22 +1,21 @@
+@reference "../styles/utilities.css";
+
 [data-platform] .mobile-parking-sheet #parking-end [role="alert"] {
-  color: var(--danger);
-  font-weight: var(--fw-medium);
+  @apply text-danger system-weight-medium;
 }
 
 [data-platform] .mobile-parking-content .parking-sheet {
-  padding-block: 0;
+  @apply py-0;
 }
 
 [data-platform] .mobile-parking-content .parking-actions button[aria-pressed="true"] {
-  color: var(--brand);
+  @apply text-action;
   background: var(--selection-fill);
-  border-color: var(--brand);
-  font-weight: var(--fw-semibold);
-  box-shadow: var(--control-shadow);
+  @apply border-action system-weight-semibold elevation-control;
 }
 
 [data-platform] .mobile-parking-content .parking-sheet[open] > :last-child {
-  margin-top: 12px;
+  @apply mt-[12px];
 }
 
 [data-layout="wide"] .panel-sheet.mobile-parking-sheet {
@@ -29,7 +28,7 @@
 
 [data-layout="wide"] .mobile-parking-content #parking-start > fieldset > :not(label),
 [data-layout="wide"] .mobile-parking-content > details > .parking-layout > :not(.parking-card) {
-  grid-column: 1 / -1;
+  @apply col-span-full;
 }
 
 [data-layout="wide"] .mobile-parking-content > details > .parking-layout {
@@ -38,7 +37,7 @@
 }
 
 [data-layout="wide"] .mobile-parking-content .home-form :is(.btn-primary, .btn-ghost) {
-  width: auto;
+  @apply w-auto;
   justify-self: start;
 }
 
@@ -48,46 +47,37 @@
   letter-spacing: -.03em;
 }
 [data-platform] .mobile-parking-sheet #parking-end > .road-time[data-urgent] {
-  color: var(--warning);
+  @apply text-warning;
 }
 [data-platform] .mobile-parking-content .parking-actions button {
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  @apply max-w-full wrap-anywhere;
 }
 
 [data-layout="compact"] #parking-start .home-form > label:not(label + label):not(:has(+ label)) {
-  border-radius: var(--r-card);
+  @apply rounded-mobile-card;
 }
 
 [data-platform] .parking-timer-options .mobile-text-button {
-  width: auto;
-  min-height: var(--tap-size);
-  color: var(--brand);
+  @apply w-auto min-h-tap text-action;
 }
 
 [data-layout="compact"] #parking-start .parking-timer-options .parking-preview {
-  margin-top: 0;
+  @apply mt-0;
 }
 
 [data-platform] .mobile-parking-content .parking-presets button {
   flex: 1 0 auto;
-  min-height: var(--tap-size);
+  @apply min-h-tap;
   padding: 0 8px;
-  border-radius: var(--r-control);
-  border: 1px solid var(--line);
-  background: var(--surface-1);
-  color: var(--ink-1);
-  font-size: var(--fs-13);
+  @apply rounded-mobile-control frame-outline surface-base text-content text-caption;
 }
 
 [data-platform] .mobile-parking-content .parking-preview {
-  font-size: var(--fs-15);
-  font-weight: var(--fw-medium);
+  @apply text-label-copy system-weight-medium;
 }
 
 :root[data-keyboard-open="true"] [data-layout="compact"] #parking-start .btn-primary[type="submit"] {
-  position: sticky;
-  bottom: 0;
+  @apply sticky bottom-0;
   z-index: 1;
 }
 

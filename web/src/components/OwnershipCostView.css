@@ -1,20 +1,13 @@
+@reference "../styles/utilities.css";
+
 .cost-screen {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  min-width: 0;
+  @apply gap-4 min-w-0;
 }
 
 .cost-surface {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4);
-  background: var(--glass-bg);
-  border: 1px solid var(--line);
-  box-shadow: var(--glass-specular);
-  border-radius: var(--radius-group);
-  overflow-wrap: anywhere;
+  @apply grid gap-3 min-w-0 p-4 surface-glass frame-outline elevation-glass rounded-card wrap-anywhere;
 }
 
 .cost-surface-reserve {
@@ -23,92 +16,64 @@
 }
 
 .cost-surface-kicker {
-  margin: 0;
-  color: var(--ink-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
+  @apply m-0 text-content text-ui-caption weight-semibold;
   letter-spacing: .045em;
   line-height: 1.3;
-  text-transform: uppercase;
+  @apply uppercase;
 }
 
 .cost-surface-title {
   margin: 2px 0 0;
-  color: var(--ink-1);
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-ui-row weight-semibold;
   line-height: 1.25;
-  text-wrap: balance;
+  @apply text-balance;
 }
 
 .cost-surface-tag {
-  flex: none;
+  @apply flex-none;
   padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
+  @apply rounded-control surface-tinted text-content text-ui-caption weight-semibold;
   line-height: 1.3;
 }
 
 .cost-surface-realized .cost-surface-tag {
-  background: var(--surface-2);
-  color: var(--ink-2);
+  @apply surface-group text-secondary;
 }
 
 .cost-realized-summary,
 .cost-surface .cost-layers {
-  min-width: 0;
+  @apply min-w-0;
 }
 
 .cost-realized-summary .expenses-tracking-note {
-  margin-top: var(--space-2);
+  @apply mt-2;
 }
 
 .cost-reserve-badge {
   justify-self: start;
-  max-width: 100%;
-  margin: 0;
+  @apply max-w-full m-0;
   padding: 5px 10px;
-  border-radius: var(--radius-small);
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
+  @apply rounded-field surface-tinted text-content text-ui-meta weight-semibold;
   line-height: 1.35;
 }
 
 .cost-reserve-switch {
-  gap: 2px;
-  max-width: 100%;
-  padding: 3px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-specular);
-  border-radius: var(--radius-pill);
+  @apply gap-[2px] max-w-full p-[3px] surface-glass frame-glass elevation-glass rounded-control;
 }
 
 .cost-reserve-switch button {
   flex: 1 1 auto;
-  min-width: 0;
-  min-height: var(--tap-size);
+  @apply min-w-0 min-h-tap;
   padding: 4px 12px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink-2);
+  @apply frame-reset rounded-control surface-clear text-secondary;
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
-  overflow-wrap: anywhere;
-  cursor: pointer;
+  @apply wrap-anywhere cursor-pointer;
 }
 
 .cost-reserve-switch button[aria-pressed="true"] {
-  background: var(--glass-bg);
-  color: var(--ink-1);
-  font-weight: var(--weight-semibold);
+  @apply surface-glass text-content weight-semibold;
   box-shadow: var(--glass-specular), var(--glass-ring, 0 0 0 1px var(--line));
 }
 
@@ -120,47 +85,40 @@
 }
 
 .cost-reserve-metrics {
-  margin: 0;
+  @apply m-0;
 }
 
 .cost-reserve-metrics > div {
-  min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-specular);
+  @apply min-w-0 p-3 frame-outline rounded-field surface-glass elevation-glass;
 }
 
 .cost-reserve-metrics dt {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
 .cost-reserve-metrics dd {
   margin: var(--space-1) 0 0;
-  color: var(--ink-1);
+  @apply text-content;
   font-size: clamp(var(--text-row), 4.5cqi, var(--text-title));
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
   line-height: 1.2;
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .cost-reserve-groups {
-  margin: 0;
-  padding: 0;
+  @apply m-0 p-0;
   list-style: none;
 }
 
 .cost-reserve-month {
-  padding-top: var(--space-3);
+  @apply pt-3;
   border-top: 1px solid var(--line-strong);
 }
 
 .cost-reserve-month:first-child {
-  padding-top: 0;
+  @apply pt-0;
   border-top: 0;
 }
 
@@ -169,62 +127,41 @@
 }
 
 .cost-reserve-month-head strong {
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-meta weight-semibold;
 }
 
 .cost-reserve-bar {
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  overflow: hidden;
+  @apply h-[6px] rounded-control surface-group overflow-hidden;
 }
 
 .cost-reserve-bar > span {
-  display: block;
-  height: 100%;
+  @apply block h-full;
   border-radius: inherit;
   background: var(--ink-1);
 }
 
 .cost-reserve-entries {
-  margin: 0;
-  padding: 0;
+  @apply m-0 p-0;
   list-style: none;
 }
 
 .cost-reserve-entry {
-  box-sizing: border-box;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: 100%;
-  min-width: 0;
-  padding: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-small);
-  background: transparent;
-  color: inherit;
+  @apply box-border flex items-start justify-between gap-2 w-full min-w-0 p-2 frame-reset rounded-field surface-clear text-inherit;
   font: inherit;
-  text-align: start;
+  @apply text-start;
 }
 
 .cost-reserve-entry-button {
-  min-height: var(--tap-size);
-  background: var(--surface-1);
-  cursor: pointer;
+  @apply min-h-tap surface-base cursor-pointer;
 }
 
 .cost-reserve-entry-main {
   flex: 1 1 auto;
-  gap: 2px;
+  @apply gap-[2px];
 }
 
 .cost-reserve-entry-title {
-  color: var(--ink-1);
-  font-size: var(--text-row);
-  font-weight: var(--weight-medium);
+  @apply text-content text-ui-row weight-medium;
   line-height: 1.3;
 }
 
@@ -234,38 +171,30 @@
 
 .cost-reserve-entry-amount {
   flex: 0 1 auto;
-  max-width: 48%;
-  color: var(--ink-1);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
+  @apply max-w-[48%] text-content text-ui-meta weight-semibold;
   line-height: 1.35;
-  text-align: end;
+  @apply text-end;
 }
 
 .cost-reserve-gaps {
   padding: var(--space-2) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--warning) 26%, var(--line));
-  border-radius: var(--radius-small);
+  @apply rounded-field;
   background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 
 .cost-reserve-gap {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply m-0 text-secondary text-ui-meta;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .cost-reserve-status {
-  margin-top: 0;
+  @apply mt-0;
 }
 
 .cost-reserve-more summary {
-  min-height: var(--tap-size);
-  align-content: center;
-  color: var(--ink-1);
-  cursor: pointer;
+  @apply min-h-tap content-center text-content cursor-pointer;
 }
 
 .cost-reserve-more p {
@@ -275,17 +204,17 @@
 
 @media (hover: hover) and (pointer: fine) {
   .cost-reserve-switch button:not([aria-pressed="true"]):hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 
   .cost-reserve-entry-button:hover {
-    background: var(--surface-2);
+    @apply surface-group;
   }
 }
 
 .cost-reserve-switch button:active,
 .cost-reserve-entry-button:active {
-  background: var(--surface-3);
+  @apply surface-raised;
 }
 
 @container expenses-dashboard (min-width: 45rem) {
@@ -297,7 +226,7 @@
 
 @container expenses-dashboard (width < 22rem) {
   .cost-surface {
-    padding: var(--space-3);
+    @apply p-3;
   }
 
   .cost-reserve-metrics {
@@ -305,7 +234,7 @@
   }
 
   .cost-reserve-switch {
-    width: 100%;
+    @apply w-full;
   }
 
   .cost-reserve-switch button {

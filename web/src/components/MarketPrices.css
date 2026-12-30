@@ -1,35 +1,32 @@
+@reference "../styles/utilities.css";
+
 .market .section-head {
-  gap: var(--space-2);
+  @apply gap-2;
 }
 
 .market p {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-  overflow-wrap: anywhere;
+  @apply m-0 text-secondary text-ui-meta wrap-anywhere;
 }
 
 .market > p,
 .market > [role="status"] {
-  padding-inline: var(--space-1);
+  @apply px-1;
 }
 
 .market-summary {
-  display: grid;
-  gap: 5px;
+  @apply grid gap-[5px];
   padding: 14px 15px 0;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .market-price {
   font-size: clamp(24px, 6vw, 30px);
-  font-weight: var(--weight-bold);
+  @apply weight-bold;
   letter-spacing: -0.035em;
 }
 
 .market-change {
-  font-weight: var(--weight-semibold);
-  font-size: var(--text-label);
+  @apply weight-semibold text-ui-label;
 }
 
 .market-chart {
@@ -38,23 +35,20 @@
 
 .market-plot {
   grid-template-columns: minmax(0, 1fr) auto;
-  color: var(--ink-2);
-  font-size: var(--text-caption);
+  @apply text-secondary text-ui-caption;
 }
 
 .market-plot svg {
-  display: block;
-  width: 100%;
-  color: var(--ink-1);
+  @apply block w-full text-content;
 }
 
 .market-scale {
-  text-align: right;
+  @apply text-right;
 }
 
 .market-dates {
   grid-column: 1;
-  margin-top: var(--space-1);
+  @apply mt-1;
 }
 
 .market-summary a,
@@ -63,21 +57,13 @@
 }
 
 .market-summary summary {
-  margin-top: 7px;
+  @apply mt-[7px];
   border-top: 1px solid var(--line-strong);
-  align-content: center;
-  min-height: var(--tap-size);
-  cursor: pointer;
-  font-size: var(--text-label);
-  font-weight: var(--fw-semibold);
+  @apply content-center min-h-tap cursor-pointer text-ui-label system-weight-semibold;
 }
 
 .market-summary table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-meta);
-  text-align: right;
-  margin-bottom: 10px;
+  @apply w-full border-collapse text-ui-meta text-right mb-[10px];
 }
 
 .market-summary :is(th, td) {
@@ -87,20 +73,19 @@
 
 .market-summary th {
   text-align: inherit;
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
+  @apply system-weight-medium text-secondary;
 }
 
 .market-summary th:first-child {
-  text-align: left;
+  @apply text-left;
 }
 
 .market-summary td:first-of-type {
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
 }
 
 @media (max-width: 374px) {
   .market-summary table {
-    font-size: var(--text-caption);
+    @apply text-ui-caption;
   }
 }

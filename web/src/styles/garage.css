@@ -1,80 +1,310 @@
-@import "./sheet/base.css";
+@reference "./utilities.css";
+
+/* base */
+/* Only the grab area owns touch gestures. Body scroll and pinch zoom stay native. */
+.glass-sheet[data-vaul-drawer] {
+  @apply touch-auto;
+  transition: none;
+  @apply will-change-auto;
+}
+
+.glass-sheet .panel-grab[data-vaul-handle] {
+  @apply touch-none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Sibling scrim and sheet surfaces fade independently. */
+.sheet-scrim {
+  @apply absolute inset-0;
+  background: var(--backdrop);
+  opacity: 0;
+  @apply pointer-events-none;
+  transition: opacity var(--duration-sheet) var(--ease-out);
+  z-index: var(--layer-scrim);
+}
+
+.sheet-scrim[data-open="true"] {
+  opacity: 1;
+  @apply pointer-events-auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    .sheet-scrim[data-open="true"]:not([data-handoff]) {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-scrim {
+    transition: none;
+  }
+}
+
+.sheet-layer {
+  @apply inset-0;
+  z-index: var(--layer-sheet);
+}
+
+.ios-sheet {
+  @apply relative w-full;
+  background: var(--sheet-glass);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  backdrop-filter: blur(28px) saturate(200%);
+  @apply text-content;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: inset 0 0 0 1px var(--glass-border), var(--glass-specular), var(--elev-3);
+  max-height: calc(100% - max(var(--safe-top), 12px));
+  @apply flex flex-col overflow-clip pointer-events-none;
+}
+
+/* Programmatic focus starts on the dialog. Tab stops retain their own rings. */
+.ios-sheet:focus { outline: none; }
+
+.sheet-notice {
+  margin: 0 var(--page-gutter) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  @apply rounded-input surface-tinted text-content text-ui-label weight-medium max-h-[20%] overflow-auto;
+}
+
+.ios-sheet[data-open="true"] {
+  @apply pointer-events-auto;
+}
+
+.sheet-header {
+  z-index: 2;
+  @apply pt-[10px];
+  border-bottom: 0.5px solid transparent;
+  container-type: inline-size;
+}
+
+.sheet-header[data-scrolled="true"] {
+  @apply surface-glass;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  @apply border-b-divider elevation-glass;
+}
+
+@media not all and (min-width: 768px) and (pointer: fine) {
+  .sheet-header[data-swipe] {
+    @apply relative;
+    touch-action: pan-x;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sheet-header[data-swipe]::before {
+    content: "";
+    @apply absolute;
+    inset: 6px 0 auto;
+    @apply mx-auto w-[36px] h-[4px] rounded-[4px];
+    background: var(--ink-3);
+    @apply opacity-55;
+  }
+}
+
+/* Sticky sheet navbar keeps Save always reachable with mobile keyboard open */
+.sheet-nav {
+  grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+  padding: 6px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
+}
+
+.sheet-nav:not(:has(.sheet-nav-btn:not(.sheet-glass-btn))) {
+  grid-template-columns: var(--tap-size) minmax(0, 1fr) var(--tap-size);
+}
+
+.sheet-nav > div:first-child {
+  @apply flex justify-start min-w-0;
+}
+
+.sheet-nav > div:last-child {
+  @apply flex justify-end min-w-0;
+}
+
+/* Give enlarged labels their own line, keeping the actions within thumb reach. */
+@container (max-width: 19rem) {
+  .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) .sheet-nav-title {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+}
+
+.sheet-nav-title {
+  @apply m-0 text-center text-ui-body weight-semibold;
+  letter-spacing: -0.018em;
+  @apply text-balance wrap-anywhere;
+  line-height: 1.2;
+}
+
+.sheet-nav-btn {
+  @apply appearance-none frame-none surface-clear text-content;
+  font: inherit;
+  @apply min-h-tap;
+  font-size: var(--text-row);
+  padding: 6px 0;
+  @apply wrap-anywhere cursor-pointer;
+  transition: opacity var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-spring);
+}
+
+/* Apple iOS 26 Circular & Capsule Liquid Glass Sheet Header Controls */
+.sheet-nav .sheet-nav-btn:not(.sheet-glass-btn) {
+  @apply inline-flex items-center justify-center;
+  padding: 0 12px;
+  @apply rounded-control surface-glass;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
+  @apply text-ui-meta weight-semibold;
+}
+
+.sheet-nav .sheet-glass-btn {
+  @apply inline-flex items-center justify-center size-tap min-w-tap min-h-tap p-0 rounded-control surface-glass;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  @apply text-content;
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
+}
+
+.sheet-nav .sheet-glass-btn.sheet-glass-primary {
+  @apply surface-accent text-on-action;
+  border: 0.75px solid var(--n-0-a30);
+  box-shadow: var(--glass-specular), var(--elev-2);
+}
+
+.sheet-nav .sheet-glass-btn > svg {
+  stroke-width: 2.1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sheet-nav-btn:not(:disabled):hover {
+    @apply opacity-72;
+  }
+
+  .disclosure-btn:hover,
+  .destructive-cell:not(:disabled):hover,
+  .pwa-install-row:hover {
+    @apply surface-raised;
+  }
+
+  .sheet-primary-btn:not(:disabled):hover,
+  .odo-save-btn:not(:disabled):hover {
+    background: var(--action-hover);
+  }
+
+  .upload-label-btn:hover {
+    @apply opacity-85;
+  }
+
+  .inline-danger-btn:not(:disabled):hover {
+    @apply opacity-72;
+  }
+}
+
+.sheet-nav-btn:active {
+  @apply opacity-65;
+  scale: 0.94;
+}
+
+.sheet-nav .sheet-glass-btn:not(:disabled):hover {
+  opacity: 1;
+  filter: brightness(1.06);
+}
+
+.sheet-nav-btn.left {
+  @apply text-left;
+}
+
+.sheet-nav-btn.right {
+  @apply text-right weight-semibold;
+}
+
+.sheet-nav-btn:disabled {
+  @apply opacity-34 cursor-not-allowed;
+}
+
+.sheet-body {
+  @apply overflow-y-auto overscroll-contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px calc(16px + var(--safe-right)) calc(20px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
+  @apply flex flex-col gap-4;
+}
+
+.sheet-body > * {
+  @apply shrink-0;
+}
+
+.sheet-body:focus-visible {
+  outline: 2px solid var(--ink-1);
+  outline-offset: -2px;
+}
+
+.sheet-footer {
+  @apply shrink-0;
+  padding: 10px calc(16px + var(--safe-right)) calc(10px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
+  border-top: 0.5px solid var(--line-strong);
+}
+
+.sheet-footer .sheet-primary-btn {
+  @apply min-h-tap;
+}
+
 
 .empty-state {
   padding: var(--space-7) var(--space-4);
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
+  @apply wrap-anywhere text-pretty text-center flex flex-col items-center gap-2;
 }
 
 .empty-state-title {
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply text-ui-row weight-semibold text-content;
 }
 
 .empty-state-sub {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
   max-width: 35ch;
 }
 
 .empty-cta {
-  appearance: none;
-  border: none;
-  margin-top: var(--space-1);
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply appearance-none frame-none mt-1 surface-tinted text-content;
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--control-radius);
-  min-height: var(--tap-size);
-  cursor: pointer;
+  @apply rounded-input min-h-tap cursor-pointer;
   transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-press) var(--ease-out);
 }
 
 .empty-cta:active {
-  opacity: 0.7;
+  @apply opacity-70;
   scale: 0.97;
 }
 
 .section-title,
 .section-action,
 .empty-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
+  @apply inline-flex items-center justify-center gap-2;
 }
 
 .sheet-footer .expense-save {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
+  @apply flex flex-wrap justify-center items-center;
   gap: var(--space-1) var(--space-2);
   min-height: max(48px, 3rem);
   background: var(--ink-1);
-  color: var(--bg);
-  font-size: var(--text-body);
-  font-weight: var(--weight-bold);
+  @apply text-canvas text-ui-body weight-bold;
   line-height: 1.25;
 }
 
 .sheet-footer .expense-save:disabled {
   opacity: 1;
-  background: var(--surface-2);
-  color: var(--ink-2);
+  @apply surface-group text-secondary;
 }
 
 .sheet-footer .expense-save:not(:disabled):active {
-  opacity: .8;
+  @apply opacity-80;
 }
 
 .sheet-footer .expense-save:focus-visible {
@@ -83,138 +313,94 @@
 }
 
 .form-cell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  @apply flex items-center justify-between gap-3;
   padding: 10px 14px;
-  position: relative;
-  min-height: 46px;
+  @apply relative min-h-[46px];
 }
 
 .form-cell + .form-cell::before,
 .form-cell + .disclosure-btn::before {
   content: "";
-  position: absolute;
-  top: 0;
-  left: 14px;
-  right: 0;
-  height: 0.5px;
+  @apply absolute top-0 left-[14px] right-0 h-[0.5px];
   background: var(--line-strong);
 }
 
 .form-cell label {
-  font-size: var(--text-row);
-  color: var(--ink-1);
-  flex-shrink: 0;
+  @apply text-ui-row text-content shrink-0;
 }
 
 .form-cell input {
-  border: none;
-  background: transparent;
-  color: var(--ink-1);
-  font-size: var(--text-body);
-  text-align: right;
-  width: 100%;
-  min-width: 0;
+  @apply frame-none surface-clear text-content text-ui-body text-right w-full min-w-0;
   padding: 2px 0;
 }
 
 .form-cell input[type="date"] {
-  width: auto;
-  color: var(--ink-1);
-  font-weight: var(--fw-medium);
-  cursor: pointer;
+  @apply w-auto text-content system-weight-medium cursor-pointer;
 }
 
 .form-cell input::placeholder {
-  color: var(--ink-3);
+  @apply text-muted;
 }
 
 .form-cell-val {
-  font-size: var(--text-row);
-  color: var(--ink-2);
-  text-align: right;
+  @apply text-ui-row text-secondary text-right;
 }
 .form-cell-stacked {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
+  @apply flex-col items-stretch gap-[4px];
   padding-block: 12px;
 }
 
 .form-cell-stacked > label {
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
   line-height: 1.3;
-  color: var(--ink-2);
+  @apply text-secondary;
 }
 
 .form-cell-stacked > .form-cell-val {
-  min-width: 0;
-  text-align: left;
-  overflow-wrap: anywhere;
+  @apply min-w-0 text-left wrap-anywhere;
 }
 
 .disclosure-btn {
-  appearance: none;
-  border: none;
-  width: 100%;
-  background: transparent;
-  color: var(--ink-1);
+  @apply appearance-none frame-none w-full surface-clear text-content;
   font: inherit;
   font-size: var(--text-row);
   font-weight: var(--fw-medium);
   padding: 12px 14px;
-  min-height: var(--tap-size);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  position: relative;
+  @apply min-h-tap flex items-center justify-between cursor-pointer relative;
 }
 
 .disclosure-btn:active {
-  background: var(--surface-3);
+  @apply surface-raised;
 }
 
 .sheet-error-box {
   background: var(--danger-soft);
-  color: var(--danger);
-  border-radius: var(--control-radius);
+  @apply text-danger rounded-input;
   padding: 10px 13px;
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
   line-height: 1.4;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  overflow-wrap: anywhere;
+  @apply flex items-center justify-between gap-3 wrap-anywhere;
 }
 
 .sheet-retry-btn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: inherit;
+  @apply appearance-none frame-none surface-clear text-inherit;
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-bold);
   padding: 2px 0;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .sheet-section-note {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
   padding: 0 4px;
 }@media not all and (min-width: 768px) and (pointer: fine) {
   .ios-sheet[data-form] {
-    height: 100%;
+    @apply h-full;
   }
 
   .ios-sheet[data-form] .sheet-body {
-    flex: 1;
-    gap: var(--space-3);
+    @apply flex-1 gap-3;
   }
 }
 @media (max-width: 360px) {
@@ -224,31 +410,29 @@
   }
 
   .form-cell {
-    gap: var(--space-2);
+    @apply gap-2;
     padding: 10px 12px;
   }
 
   .form-cell label {
-    font-size: var(--text-label);
+    @apply text-ui-label;
   }
 }
 
 @media (min-width: 768px) and (pointer: fine) {
   .sheet-scrim {
-    position: fixed;
-    background: color-mix(in srgb, var(--n-1000) 44%, transparent);
+    @apply fixed;
+    background: var(--n-1000-a44);
   }
 
   .sheet-layer {
-    position: fixed;
-    align-items: center;
-    padding: 24px;
+    @apply fixed items-center p-[24px];
   }
 
   .ios-sheet {
-    max-width: 520px;
+    @apply max-w-[520px];
     max-height: min(86vh, 760px);
-    border-radius: var(--radius-sheet);
+    @apply rounded-drawer;
     opacity: 0;
     transition: opacity var(--duration-tab) var(--ease-out);
   }
@@ -258,7 +442,7 @@
   }
 
   .sheet-header {
-    padding-top: 8px;
+    @apply pt-[8px];
     border-bottom: 0.5px solid var(--line-strong);
   }
 
@@ -275,16 +459,9 @@
   }
 }
 .garage-portfolio-btn {
-  width: 100%;
-  min-height: 36px;
+  @apply w-full min-h-[36px];
   padding: 6px 12px;
-  border-radius: var(--control-radius);
-  border: 1px solid var(--line);
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply rounded-input frame-outline surface-tinted text-content text-ui-label weight-semibold cursor-pointer;
 }
 
 .garage-portfolio-btn:hover {

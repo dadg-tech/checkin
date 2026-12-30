@@ -1,32 +1,21 @@
+@reference "../styles/utilities.css";
+
 .warranty-panel {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  min-width: 0;
+  @apply grid gap-3 p-4 min-w-0;
 }
 
 .warranty-panel label {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
+  @apply grid gap-1 min-w-0 text-secondary text-ui-meta weight-semibold;
 }
 
 .warranty-panel input {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
-  border-radius: var(--radius-small);
+  @apply w-full min-w-0 min-h-tap rounded-field;
   padding: var(--space-2) var(--space-3);
-  scroll-margin-block: var(--space-4);
+  @apply scroll-my-4;
   font: inherit;
   font-weight: var(--fw-regular);
   font-size: max(16px, var(--text-body));
-  color: var(--ink-1);
-  background: var(--surface-2);
-  border: 0;
+  @apply text-content surface-group frame-reset;
 }
 
 .warranty-fields {
@@ -36,18 +25,14 @@
 
 .warranty-choices {
   max-height: 40dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  @apply overflow-y-auto overscroll-contain;
 }
 
 .warranty-inline .section-head,
 .warranty-inline .section-action {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
 }
 
 .warranty-file-count {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  flex-shrink: 0;
+  @apply inline-flex gap-1 items-center shrink-0;
 }

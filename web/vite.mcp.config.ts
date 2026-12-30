@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { compile } from "tailwindcss";
 import { defineConfig } from "vite";
 
 const widget = new URL("./src/apps/mcp-garage/", import.meta.url);
@@ -22,7 +23,7 @@ export default defineConfig({
   plugins: [
     {
       name: "checkin-mcp-embed",
-      generateBundle(_, bundle) {
+      async generateBundle(_, bundle) {
         const files = Object.values(bundle);
         const entry = files[0];
         if (
@@ -37,10 +38,14 @@ export default defineConfig({
           );
         }
         const html = readFileSync(new URL("template.html", widget), "utf8");
-        const css = readFileSync(
+        const stylesheet = readFileSync(
           new URL("presentation/styles.css", widget),
           "utf8",
         );
+        // Keep the license banner without an external URL in the offline embed.
+        const css = (await compile(stylesheet))
+          .build([])
+          .replace(/^(\/\*! tailwindcss [^\n]*?) \| https:\/\/tailwindcss\.com \*\//, "$1 */");
         const script = entry.code.replace(/<\/(?=script)/gi, "<\\/");
         writeFileSync(
           embed,

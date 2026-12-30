@@ -1,25 +1,25 @@
-.car-visual-panel:not([hidden]) { display: grid; }
+@reference "../styles/utilities.css";
+
+.car-visual-panel:not([hidden]) { @apply grid; }
 
 .car-settings-identity h2 {
   margin: 0 0 var(--space-1);
-  font-size: var(--text-title);
+  @apply text-ui-title;
   letter-spacing: var(--tracking-title);
   line-height: var(--leading-tight);
 }
 
 .car-settings-identity p {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply m-0 text-secondary text-ui-meta;
 }
 
 .car-settings-identity p + p,
 .car-visual-panel:not([hidden]) {
-  margin-top: var(--space-3);
+  @apply mt-3;
 }
 
 .car-settings :is(.pwa-install-row, .odo-save-btn, .sheet-retry-btn, .mini-seg button) {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
 }
 
 .car-settings .car-profile .sheet-section-note {
@@ -27,32 +27,22 @@
 }
 
 .car-settings h3.form-group-label {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  @apply m-0 flex items-center gap-2;
   padding: 0 var(--space-1) var(--space-2);
-  color: var(--ink-1);
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-ui-row weight-semibold;
 }
 
 .car-odometer-heading > span:first-child,
 .car-data .pwa-install-row > span:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+  @apply inline-flex items-center gap-2;
 }
 
 .car-odometer-heading > span + span {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-  font-weight: var(--fw-regular);
+  @apply text-ui-meta text-secondary system-weight-regular;
 }
 
 .car-odometer-heading + .form-group :is(.odo-inline-row, .odo-history-row) {
-  flex-wrap: wrap;
-  row-gap: var(--space-1);
+  @apply flex-wrap gap-y-1;
 }
 
 .car-odometer-heading + .form-group input {
@@ -64,23 +54,19 @@
 }
 
 .car-odometer-heading + .form-group .odo-save-btn:disabled {
-  background: var(--surface-2);
-  color: var(--ink-2);
+  @apply surface-group text-secondary;
   opacity: 1;
 }
 
 .car-field-error {
-  margin: 0;
+  @apply m-0;
   padding: 0 var(--space-4) var(--space-3);
-  color: var(--danger);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-medium);
+  @apply text-danger text-ui-meta weight-medium;
 }
 
 .car-passport .passport-empty {
   padding: var(--space-3) var(--space-4);
-  gap: var(--space-1);
-  font-size: var(--text-row);
+  @apply gap-1 text-ui-row;
 }
 
 .car-passport .passport-empty + .passport-action,
@@ -96,13 +82,12 @@
 }
 
 .car-passport .passport-form {
-  gap: var(--space-3);
+  @apply gap-3;
 }
 
 .car-passport .passport-field input,
 .car-profile input {
-  min-height: var(--tap-size);
-  scroll-margin-block: var(--space-3);
+  @apply min-h-tap scroll-my-3;
 }
 
 .car-passport .passport-form-actions button {
@@ -110,9 +95,7 @@
 }
 
 .car-profile .form-cell {
-  padding-block: var(--space-1);
-  flex-wrap: wrap;
-  row-gap: 0;
+  @apply py-1 flex-wrap gap-y-0;
 }
 
 .car-profile .form-cell input {
@@ -121,52 +104,46 @@
 
 .car-profile input::placeholder,
 #car-odo-input::placeholder {
-  color: var(--ink-3);
+  @apply text-muted;
   opacity: 1;
 }
 
 .car-cover-select > svg {
-  position: absolute;
-  top: 50%;
-  right: var(--space-4);
+  @apply absolute top-[50%] right-4;
   transform: translateY(-50%) rotate(90deg);
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 
 .car-cover-select select {
   padding: var(--space-2) 40px var(--space-2) var(--space-4);
-  color: var(--ink-1);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--glass-specular);
+  @apply text-content surface-glass frame-glass rounded-control elevation-glass;
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
-  font-weight: var(--weight-medium);
+  @apply weight-medium;
 }
 
 .car-cover-settings select:focus-visible {
   outline-offset: -2px;
-  border-radius: var(--control-radius);
+  @apply rounded-input;
 }
 
 .car-cover-settings .passport-note,
 .car-cover-settings .pwa-hint-cell {
-  margin: 0;
+  @apply m-0;
   padding: var(--space-3) var(--space-4);
 }
 
 .car-cover-settings .passport-note {
-  padding-top: 0;
+  @apply pt-0;
 }
 
 .car-photo-settings .car-photo-actions,
 .car-settings .form-cell:has(.mini-seg) {
-  flex-wrap: wrap;
+  @apply flex-wrap;
 }
 
 .car-photo-settings .inline-danger-btn {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
 }
 
 .studio-ai-preview {
@@ -178,7 +155,7 @@
 }
 
 .studio-lights-panel {
-  border: 1px solid var(--line-strong);
+  @apply frame-strong;
 }
 
 .studio-lights-panel-actions > button {
@@ -187,57 +164,46 @@
 
 .car-photo-settings label:has(:disabled),
 .car-data button:disabled {
-  opacity: .55;
-  cursor: default;
+  @apply opacity-55 cursor-default;
 }
 
 .car-settings .mini-seg {
   flex: 1 1 max-content;
   flex-wrap: wrap;
-  min-width: 0;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--control-radius);
-  padding: var(--space-1);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-specular);
+  @apply min-w-0 frame-glass rounded-input p-1 surface-glass elevation-glass;
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
 }
 
 .car-settings .mini-seg button {
   flex: 1 1 auto;
-  min-width: 0;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-pill);
+  @apply min-w-0 px-2 rounded-control;
   transition: none;
 }
 
 .car-settings .mini-seg button[aria-pressed="true"] {
-  background: var(--glass-bg);
+  @apply surface-glass;
   box-shadow: var(--glass-specular), var(--glass-ring, 0 0 0 1px var(--line));
 }
 
 .car-data .pwa-install-row {
   text-decoration: none;
-  text-wrap: pretty;
+  @apply text-pretty;
 }
 
 .car-data .pwa-install-row svg {
-  flex: none;
+  @apply flex-none;
 }
 
 .car-cover-settings .car-cover-select {
-  margin: var(--space-2);
+  @apply m-2;
 }
 
 .car-photo-settings .upload-label-btn {
-  max-width: 100%;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-specular);
+  @apply max-w-full frame-glass surface-glass elevation-glass;
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
-  white-space: normal;
+  @apply whitespace-normal;
 }
 
 .car-photo-settings .upload-label-btn:focus-within {
@@ -249,16 +215,13 @@
   .car-settings .mini-seg,
   .car-cover-select select,
   .car-photo-settings .upload-label-btn {
-    background: var(--surface-3);
-    border-color: var(--line-strong);
-    box-shadow: none;
+    @apply surface-raised border-divider-strong elevation-flat;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
   .car-settings .mini-seg button[aria-pressed="true"] {
-    background: var(--surface-1);
-    box-shadow: none;
+    @apply surface-base elevation-flat;
   }
 }
 
@@ -266,15 +229,13 @@
 .car-passport p,
 .passport-values,
 .passport-row dd {
-  margin: 0;
+  @apply m-0;
 }
 
 .passport-row {
-  align-content: center;
-  gap: 2px;
-  min-height: 58px;
+  @apply content-center gap-[2px] min-h-[58px];
   padding: 8px 60px 8px 14px;
-  white-space: pre-wrap;
+  @apply whitespace-pre-wrap;
 }
 
 .passport-row + .passport-row,
@@ -284,8 +245,7 @@
 
 .passport-row dt,
 .passport-note {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
 .passport-row dd span {
@@ -294,20 +254,11 @@
 }
 
 .passport-copy {
-  inset-block: 0;
-  right: 8px;
-  margin-block: auto;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--ink-1);
-  cursor: pointer;
+  @apply inset-y-0 right-[8px] my-auto size-[44px] frame-reset rounded-ui-xs surface-clear text-content cursor-pointer;
 }
 
 .passport-copy:active {
-  background: var(--surface-3);
+  @apply surface-raised;
 }
 
 .passport-empty,
@@ -318,40 +269,33 @@
 .passport-empty,
 .passport-form,
 .passport-field {
-  display: grid;
-  gap: 6px;
+  @apply grid gap-[6px];
 }
 
 .passport-form {
-  gap: 10px;
+  @apply gap-[10px];
 }
 
 .passport-field {
-  font-size: var(--text-label);
+  @apply text-ui-label;
 }
 
 .passport-field input {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
+  @apply w-full min-w-0 min-h-tap;
   padding: 8px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-xs);
-  background: var(--surface-2);
+  @apply frame-strong rounded-ui-xs surface-group;
 }
 
 .passport-field input[aria-invalid="true"] {
-  border-color: var(--danger);
+  @apply border-danger;
 }
 
 .passport-error {
-  font-size: var(--text-meta);
-  color: var(--danger);
-  overflow-wrap: anywhere;
+  @apply text-ui-meta text-danger wrap-anywhere;
 }
 
 .passport-edit-row {
-  padding-top: 8px;
+  @apply pt-[8px];
 }
 
 .passport-edit-row button {
@@ -360,27 +304,24 @@
 
 .passport-action,
 .passport-edit-row button {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
 }
 
 .passport-action:disabled,
 .passport-form .sheet-primary-btn[aria-disabled="true"] {
-  opacity: 0.45;
-  cursor: not-allowed;
+  @apply opacity-45 cursor-not-allowed;
 }
 
 .passport-form .passport-action {
-  width: auto;
+  @apply w-auto;
   padding-inline: 8px;
 }
 
 .passport-form .sheet-primary-btn {
-  width: auto;
-  flex: 1;
-  min-height: var(--tap-size);
+  @apply w-auto flex-1 min-h-tap;
   transition: none;
 }
 
 .passport-form .sheet-primary-btn:active {
-  scale: none;
+  @apply scale-none;
 }

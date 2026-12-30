@@ -1,145 +1,108 @@
+@reference "../styles/utilities.css";
+
 .monthly-report {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-group);
-  background: var(--surface-1);
+  @apply grid gap-4 p-4 frame-outline rounded-card surface-base;
 }
 .monthly-report-meta {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 .monthly-report-label {
-  color: var(--ink-2);
-  font-size: var(--text-caption);
-  text-transform: uppercase;
+  @apply text-secondary text-ui-caption uppercase;
   letter-spacing: .04em;
 }
 .monthly-report-total {
-  display: block;
-  font-size: var(--text-title);
+  @apply block text-ui-title;
 }
 .monthly-report-summary,
 .monthly-report-metrics {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: var(--space-3);
+  @apply gap-3;
 }
 .monthly-report-summary > div,
 .monthly-report-metrics > div {
-  display: grid;
-  gap: var(--space-1);
+  @apply grid gap-1;
   align-content: start;
 }
 .monthly-report-picker {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
 }
 .monthly-report-picker select {
-  min-height: var(--tap-size);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply min-h-tap frame-outline rounded-ui-sm surface-group text-content;
   padding: 0 var(--space-2);
-  max-width: 100%;
+  @apply max-w-full;
 }
 .monthly-report-block h4 {
-  margin: 0;
-  font-size: var(--text-label);
+  @apply m-0 text-ui-label;
 }
 .monthly-report-list {
-  margin: 0;
-  padding: 0;
+  @apply m-0 p-0;
   list-style: none;
 }
 .monthly-report-list li {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-1) var(--space-3);
-  align-items: center;
-  padding-bottom: var(--space-2);
+  @apply items-center pb-2;
   border-bottom: 1px solid var(--line);
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
 }
-.monthly-report-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.monthly-report-list li > span:first-child { @apply min-w-0 wrap-anywhere; }
 .monthly-report-list li > span:first-child > svg {
-  display: inline-block;
-  vertical-align: middle;
-  margin-inline-end: var(--space-1);
+  @apply inline-block align-middle me-1;
 }
 .monthly-report-link {
-  grid-column: 1 / -1;
+  @apply col-span-full;
   justify-self: start;
-  min-height: var(--tap-size);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--brand);
+  @apply min-h-tap p-0 frame-reset surface-none text-action;
   font: inherit;
-  text-align: left;
+  @apply text-left;
   text-decoration: underline;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 .monthly-report-status {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 .monthly-report-history summary {
-  min-height: var(--tap-size);
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  font-size: var(--text-label);
+  @apply min-h-tap flex items-center cursor-pointer text-ui-label;
 }
 .monthly-report-notes {
-  display: grid;
-  gap: var(--space-2);
+  @apply grid gap-2;
 }
-.monthly-report-notes p { margin: 0; }
+.monthly-report-notes p { @apply m-0; }
 .monthly-report-compact {
-  padding: var(--space-4);
-  gap: var(--space-3);
+  @apply p-4 gap-3;
   grid-template-columns: minmax(0, 1fr);
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 .monthly-report-compact .monthly-report-head {
-  position: relative;
-  width: fit-content;
-  max-width: 100%;
+  @apply relative w-fit max-w-full;
 }
 .monthly-report-compact .monthly-report-head:has(select) {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
 }
 .monthly-report-compact .monthly-report-head:has(select) .section-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--brand);
+  @apply flex items-center gap-2 text-action;
 }
-.monthly-report-compact .monthly-report-head svg { flex: none; color: inherit; }
+.monthly-report-compact .monthly-report-head svg { @apply flex-none text-inherit; }
 .monthly-report-compact .monthly-report-head:focus-within {
-  border-radius: var(--radius-sm);
-  box-shadow: var(--focus-ring);
+  @apply rounded-ui-sm elevation-focus;
 }
 .monthly-report-compact .monthly-report-picker {
-  position: absolute;
-  inset: 0;
+  @apply absolute inset-0;
 }
 .monthly-report-compact .monthly-report-picker select {
-  width: 100%;
-  height: 100%;
+  @apply size-full;
   opacity: 0;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 .monthly-report-compact .monthly-report-label {
-  text-transform: none;
+  @apply normal-case;
   letter-spacing: normal;
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
 }
 .monthly-report-compact .monthly-report-total {
-  font-size: var(--fs-24);
+  @apply text-size-24;
   line-height: 1.15;
 }
 .monthly-report-compact .monthly-report-summary,
@@ -147,30 +110,22 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 }
 .monthly-report-compact .monthly-report-metrics {
-  padding-block-start: var(--space-3);
+  @apply pbs-3;
   border-top: 1px solid var(--line);
 }
-.monthly-report-compact .monthly-report-metrics .tnum { font-weight: var(--fw-semibold); }
+.monthly-report-compact .monthly-report-metrics .tnum { @apply system-weight-semibold; }
 .monthly-report-details {
   border-top: 1px solid var(--line);
   margin-bottom: calc(-1 * var(--space-2));
 }
 .monthly-report-details > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--tap-size);
-  font-size: var(--text-label);
-  font-weight: var(--fw-medium);
-  color: var(--brand);
-  cursor: pointer;
+  @apply flex items-center justify-between min-h-tap text-ui-label system-weight-medium text-action cursor-pointer;
   list-style: none;
 }
-.monthly-report-details > summary::-webkit-details-marker { display: none; }
+.monthly-report-details > summary::-webkit-details-marker { @apply hidden; }
 .monthly-report-details[open] > summary svg { transform: rotate(180deg); }
 .monthly-report-details > div {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  padding-bottom: var(--space-2);
+  @apply gap-4 pb-2;
 }

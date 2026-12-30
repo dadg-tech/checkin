@@ -52,6 +52,28 @@ Use the same harness for both builds. The Expenses tab has its own 350 ms sample
 
 Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
+## Phase 4 Tailwind verification
+
+All 125 source stylesheets from `cbe00b5a` were migrated. Twenty-four partials moved into their owning stylesheets. The tree now has 102 Tailwind inputs including the new shared utilities. Vite emits 74 CSS assets, as before. The standalone widget compiles its own stylesheet.
+
+| Minified CSS | Before migration | After migration |
+| --- | ---: | ---: |
+| App shell | 38,778 B | 39,189 B |
+| Initial browser garage | 205,897 B | 210,886 B |
+| All emitted stylesheets | 702,744 B | 723,499 B |
+
+The bundle gate passed. Tailwind emits additional fallback rules for mixed colors. Sharing neutral alpha values, status colors and category tints reduced total CSS from about 730.5 kB in the intermediate build to 723.5 kB.
+
+The timing gate **failed**. The table compares the same phase 4 baseline (`7fb140f3`) with the final migration build. Each mode used eight cold / repeat pairs. Times are p75 milliseconds. Slow intervals count frames over 25 ms during the Expenses transition.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 650.0 / 280.1 → 596.4 / 271.0 | 85.6 / 86.2 → 59.2 / 62.4 | 1 / 0 → 1 / 2 |
+| PWA | 668.3 / 168.2 → 594.4 / 164.7 | 85.1 / 59.5 → 63.4 / 46.9 | 2 / 0 → 6 / 0 |
+| Mini App | 775.1 / 320.7 → 657.4 / 320.5 | 88.0 / 79.0 → 59.8 / 59.3 | 0 / 1 → 0 / 4 |
+
+The first migration run also missed the cold PWA amount target (60.9 ms) and the repeat Mini App garage target (376 ms). The second run passed all garage budgets. Cold PWA amount entry and slow intervals still block phase completion. The measurements do not isolate the cause of the frame delays.
+
 ## Phase 4 follow-up
 
 Compared with `7fb140f3`, the garage loads the active page separately from the shell. Only wide layouts request the sidebar. The Expenses tab prepares the editor for synchronous focus on iOS. On a fresh compact entry the amount field paints first and the date and category controls follow during the entrance transition. Automatic Telegram login defers the sign-in form for up to 200 ms while the session resolves.

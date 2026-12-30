@@ -1,94 +1,67 @@
+@reference "../styles/utilities.css";
+
 .ownership-comparison {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  @apply min-w-0 wrap-anywhere;
   border-block: 1px solid var(--line-strong);
-  padding-block: var(--space-2);
+  @apply py-2;
 }
 
 .ownership-comparison summary,
 .ownership-comparison output,
 .ownership-comparison legend,
 .ownership-comparison caption {
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
 }
 
 .ownership-fields {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  margin-block: var(--space-3);
+  @apply my-3;
 }
 
 .ownership-fields fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-small);
+  @apply min-w-0 m-0 p-2 frame-strong rounded-field;
 }
 
 .ownership-fields label {
-  display: grid;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply grid gap-1 mt-2 text-secondary text-ui-meta;
 }
 
 .ownership-fields input[type="text"],
 .ownership-comparison button {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  padding: var(--space-2);
-  color: var(--ink-1);
-  background: var(--surface-3);
-  font-size: var(--text-body);
+  @apply box-border w-full min-w-0 min-h-tap frame-outline rounded-field p-2 text-content surface-raised text-ui-body;
 }
 
 .ownership-fields input[aria-invalid="true"] {
-  border-color: var(--danger);
+  @apply border-danger;
 }
 
 .ownership-fields .ownership-loan {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
+  @apply flex items-center gap-2 min-h-tap;
 }
 
 .ownership-comparison table {
-  table-layout: fixed;
-  width: 100%;
-  border-collapse: collapse;
-  margin-block: var(--space-3);
-  font-size: var(--text-meta);
+  @apply table-fixed w-full border-collapse my-3 text-ui-meta;
 }
 
 .ownership-comparison th,
 .ownership-comparison td {
   padding: var(--space-2) var(--space-1);
   border-bottom: 1px solid var(--line-strong);
-  text-align: right;
+  @apply text-right;
 }
 
 .ownership-comparison th:first-child {
-  text-align: left;
-  width: 38%;
+  @apply text-left w-[38%];
 }
 
 .ownership-comparison .ownership-total {
-  background: var(--surface-3);
-  font-weight: var(--weight-semibold);
+  @apply surface-raised weight-semibold;
 }
 
 .ownership-comparison output {
-  display: block;
-  margin-block: var(--space-2);
+  @apply block my-2;
 }
 
 .ownership-comparison button {
-  color: var(--ink-1);
-  cursor: pointer;
+  @apply text-content cursor-pointer;
 }
