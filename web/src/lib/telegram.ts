@@ -75,6 +75,7 @@ interface TelegramSafeAreaVars {
 
 const SDK_SCRIPT_ID = "telegram-web-app-sdk";
 let sdk: ReturnType<typeof import("./telegram-sdk.ts").startTelegramSdk>;
+let chromeColor: string | undefined;
 const viewportListeners = new Set<() => void>();
 
 function parseHashParams(hash: string): Map<string, string> {
@@ -256,6 +257,7 @@ export function telegramHaptic(kind: HapticKind): void {
 }
 
 export function isTelegramQrScannerSupported(): boolean {
+  if (sdk?.scan) return true;
   if (!isTelegramMiniApp()) {
     return false;
   }
@@ -274,13 +276,21 @@ export function openTelegramQrScanner(onText: (text: string) => void): boolean {
   if (!isTelegramQrScannerSupported()) {
     return false;
   }
+  const text = "Наведите камеру на QR-код чека";
+  if (sdk?.scan) {
+    try {
+      return sdk.scan(text, onText);
+    } catch {
+      // Older hosts can advertise the method without accepting the call.
+    }
+  }
   const tg = getTelegramWebApp();
   if (!tg || typeof tg.showScanQrPopup !== "function") {
     return false;
   }
   let handled = false;
   try {
-    tg.showScanQrPopup({ text: "Наведите камеру на QR-код чека" }, (rawText) => {
+    tg.showScanQrPopup({ text }, (rawText) => {
       if (handled) {
         return true;
       }
@@ -397,6 +407,7 @@ export function initTelegramWebApp(onSdkReady?: () => void): () => void {
             syncSafeAreas();
             for (const listener of viewportListeners) listener();
           });
+          if (sdk?.colors && chromeColor) syncTelegramChromeColors(chromeColor);
           if (sdk?.backButton) {
             if (backEntries.length) showBackButton(sdk.backButton);
             else ignoreUnsupported(sdk.backButton.hide);
@@ -435,9 +446,12 @@ export function syncTelegramChromeColors(color: string): void {
   if (!tg) {
     return;
   }
-  ignoreUnsupported(() => tg.setHeaderColor?.(color));
-  ignoreUnsupported(() => tg.setBackgroundColor?.(color));
-  ignoreUnsupported(() => tg.setBottomBarColor?.(color));
+  chromeColor = color;
+  const colors = sdk?.colors;
+  const rgb = /^#[a-f0-9]{6}$/i.test(color) ? color as `#${string}` : undefined;
+  ignoreUnsupported(() => rgb && colors?.header ? colors.header(rgb) : tg.setHeaderColor?.(color));
+  ignoreUnsupported(() => rgb && colors?.background ? colors.background(rgb) : tg.setBackgroundColor?.(color));
+  ignoreUnsupported(() => rgb && colors?.bottom ? colors.bottom(rgb) : tg.setBottomBarColor?.(color));
 }
 
 interface TelegramBackEntry {
