@@ -120,7 +120,7 @@
 [data-layout="compact"] .panel-sheet:not(.panel-phone-full),
 [data-layout="compact"] .ios-sheet:not(:has(.maintenance-form)),
 [data-layout="compact"] .compose-sheet { --surface-sheet: var(--grouped-row); }
-[data-layout="compact"] .tabbar :is(.tabs,.tab-plus) { background-color: color-mix(in srgb, var(--glass-fill) 40%, var(--grouped-row)); }
+[data-layout="compact"] .tabbar :is(.tabs,.tab-plus) { background-color: var(--dock-glass); }
 
 
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .btn-primary {
@@ -236,26 +236,12 @@
 [data-platform] .chat-context b { @apply text-content weight-bold; }
 [data-layout="compact"]:is([data-route="garage"], [data-route="service"], [data-route="expenses"], [data-route="journal"]),
 [data-layout="compact"][data-route="trips"]:has(.more-grid) { --page-bg: var(--grouped-bg); }
-@media (prefers-reduced-motion: no-preference) {
-  [data-layout="compact"][data-route="assistant"] .tabbar::before {
-    clip-path: inset(0 var(--dock-field-inset) round var(--radius-pill));
-    transform: translateY(-3px);
-  }
-}
-
 [data-platform] .m-actions .icon-btn { @apply size-[36px]; }
 [data-platform] .m-actions .icon-btn .badge-dot { @apply top-[8px] right-[9px] size-[6px]; }
 
 .app-viewport[data-platform][data-route="assistant"] {
   --dock-extra: 72px; /* Keep notices above the chat composer. */
 }
-.app-viewport[data-platform][data-route="assistant"] .tab-plus,
-.app-viewport[data-platform][data-route="profile"] .tabbar { @apply hidden; }
-.app-viewport[data-platform][data-route="profile"] {
-  --dock-tabs-height: 0px;
-  --dock-extra: 0px;
-}
-.app-viewport[data-platform][data-route="profile"] .mobile-scroll { padding-bottom: max(20px, var(--safe-bottom)); }
 [data-platform] .panel-sheet .info-amount { @apply wrap-anywhere; }
 [data-platform] .panel-sheet .home-form button { @apply whitespace-normal h-auto p-[10px]; }
 .app-viewport[data-platform] .panel-phone-full .viewer-info { margin: 10px 4px 0; @apply flex-wrap; }
@@ -386,10 +372,6 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] .btn-primary { transition: scale .32s var(--ease-spring); }
   [data-layout="compact"] .btn-primary:enabled:active { scale: .98; transition-duration: .09s; }
-}
-[data-layout="compact"] .mobile-scroll .garage-bar {
-  @apply sticky top-0;
-  z-index: 4;
 }
 
 .app-viewport[data-platform]:is([data-route="expenses"], [data-route="service"], [data-route="journal"], [data-route="trips"], [data-route="profile"]) .m-view {

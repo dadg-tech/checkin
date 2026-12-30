@@ -223,9 +223,20 @@ export function Icon({ name, size = 20, className, weight }: IconProps) {
     style={{ fill: "currentColor", stroke: "none" }} />;
 }
 
-export function Glyph({ name, className }: { name: string; className?: string }) {
+export function Glyph({ name, className, filled }: { name: string; className?: string; filled?: boolean }) {
   if (!isIconName(name)) return null;
-  return <Icon name={name} className={className ? "ic " + className : "ic"} />;
+  const classes = className ? "ic " + className : "ic";
+  if (filled && (name === "wrench" || name === "more")) {
+    const SymbolIcon = icons[name];
+    return <SymbolIcon className={classes} aria-hidden="true" size={20} weight="fill"
+      style={{ fill: "currentColor", stroke: "none" }} />;
+  }
+  if (filled && name === "car") return (
+    <svg className={classes} viewBox="0 0 24 24" aria-hidden="true">
+      <path {...solid} fillRule="evenodd" d="M4 9 5.3 5Q6 3 9 3h6q3 0 3.7 2L20 9l1.4-.9a1 1 0 0 1 1.1 1.7L21 11l1 1.5V18h-1.4v1.5a1.6 1.6 0 0 1-3.2 0V18H6.6v1.5a1.6 1.6 0 0 1-3.2 0V18H2v-5.5L3 11 1.5 9.8a1 1 0 0 1 1.1-1.7ZM6 9q6-.8 12 0l-1.2-3.4Q16.5 5 15 5H9q-1.5 0-1.8.6ZM5 12l4 1 .6 1.6H6L5 14Zm14 0-4 1-.6 1.6H18l1-.6Z" />
+    </svg>
+  );
+  return <Icon name={name} className={classes} />;
 }
 
 export function BrandMark() {

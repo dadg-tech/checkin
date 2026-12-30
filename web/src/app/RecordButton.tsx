@@ -197,7 +197,7 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
             onAdd();
           }
         }}>
-        <RecordFace freshId={freshId} icon={service ? "wrench" : expense ? "plus" : "compose"} />
+        <RecordFace freshId={freshId} icon={compact || expense ? "plus" : service ? "wrench" : "compose"} />
       </ToolButton>
       {open && <div className="record-menu" role="menu" ref={menu} id={id} aria-label={label}>
         {sources.map(source => (

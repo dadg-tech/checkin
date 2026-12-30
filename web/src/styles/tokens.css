@@ -279,6 +279,12 @@
   --ink-2: #626268;
   --ink-3: #67676e;
   --brand: #0064d7;
+  --dock-active: #004493;
+  --dock-glass: var(--glass-fill);
+  --garage-bar-radius: 28px;
+  --garage-glass-fill: rgb(255 255 255 / .68);
+  --garage-search-fill: rgb(66 82 106 / .08);
+  --garage-search-ink: #3a414e;
   --dock-indicator: color-mix(in srgb, var(--brand) 10%, transparent);
   --brand-soft: #e0edff;
   --line: rgb(60 60 67 / .17);
@@ -294,6 +300,11 @@
   --ink-2: #aeaeb2;
   --ink-3: #a1a1a6;
   --brand: #64adff;
+  --dock-active: #9acfff;
+  --dock-glass: rgb(30 30 33 / .72);
+  --garage-glass-fill: rgb(45 45 50 / .68);
+  --garage-search-fill: rgb(255 255 255 / .1);
+  --garage-search-ink: #f2f2f7;
   --brand-soft: #142d49;
   --line: rgb(235 235 245 / .15);
   --glass-fill: rgb(40 40 43 / .82);

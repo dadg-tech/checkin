@@ -26,7 +26,7 @@ test("mobile chart month opens the selected journal clear of the add button", as
   await expect(page.locator(".mobile-month-total")).toContainText("1–12 декабря против 1–12 ноября");
   await expect(page.locator(".chart-col")).toHaveCount(7);
   expect(await page.locator(".chart-col").evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().width >= 44))).toBe(true);
-  expect(await page.getByRole("main").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect.poll(() => page.getByRole("main").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expect.poll(() => current.evaluate(el => {
     const plot = el.parentElement!.getBoundingClientRect();
     const bar = el.getBoundingClientRect();
@@ -396,7 +396,9 @@ test("mobile expenses show the timeline before days and append older days on scr
   await expect(days.first()).toContainText(dates[0]!);
   const add = await page.locator(".tabbar .tab-plus").boundingBox();
   const list = await page.locator(".mobile-scroll").boundingBox();
-  expect(list!.y + list!.height).toBeLessThanOrEqual(add!.y + 1);
+  const dock = await page.locator(".tabbar").boundingBox();
+  expect(list!.y + list!.height).toBeGreaterThanOrEqual(dock!.y + dock!.height);
+  expect(add!.y + add!.height).toBeLessThan(dock!.y);
   expect([3, 10]).toContain(await days.count());
   expect(await timeline.evaluate(chart => chart.getBoundingClientRect().bottom <=
     document.querySelector(".spend-day")!.getBoundingClientRect().top)).toBe(true);
@@ -409,5 +411,8 @@ test("mobile expenses show the timeline before days and append older days on scr
   await expect(days.locator("button b")).toHaveText(dates);
   await days.last().scrollIntoViewIfNeeded();
   await expect(days.last()).toBeInViewport();
+  await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect.poll(async () => (await days.last().boundingBox())!.y + (await days.last().boundingBox())!.height)
+    .toBeLessThanOrEqual(add!.y);
   await expect(page.locator(".spend").getByRole("button", { name: "Показать ещё", exact: true })).toHaveCount(0);
 });

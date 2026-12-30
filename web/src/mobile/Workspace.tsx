@@ -133,7 +133,7 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
       onTouchStartCapture={() => { if (!window.PointerEvent) prefetch(); }}
       onClick={selected ? event => select(destination, event.detail === 0) : undefined}>
       {selected && instant && <span className="tab-pill" aria-hidden="true" />}
-      <span className="tab-glyph"><Glyph name={icon} /></span>
+      <span className="tab-glyph"><Glyph name={icon} filled={selected} /></span>
       <span className="tab-label">{name}</span>
     </Tabs.Tab>;
   });
@@ -331,14 +331,14 @@ export default function Workspace(props: WorkspaceProps) {
   });
   const hasPencil = canAddExpense && (page === "garage" || page === "expenses" || page === "journal") ||
     !readOnly && (page === "service" || page === "road");
-  const previous = useRef({ index, page, nested, inTools, hasPencil, carDirection: props.carDirection });
+  const previous = useRef({ index, page, nested, inTools, carDirection: props.carDirection });
   const from = previous.current;
   useLayoutEffect(() => {
     if (nested && (from.page !== page || from.inTools !== inTools) &&
         (document.activeElement === document.body || document.activeElement?.matches("[data-route-opener]"))) {
       scrollRef.current?.focus({ preventScroll: true });
     }
-    previous.current = { index, page, nested, inTools, hasPencil, carDirection: undefined };
+    previous.current = { index, page, nested, inTools, carDirection: undefined };
     const node = panel.current;
     const carDirection = wide ? 0 : from.carDirection;
     if ((!carDirection && from.page === page && from.inTools === inTools) || !node || instant || prefersReducedMotion() ||
@@ -353,20 +353,6 @@ export default function Workspace(props: WorkspaceProps) {
         return morph;
       });
     }
-    const work = node.closest<HTMLElement>(".work");
-    function finishDock(event: AnimationEvent) {
-      if (work && (event.animationName === "dock-surface" || event.animationName === "dock-return")) {
-        delete work.dataset.dockMotion;
-      }
-    }
-    if (!wide && work && !inTools && !from.inTools) {
-      if (from.hasPencil && page === "assistant") work.dataset.dockMotion = "expand";
-      if (from.page === "assistant" && hasPencil) work.dataset.dockMotion = "collapse";
-      if (work.dataset.dockMotion) {
-        work.addEventListener("animationend", finishDock);
-        work.addEventListener("animationcancel", finishDock);
-      }
-    }
     const stack = !wide && (nested || from.nested);
     const pop = from.inTools && !inTools || from.nested && !nested;
     const direction = carDirection || Math.sign(index - from.index) || (pop ? -1 : 1);
@@ -378,14 +364,8 @@ export default function Workspace(props: WorkspaceProps) {
       { opacity: sibling ? .72 : stack ? .48 : 0, transform: wide ? "translateY(6px)" : `translateX(${slide})` },
       { opacity: 1, transform: "none" },
     ], { duration: sibling ? 250 : stack ? 310 : 220, easing: sibling ? "cubic-bezier(.22,1,.36,1)" : "cubic-bezier(.2,.8,.2,1)" });
-    const cancel = animateWhenReady(node, sibling ? ":scope > :not(.loading-shell, .garage-notice)" : ":scope > *", animate);
-    return () => {
-      cancel();
-      work?.removeEventListener("animationend", finishDock);
-      work?.removeEventListener("animationcancel", finishDock);
-      if (work) delete work.dataset.dockMotion;
-    };
-  }, [index, page, wide, nested, inTools, hasPencil, instant]);
+    return animateWhenReady(node, sibling ? ":scope > :not(.loading-shell, .garage-notice)" : ":scope > *", animate);
+  }, [index, page, wide, nested, inTools, instant]);
   const focused = useRef(false);
   useEffect(() => {
     if (!props.focusAfterSelection || focused.current) return;
@@ -429,7 +409,7 @@ export default function Workspace(props: WorkspaceProps) {
         <div ref={panel} {...(!canBack && swipe)}
           className={tools ? "mobile-tool-content" : wide ? "m-view view" : "m-view"} id="mobile-view"
           key={tools ? "tools" : page === "journal" ? page + journalRevision : page}
-          role={tab && (wide || page !== "profile") ? "tabpanel" : undefined}
+          role={tab ? "tabpanel" : undefined}
           aria-labelledby={tab && (wide || page !== "profile") ? "tab-" + tab.id : undefined}>
           {showLinkError && <p className="garage-notice" role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p>}
           {tools ? <>{!toolsHaveHeader && <MobileHead title={title ?? ""} onBack={back} />}{tools}</> : (
@@ -437,7 +417,7 @@ export default function Workspace(props: WorkspaceProps) {
           )}
         </div>
       </main>
-      {!wide && page !== "profile" && <nav className="tabbar" aria-label={t("Workspace.mainNavigation")}>
+      {!wide && <nav className="tabbar" aria-label={t("Workspace.mainNavigation")}>
         {pencil}{navigation}
       </nav>}
     </div>
