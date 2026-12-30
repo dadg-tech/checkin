@@ -76,9 +76,18 @@ func TestAccountDeletionRemovesAuthoredRecords(t *testing.T) {
 		store.ReadingChanges{OdometerKm: new(int64(60100))}, "account-deletion-audit", day); err != nil {
 		t.Fatal(err)
 	}
+	log, _, err := db.ForCar(shared).CreateServiceLog(author, domain.CreateServiceLogInput{
+		Kind: "repair", Title: "Удалённая работа", WorkInput: domain.WorkInput{DoneDate: day, OdometerKm: new(int64(50500))},
+	}, "deleted-work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.ForCar(shared).MCPDeleteServiceLog(author, log.Log.ID, "delete-work"); err != nil {
+		t.Fatal(err)
+	}
 	const authorName = "SELECT COUNT(*) FROM record_audit WHERE actor_display_name = 'Удаляемый'"
 	var named int
-	if err := db.DB.QueryRowContext(ctx, authorName).Scan(&named); err != nil || named != 1 {
+	if err := db.DB.QueryRowContext(ctx, authorName).Scan(&named); err != nil || named != 2 {
 		t.Fatalf("change log before deletion has %d names, %v", named, err)
 	}
 
@@ -105,6 +114,18 @@ func TestAccountDeletionRemovesAuthoredRecords(t *testing.T) {
 	var kept int
 	if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM expenses WHERE id = ?", sharedExpense).Scan(&kept); err != nil || kept != 1 {
 		t.Errorf("shared car lost its expense: %d, %v", kept, err)
+	}
+	owned, err := db.ActiveCarScope(ctx, friend.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.ForCar(owned).MCPRestoreRecord(store.WithActor(ctx, friend.ID), store.RecordTypeServiceLog, log.Log.ID, "restore-work"); err != nil {
+		t.Errorf("owner cannot restore a record of a deleted author: %v", err)
+	}
+	var restored int
+	if err := db.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM odometer_readings
+		WHERE service_log_id = ? AND odometer_km = 50500 AND created_by_user_id IS NULL`, log.Log.ID).Scan(&restored); err != nil || restored != 1 {
+		t.Errorf("restored work has %d readings, %v", restored, err)
 	}
 	var months int
 	if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM bank_months WHERE car_id = ?", own.CarID).Scan(&months); err != nil || months != 0 {
