@@ -22,7 +22,7 @@ func (s *chatSession) importPartsCart(ctx context.Context, text string, messageI
 		reply(escapeHTML(s.readOnlyNotice()))
 		return
 	}
-	if s.active.AccessRole != domain.RoleOwner {
+	if !s.active.IsOwner() {
 		reply("Импортировать детали в план покупки может только владелец машины.")
 		return
 	}

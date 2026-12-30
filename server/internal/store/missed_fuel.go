@@ -77,7 +77,7 @@ func (s *ExpenseRepo) FinishMissedFuel(ctx context.Context, id int64, messageID 
 func (s *ExpenseRepo) missedFuel(ctx context.Context, db rowQuerier, id int64) (MissedFuelReminder, error) {
 	var r MissedFuelReminder
 	actor, ok := actorID(ctx)
-	if !ok || actor != s.scope.UserID || s.scope.Role == string(domain.RoleEditor) {
+	if !ok || actor != s.scope.UserID || s.scope.IsMember() {
 		return r, ErrNotFound
 	}
 	err := db.QueryRowContext(ctx, `

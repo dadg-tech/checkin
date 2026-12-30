@@ -87,7 +87,7 @@ func automationBearerToken(headers []string) string {
 
 func (a *integrationsAPI) automationTokens(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.ActorID != scope.UserID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
@@ -134,7 +134,7 @@ func (a *integrationsAPI) issueAutomationToken(w http.ResponseWriter, r *http.Re
 
 func (a *integrationsAPI) revokeAutomationToken(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.ActorID != scope.UserID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}

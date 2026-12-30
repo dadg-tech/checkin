@@ -28,7 +28,7 @@ func (a *aiAPI) assistantStatus(w http.ResponseWriter, r *http.Request) {
 	if a.ai.HasAssistant() || a.ai.HasVision() {
 		club, _ := a.documentAIClub(r)
 		scope := carRequest(r)
-		owner := scope.ActorID == scope.UserID
+		owner := scope.IsOwner()
 		status.VisionAvailable = a.ai.HasVision() && club
 		if a.ai.HasAssistant() {
 			status.Available = a.aiAvailable(r, true)

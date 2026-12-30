@@ -145,7 +145,7 @@ func (s *MaintenanceRepo) accrueTireSetToTx(ctx context.Context, tx *sql.Tx, sea
 }
 
 func (s *MaintenanceRepo) UpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails) error {
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		return ErrCarForbidden
 	}
 	return updateTireSet(ctx, s.DB, s.isPG(), s.scope.CarID, s.scope.UserID, season, details)

@@ -142,7 +142,7 @@ func (s *ReminderRepo) MarkReminderSent(ctx context.Context, id int64, sentAt st
 }
 
 func (s *carCore) checkSnoozeAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
-	if s.scope.Role != string(domain.RoleEditor) {
+	if !s.scope.IsMember() {
 		return nil
 	}
 	var protected bool

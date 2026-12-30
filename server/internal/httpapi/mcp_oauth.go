@@ -461,7 +461,7 @@ func (o mcpOAuth) authorize(w http.ResponseWriter, r *http.Request) {
 	owned := cars[:0]
 	var ids []string
 	for _, car := range cars {
-		if car.AccessRole == domain.RoleOwner {
+		if car.IsOwner() {
 			owned = append(owned, car)
 			ids = append(ids, strconv.FormatInt(int64(car.ID), 10))
 		}

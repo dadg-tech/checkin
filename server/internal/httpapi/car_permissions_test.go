@@ -56,6 +56,13 @@ func TestCarRoutePermissionMatrix(t *testing.T) {
 		viewer, "Idempotency-Key", "perm-viewer-odo"), http.StatusForbidden, "forbidden", "")
 	requireErrorCode(t, request(api, "PUT", path+"/saved-places", `{"places":[]}`, viewer), http.StatusForbidden, "forbidden", "")
 
+	// Bank history is a read, so every member can open it.
+	for role, cookie := range map[string]*http.Cookie{"editor": editor, "fuel_only": fuelOnly, "viewer": viewer} {
+		if w := request(api, "GET", path+"/bank-imports", "", cookie); w.Code != http.StatusOK {
+			t.Errorf("%s bank history status = %d, want 200", role, w.Code)
+		}
+	}
+
 	// Read-only owner: reads and revocation deletes allowed, record writes rejected.
 	requireStatus(t, request(api, "PUT", path+"/benchmarks", `{"consent":true,"make":"BMW","model":"3 Series"}`, owner), http.StatusNoContent)
 	if _, err := garage.db.DB.ExecContext(t.Context(), `DELETE FROM beta_invites`); err != nil {

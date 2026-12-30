@@ -85,7 +85,12 @@ func (s *ExpenseRepo) BankHistory(ctx context.Context, from, to string) (domain.
 		return history, err
 	}
 	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+	// Reading is open to every member. The lock keeps the batch, rules and
+	// month revisions from one point in time.
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return history, err
+	}
+	if err := s.requireCarTx(ctx, tx, true); err != nil {
 		return history, err
 	}
 	carID := s.scope.CarID

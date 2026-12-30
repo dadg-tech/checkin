@@ -22,7 +22,7 @@ func templateJSON(r *http.Request, t domain.ExpenseTemplate) templateResponse {
 	scope := carRequest(r)
 	own := t.CreatedByUserID != nil && *t.CreatedByUserID == scope.ActorID
 	return templateResponse{ExpenseTemplate: t, Liters: domain.Liters(t.LitersML),
-		CanManage: scope.WritesAllowed && (scope.ActorID == scope.UserID || own)}
+		CanManage: scope.WritesAllowed && (scope.IsOwner() || own)}
 }
 
 type postponeTemplate struct {
