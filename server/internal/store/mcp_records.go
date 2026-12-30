@@ -597,7 +597,31 @@ func (s *carCore) checkArchivePayload(recordType string, id int64, payload recor
 	return nil
 }
 
+// clearDeletedAuthorTx drops the archived author when that account no longer exists,
+// as deleting the account does for records that are not archived.
+func clearDeletedAuthorTx(ctx context.Context, tx *sql.Tx, row archivedRow) error {
+	author := row["created_by_user_id"]
+	if author == nil {
+		return nil
+	}
+	id, err := strconv.ParseInt(string(author), 10, 64)
+	if err != nil {
+		return err
+	}
+	var exists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = ?)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		row["created_by_user_id"] = nil
+	}
+	return nil
+}
+
 func insertArchivedRowTx(ctx context.Context, tx *sql.Tx, table string, row archivedRow) error {
+	if err := clearDeletedAuthorTx(ctx, tx, row); err != nil {
+		return err
+	}
 	columns := make([]string, 0, len(row))
 	values := make([]any, 0, len(row))
 	for name, value := range row {

@@ -261,7 +261,7 @@ func skipsActorWriteGate(r *http.Request) bool {
 		return true
 	}
 	if r.Method == http.MethodDelete && (strings.HasPrefix(path, prefix+"/family/invites/") ||
-		strings.HasPrefix(path, prefix+"/settings/mcp-tokens/") || path == prefix+"/calendar/feed") {
+		path == prefix+"/settings/mcp-tokens" || strings.HasPrefix(path, prefix+"/settings/mcp-tokens/") || path == prefix+"/calendar/feed") {
 		return true
 	}
 	return false

@@ -1,4 +1,4 @@
-import { expect, expenseAmount, expenseSave, getActiveCar, openCompactMore, openExpense, openJournal, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, isMobileGarage, openCompactMore, openExpense, openJournal, test } from "./garage.ts";
 
 test("в режиме просмотра расход можно прочитать без случайных правок", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
@@ -59,8 +59,13 @@ test("форма расхода связывает ошибку с полем и
   await amount.fill("1,333");
   await amount.press("Tab");
   await expect(amount).toHaveAccessibleDescription(/двух знаков/);
-  await save.click();
-  await expect(amount).toBeFocused();
+  if (await isMobileGarage(page)) {
+    // The phone form explains the problem next to the field and keeps the save button off.
+    await expect(save).toBeDisabled();
+  } else {
+    await save.click();
+    await expect(amount).toBeFocused();
+  }
   await amount.fill("2 500,50");
   await expect(alert).toHaveCount(0);
 

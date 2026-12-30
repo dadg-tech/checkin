@@ -95,6 +95,7 @@ type integrationsStore interface {
 	RevokeAutomationToken(ctx context.Context, scope domain.CarScope, id int64) error
 	RevokeCalendarFeed(ctx context.Context, userID domain.UserID) error
 	RevokeInboundEmailAlias(ctx context.Context, scope domain.CarScope) error
+	RevokeAllMCP(ctx context.Context, userID domain.UserID) error
 	RevokeMCPToken(ctx context.Context, userID domain.UserID, id int64) error
 	UpdateCalendarFeedFilters(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedState, error)
 	UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedCreated, error)
