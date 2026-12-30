@@ -211,6 +211,31 @@ test("switching accounts keeps the other account's unsent records until its sign
   assert.deepEqual(await seqs(), [pending.seq, failed.seq]);
 });
 
+test("a drain stops when another account takes over the session", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  let current = 7;
+  const sent: string[] = [];
+  const engine = new OfflineQueueEngine({
+    storage,
+    userId: 7,
+    canSend: () => current === 7,
+    send: async ({ id }) => {
+      sent.push(id);
+      current = 8;
+    },
+    now: () => 1_000,
+  });
+  const first = await enqueuePayload(engine, expensePayload());
+  const second = await enqueuePayload(engine, expensePayload());
+  await engine.drain();
+  assert.deepEqual(sent, [first.id]);
+  assert.deepEqual((await engine.list()).map(({ state }) => state.status), ["synced", "pending"]);
+
+  current = 7;
+  await engine.drain();
+  assert.deepEqual(sent, [first.id, second.id]);
+});
+
 test("backoff is capped exponential with full jitter", () => {
   assert.equal(retryDelay(1, () => 0), 0);
   assert.equal(retryDelay(1, () => 0.5), 500);

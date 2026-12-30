@@ -406,6 +406,8 @@ export interface OfflineQueueEngineOptions {
   storage: OfflineQueueStorage;
   userId: number;
   send?: (operation: OfflineOperation) => Promise<QueueSendResult | void>;
+  /** Requests carry the browser's current session, so a departed account must stop sending. */
+  canSend?: () => boolean;
   now?: () => number;
   random?: () => number;
   onSynced?: (operation: OfflineOperation) => void | Promise<void>;
@@ -549,6 +551,7 @@ export class OfflineQueueEngine {
             const operation = (await this.list()).find((item) => sameOperation(item, snapshot));
             if (!operation || operation.state.status !== "pending" || this.active.has(operation.seq)) continue;
             if (!options.force && operation.state.nextAttemptAt > this.now()) break;
+            if (this.options.canSend?.() === false) break;
             this.setActive(operation.seq, true);
             try {
               let result: QueueSendResult | void;
