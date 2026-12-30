@@ -5,7 +5,7 @@ import { computeMaintenanceProgress, formatMaintenanceRemaining } from "../lib/m
 import { computeOilEngineHours, type OilEngineHoursConfig } from "../lib/oil-engine-hours.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { ChevronRightIcon, DocumentIcon, WrenchIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 import { OilDualProgressBars } from "./OilEngineHoursCard.tsx";
 
@@ -67,7 +67,7 @@ export function MaintenanceItemRow({
     <div className="maintenance-row">
       <button type="button" className="ios-row maintenance-row-main" onClick={() => onOpen(item)}>
         <span className="row-glyph">
-          {item.kind === "service" ? <WrenchIcon /> : <DocumentIcon />}
+          {item.kind === "service" ? <Icon name="service" size={18} /> : <Icon name="document" size={18} />}
         </span>
         <span className="maintenance-row-text">
           <span className="maintenance-row-title">{item.title}</span>
@@ -93,7 +93,7 @@ export function MaintenanceItemRow({
         ) : (
           <MaintenanceStatusPill status={item.status} />
         )}
-        <span className="chevron"><ChevronRightIcon /></span>
+        <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {complete || postpone ? (
         <div className="maintenance-actions maintenance-row-actions">

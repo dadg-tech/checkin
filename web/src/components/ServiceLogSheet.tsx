@@ -10,7 +10,7 @@ import { useDeleteServiceLogMutation } from "../lib/queries.ts";
 import { formatUsedSupplies, serviceDeletionMessage } from "../lib/supplies.ts";
 import { AttachmentSection } from "./AttachmentSection.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { PickupChecklistSheet } from "./ownership/PickupChecklistSheet.tsx";
 import { Warranties } from "./Warranties.tsx";
 
@@ -34,7 +34,7 @@ function ServiceNote({ text }: { text: string }) {
           >
             {expanded ? t("ServiceLogSheet.hide") : t("ServiceLogSheet.show")}
             <span className="service-log-note-toggle-icon" aria-hidden="true">
-              <ChevronRightIcon size={12} />
+              <Icon name="next" size={12} weight="bold" />
             </span>
           </button>
         ) : null}

@@ -1,4 +1,4 @@
-import { BrandMark, Icon } from "../components/Icons.tsx";
+import { BrandMark, Icon } from "../ui/Icon.tsx";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CarsResponse } from "@shared/types";

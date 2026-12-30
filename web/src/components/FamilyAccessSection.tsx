@@ -8,7 +8,7 @@ import { carKey, carsKey } from "../lib/car-scope.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { queryKeys } from "../lib/queries.ts";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyInviteButton } from "./CopyInviteButton.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 
@@ -165,7 +165,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
           }}>
           <span id={titleId}>{t("FamilyAccessSection.familyAccess")}</span>
           {data && <span className="family-count tnum">{t("FamilyAccessSection.usedOfLimitSlotsUsed", { used: data.used, limit: data.limit })}</span>}
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
         </button>
       </h3>
       <div id={panelId} hidden={!expanded} className="family-card">

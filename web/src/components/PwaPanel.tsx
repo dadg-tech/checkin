@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { t } from "../lib/i18n.ts";
 import type { PwaInstallState } from "../lib/pwa.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 export function PwaPanel({ install, online }: { install: PwaInstallState; online: boolean }) {
   const [controlled, setControlled] = useState(() => Boolean(navigator.serviceWorker?.controller));
@@ -55,7 +55,7 @@ export function PwaPanel({ install, online }: { install: PwaInstallState; online
       {install.kind === "prompt" && (
         <button type="button" className="pwa-install-row" disabled={prompting} onClick={prompt}>
           {t("PwaPanel.addToHomeScreen")}
-          <ChevronRightIcon />
+          <Icon name="next" size={12} weight="bold" />
         </button>
       )}
       {install.kind === "ios-manual" && <div className="pwa-hint-cell">

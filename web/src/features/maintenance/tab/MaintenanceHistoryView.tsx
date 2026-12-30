@@ -2,7 +2,7 @@ import { t } from "../../../lib/i18n.ts";
 import { todayIso } from "../../../lib/date.ts";
 import type { Warranty } from "@shared/types";
 import { useWarrantiesQuery } from "../../../lib/queries.ts";
-import { ChevronRightIcon, DocumentIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { ServiceLogRow } from "../../../components/ExpenseRow.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
 import type { MaintenanceTabProps } from "../../../components/MaintenanceTab.tsx";
@@ -58,7 +58,7 @@ export function MaintenanceHistoryView({
                   <span className="maintenance-row-title">{t("MaintenanceTab.workOrder")}</span>
                   <span className="maintenance-meta">{t("MaintenanceTab.workOrderHint")}</span>
                 </span>
-                <span className="chevron"><ChevronRightIcon /></span>
+                <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
               </button>
             )}
             <button
@@ -66,12 +66,12 @@ export function MaintenanceHistoryView({
               className="ios-row maintenance-row-main"
               onClick={(event) => onOpenServiceBook(event.currentTarget)}
             >
-              <span className="row-glyph"><DocumentIcon /></span>
+              <span className="row-glyph"><Icon name="document" size={18} /></span>
               <span className="maintenance-row-text">
                 <span className="maintenance-row-title">{t("MaintenanceTab.serviceBook")}</span>
                 <span className="maintenance-meta">{t("MaintenanceTab.serviceBookHint")}</span>
               </span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           </div>
           <Warranties onNotify={onNotify} reminders={dueSoon && reminders?.data?.botConfigured} />

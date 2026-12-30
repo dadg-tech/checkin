@@ -10,7 +10,7 @@ import type { RedactionGuarantee } from "../lib/resale-passport.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { FriendInvitePrompt } from "./FriendInvitePrompt.tsx";
 import { HistorySelection } from "./HistorySelection.tsx";
-import { Icon, UploadIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
 import { CopyField } from "./TokenControls.tsx";
 import { LazyPanel } from "./ChunkBoundary.tsx";
@@ -183,7 +183,7 @@ export function ServiceBookLinks({
                   </a>}
                 <button type="button" className="service-book-btn primary" disabled={disabled}
                   onClick={() => changeLink("share")}>
-                  <UploadIcon size={20} />
+                  <Icon name="upload" size={20} />
                   {shareActive && !canReuseDossier ? t("ServiceBookLinks.replaceDossierLink") : t("ServiceBookLinks.shareDossierLink")}
                 </button>
               </>

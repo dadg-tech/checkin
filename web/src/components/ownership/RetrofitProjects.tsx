@@ -10,7 +10,7 @@ import { formatWrappableKopecks as money } from "../../lib/money.ts";
 import { queryKeys, useRetrofitProjectsQuery } from "../../lib/queries.ts";
 import { changeRetrofitStep, retrofitStatuses, retrofitTotals } from "../../lib/retrofits.ts";
 import { BeforeAfterSlider } from "../BeforeAfterSlider.tsx";
-import { Icon, PlusIcon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { RecordByline } from "../RecordByline.tsx";
 import { ExpenseInfo, RetrofitEditor } from "./RetrofitEditor.tsx";
 import "./RetrofitProjects.css";
@@ -133,7 +133,7 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
         {!readOnly && <p>{t("RetrofitProjects.forARearViewCameraForExampleAdd")}</p>}
       </div>}
       {!readOnly && <button type="button" className="own-primary retrofit-new" disabled={busy} onClick={() => edit("new")}>
-        <PlusIcon /> {t("RetrofitProjects.newProject")}
+        <Icon name="plus" size={16} /> {t("RetrofitProjects.newProject")}
       </button>}
       {error && !list.some(p => p.id === expanded) && error}
       {list.map(project => {

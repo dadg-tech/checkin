@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { language, t } from "../lib/i18n.ts";
 import { regional, regionalLocale, regions, saveRegional } from "../lib/regional.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 export function RegionalSettings({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
   const [next, setNext] = useState(regional);
@@ -10,7 +10,7 @@ export function RegionalSettings({ initiallyOpen = false }: { initiallyOpen?: bo
   const locale = regionalLocale(language, next.region);
   return (
     <details open={initiallyOpen}>
-      <summary className="disclosure-btn">{t("RegionalSettings.regionAndUnits")}<ChevronRightIcon /></summary>
+      <summary className="disclosure-btn">{t("RegionalSettings.regionAndUnits")}<Icon name="next" size={12} weight="bold" /></summary>
       <label className="form-cell profile-weather-city">
         {t("RegionalSettings.datesAndNumbers")}
         <select aria-describedby={previewId} value={next.region} onChange={event => setNext({ ...next, region: event.target.value as typeof next.region })}>

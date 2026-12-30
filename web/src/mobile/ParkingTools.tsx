@@ -9,6 +9,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { hasSavedPlacePoint } from "../lib/saved-places.ts";
 import { kopecksToInputString, ledgerLabel, parseRublesToKopecks } from "../lib/money.ts";
 import { buildParkingMapLinks, formatParkingCountdown, formatParkingElapsed } from "../lib/parking-sms.ts";
+import { AnimatedClock } from "../ui/Number.tsx";
 import { useParkingClock } from "../lib/use-parking-clock.ts";
 import { SaveParkingPlace } from "./SaveParkingPlace.tsx";
 
@@ -35,7 +36,7 @@ function parkingTime(active: ParkingSession, now: number, showUnits = false) {
 
 export function MobileParkingClock({ session, showUnits }: { session: ParkingSession; showUnits?: boolean }) {
   const { label, urgent } = parkingTime(session, useParkingClock(), showUnits);
-  return <strong className="road-time" data-parking-clock="" data-urgent={urgent ? "" : undefined} aria-live="off">{label}</strong>;
+  return <strong className="road-time" data-parking-clock="" data-urgent={urgent ? "" : undefined} aria-live="off"><AnimatedClock label={label} /></strong>;
 }
 
 function StartOptions({ duration, setDuration, setNote, disabled, point, setPoint, file, setFile, city, setCity, zone, setZone, rate, setRate, rateInvalid, rateErrorId }: {

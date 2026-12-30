@@ -7,7 +7,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { formatOdometerKm } from "../lib/money.ts";
 import { transferExpiry, transferScopeFields, transferScopeLabels } from "../lib/ownership-transfer.ts";
 import { leaveTransfer, TransferScreen, type TransferScreenProps } from "./HistoryTransfer.tsx";
-import { TelegramIcon } from "./Icons.tsx";
+import { TelegramIcon } from "../ui/Icon.tsx";
 import { LocalLogin } from "./LocalLogin.tsx";
 
 function OfferSummary({ offer }: { offer: Offer }) {

@@ -1,0 +1,31 @@
+import { expect, getActiveCar, test } from "./garage.ts";
+
+test("parking rolls digital minutes while keeping the summary readable", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const telegramId = 749587000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  const parking = await page.request.post(path + "/parking", { data: { durationMinutes: 30 } });
+  await expect(parking).toBeOK();
+  const { expiresAt } = await parking.json();
+  const remaining = (seconds: number) => page.clock.setFixedTime(new Date(Date.parse(expiresAt) - seconds * 1000));
+  await remaining(61);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Ещё" }).click();
+  const card = page.locator(".more-road");
+  await expect(card.locator("[data-parking-clock]")).toHaveText("Ещё 1 мин 1 с");
+  await card.click();
+  const clock = page.locator("[data-parking-clock]:visible").first();
+  const digits = clock.locator("number-flow-react");
+  await expect(digits).toHaveCount(2);
+  await expect(clock.locator(".sr-only")).toContainText("01:01");
+  await remaining(59);
+  await expect(clock.locator(".sr-only")).toContainText("00:59");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(digits).toHaveCount(0);
+  await expect(clock).toContainText("00:59");
+  await remaining(0);
+  await expect(clock).toHaveText("Время вышло");
+});

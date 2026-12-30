@@ -1,4 +1,4 @@
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { distanceFactor } from "../lib/regional.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { useState, type FormEvent } from "react";

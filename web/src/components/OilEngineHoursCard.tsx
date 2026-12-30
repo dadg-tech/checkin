@@ -11,7 +11,7 @@ import {
   computeOilEngineHours,
   type OilEngineHoursConfig,
 } from "../lib/oil-engine-hours.ts";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./OilEngineHoursCard.css";
 
 const SPEED_PRESET_LABELS: Record<number, string> = {
@@ -90,7 +90,7 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
             {t("OilEngineHoursCard.tripComputer")} {formatKmNumber(config.avgSpeedKmh)} {regional.distance === "mi" ? t("OilEngineHoursCard.mphLimit") : t("OilEngineHoursCard.kmHLimit")} {config.targetHours} {t("OilEngineHoursCard.h")}
           </span>
         </span>
-        <span className="oil-hours-chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        <span className="oil-hours-chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {expanded ? (
         <div className="oil-hours-editor" id={editorId}>

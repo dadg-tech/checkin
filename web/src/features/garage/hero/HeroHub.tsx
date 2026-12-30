@@ -6,7 +6,7 @@ import {
   type VehicleHeroEvent, type VehicleHeroHealth, type VehicleHeroReadModel,
 } from "../../../lib/vehicle-hub.ts";
 import { ZoneSymbol } from "../../../components/bmw/ZoneSymbol.tsx";
-import { ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 export const factorSeverityLabels: Record<CarIssue["severity"], string> = {
   low: t("CarHeroCard.low"),
@@ -47,7 +47,7 @@ export function HeroHub({
                   </span>
                   <span className="hero-readiness-grade" data-grade={grade} role="img" aria-label={t("CarHeroCard.gradeGrade", { grade: grade })}>{grade}</span>
                   <strong className="hero-health-score tnum">{health.score}<span>/100</span></strong>
-                  <ChevronRightIcon size={14} />
+                  <Icon name="next" size={14} weight="bold" />
                 </button>
                 {healthExpanded && (
                   <div className="hero-health-factors">
@@ -74,7 +74,7 @@ export function HeroHub({
                               : factor.item.status === "overdue" ? t("CarHeroCard.serviceOverdue") : t("CarHeroCard.serviceSoon")}</small>
                           </span>
                           <strong className="tnum">−{factor.points}</strong>
-                          <ChevronRightIcon size={12} />
+                          <Icon name="next" size={12} weight="bold" />
                         </button>
                       );
                     })}
@@ -124,7 +124,7 @@ export function HeroHub({
                 <small>{nextEventMeta(nextEvent)}</small>
                 <strong>{nextEvent.kind === "issue" ? nextEvent.issue.title : nextEvent.item.title}</strong>
               </span>
-              <ChevronRightIcon size={14} />
+              <Icon name="next" size={14} weight="bold" />
             </button>
           )}
           <div className="hero-subsystems" role="group" aria-label={t("CarHeroCard.carParts")}>
@@ -153,7 +153,7 @@ export function HeroHub({
                     onClick={(event) => onOpenServiceBook(event.currentTarget)}>
                     <Icon name="document" size={16} />
                     <span>{t("CarHeroCard.vehicleDetails")}</span>
-                    <ChevronRightIcon size={12} />
+                    <Icon name="next" size={12} weight="bold" />
                   </button>
                 )}
                 {onOpenCheatSheet && (
@@ -161,7 +161,7 @@ export function HeroHub({
                     aria-haspopup="dialog" onClick={onOpenCheatSheet}>
                     <Icon name="bookmark" size={16} />
                     <span>{t("CarHeroCard.quickFacts")}</span>
-                    <ChevronRightIcon size={12} />
+                    <Icon name="next" size={12} weight="bold" />
                   </button>
                 )}
               </div>

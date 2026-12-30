@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { t } from "../../../lib/i18n.ts";
-import { CarIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 export interface CarProfileFormState {
   name: string;
@@ -30,7 +30,7 @@ export function CarProfileSection({ form, editingPassport }: CarProfileSectionPr
   return (
     <form className="car-profile" onSubmit={onSubmit} onChange={clearError}>
       <div>
-        <h3 className="form-group-label"><CarIcon size={18} /> {t("CarSheet.carProfile")}</h3>
+        <h3 className="form-group-label"><Icon name="car" size={18} /> {t("CarSheet.carProfile")}</h3>
         <div className="form-group">
           <div className="form-cell">
             <label htmlFor="car-name">{t("CarSheet.model")}</label>

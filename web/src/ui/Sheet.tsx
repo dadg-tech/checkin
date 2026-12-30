@@ -1,3 +1,4 @@
+import { useDrag } from "@use-gesture/react";
 import { tabbable } from "tabbable";
 import { t } from "../lib/i18n.ts";
 import {
@@ -17,9 +18,9 @@ import { createPortal } from "react-dom";
 import { Drawer } from "vaul";
 import { GlassSurface } from "./GlassSurface.tsx";
 import { SheetHost, SheetPresence } from "../components/SheetHost.ts";
-import { Icon } from "../components/Icons.tsx";
+import { Icon } from "./Icon.tsx";
 import { selectionHaptic } from "../lib/telegram.ts";
-import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
+import { resistance, shouldCommit } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
 
@@ -168,15 +169,10 @@ export function Sheet({
   const handleStart = useRef<number | null>(null);
   const vaulReadyAt = useRef(Infinity);
   const drag = useRef<{
-    pointerId: number;
-    start: number;
-    startX: number;
     offset: number;
-    distance: number;
-    sheetHeight: number;
-    parentHeight: number;
-    medium: boolean;
-    motion: ReturnType<typeof trackMotion>;
+    height: number;
+    limit: number;
+    region: "body" | "header" | "grip";
   } | null>(null);
   const wide = viewport?.dataset.layout === "wide";
   const compact = viewport?.dataset.layout === "compact";
@@ -265,114 +261,91 @@ export function Sheet({
     return stop;
   }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey, headerKey]);
 
-  function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!swipe || !event.isPrimary || event.button !== 0 || (!mobile && isDesktopModal()) ||
-      (event.target as Element).closest("button, a, input, select, textarea")) return;
-    const el = sheetRef.current;
-    if (!el) return;
-    // Keep rapid consecutive swipes from starting native text selection in WebKit.
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
+  function dismissFromDrag(el: HTMLElement) {
+    releasing.current = true;
+    onClose();
+    // Dirty forms can veto dismissal while asking for confirmation.
+    requestAnimationFrame(() => {
+      if (!releasing.current || sheetRef.current !== el || drag.current || handleStart.current !== null) return;
+      releasing.current = false;
+      returnToRest(el);
+    });
+  }
 
-    // A second drag can interrupt the return animation. Preserve the visible offset.
-    const transform = getComputedStyle(el).transform;
-    const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-    const sheetHeight = Math.max(el.offsetHeight, 1);
-    const parentHeight = el.parentElement?.clientHeight ?? 0;
+  // A translated snap point would put the footer and focus targets below the
+  // viewport. Resize long lists at rest and animate the change in top position.
+  function resizeList(el: HTMLElement, distance: number, velocity: number) {
     const medium = el.hasAttribute("data-medium");
-    animation.current?.cancel();
-    animation.current = null;
-    morphAnimation.current?.cancel();
-    morphAnimation.current = null;
-    if (offset) el.style.transform = `translateY(${offset}px)`;
-    const scrim = scrimRef.current;
-    if (scrim && !prefersReducedMotion()) {
-      scrim.style.transition = "none";
+    const height = el.offsetHeight;
+    const available = el.parentElement?.clientHeight ?? 0;
+    const change = medium ? shouldCommit(-distance, -velocity, 36)
+      : available >= 480 && height > available * .68 && distance < height * .43 &&
+        shouldCommit(distance, velocity, 48);
+    if (!change) return false;
+    el.toggleAttribute("data-medium", !medium);
+    if (!prefersReducedMotion()) {
+      const offset = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 + el.offsetHeight - height;
+      el.style.transform = `translateY(${offset}px)`;
     }
-    drag.current = {
-      pointerId: event.pointerId, start: event.clientY, startX: event.clientX, offset, distance: 0,
-      sheetHeight, parentHeight, medium,
-      motion: trackMotion(event.clientY, event.timeStamp),
-    };
+    selectionHaptic();
+    return true;
   }
 
-  function moveDrag(event: PointerEvent<HTMLDivElement>) {
-    const gesture = drag.current;
-    if (!gesture || gesture.pointerId !== event.pointerId || !swipe) return;
-    if (event.currentTarget.classList.contains("panel-body") &&
-        Math.abs(event.clientX - gesture.startX) > Math.max(8, Math.abs(event.clientY - gesture.start))) {
-      drag.current = null;
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-      if (sheetRef.current) returnToRest(sheetRef.current);
-      return;
-    }
-    gesture.motion.move(event.clientY, event.timeStamp);
-    gesture.distance = event.clientY - gesture.start;
-    if (prefersReducedMotion() || !sheetRef.current) return;
-    const limit = gesture.medium ? gesture.sheetHeight - gesture.parentHeight : 0;
-    const raw = gesture.offset + gesture.distance;
-    const edge = fromTop ? Math.min(0, raw) : Math.max(limit, raw);
-    const offset = compact ? edge + resistance((raw - edge) * .35, 24) : edge;
-    const scrim = scrimRef.current;
-    if (scrim) {
-      scrim.style.opacity = String(Math.max(0, 1 - Math.abs(fromTop ? offset : Math.max(0, offset)) / gesture.sheetHeight));
-    }
-    sheetRef.current.style.transform = `translateY(${offset}px)`;
-  }
-
-  function endDrag(event: PointerEvent<HTMLDivElement>) {
+  // The alternate drag regions share one gesture recognizer. Vaul owns the
+  // ordinary grip. Window listeners let a drag leave its originating region.
+  const bindDrag = useDrag(({ movement: [x, y], velocity, direction, last, event, canceled, touches }) => {
     const gesture = drag.current;
     const el = sheetRef.current;
-    if (!gesture || !el || gesture.pointerId !== event.pointerId) {
-      if (el && event.type === "pointercancel" && handleStart.current !== null) {
-        handleStart.current = null;
-        returnToRest(el);
-      }
+    if (!gesture || !el) return;
+    const horizontal = gesture.region === "body" && Math.abs(x) > Math.max(8, Math.abs(y));
+    if (!swipe || horizontal || touches > 1 || canceled || (last && event.type !== "pointerup")) {
+      drag.current = null;
+      returnToRest(el);
       return;
     }
-    drag.current = null;
-    if (event.type === "pointerup" && event.currentTarget.classList.contains("panel-body")) {
-      gesture.distance = event.clientY - gesture.start;
-      if (gesture.distance < Math.abs(event.clientX - gesture.startX) * 1.25) gesture.distance = 0;
-    }
-    const velocity = event.type === "pointerup" ? gesture.motion.release(event.timeStamp) : 0;
-    // Only long sheets have a middle stop. Short menus and entry forms retain direct dismissal.
-    if (swipe && compact && mobile && !fromTop && event.type === "pointerup" &&
-        event.currentTarget.classList.contains("panel-grab") && !el.querySelector("form")) {
-      const height = el.offsetHeight;
-      const available = el.parentElement?.clientHeight ?? 0;
-      const medium = el.hasAttribute("data-medium");
-      const collapse = !medium && available >= 480 && height > available * .68 &&
-        shouldCommit(gesture.distance, velocity, 48) && gesture.distance < height * .43;
-      if (collapse || (medium && shouldCommit(-gesture.distance, -velocity, 36))) {
-        el.toggleAttribute("data-medium", collapse);
-        if (!prefersReducedMotion()) {
-          const offset = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 + el.offsetHeight - height;
-          el.style.transform = `translateY(${offset}px)`;
-        }
-        returnToRest(el);
-        selectionHaptic();
-        return;
-      }
-    }
-    const flick = gesture.distance > 48 && velocity > 0.65;
-    const crossed = gesture.distance >= Math.min(96, el.offsetHeight * 0.3) && velocity > -0.5;
-    const direction = fromTop ? -1 : 1;
-    const dismiss = mobile ? shouldCommit(direction * gesture.distance, direction * velocity, 64) : crossed || flick;
-    if (swipe && event.type === "pointerup" && dismiss) {
-      releasing.current = true;
-      onClose();
-      // A dirty form can keep the sheet open while it asks for confirmation.
-      requestAnimationFrame(() => {
-        if (!releasing.current || sheetRef.current !== el || drag.current) return;
-        releasing.current = false;
-        returnToRest(el);
-      });
+    if (last) {
+      drag.current = null;
+      const speed = velocity[1] * direction[1];
+      const sign = fromTop ? -1 : 1;
+      const resize = gesture.region === "grip" && compact && !fromTop && !el.querySelector("form")
+        && resizeList(el, y, speed);
+      const vertical = gesture.region !== "body" || y >= Math.abs(x) * 1.25;
+      const threshold = mobile ? 64 : Math.min(96, gesture.height * .3);
+      if (!resize && vertical && shouldCommit(sign * y, sign * speed, threshold)) dismissFromDrag(el);
+      else returnToRest(el);
       return;
     }
-    returnToRest(el);
+    if (prefersReducedMotion()) return;
+    const raw = gesture.offset + y;
+    const edge = fromTop ? Math.min(0, raw) : Math.max(gesture.limit, raw);
+    const offset = compact ? edge + resistance((raw - edge) * .35, 24) : edge;
+    scrimProgress(Math.max(0, (fromTop ? -offset : offset) / gesture.height));
+    el.style.transform = `translateY(${offset}px)`;
+  }, { pointer: { capture: false, keys: false } });
+  const events = bindDrag();
+
+  function scrimProgress(progress: number) {
+    const scrim = scrimRef.current;
+    if (!scrim) return;
+    scrim.style.transition = "none";
+    scrim.style.opacity = String(Math.max(0, 1 - progress));
+  }
+
+  function startDrag(event: PointerEvent<HTMLDivElement>, region: "body" | "header" | "grip") {
+    const el = sheetRef.current;
+    if (!el || !swipe || !event.isPrimary || event.button !== 0 || (!mobile && isDesktopModal()) ||
+      (event.target as Element).closest("button, a, input, select, textarea")) return;
+    event.preventDefault();
+    handleStart.current = null;
+    const transform = getComputedStyle(el).transform;
+    const height = Math.max(el.offsetHeight, 1);
+    drag.current = {
+      region, height, offset: transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42,
+      limit: el.hasAttribute("data-medium") ? height - (el.parentElement?.clientHeight ?? height) : 0,
+    };
+    animation.current?.cancel();
+    morphAnimation.current?.cancel();
+    events.onPointerDown?.(event);
   }
 
   function returnToRest(el: HTMLElement) {
@@ -402,7 +375,7 @@ export function Sheet({
     if (performance.now() < vaulReadyAt.current || fromTop || prefersReducedMotion() || el.hasAttribute("data-medium") ||
         (available >= 480 && el.offsetHeight > available * .68 && !el.querySelector("form"))) {
       event.stopPropagation();
-      startDrag(event);
+      startDrag(event, "grip");
       return;
     }
     event.preventDefault();
@@ -417,14 +390,10 @@ export function Sheet({
     const distance = event.clientY - handleStart.current;
     handleStart.current = null;
     if (distance >= 32 && (!keepOpen || distance >= 64) && swipe && event.type === "pointerup") {
-      releasing.current = true;
-      onClose();
-    }
-    requestAnimationFrame(() => {
-      if (sheetRef.current !== el || el.dataset.open !== "true" || drag.current || handleStart.current !== null) return;
-      releasing.current = false;
+      dismissFromDrag(el);
+    } else {
       returnToRest(el);
-    });
+    }
   }
 
   useEffect(() => {
@@ -477,7 +446,6 @@ export function Sheet({
     }
   }
 
-  const release = { onPointerUp: endDrag, onPointerCancel: endDrag, onLostPointerCapture: endDrag };
   const scrim = <div ref={scrimRef} className={mobile ? "overlay-backdrop" : "sheet-scrim"}
     data-open={open} aria-hidden="true" onClick={dismissDisabled ? undefined : onClose} />;
   const panel = <Drawer.Content asChild forceMount data-vaul-animate="false" data-vaul-custom-container="true"
@@ -487,7 +455,10 @@ export function Sheet({
       data-form={formLayout ? "" : undefined} aria-hidden={!open} aria-modal="true" aria-labelledby={titleId}>
       {mobilePanel ? <>
         <Drawer.Handle preventCycle className="panel-grab" onPointerDownCapture={pressHandle}
-          onPointerMoveCapture={moveDrag} {...release} />
+          onPointerCancel={() => {
+            handleStart.current = null;
+            if (sheetRef.current) returnToRest(sheetRef.current);
+          }} />
         <div className="panel-head">
           <div><Drawer.Title id={titleId}>{title}</Drawer.Title>{mobilePanel.sub && <div className="sub">{mobilePanel.sub}</div>}</div>
           {leftAction}
@@ -495,7 +466,7 @@ export function Sheet({
         </div>
       </> : (
         <div className="sheet-header" data-swipe={swipe || undefined} data-scrolled={bodyScrolled || undefined}
-          onPointerDown={startDrag} onPointerMove={moveDrag} {...release}>
+          onPointerDown={event => startDrag(event, "header")}>
           <div className="sheet-nav">
             <div>{enhanceSheetAction(leftAction, "left", compact)}</div>
             <Drawer.Title id={titleId} className="sheet-nav-title">{title}</Drawer.Title>
@@ -513,8 +484,8 @@ export function Sheet({
           }
           if (!(event.target as Element).closest("[data-sheet-drag]") || event.currentTarget.scrollTop > 0 ||
               event.clientX < 24 || event.clientX > window.innerWidth - 24 || (window.visualViewport?.scale ?? 1) > 1) return;
-          startDrag(event);
-        }} onPointerMove={moveDrag} {...release}>{children}</div>
+          startDrag(event, "body");
+        }}>{children}</div>
       ) : (
         <div className="sheet-body" tabIndex={focusableBody ? 0 : undefined}
           onScroll={event => setBodyScrolled(event.currentTarget.scrollTop > 8)}>{children}</div>
@@ -528,13 +499,7 @@ export function Sheet({
   // The workspace owns inert siblings, the keyboard viewport and exit lifetime.
   const drawer = <Drawer.Root open={open} modal={false} handleOnly noBodyStyles repositionInputs={false}
     dismissible={swipe} direction={fromTop ? "top" : "bottom"} closeThreshold={.16}
-    onDrag={(_, progress) => {
-      const scrim = scrimRef.current;
-      if (scrim) {
-        scrim.style.transition = "none";
-        scrim.style.opacity = String(Math.max(0, 1 - progress));
-      }
-    }} onRelease={releaseHandle}>
+    onDrag={(_, progress) => scrimProgress(progress)} onRelease={releaseHandle}>
     {sheet}
   </Drawer.Root>;
   return host ? viewport ? createPortal(drawer, viewport) : null : drawer;

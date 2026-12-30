@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
-import { ChartIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { formatMonthRu, todayIso } from "../lib/date.ts";
@@ -196,7 +196,7 @@ export function ExpenseTrend({
   return (
     <section className="expenses-panel expenses-trend" aria-labelledby="expenses-trend-heading">
       <div className="expenses-panel-head">
-        <h3 id="expenses-trend-heading" className="section-title"><ChartIcon size={20} />{t("ExpenseTrend.spendingTrends")}</h3>
+        <h3 id="expenses-trend-heading" className="section-title"><Icon name="chart" size={20} />{t("ExpenseTrend.spendingTrends")}</h3>
         <div className="expenses-segment" role="group" aria-label={t("ExpenseTrend.trendPeriod")}>
           {WINDOWS.map((size) => (
             <button key={size} type="button" aria-pressed={length === size} onClick={() => setLength(size)}>

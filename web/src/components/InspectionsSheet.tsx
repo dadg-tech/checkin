@@ -20,7 +20,7 @@ import {
 } from "../lib/queries.ts";
 import { currentSeason, seasonalPresets, seasons, tirePreparation, type Season } from "../lib/seasonal-preparation.ts";
 import { Sheet } from "../ui/Sheet.tsx";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import "./InspectionsSheet.css";
 
@@ -172,7 +172,7 @@ function InspectionTemplates({ onEdit, onStart }: TemplateActions) {
                 aria-label={preset.name} onClick={() => onEdit(preset)}>
                 <span className="maintenance-row-title">{preset.name}</span>
                 <span className="maintenance-meta">{itemCount(preset.items.length)}</span>
-                <span className="chevron"><ChevronRightIcon /></span>
+                <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
               </button>
             ))}
           </div>
@@ -324,7 +324,7 @@ function InspectionResult({ entry }: { entry: Inspection }) {
         <span className="maintenance-badge" data-level={failed ? "overdue" : "ok"}>
           {failed ? t("InspectionsSheet.failedFailed", { failed: failed }) : t("InspectionsSheet.allPassed")}
         </span>
-        <span className="chevron"><ChevronRightIcon /></span>
+        <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {expanded && (
         <ul className="inspection-results">

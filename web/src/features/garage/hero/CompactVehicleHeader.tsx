@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CarResponse } from "@shared/types";
 import { photoFrame } from "../../../components/CarCover.tsx";
-import { ChevronRightIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { displayCarName } from "../../../lib/car-name.ts";
 import { daysSinceIsoDate, formatFullDateRu } from "../../../lib/date.ts";
 import { t } from "../../../lib/i18n.ts";
@@ -34,7 +34,7 @@ export function CompactVehicleHeader({ car, readOnly, onOpenGarage, onOpenOdomet
       <div className="overview-identity-copy">
         <h2>
           <button type="button" className="overview-car-name" aria-haspopup="dialog" onClick={onOpenGarage}>
-            <span dir="auto">{name}</span><ChevronRightIcon size={16} />
+            <span dir="auto">{name}</span><Icon name="next" size={16} weight="bold" />
           </button>
         </h2>
         {(family || access) && <p className="overview-identity-meta">{[family, access].filter(Boolean).join(" · ")}</p>}
@@ -43,7 +43,7 @@ export function CompactVehicleHeader({ car, readOnly, onOpenGarage, onOpenOdomet
       <button type="button" className="overview-odometer" aria-haspopup="dialog" onClick={onOpenOdometer}
         aria-label={`${t("CarHeroCard.mileage")}: ${reading}${recorded ? ` · ${t("CarHeroCard.reading")} ${recorded}` : ""}${stale ? ` · ${t("OverviewTab.staleOdometer")}` : ""}. ${readingAction}`}>
         <span className="overview-caption">{t("CarHeroCard.mileage")}</span>
-        <strong className="tnum">{reading}<ChevronRightIcon size={14} /></strong>
+        <strong className="tnum">{reading}<Icon name="next" size={14} weight="bold" /></strong>
         {recorded && <span className="overview-caption">{t("CarHeroCard.reading")} {recorded}</span>}
         {stale && <span className="overview-caption" data-tone="warn">{readOnly ? t("OverviewTab.staleOdometer") : t("CarHeroCard.updateMileage")}</span>}
       </button>

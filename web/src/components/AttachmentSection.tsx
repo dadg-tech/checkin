@@ -15,7 +15,7 @@ import { formatFileSizeRu } from "../lib/file-size.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
 import { BeforeAfterSlider } from "./BeforeAfterSlider.tsx";
-import { DocumentIcon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./AttachmentSection.css";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -210,7 +210,7 @@ export function AttachmentSection({
                       className="att-thumb-btn att-doc-tile"
                       aria-label={t("AttachmentSection.downloadOriginalName", { originalName: att.originalName })}
                     >
-                      <DocumentIcon size={20} />
+                      <Icon name="document" size={20} />
                       <span>PDF</span>
                     </a>
                   )}
@@ -289,7 +289,7 @@ export function AttachmentSection({
         {canEdit && !mobileRecord && <>
           <div className="car-photo-actions">
             <label className="upload-label-btn btn-control">
-              <PaperclipIcon size={15} />
+              <Icon name="clip" size={15} />
               <span>{upload.isPending ? t("AttachmentSection.uploading") : t("AttachmentSection.attachAReceiptOrPDF")}</span>
               <input
                 type="file"

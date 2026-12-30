@@ -222,3 +222,20 @@ export function Icon({ name, size = 20, className, weight }: IconProps) {
   return <SymbolIcon className={className} aria-hidden="true" size={size} weight={weight ?? defaultWeight}
     style={{ fill: "currentColor", stroke: "none" }} />;
 }
+
+export function Glyph({ name, className }: { name: string; className?: string }) {
+  if (!isIconName(name)) return null;
+  return <Icon name={name} className={className ? "ic " + className : "ic"} />;
+}
+
+export function BrandMark() {
+  return <img src="/icons/icon-192.png" width="44" height="44" alt="" />;
+}
+
+export function TelegramIcon() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M2 11.2 20.7 4c1.2-.45 2 .3 1.7 1.8l-3.1 14.4c-.2 1.1-1 1.4-2 .7l-5.1-3.8-2.5 2.4c-.3.3-.6.5-1.1.5l.4-5.2 9.6-8.5c.4-.4-.1-.6-.6-.3L6.3 13.5l-4.4-1.3c-.9-.3-.9-.7.1-1Z" />
+    </svg>
+  );
+}

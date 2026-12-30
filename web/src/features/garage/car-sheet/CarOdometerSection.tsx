@@ -13,7 +13,7 @@ import { useOfflineQueue } from "../../../lib/offline-queue-context.tsx";
 import { useCreateOdometerMutation, useExpenseHistoryQuery, useLatestMileageCapture, useServiceLogsQuery } from "../../../lib/queries.ts";
 import { regional } from "../../../lib/regional.ts";
 import type { CarSheetFocus } from "../useCarDetails.ts";
-import { Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { ReadingInput } from "../../../components/ReadingInput.tsx";
 
 const DashboardMileageScan = lazy(() => import("../../../components/DashboardMileageScan.tsx").then(m => ({ default: m.DashboardMileageScan })));

@@ -22,7 +22,7 @@ import { useExpensesQuery, useParkingQuery, useTripsQuery } from "../lib/queries
 import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { CarHeroCard } from "./CarHeroCard.tsx";
 import { HealthIndex } from "./HealthIndex.tsx";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { OwnershipEntry, type OwnershipAction } from "./ownership/OwnershipEntry.tsx";
 import { ActivationChecklist, ActivationGoalPanel, type GoalActivationProps } from "./ProgressiveOnboarding.tsx";
 import {
@@ -347,7 +347,7 @@ export function OverviewTab({
           <button type="button" className="overview-row" aria-haspopup="dialog"
             onClick={event => onManageTemplates(event.currentTarget)}>
             <Icon name="bookmark" size={20} /><strong className="overview-row-copy">{t("OverviewTab.templates")}</strong>
-            <ChevronRightIcon size={16} />
+            <Icon name="next" size={16} weight="bold" />
           </button>
         )}
         {compact && !readOnly && (
@@ -389,7 +389,7 @@ function OverviewDisclosure({ label, icon, children }: { label: string; icon: "c
     <div className="overview-disclosure">
       <button className="overview-row" type="button" aria-expanded={expanded} aria-controls={id}
         onClick={() => setExpanded(open => !open)}>
-        <Icon name={icon} size={20} /><strong className="overview-row-copy">{label}</strong><ChevronRightIcon size={16} />
+        <Icon name={icon} size={20} /><strong className="overview-row-copy">{label}</strong><Icon name="next" size={16} weight="bold" />
       </button>
       <div id={id} hidden={!expanded} className="overview-disclosure-body">
         {expanded && children}

@@ -5,7 +5,7 @@ import { getErrorMessage } from "../lib/api.ts";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
 import { formatSignedKopecks, formatSignedPercent, formatWrappableKopecks, ledgerLabel } from "../lib/money.ts";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { useCompareAnalyticsQuery } from "../lib/queries.ts";
 import { computePresetRanges, type ComparePreset } from "../lib/date-ranges.ts";
 

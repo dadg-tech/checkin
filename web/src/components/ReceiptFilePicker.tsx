@@ -6,7 +6,7 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { useAssistantStatusQuery } from "../lib/queries.ts";
 import { isValidIsoDate } from "../lib/date.ts";
 import { openTelegramQrScanner } from "../lib/telegram.ts";
-import { Icon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
 
 const QrScannerPanel = lazy(() => import("../features/expenses/sheet/QrScannerPanel.tsx").then(m => ({ default: m.QrScannerPanel })));
@@ -345,7 +345,7 @@ export function ReceiptFilePicker({
           </button>
         ) : null}
         <label className="upload-label-btn btn-control">
-          <PaperclipIcon size={15} />
+          <Icon name="clip" size={15} />
           <span>{receipt.file ? t("ReceiptFilePicker.replaceFile") : label}</span>
           <input
             type="file"

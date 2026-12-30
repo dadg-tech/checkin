@@ -5,7 +5,7 @@ import { formatOdometerKm, formatWrappableKopecks } from "../../../lib/money.ts"
 import { getErrorMessage } from "../../../lib/api.ts";
 import type { OwnershipAction } from "../../../components/ownership/OwnershipEntry.tsx";
 import { ExpenseRow } from "../../../components/ExpenseRow.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { SupplyList } from "../../../components/SupplyList.tsx";
 
 const TireSets = lazy(() => import("../../../components/TireSets.tsx").then((m) => ({ default: m.TireSets })));
@@ -21,7 +21,7 @@ export function TripEntryButton({ trip, onOpenTrips }: { trip: Trip; onOpenTrips
         <small className="tnum">{t("OverviewTab.onTheRoad")} · {formatOdometerKm(trip.distanceKm)} · {spent}</small>
         {budget && <small className="tnum">{t("TripsSheet.budget")} · {budget}</small>}
       </span>
-      <ChevronRightIcon size={16} />
+      <Icon name="next" size={16} weight="bold" />
     </button>
   );
 }
@@ -99,7 +99,7 @@ export function VehicleInfoSection({
             <span className="maintenance-row-title">{t("OverviewTab.vehicleHistory")}</span>
             <span className="maintenance-meta">{t("OverviewTab.mileageServiceAndExpensesByYear")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
         <button
           type="button"
@@ -112,7 +112,7 @@ export function VehicleInfoSection({
             <span className="maintenance-row-title">{t("OverviewTab.vehicleDetailsAndSale")}</span>
             <span className="maintenance-meta">{t("OverviewTab.vehicleDetailsAndServiceBook")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
         {bmwVisuals && (
           <button
@@ -126,7 +126,7 @@ export function VehicleInfoSection({
               <span className="maintenance-row-title">{t("OverviewTab.bmwGuide")}</span>
               <span className="maintenance-meta">{t("OverviewTab.componentsAndCommonIssues")}</span>
             </span>
-            <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
           </button>
         )}
         {!hasTrip && (
@@ -141,14 +141,14 @@ export function VehicleInfoSection({
               <span className="maintenance-row-title">{t("OverviewTab.tripMode")}</span>
               <span className="maintenance-meta">{t("OverviewTab.mileageAndTripExpenses")}</span>
             </span>
-            <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
           </button>
         )}
         {onOpenParking && (
           <button type="button" className="ios-row maintenance-row-main" aria-haspopup="dialog" onClick={onOpenParking}>
-            <span className="row-glyph"><CategoryIcon category="parking" size={21} /></span>
+            <span className="row-glyph"><Icon name="parking" size={21} /></span>
             <span className="maintenance-row-text"><span className="maintenance-row-title">{t("OverviewTab.parking")}</span></span>
-            <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
           </button>
         )}
         <button
@@ -162,7 +162,7 @@ export function VehicleInfoSection({
             <span className="maintenance-row-title">{t("OwnershipEntry.retrofitProjects")}</span>
             <span className="maintenance-meta">{t("CarTab.retrofitsHint")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
       </div>
     </section>
@@ -195,7 +195,7 @@ export function SuppliesSection({
             <span className="maintenance-row-title">{t("OwnershipEntry.partsAndPartNumbers")}</span>
             <span className="maintenance-meta">{t("CarTab.partsCatalogHint")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
       </div>
       <SupplyList embedded isOffline={isOffline} onAddSupply={onAddSupply} />

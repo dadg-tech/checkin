@@ -15,7 +15,7 @@ import { distanceFactor } from "../lib/regional.ts";
 import { tripFormSchema } from "../lib/trips.ts";
 import { Sheet } from "../ui/Sheet.tsx";
 import { ExpenseRow } from "./ExpenseRow.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 import { TripSplitSheet } from "./TripSplitSheet.tsx";
@@ -52,7 +52,7 @@ function TripHistory({ items, onSelect }: { items: Trip[]; onSelect: (id: number
                 <span className="maintenance-meta">{tripDates(trip)} · {formatOdometerKm(trip.distanceKm)}</span>
               </span>
               <span className="row-amount tnum">{money(trip.totalKopecks)}</span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           ))}
         </div>
@@ -171,7 +171,7 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
               {trip.byCategory.map((row) => (
                 <li key={row.category} className="ios-row static operation-row" data-category={row.category}>
                   <span className="row-left">
-                    <span className="row-glyph"><CategoryIcon category={row.category} size={19} /></span>
+                    <span className="row-glyph"><Icon name={row.category} size={19} /></span>
                     <span>{getCategoryMeta(row.category).label} <span className="maintenance-meta">× {row.count}</span></span>
                   </span>
                   <strong className="row-amount tnum">{money(row.totalKopecks)}</strong>
@@ -185,7 +185,7 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
         <div className="form-group">
           <button className="ios-row trip-split-link" type="button" onClick={onSplit}>
             <span className="maintenance-row-title">{t("TripsSheet.sharedExpensesAndTransfers")}</span>
-            <span className="chevron"><ChevronRightIcon /></span>
+            <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
           </button>
         </div>
       </section>

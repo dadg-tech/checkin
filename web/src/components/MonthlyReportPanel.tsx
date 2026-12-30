@@ -6,7 +6,7 @@ import { formatDateRu, formatMonthRu } from "../lib/date.ts";
 import { language, t } from "../lib/i18n.ts";
 import { formatConsumption, formatKopecks, formatLiters, formatOdometerKm, formatSignedPercent, formatWrappableKopecks } from "../lib/money.ts";
 import { useMonthlyReportQuery } from "../lib/queries.ts";
-import { CategoryIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./MonthlyReportPanel.css";
 
 interface MonthlyReportPanelProps {
@@ -165,7 +165,7 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
         <h4>{t("MonthlyReport.categories")}</h4>
         <ul className="monthly-report-list">
           {categories.map((item) => <li key={item.category}>
-            <span className="monthly-report-category"><CategoryIcon category={item.category} size={15} />{getCategoryMeta(item.category).label}</span>
+            <span className="monthly-report-category"><Icon name={item.category} size={15} />{getCategoryMeta(item.category).label}</span>
             <span className="tnum">{formatKopecks(item.currentKopecks, { currency })}</span>
             <span className="monthly-report-meta tnum">
               {item.deltaPercent !== null && item.previousKopecks > 0 && item.deltaPercent !== 0
@@ -181,7 +181,7 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
         <ul className="monthly-report-list">
           {report.largest.map((item) => <li key={item.expenseId}>
             <span>
-              <CategoryIcon category={item.category} size={15} />
+              <Icon name={item.category} size={15} />
               {" "}{getCategoryMeta(item.category).label} · <time dateTime={item.date}>{shortDate(item.date)}</time>
               {item.comment ? " · " + item.comment : ""}
             </span>

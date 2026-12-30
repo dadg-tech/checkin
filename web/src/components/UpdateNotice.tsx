@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n.ts";
 import { useEffect, useState } from "react";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 // Session checks may still be running when the new worker activates.
 const initialWorker = navigator.serviceWorker?.controller;

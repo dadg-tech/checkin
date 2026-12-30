@@ -17,7 +17,7 @@ import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import type { OnboardingRole } from "../lib/onboarding.ts";
 import { useSearchQuery } from "../lib/queries.ts";
 import { ExpenseRow, ServiceLogRow } from "./ExpenseRow.tsx";
-import { CategoryIcon, Icon, SearchIcon, TelegramIcon } from "./Icons.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { MonthPicker } from "./MonthPicker.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./JournalTab.css";
@@ -127,7 +127,7 @@ function LocalExpenseRow({ operation, referenceYear, measurement }: { operation:
     >
       <span className="row-left">
         <span className="row-glyph" data-category={body.category}>
-          <CategoryIcon category={body.category} size={20} />
+          <Icon name={body.category} size={20} />
         </span>
         <span className="row-text">
           <span className="row-title">{getCategoryMeta(body.category).label}</span>
@@ -343,7 +343,7 @@ export function JournalTab({
       <div className="journal-controls">
         <div className="journal-search-row">
           <div className="search-bar-wrap">
-            <SearchIcon size={18} />
+            <Icon name="search" size={18} />
             <label htmlFor="journal-search" className="sr-only">
               {t("JournalTab.searchExpensesAndRepairs")}
             </label>
@@ -410,7 +410,7 @@ export function JournalTab({
             ) : !foundExpenses.length && !foundLogs.length ? (
               <div className="ios-group">
                 <div className="empty-state">
-                  <SearchIcon size={28} />
+                  <Icon name="search" size={28} />
                   <div className="empty-state-title" role="status">{t("JournalTab.noEntriesFound")}</div>
                   <div className="empty-state-sub">
                     {activeFilter === "all"

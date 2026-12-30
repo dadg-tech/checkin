@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react";
 import type { NumberFlowProps } from "@number-flow/react";
-import { locale } from "../i18n.ts";
-import { currentCurrency, formatKopecks, formatOdometerKm } from "../money.ts";
-import { distanceFactor, regional } from "../regional.ts";
-import { useMotion } from "./MotionProvider.tsx";
+import { locale } from "../lib/i18n.ts";
+import { currentCurrency, formatKopecks, formatOdometerKm } from "../lib/money.ts";
+import { distanceFactor, regional } from "../lib/regional.ts";
+import { useMotion } from "../lib/motion/MotionProvider.tsx";
 
 type NumberProps = NumberFlowProps & { label: string };
 const Digits = lazy(async () => {
@@ -37,4 +37,21 @@ export function AnimatedOdometer({ km }: { km: number }) {
   const unit = label.lastIndexOf("\u00a0");
   return <><AnimatedNumber label={label.slice(0, unit)} value={Math.max(0, Math.trunc(km)) / distanceFactor}
     format={distance} /> <small>{label.slice(unit + 1)}</small></>;
+}
+
+const clockPart = { minimumIntegerDigits: 2, useGrouping: false };
+
+// Keep the translated units and punctuation while only rolling the changing digits.
+export function AnimatedClock({ label }: { label: string }) {
+  const motion = useMotion();
+  if (!motion || !/\d+:\d{2}/.test(label)) return label;
+  const parts = label.split(/(\d+)/);
+  return <span className="tnum">
+    <span className="sr-only">{label}</span>
+    <span aria-hidden="true"><Suspense fallback={label}>
+      {parts.map((part, index) => index % 2
+        ? <Digits key={parts.length - index} value={Number(part)} label={part} format={part.length === 2 ? clockPart : whole} />
+        : part)}
+    </Suspense></span>
+  </span>;
 }

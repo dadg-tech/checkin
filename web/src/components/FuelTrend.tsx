@@ -2,7 +2,7 @@ import { consumptionValue, volumeFactor } from "../lib/regional.ts";
 import { t } from "../lib/i18n.ts";
 import { lazy, Suspense, useId, useRef, useState, type ReactNode } from "react";
 import type { Expense, FuelCompletion, FuelHistoryResponse } from "@shared/types";
-import { CategoryIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { FuelStationsPanel } from "./FuelStationsPanel.tsx";
 import { formatDateRangeRu, formatDateRu, formatFullDateRu, formatMonthRu } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -157,7 +157,7 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
   return (
     <section className="expenses-panel" aria-labelledby="fuel-trend-heading">
       <div className="fuel-trend-header">
-        <h3 ref={heading} tabIndex={-1} id="fuel-trend-heading" className="section-title"><CategoryIcon category="fuel" size={20} />{t("FuelTrend.fuelTrends")}</h3>
+        <h3 ref={heading} tabIndex={-1} id="fuel-trend-heading" className="section-title"><Icon name="fuel" size={20} />{t("FuelTrend.fuelTrends")}</h3>
         <p className="expenses-meta">{t("FuelTrend.12MonthsIncluding")} {formatMonthRu(month).toLowerCase()}</p>
       </div>
       {history.data && !history.isError ? (

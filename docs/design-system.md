@@ -36,10 +36,11 @@ Start with [the shared UI components](../web/src/ui/). [Tailwind utilities](../w
 | Navigate between panels | `Tabs` | Base UI manages tab focus. The service screen owns the active section and panel contents. |
 | Choose one value | `ChoiceGroup`, `Select` or `Menu` | Use the group for short visible presets, the select for a field and the radio menu for appearance. |
 | Change a setting | `ProfileSwitch`, `Checkbox`, `Disclosure` | Keep the label and control together. A pending preference update preserves the focused row. |
-| Open a panel | `Sheet`, `Dialog`, `AlertDialog`, `Popover` | Vaul handles standard sheet gestures. The workspace owns the viewport, navigation and dismissal order. Escape closes the innermost open control first. |
+| Open a panel | `Sheet`, `Dialog`, `AlertDialog`, `Popover` | Vaul handles standard grip gestures. Use the shared use-gesture binding for interrupted entrances, resizing, top panels, custom drag regions and reduced motion. The workspace owns the viewport, navigation and dismissal order. Escape closes the innermost open control first. |
 | Find an action | `CommandSearch` | cmdk handles keyboard selection. The application ranks results and scopes recent actions to the user and vehicle. |
 | Pick a date | `DateField` | The field loads the React Aria calendar on demand and keeps the existing segmented date input. |
-| Confirm a save | `WorkspaceToast` | The car's feedback store owns undo and timeout state. Sonner displays the active notice. |
+| Confirm a save | `WorkspaceToast` | The car's feedback store owns undo and timeout state. Sonner displays one glass pill per workspace. Keep car data and actions outside its global history. |
+| Display changing values | `AnimatedMoney`, `AnimatedOdometer`, `AnimatedClock` | Use [Number](../web/src/ui/Number.tsx) for rolling digits. Keep prose summaries and expired timers as plain text. |
 | Browse a long history | `VirtualRows` | Keep stable record IDs, measured heights and the focused row mounted. |
 
 Use `GlassSurface` on floating controls and sheets. The dock can add SVG refraction in Chromium. Check the blur fallback in WebKit and opaque surfaces with reduced transparency.

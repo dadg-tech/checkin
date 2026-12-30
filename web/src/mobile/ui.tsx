@@ -6,7 +6,7 @@ import { t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
 import { useMobile } from "./context.ts";
-import { Glyph } from "./Glyph.tsx";
+import { Glyph } from "../ui/Icon.tsx";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 
 export { Glyph };

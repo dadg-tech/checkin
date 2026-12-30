@@ -243,7 +243,7 @@ const collectShell: Plugin = {
       "/src/lib/motion/features.tsx",
       "/node_modules/@number-flow/react/dist/index.mjs",
       "/src/ui/CommandSearch.tsx",
-      "/src/components/ToastPill.tsx",
+      "/src/ui/Toast.tsx",
       "/src/ui/DatePicker.tsx",
       "/src/mobile/Workspace.tsx",
       "/src/mobile/Composer.tsx",

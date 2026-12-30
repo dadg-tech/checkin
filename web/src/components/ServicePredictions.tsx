@@ -5,7 +5,7 @@ import { formatOdometerKm } from "../lib/money.ts";
 import { useOdometerQuery } from "../lib/queries.ts";
 import { servicePredictions } from "../lib/service-prediction.ts";
 import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 type Props = Pick<MaintenanceTabProps, "onOpenItem"> & {
   maintenance: NonNullable<MaintenanceTabProps["maintenance"]["data"]>;
@@ -44,7 +44,7 @@ export function ServicePredictions({ maintenance, onOpenItem }: Props) {
             ? <>{next.task.title} · {next.date <= today ? t("ServicePredictions.reviewNow") : formatFullDateRu(next.date)}</>
             : t("ServicePredictions.notEnoughDataYet")}</span>
         </span>
-        <span className="chevron"><ChevronRightIcon /></span>
+        <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {expanded && (
         <>
@@ -78,7 +78,7 @@ export function ServicePredictions({ maintenance, onOpenItem }: Props) {
                   <span className="maintenance-meta">{t("ServicePredictions.intervalEstimatesNeedAtLeastThreeLinkedServices")}</span>
                 )}
               </span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           ))}
         </>

@@ -23,7 +23,7 @@ import type {
 } from "../lib/onboarding.ts";
 import { useCreateMaintenanceItemMutation, useCreateRepairMutation } from "../lib/queries.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
-import { Icon, TelegramIcon } from "./Icons.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./ProgressiveOnboarding.css";
 

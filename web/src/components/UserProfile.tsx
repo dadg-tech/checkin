@@ -14,7 +14,7 @@ import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
 import { LazyPanel } from "./ChunkBoundary.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
-import { ChevronRightIcon, Icon, SlidersIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 import "./UserProfile.css";
 
@@ -322,7 +322,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               onClick={() => setAdvancedOpen(!advancedOpen)}
             >
               {t("UserProfile.advanced")}
-              <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+              <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           </div>
           <p className="sheet-section-note">{t("UserProfile.chatAssistantsIPhoneShortcutsAppleWatchAndSmart")}</p>
@@ -356,7 +356,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
       {show("security") && <ProfileGroup title={t("UserProfile.accountAndHelp")}>
         <div className="form-group profile-actions">
           {communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
-            <Icon name="journal" /> {t("UserProfile.checkInChannel")} <ChevronRightIcon />
+            <Icon name="journal" /> {t("UserProfile.checkInChannel")} <Icon name="next" size={12} weight="bold" />
           </TelegramLink>}
           {dadgIdEnabled && (dadgLinked ? (
             <div className="form-cell" role="status">
@@ -369,7 +369,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               disabled={dadgLinking || !isOnline}
               onClick={() => void linkDADG()}
             >
-              <Icon name="journal" /> {t("UserProfile.linkDadgId")} <ChevronRightIcon />
+              <Icon name="journal" /> {t("UserProfile.linkDadgId")} <Icon name="next" size={12} weight="bold" />
             </button>
           ))}
           {dadgHandoffUrl && !dadgLinked && (
@@ -379,7 +379,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               target="_blank"
               rel="noopener noreferrer"
             >
-              <Icon name="journal" /> {t("UserProfile.openDadgIdLink")} <ChevronRightIcon />
+              <Icon name="journal" /> {t("UserProfile.openDadgIdLink")} <Icon name="next" size={12} weight="bold" />
             </a>
           )}
           {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
@@ -392,7 +392,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           <SupportLink source="profile" />
           {onOpenAdmin && (
             <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>
-              <SlidersIcon size={20} /> {t("UserProfile.betaManagement")} <ChevronRightIcon />
+              <Icon name="sliders" size={20} /> {t("UserProfile.betaManagement")} <Icon name="next" size={12} weight="bold" />
             </button>
           )}
         </div>

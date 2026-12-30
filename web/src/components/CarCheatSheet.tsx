@@ -35,7 +35,7 @@ import {
   useTiresQuery,
 } from "../lib/queries.ts";
 import { Sheet } from "../ui/Sheet.tsx";
-import { DownloadIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./CarCheatSheet.css";
 
 type CopyStatus = { key: string; message: string } | null;
@@ -331,7 +331,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
             disabled={exporting}
             onClick={() => void exportCard()}
           >
-            <DownloadIcon size={18} />
+            <Icon name="download" size={18} />
             <span>{exporting ? t("CarCheatSheet.preparingCard") : t("CarCheatSheet.cardForYourScreenAndSavedMessages")}</span>
           </button>
         </>

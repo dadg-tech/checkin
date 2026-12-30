@@ -8,7 +8,7 @@ import {
   variantDetails, variantId, variants, variantText, type Issue, type Variant,
 } from "../../lib/bmw-guide.ts";
 import { Sheet } from "../../ui/Sheet.tsx";
-import { ChevronRightIcon, Icon, SearchIcon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { ZoneSymbol } from "./ZoneSymbol.tsx";
 import "./BMWGuide.css";
 
@@ -38,7 +38,7 @@ function Entry({ label, title, children, icon }: {
       <summary>
         {icon && <ZoneSymbol zone={icon} />}
         <span><small>{label}</small><strong>{title}</strong></span>
-        <ChevronRightIcon size={14} />
+        <Icon name="next" size={14} weight="bold" />
       </summary>
       <div className="bmw-copy">{children}</div>
     </details>
@@ -56,7 +56,7 @@ function ModelCard({ row }: { row: Variant }) {
         <span>{t("BMWGuide.drivetrain")}<b>{drive || "—"}</b></span>
       </div>
       <details>
-        <summary>{t("BMWGuide.specificationsAndSources")}<ChevronRightIcon /></summary>
+        <summary>{t("BMWGuide.specificationsAndSources")}<Icon name="next" size={12} weight="bold" /></summary>
         <div className="bmw-copy">
           <p>{gen.body}{t("BMWGuide.generationYears")}{gen.from}{gen.to ? "–" + gen.to : t("BMWGuide.onward")}.</p>
           <p>{join(market, gearbox ? t("BMWGuide.gearboxOptions") + gearbox : t("BMWGuide.gearboxUnspecified"))}</p>
@@ -181,7 +181,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
           ))}
         </div>
         <div className="bmw-search">
-          <SearchIcon size={18} />
+          <Icon name="search" size={18} />
           <input type="search" aria-label={t("BMWGuide.searchTheGuide")} autoComplete="off" spellCheck={false}
             value={query} placeholder={page === "models" ? t("BMWGuide.chassisModelOrEngine") : page === "issues" ? t("BMWGuide.symptomOrSystem") : t("BMWGuide.componentOrCode")}
             onChange={e => { setSearch(e.target.value); setLimit(24); }} />
@@ -220,7 +220,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
               <b>{v.chassis}</b>
               <span><strong>{v.model} · {v.engine}</strong>
                 <small>{gen.body} · {gen.from}{gen.to ? "–" + gen.to : "+"}</small></span>
-              <ChevronRightIcon size={14} />
+              <Icon name="next" size={14} weight="bold" />
             </button>;
           })}
           {motors.map(e => <Entry key={e.code} icon="engine" title={join(e.code, details?.volume ?? (!row && e.volume !== "—" ? e.volume : undefined))}

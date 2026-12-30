@@ -21,7 +21,7 @@ import { formatUsedSupplies } from "../lib/supplies.ts";
 import { CopyableAIDraft } from "./CopyableAIDraft.tsx";
 import { CarCover } from "./CarCover.tsx";
 import { CarPassportSection } from "./CarPassportSection.tsx";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { ServiceBookLinks } from "./ServiceBookLinks.tsx";
 import { OwnershipTransferOffers } from "./OwnershipTransferOffers.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
@@ -237,7 +237,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
                   return <li key={badge.key} data-ready={badge.ready}>
                     {badge.key === "vin" && !badge.ready && !readOnly && vinTarget
                       ? <button type="button" className="service-book-vin-action" onClick={editVin}>
-                        {content}<ChevronRightIcon />
+                        {content}<Icon name="next" size={12} weight="bold" />
                       </button>
                       : content}
                   </li>;

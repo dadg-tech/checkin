@@ -13,7 +13,7 @@ import { receiptExpenses, receiptRow, receiptTotals, type ReceiptRow } from "../
 import { telegramHaptic } from "../lib/telegram.ts";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
 import { Sheet } from "../ui/Sheet.tsx";
-import { PlusIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import type { RecognizedReceiptFields } from "./ReceiptFilePicker.tsx";
 import "./ReceiptExpensesSheet.css";
 
@@ -220,7 +220,7 @@ export function ReceiptExpensesSheet({
               setConfirmed(false);
               setError("");
             }}>
-              <PlusIcon /> {t("ReceiptExpensesSheet.addItem")}
+              <Icon name="plus" size={16} /> {t("ReceiptExpensesSheet.addItem")}
             </button>
           )}
         </fieldset>

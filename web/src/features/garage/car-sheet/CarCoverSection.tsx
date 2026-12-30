@@ -4,7 +4,7 @@ import type { CarResponse } from "@shared/types";
 import { getErrorMessage } from "../../../lib/api.ts";
 import { t } from "../../../lib/i18n.ts";
 import { useBmwCoversQuery, useUpdateCarMutation } from "../../../lib/queries.ts";
-import { CarIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 interface CarCoverSectionProps {
   open: boolean;
@@ -51,7 +51,7 @@ export function CarCoverSection({
 
   return (
     <div ref={sectionRef} className="car-cover-settings" tabIndex={-1} role="group" aria-labelledby="car-cover-label">
-      <h3 id="car-cover-label" className="form-group-label"><CarIcon size={18} /> {t("CarSheet.body")}</h3>
+      <h3 id="car-cover-label" className="form-group-label"><Icon name="car" size={18} /> {t("CarSheet.body")}</h3>
       <div className="form-group">
         {carLocked ? (
           <div className="form-cell"><span>{t("CarSheet.cover")}</span><span>{car.bodyCode || t("CarSheet.autoSelect")}</span></div>

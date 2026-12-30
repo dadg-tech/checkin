@@ -1,4 +1,4 @@
-import { BrandMark } from "../components/Icons.tsx";
+import { BrandMark } from "../ui/Icon.tsx";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { displayCarName } from "../lib/car-name.ts";
 import { t } from "../lib/i18n.ts";

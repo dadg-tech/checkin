@@ -47,7 +47,7 @@ import { validateTemplateDraft } from "../lib/templates.ts";
 import { tripDates } from "../lib/trips.ts";
 import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
 import { useExpenseDrafts } from "./useExpenseDrafts.ts";
-import { CategoryIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
 import { LazySheet } from "./LazySheet.tsx";
 import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
@@ -1271,7 +1271,7 @@ export function ExpenseSheet({
           aria-pressed={draft.category === category.id}
           onClick={() => changeCategory(category.id)}
         >
-          <CategoryIcon category={category.id} size={21} />{category.label}
+          <Icon name={category.id} size={21} />{category.label}
           {draft.category === category.id && (
             <span className="category-check" aria-hidden="true"><Icon name="check" size={14} /></span>
           )}

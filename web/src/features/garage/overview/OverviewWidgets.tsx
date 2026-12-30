@@ -19,7 +19,7 @@ import { formatMaintenanceRemaining } from "../../../lib/maintenance-format.ts";
 import { formatParkingCountdown, formatParkingElapsed } from "../../../lib/parking-sms.ts";
 import { useParkingClock } from "../../../lib/use-parking-clock.ts";
 import type { CarHeroCard } from "../../../components/CarHeroCard.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon, SlidersIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { QuickTemplateChips } from "../../../components/QuickTemplateChips.tsx";
 import { SEVERITY_LABELS } from "../../../components/MaintenanceRows.tsx";
 
@@ -60,12 +60,12 @@ export function ActiveParkingBanner({ active, onOpen }: { active: ParkingSession
   return (
     <button type="button" className="guide-entry parking-entry" aria-haspopup="dialog" onClick={onOpen}
       data-tone={timer?.isExpired ? "expired" : warning ? "warning" : undefined}>
-      <CategoryIcon category="parking" size={22} />
+      <Icon name="parking" size={22} />
       <span>{t("OverviewTab.parking")}
         {spot && <small dir="auto">{spot}</small>}
         <small className="tnum" aria-live="off">{timeLabel}</small>
       </span>
-      <ChevronRightIcon size={16} />
+      <Icon name="next" size={16} weight="bold" />
     </button>
   );
 }
@@ -129,7 +129,7 @@ export function HomeAttentionStrip({ selection, maintenance, isLoading, readOnly
             <strong dir="auto">{issue.title}</strong>
             <small>{t("CarHeroCard.issueValuePriority", { value: SEVERITY_LABELS[issue.severity] })}</small>
           </span>
-          <ChevronRightIcon size={16} />
+          <Icon name="next" size={16} weight="bold" />
         </button>
       )}
       {task && (
@@ -140,7 +140,7 @@ export function HomeAttentionStrip({ selection, maintenance, isLoading, readOnly
             <strong dir="auto">{task.title}</strong>
             <small>{reason} · {remaining}</small>
           </span>
-          <ChevronRightIcon size={16} />
+          <Icon name="next" size={16} weight="bold" />
         </button>
       )}
       {!task && !issue && (
@@ -212,7 +212,7 @@ export function QuickControlsSection({
 
   const quickButtons: Record<QuickControl, ReactNode> = {
     fuel: <button type="button" onClick={onQuickRefuel} data-category="fuel">
-      <span className="quick-action-orb"><CategoryIcon category="fuel" size={24} /></span>
+      <span className="quick-action-orb"><Icon name="fuel" size={24} /></span>
       {quickControls.fuel}
     </button>,
     receipt: <button type="button" data-category="service" aria-haspopup="dialog"
@@ -221,11 +221,11 @@ export function QuickControlsSection({
       <span>{quickControls.receipt}</span>
     </button>,
     parking: <button type="button" onClick={onOpenParking} data-category="parking" aria-haspopup="dialog">
-      <span className="quick-action-orb"><CategoryIcon category="parking" size={24} /></span>
+      <span className="quick-action-orb"><Icon name="parking" size={24} /></span>
       {quickControls.parking}
     </button>,
     wash: <button type="button" onClick={onQuickWash} data-category="wash">
-      <span className="quick-action-orb"><CategoryIcon category="wash" size={24} /></span>
+      <span className="quick-action-orb"><Icon name="wash" size={24} /></span>
       {quickControls.wash}
     </button>,
     templates: <button type="button" className="quick-action-templates" aria-haspopup="dialog"
@@ -255,7 +255,7 @@ export function QuickControlsSection({
           <button type="button" className="quick-edit-btn" aria-label={t("OverviewTab.customize")}
             title={t("OverviewTab.customize")} aria-expanded={customizingQuick} aria-controls={quickTrayId}
             onClick={onToggleCustomizingQuick}>
-            <SlidersIcon size={16} />
+            <Icon name="sliders" size={16} />
           </button>
         )}
       </div>

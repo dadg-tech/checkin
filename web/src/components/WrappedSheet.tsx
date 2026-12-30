@@ -4,7 +4,7 @@ import { DURATION, disposePoster, drawFrame, drawPhoto, drawScene, preparePoster
 import type { WrappedCard } from "../lib/wrapped.ts";
 import { recordWrapped, videoFormat } from "../lib/wrapped-video.ts";
 import { Sheet } from "../ui/Sheet.tsx";
-import { DownloadIcon, Icon, TelegramIcon, UploadIcon } from "./Icons.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./WrappedSheet.css";
 
@@ -160,11 +160,11 @@ function ReadyPreview({ preview, text, card, photo }: {
         </button>
         {canShare && (
           <button className="sheet-primary-btn" type="button" onClick={share} disabled={video === "recording"}>
-            <UploadIcon size={20} /> {isVideo ? t("WrappedSheet.shareVideo") : t("WrappedSheet.shareCard")}
+            <Icon name="upload" size={20} /> {isVideo ? t("WrappedSheet.shareVideo") : t("WrappedSheet.shareCard")}
           </button>
         )}
         <a className={canShare ? "wrapped-link" : "sheet-primary-btn"} href={url} download={file.name}>
-          <DownloadIcon size={18} /> {isVideo ? t("WrappedSheet.downloadVideo") : t("WrappedSheet.downloadPNG")}
+          <Icon name="download" size={18} /> {isVideo ? t("WrappedSheet.downloadVideo") : t("WrappedSheet.downloadPNG")}
         </a>
         {videoFormat() && (
           <button className="wrapped-link" type="button" disabled={video === "recording"}

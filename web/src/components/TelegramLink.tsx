@@ -2,7 +2,7 @@ import { t } from "../lib/i18n.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import type { ReactNode } from "react";
 import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
-import { ChevronRightIcon, TelegramIcon } from "./Icons.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 
 export const driveInPrice = "149 ₽ в месяц плюс сбор Tribute, если он применим.";
 
@@ -56,7 +56,7 @@ export function SupportLink({ source, children = t("TelegramLink.contactSupport"
       className={source === "profile" ? "form-cell disclosure-btn" : "support-link"}
     >
       <TelegramIcon /> {children}
-      {source === "profile" && <ChevronRightIcon />}
+      {source === "profile" && <Icon name="next" size={12} weight="bold" />}
     </TelegramLink>
   );
 }

@@ -1,5 +1,5 @@
 import { positionPopup } from "../lib/positionPopup.ts";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import {
   useEffect,
   useId,

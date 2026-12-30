@@ -15,7 +15,7 @@ import {
   useUploadCarPhotoMutation,
 } from "../../../lib/queries.ts";
 import { photoFrame } from "../../../components/CarCover.tsx";
-import { CameraIcon, DownloadIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { StudioLightsEditor } from "../../../components/StudioLightsEditor.tsx";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -194,7 +194,7 @@ export function CarPhotoSection({
 
   return (
     <div ref={sectionRef} className="car-photo-settings" tabIndex={-1} role="group" aria-labelledby="car-photo-label">
-      <h3 className="form-group-label" id="car-photo-label"><CameraIcon size={18} /> {t("CarSheet.homeScreenPhoto")}</h3>
+      <h3 className="form-group-label" id="car-photo-label"><Icon name="camera" size={18} /> {t("CarSheet.homeScreenPhoto")}</h3>
       <div className="form-group">
         {photoSrc && (unavailablePhoto === photoSrc ? (
           <p className="pwa-hint-cell" role="status">
@@ -214,7 +214,7 @@ export function CarPhotoSection({
 
         <div className="car-photo-actions">
           <label className="upload-label-btn btn-control">
-            <CameraIcon size={15} />
+            <Icon name="camera" size={15} />
             <span>
               {uploadPhoto.isPending
                 ? t("CarSheet.loading")
@@ -261,7 +261,7 @@ export function CarPhotoSection({
 
           {car.photoUrl && (
             <a href={api.carPhotoDownloadUrl} className="upload-label-btn btn-control" download>
-              <DownloadIcon size={15} />
+              <Icon name="download" size={15} />
               {t("CarSheet.downloadOriginal")}
             </a>
           )}

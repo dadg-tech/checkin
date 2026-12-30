@@ -1,6 +1,6 @@
 import { t } from "../../../lib/i18n.ts";
 import type { ThemePreference } from "../../../lib/theme.ts";
-import { Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 interface CarAppearanceSectionProps {
   themePref: ThemePreference;

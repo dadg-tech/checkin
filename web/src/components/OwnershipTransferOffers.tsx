@@ -7,7 +7,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { ownershipTransferFragment } from "../lib/history-transfer-location.ts";
 import { t } from "../lib/i18n.ts";
 import { defaultTransferScope, transferExpiry, transferScopeFields, transferScopeLabels, transferScopeText } from "../lib/ownership-transfer.ts";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
 const statusLabels = {

@@ -18,7 +18,7 @@ import {
   useDeleteCalendarFeedMutation,
   useUpdateCalendarFeedMutation,
 } from "../lib/queries.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField } from "./TokenControls.tsx";
 
 function calendarError(error: unknown): string {
@@ -51,7 +51,7 @@ export function CalendarFeedSection(props: CalendarFeedSectionProps) {
           onClick={() => setExpanded(!expanded)}
         >
           {t("CalendarFeedSection.calendarSync")}
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
         </button>
       </div>
       <p className="sheet-section-note">{t("CalendarFeedSection.seeMaintenanceInsuranceWarrantiesTireChangesAndTax")}</p>

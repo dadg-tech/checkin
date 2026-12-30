@@ -6,7 +6,7 @@ import { csvColumnLabel, csvHeaderError, csvRowError } from "../lib/csv-messages
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { formatLiters, formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
-import { CategoryIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 interface Props {
   preview: CsvPreviewResponse;
@@ -25,7 +25,7 @@ function Values({ values }: { values: CsvValues }) {
   return (
     <div className="csv-values" data-category={v.category}>
       <div className="csv-between">
-        <strong><CategoryIcon category={v.category} size={18} />{getCategoryMeta(v.category).label}</strong>
+        <strong><Icon name={v.category} size={18} />{getCategoryMeta(v.category).label}</strong>
         <b>{formatWrappableKopecks(v.amountKopecks)}</b>
       </div>
       {measures.length > 0 && <small>{measures.join(" · ")}</small>}

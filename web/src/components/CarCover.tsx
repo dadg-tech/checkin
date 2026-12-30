@@ -1,4 +1,4 @@
-import { CarIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { CarResponse } from "@shared/types";
@@ -92,5 +92,5 @@ export function CarCover({ src, alt, photo, eager = false, label, onOpen, chip, 
 }
 
 function CarGlyph() {
-  return <CarIcon size={32} />;
+  return <Icon name="car" size={32} />;
 }

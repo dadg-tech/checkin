@@ -1,6 +1,6 @@
 import { GlassButton } from "../ui/GlassSurface.tsx";
 import { memo, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
-import { Glyph } from "../mobile/Glyph.tsx";
+import { Glyph } from "../ui/Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { selectionHaptic, syncTelegramBackButton } from "../lib/telegram.ts";
 import { captureAnchor } from "../lib/motion/sharedElement.ts";

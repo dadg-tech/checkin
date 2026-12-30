@@ -25,7 +25,7 @@ import {
   type TemplateValidationResult,
 } from "../lib/templates.ts";
 import { Sheet } from "../ui/Sheet.tsx";
-import { CategoryIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 type ViewMode =
   | { kind: "list" }
@@ -293,7 +293,7 @@ export function TemplatesSheet({
                     <span
                       className={`row-glyph ${template.category === "fuel" ? "fuel" : ""}`}
                     >
-                      <CategoryIcon category={template.category} size={16} />
+                      <Icon name={template.category} size={16} />
                     </span>
                     <div className="template-list-text">
                       <div className="template-list-name">{template.name}</div>
@@ -360,7 +360,7 @@ export function TemplatesSheet({
                   setFormError(null);
                 }}
               >
-                <CategoryIcon category={category.id} size={21} />{category.label}
+                <Icon name={category.id} size={21} />{category.label}
               </button>
             ))}
           </div>

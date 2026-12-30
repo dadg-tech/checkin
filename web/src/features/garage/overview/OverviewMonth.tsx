@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRightIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { getErrorMessage } from "../../../lib/api.ts";
 import { useCarScope } from "../../../lib/car-scope.ts";
 import { formatMonthRu, shiftMonth } from "../../../lib/date.ts";
@@ -40,7 +40,7 @@ export function OverviewMonth({ month, summary, error, isOffline, onOpenExpenses
             <span className="overview-caption">{monthLabel}</span>
             <strong className="tnum">{amount}</strong>
           </span>
-          <ChevronRightIcon size={16} />
+          <Icon name="next" size={16} weight="bold" />
         </button>
       )}
       {!error && !isOffline && amount !== null && previousTotal !== null && (

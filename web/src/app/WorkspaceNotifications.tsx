@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useId, useSyncExternalStore, type ReactNode } from "react";
 import { SheetNotice } from "../ui/Sheet.tsx";
 import type { ExpenseFeedbackStore } from "../components/ExpenseFeedback.ts";
 import { currentMonthIso } from "../lib/date.ts";
@@ -7,13 +7,7 @@ import { usePushOffer } from "./usePushOffer.ts";
 import { useSummaryQuery } from "../lib/queries.ts";
 
 // Resolve Sonner while editing so the first save does not wait for a Suspense reveal.
-const ToastPill = lazy(async () => {
-  const { default: Pill } = await import("../components/ToastPill.tsx");
-  return {
-    default: ({ notice }: { notice: import("../components/ToastPill.tsx").ToastState | null }) =>
-      notice ? <Pill key={notice.message} notice={notice} /> : null,
-  };
-});
+const Toast = lazy(() => import("../ui/Toast.tsx"));
 
 interface NotificationProps {
   feedback: ExpenseFeedbackStore;
@@ -40,20 +34,7 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
   const pushOffer = usePushOffer(userId, canOfferPush, installed);
   const feedbackToast = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot);
   const toast = feedbackToast ?? pushOffer;
-  useEffect(() => {
-    const onDismiss = !sheetOpen ? toast?.onDismiss : undefined;
-    if (!onDismiss) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.key !== "Escape") return;
-      if (document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"], :popover-open')) return;
-      const active = document.activeElement;
-      if (!(active instanceof Element) || !active.closest(".workspace-toasts")) return;
-      event.preventDefault();
-      onDismiss();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [sheetOpen, toast?.onDismiss]);
+  const id = useId();
   // Reuse the overview's refresh without restarting the success message timer.
   const month = currentMonthIso();
   const compare = feedbackToast?.saved?.date.slice(0, 7) === month;
@@ -64,6 +45,6 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
   const visible = toast && comparison ? { ...toast, message: `${toast.message} · ${comparison}` } : toast;
   if (!sheetOpen && !visible) return null;
   return <Suspense fallback={null}>
-    <ToastPill notice={sheetOpen ? null : visible} />
+    <Toast id={id} notice={sheetOpen ? null : visible} />
   </Suspense>;
 }

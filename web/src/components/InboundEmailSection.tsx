@@ -15,7 +15,7 @@ import {
   useDismissInboundEmailDraftMutation,
   useInboundEmailQuery,
 } from "../lib/queries.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
 const receiptDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
@@ -144,7 +144,7 @@ export function InboundEmailSection(props: Props) {
           if (next && isOnline) void statusQuery.refetch();
         }}>
         {t("InboundEmailSection.electronicReceiptsByEmail")}
-        <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
         {expanded && (

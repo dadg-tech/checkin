@@ -20,7 +20,7 @@ import { transitionGarage } from "./bmw/garage-transition.ts";
 import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { GarageMapLoading } from "./bmw/GarageMapLoading.tsx";
 import { CarCover } from "./CarCover.tsx";
-import { CameraIcon, CarIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { StudioCar, type DriveProgress } from "../features/garage/hero/StudioStage.tsx";
 import { HeroMetricsBar } from "../features/garage/hero/HeroMetricsBar.tsx";
 import { HeroHub, factorSeverityLabels } from "../features/garage/hero/HeroHub.tsx";
@@ -261,7 +261,7 @@ export function CarHeroCard({
         <div className="hero-identity min-w-0 max-w-full flex-auto wrap-anywhere">
           <Heading className="car-name">
             <button className="flex min-h-tap max-w-full items-center gap-3 text-left wrap-anywhere" type="button" onClick={carAction} aria-haspopup={home ? undefined : "dialog"}>
-              <span>{displayCarName(car.name)}</span><ChevronRightIcon size={14} />
+              <span>{displayCarName(car.name)}</span><Icon name="next" size={14} weight="bold" />
             </button>
           </Heading>
           {car.accessRole === "editor" ? (
@@ -359,13 +359,13 @@ export function CarHeroCard({
             ) : canChooseBody ? (
               <button type="button" className="car-cover-chip" aria-label={t("CarHeroCard.chooseBody")}
                 aria-haspopup="dialog" title={t("CarHeroCard.chooseBody")} onClick={() => onOpenCarSheet("cover")}>
-                <CarIcon size={20} />
+                <Icon name="car" size={20} />
               </button>
             ) : null}
             {canManage && (
               <button type="button" className="hero-camera" aria-haspopup="dialog" aria-label={photoAction}
                 title={photoAction} onClick={() => onOpenCarSheet("photo")}>
-                <CameraIcon size={20} />
+                <Icon name="camera" size={20} />
               </button>
             )}
           </div>

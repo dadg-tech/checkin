@@ -10,7 +10,7 @@ import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { formatWrappableKopecks as money, kopecksToInputString, parseRublesToKopecks } from "../../lib/money.ts";
 import { useExpensesQuery } from "../../lib/queries.ts";
 import { retrofitStatuses, retrofitTotals } from "../../lib/retrofits.ts";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { MonthPicker } from "../MonthPicker.tsx";
 
 export function ExpenseInfo({ expense }: { expense: Expense }) {

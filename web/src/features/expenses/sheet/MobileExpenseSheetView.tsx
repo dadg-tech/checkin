@@ -4,7 +4,7 @@ import type { Expense, ExpenseCategory, ExpenseTemplate } from "@shared/types";
 import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
 import { exchangeLabel } from "../../../lib/exchange.ts";
 import { ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
-import { Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { ReceiptFilePicker, type useReceiptFile } from "../../../components/ReceiptFilePicker.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
 import { getCategoryMeta } from "../../../lib/categories.ts";
@@ -13,7 +13,7 @@ import type { ExpenseAnomalyWarning, FuelRefuelInsight } from "../../../lib/expe
 import { removeExpenseDraft, type StoredExpenseDraft } from "../../../lib/expense-drafts.ts";
 import { t } from "../../../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm, volumeUnit } from "../../../lib/money.ts";
-import { AnimatedMoney } from "../../../lib/motion/AnimatedNumber.tsx";
+import { AnimatedMoney } from "../../../ui/Number.tsx";
 import { fromMetric, toMetric, type regional } from "../../../lib/regional.ts";
 import { Dictation } from "../../../mobile/Dictation.tsx";
 import { Glyph, MobileSheet } from "../../../mobile/ui.tsx";

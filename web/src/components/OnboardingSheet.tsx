@@ -22,7 +22,7 @@ import { useMarkInterfaceTourMutation, useOnboardingMutation } from "../lib/quer
 import { isTelegramMiniApp, syncTelegramBackButton } from "../lib/telegram.ts";
 import { normalizeVin } from "../lib/vin.ts";
 import { Sheet } from "../ui/Sheet.tsx";
-import { Icon, TelegramIcon } from "./Icons.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { StsScan } from "./StsScan.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./VinLookup.css";

@@ -2,7 +2,7 @@ import { t } from "../lib/i18n.ts";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { currentMonthIso, formatMonthRu, shiftMonth } from "../lib/date.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./MonthPicker.css";
 
 interface MonthPickerProps {

@@ -13,7 +13,7 @@ import { buildKolesaDaromTireUrl, parseTireSizes } from "../lib/shop-links.ts";
 import { PartsAppLink, ShopLink } from "./ShopLinks.tsx";
 import { tireSetUsage } from "../lib/tires.ts";
 import { DateField } from "./DateField.tsx";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { SelectField } from "./SelectField.tsx";
 import "./TireSets.css";
@@ -62,7 +62,7 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
                     <time dateTime={change.date}>{formatDateRu(change.date, 0)}</time>
                   </span>
                   <span className="tnum">{formatOdometerKm(change.odometerKm)}</span>
-                  <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+                  <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
                 </button>
               </li>
             ))}
@@ -114,7 +114,7 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
                       : disabled ? t("TireSets.noDetailsProvided") : t("TireSets.addDetails")}</span>
                     : <strong className="tnum">{formatOdometerKm(mileageKm)}</strong>}
                 </span>
-                <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+                <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
               </button>
               {shop ? <div className="parts-tire-shopping flex flex-wrap items-center gap-2 [&_a]:inline-flex [&_a]:min-h-tap [&_a]:items-center">
                 {wear !== null && <div className="flex basis-full flex-wrap items-center gap-2 text-secondary text-[length:var(--text-meta)]">

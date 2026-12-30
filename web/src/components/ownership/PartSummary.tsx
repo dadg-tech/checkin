@@ -1,4 +1,4 @@
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { t } from '../../lib/i18n.ts';
 import { useState } from "react";
 import type { InstalledPart, ServiceMapLog } from "@shared/types";

@@ -19,7 +19,7 @@ import {
   buildServiceMap, distanceSince, recordCount, zoneIds, zoneNames, zoneStatus, zoneSummary, zoneTotal,
   type FollowUp, type ZoneEntry, type ZoneViewProps,
 } from "../../lib/service-map.ts";
-import { ChevronRightIcon, Icon, PlusIcon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import type { MaintenanceTabProps } from "../MaintenanceTab.tsx";
 import { Recording } from "../SymptomsSheet.tsx";
 import {
@@ -266,12 +266,12 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
   const unsorted = (
     <button type="button" className="map-unsorted" aria-pressed={filter === "unassigned"}
       onClick={() => filter === "unassigned" ? backToZones() : select("unassigned")}>
-      <Icon name="layers" size={18} />{t("ServiceMap.unassigned2")}<span>{data.unassigned.length}</span><ChevronRightIcon />
+      <Icon name="layers" size={18} />{t("ServiceMap.unassigned2")}<span>{data.unassigned.length}</span><Icon name="next" size={12} weight="bold" />
     </button>
   );
   const listSwitch = garage && (
     <button type="button" className="map-list-switch" onClick={toggleList}>
-      <Icon name="layers" size={20} />{view === "list" ? t("ServiceMap.backToSystemsMap") : t("ServiceMap.listAllSystems")}<ChevronRightIcon />
+      <Icon name="layers" size={20} />{view === "list" ? t("ServiceMap.backToSystemsMap") : t("ServiceMap.listAllSystems")}<Icon name="next" size={12} weight="bold" />
     </button>
   );
 
@@ -385,7 +385,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
               aria-label={t("ServiceMap.logARepair")} title={t("ServiceMap.logARepair")}
               onClick={() => onZoneSheet({
               kind: "repair", zone, odometerKm: car.odometerKm, idempotencyKey: generateIdempotencyKey(),
-            })}><PlusIcon size={15} /><span>{t("ServiceMap.actionRepair")}</span></button>
+            })}><Icon name="plus" size={15} /><span>{t("ServiceMap.actionRepair")}</span></button>
             {manageCar && !readOnly && (
               <button type="button" className="map-zone-action"
                 aria-label={t("ServiceMap.addSymptom")} title={t("ServiceMap.addSymptom")}
@@ -471,7 +471,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
           <button type="button" className="map-triage" onClick={() => select("unassigned")}>
             <Icon name="layers" size={16} />
             {t("ServiceMap.assignRecords")}{data.unassigned.length}
-            <ChevronRightIcon />
+            <Icon name="next" size={12} weight="bold" />
           </button>
         )}
         {filter === "unassigned" && rows.length > 0 &&
@@ -551,7 +551,7 @@ function Entry({ item, controls, readOnly, quickZone, onQuickAssign }: {
           {distance !== null && <small>{t("ServiceMap.sinceThen")}{formatOdometerKm(distance)}</small>}
         </span>
         {amount != null && !shared && <strong className="tnum">{formatKopecks(amount)}</strong>}
-        <ChevronRightIcon />
+        <Icon name="next" size={12} weight="bold" />
       </button>
       {item.target === "issue" && item.issue.description && <p>{item.issue.description}</p>}
       {item.target === "symptom" && item.symptom.fileUrl && <Recording entry={item.symptom} />}

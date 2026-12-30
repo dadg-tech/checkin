@@ -13,7 +13,7 @@ import { useCarHistoryQuery } from "../lib/queries.ts";
 import { isBmw, recordCount } from "../lib/service-map.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import { CarCover } from "./CarCover.tsx";
-import { Icon, PaperclipIcon, SearchIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 import "./CarHistory.css";
 
@@ -89,7 +89,7 @@ function TimelineEntry({ item, actions, measurement, expanded, toggle }: {
       <span className="history-copy">
         <span className="history-meta">
           <time dateTime={item.date}>{formatDateRu(item.date)}</time> · {item.label}
-          {files ? <PaperclipIcon /> : null}
+          {files ? <Icon name="clip" size={14} /> : null}
         </span>
         <strong>{item.title}</strong>
         <span className="history-values tnum">
@@ -241,7 +241,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
 
           <div className="history-timeline">
             <div className="search-bar-wrap">
-              <SearchIcon size={18} />
+              <Icon name="search" size={18} />
               <input ref={search} className="search-bar-input" type="search" aria-label={t("CarHistory.searchHistory")}
                 placeholder={t("CarHistory.searchYear", { year: year })} value={filter.search}
                 onChange={event => update({ search: event.target.value })} />

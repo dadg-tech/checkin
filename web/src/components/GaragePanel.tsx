@@ -5,7 +5,7 @@ import { ApiError, getErrorMessage } from "../lib/api.ts";
 import { useCreateCarMutation, useSetCarArchivedMutation } from "../lib/queries.ts";
 import { carChoiceLabel } from "../lib/garage-access.tsx";
 import { NewCarFields } from "./VinLookup.tsx";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 
 const carLimitMessage = t("GaragePanel.activeCarLimitReachedArchiveACarFirst");

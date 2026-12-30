@@ -1,4 +1,4 @@
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { beforeAfterPhotoAspect, computeBeforeAfterLayout, renderBeforeAfterCard } from "../lib/before-after-card.ts";

@@ -1,5 +1,5 @@
 import { GlassButton } from "../ui/GlassSurface.tsx";
-import { AnimatedMoney, AnimatedOdometer } from "../lib/motion/AnimatedNumber.tsx";
+import { AnimatedMoney, AnimatedOdometer } from "../ui/Number.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";

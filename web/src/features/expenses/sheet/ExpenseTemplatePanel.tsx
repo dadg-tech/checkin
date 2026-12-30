@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { flushSync } from "react-dom";
 import { t } from "../../../lib/i18n.ts";
-import { Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 export function ExpenseTemplatePanel({
   templateKey,

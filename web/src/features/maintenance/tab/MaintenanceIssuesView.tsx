@@ -4,7 +4,7 @@ import { isActive } from "../../../lib/pilot.ts";
 import { formatDateRu, todayIso } from "../../../lib/date.ts";
 import { formatOdometerKm } from "../../../lib/money.ts";
 import { useSymptomsQuery } from "../../../lib/queries.ts";
-import { ChevronRightIcon, Icon, WrenchIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { RecordByline } from "../../../components/RecordByline.tsx";
 import { SEVERITY_LABELS } from "../../../components/MaintenanceRows.tsx";
 import type { MaintenanceTabProps } from "../../../components/MaintenanceTab.tsx";
@@ -75,7 +75,7 @@ export function MaintenanceIssuesView({
                         <RecordByline author={issue.createdBy} />
                       </span>
                       <span className="maintenance-badge" data-level={issue.severity}>{SEVERITY_LABELS[issue.severity]}</span>
-                      <span className="chevron"><ChevronRightIcon /></span>
+                      <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
                     </button>
                     {writable && !isOffline && canChangeRecord(issue.createdBy) ? (
                       <div className="maintenance-actions maintenance-row-actions">
@@ -125,7 +125,7 @@ export function MaintenanceIssuesView({
                 <span className="maintenance-row-title">{t("MaintenanceTab.inspectionChecklists")}</span>
                 <span className="maintenance-meta">{t("MaintenanceTab.seasonalPreparationAndHistory")}</span>
               </span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
             <button type="button" className="ios-row maintenance-row-main" onClick={() => onOpenSymptoms()}>
               <span className="row-glyph"><Icon name="waveform" /></span>
@@ -133,20 +133,20 @@ export function MaintenanceIssuesView({
                 <span className="maintenance-row-title">{t("MaintenanceTab.symptomLog")}</span>
                 <span className="maintenance-meta">{t("MaintenanceTab.soundsAndNotesForTheWorkshop")}</span>
               </span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           </div>
 
           {pilotBoard ? (
             <div className="ios-group">
               <button type="button" className="ios-row maintenance-row-main" onClick={onOrganize}>
-                <span className="row-glyph"><WrenchIcon /></span>
+                <span className="row-glyph"><Icon name="service" size={18} /></span>
                 <span className="maintenance-row-text">
                   <span className="maintenance-row-title">{pilotBoard.partners.length ? t("MaintenanceTab.planService") : t("MaintenanceTab.myRequests")}</span>
                   <span className="maintenance-meta">{active.some((r) => r.state === "reported") ? t("MaintenanceTab.reviewWorkOrder")
                     : active.length ? t("MaintenanceTab.activeRequestsLength", { length: active.length }) : t("MaintenanceTab.kazanServicesPartsAndCare")}</span>
                 </span>
-                <span className="chevron"><ChevronRightIcon /></span>
+                <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
               </button>
             </div>
           ) : null}

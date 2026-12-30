@@ -4,7 +4,7 @@ import type { CreateMcpTokenResponse, McpScope, McpToken } from "@shared/types";
 import { useAppInfo } from "../lib/app-info.ts";
 import { api, getErrorMessage } from "../lib/api.ts";
 import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { ActiveTokensList, CopyField, formatTokenDate, type TokenAction, type TokenListState } from "./TokenControls.tsx";
 
 const scopeOptions: { scope: McpScope; label: string; detail: string }[] = [
@@ -128,7 +128,7 @@ export function McpAccessSection({ readOnly }: { readOnly: boolean }) {
         onClick={() => setExpanded(!expanded)}
       >
         {t("McpAccessSection.chatAssistants")}
-        <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
         {expanded ? <McpTokenPanel readOnly={readOnly} /> : null}

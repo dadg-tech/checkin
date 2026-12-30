@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { Toaster, toast } from "sonner";
 import { t } from "../lib/i18n.ts";
-import { GlassSurface } from "../ui/GlassSurface.tsx";
-import { Icon } from "./Icons.tsx";
+import { GlassSurface } from "./GlassSurface.tsx";
+import { Icon } from "./Icon.tsx";
 
 export interface ToastState {
   message: string;
@@ -19,8 +19,15 @@ const Notice = createContext<ToastState | null>(null);
 function Pill() {
   const notice = useContext(Notice);
   if (!notice) return null;
+  const dismiss = notice.onDismiss ?? notice.onSwipe;
   return <GlassSurface variant="pill" className="toast-pill" role="status" aria-atomic="true"
-    data-success={notice.success ? "" : undefined}>
+    data-success={notice.success ? "" : undefined}
+    onKeyDown={event => {
+      if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && dismiss) {
+        event.preventDefault();
+        dismiss();
+      }
+    }}>
     {notice.success && <span className="saved-check"><Icon name="check" size={16} /></span>}
     <span className="toast-message">{notice.message}</span>
     {notice.actionLabel && notice.onAction && (
@@ -34,9 +41,9 @@ function Pill() {
   </GlassSurface>;
 }
 
-export default function ToastPill({ notice }: { notice: ToastState }) {
-  const id = useId();
-  const dismiss = notice.onDismiss ?? notice.onSwipe;
+export default function Toast({ id, notice }: { id: string; notice: ToastState | null }) {
+  const active = notice !== null;
+  const dismiss = notice?.onDismiss ?? notice?.onSwipe;
   const dismissible = !!dismiss;
   const swipe = useRef(dismiss);
   useLayoutEffect(() => {
@@ -45,14 +52,16 @@ export default function ToastPill({ notice }: { notice: ToastState }) {
   }, [dismiss]);
 
   useEffect(() => {
+    if (!active) return;
     // Workspace timers include time spent behind a sheet and survive summary refreshes.
     toast.custom(() => <Pill />, {
       id, toasterId: id, duration: Infinity, dismissible,
       onDismiss: event => { if (!event.delete) swipe.current?.(); },
     });
     return () => { toast.dismiss(id); };
-  }, [id, dismissible]);
+  }, [id, active, dismissible]);
 
+  if (!active) return null;
   return <Notice.Provider value={notice}>
     <Toaster id={id} className="workspace-toasts" position="bottom-center"
       customAriaLabel={t("ToastPill.notifications")} swipeDirections={["bottom", "left", "right"]} />

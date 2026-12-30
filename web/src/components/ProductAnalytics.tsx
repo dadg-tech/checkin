@@ -5,7 +5,7 @@ import type { AIModelMetricRow, ProductAnalyticsFilters, ProductAnalyticsRespons
 import { api, getErrorMessage } from "../lib/api.ts";
 import { daysBetweenIsoDates, formatDateRu } from "../lib/date.ts";
 import { queryKeys } from "../lib/queries.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./ProductAnalytics.css";
 
 const DAY = 86_400_000;
@@ -145,7 +145,7 @@ export function ProductAnalytics({ userId, enabled }: { userId: number; enabled:
         >
           <span>{t("ProductAnalytics.filters")}</span>
           {filterSummary && <span className="analytics-filters-summary">{filterSummary}</span>}
-          <span className="analytics-chevron" aria-hidden="true"><ChevronRightIcon /></span>
+          <span className="analytics-chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
         </button>
         <div id={filtersPanelId} className="analytics-filters-panel analytics-wide" hidden={!filtersOpen}>
           <label>{t("ProductAnalytics.from")}<input type="date" required value={draft.from} min="2000-01-01" max={draft.to || utcToday()}

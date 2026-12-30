@@ -1,5 +1,5 @@
 import { ChoiceGroup } from "../../ui/ChoiceGroup.tsx";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { displayCarName } from "../../lib/car-name.ts";
 import { ledgerLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';

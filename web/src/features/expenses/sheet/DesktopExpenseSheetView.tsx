@@ -4,7 +4,7 @@ import type { Expense, ExpenseTemplate, FuelCompletion } from "@shared/types";
 import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
 import { Sheet } from "../../../ui/Sheet.tsx";
 import { ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
 import { getCategoryMeta } from "../../../lib/categories.ts";
 import { formatDateRu, formatFullDateRu, formatMonthRu } from "../../../lib/date.ts";
@@ -264,7 +264,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
           {compact && (
             <div className="compact-preset-head">
               <span className="compact-category-pill">
-                <CategoryIcon category={draft.category} size={18} />
+                <Icon name={draft.category} size={18} />
                 {selectedCategory.label}
               </span>
               {!showDetails && draft.date !== today && (
@@ -337,7 +337,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
               onClick={() => setShowDetails((prev) => !prev)}
             >
               <span><Icon name="sliders" size={18} />{t("ExpenseSheet.more")}</span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           )}
 
@@ -376,7 +376,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
                 >
                   <span><Icon name="gauge" size={18} />{draft.category === "fuel" ? volume === "l" ? t("ExpenseSheet.litersMileageAndNote") : t("ExpenseSheet.gallonsMileageAndNote") : t("ExpenseSheet.mileageAndNote")}</span>
                   <span className="chevron">
-                    <ChevronRightIcon />
+                    <Icon name="next" size={12} weight="bold" />
                   </span>
                 </button>
               )}
@@ -400,7 +400,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
             matchesExpense(draft, sheetState.expense)
               ? <button type="button" className="disclosure-btn" onClick={() => onVisit(sheetState.expense)}>
                 <span><Icon name="checklist" size={18} />{t("ExpenseSheet.workOrderAndService")}</span>
-                <span className="chevron"><ChevronRightIcon /></span>
+                <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
               </button>
               : <p className="maintenance-note">{t("ExpenseSheet.saveChangesToOpenTheWorkOrder")}</p>
           )}

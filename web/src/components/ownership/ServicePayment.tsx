@@ -17,7 +17,7 @@ import { formatOdometerKm, formatWrappableKopecks as money, kopecksToInputString
 import { useCreateExpenseMutation, useExpensesQuery, useServiceMapQuery } from "../../lib/queries.ts";
 import { parseOrder } from "../../lib/work-order.ts";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { OrderComparison } from "./OrderComparison.tsx";
 

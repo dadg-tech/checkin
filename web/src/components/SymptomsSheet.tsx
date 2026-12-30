@@ -13,7 +13,7 @@ import { useAssistantStatusQuery, useCreateSymptomMutation, useDeleteSymptomMuta
 import { RECURRENCE_WINDOW_DAYS } from "../lib/recurrence.ts";
 import { CopyableAIDraft } from "./CopyableAIDraft.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
-import { DocumentIcon, Icon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MaintenanceField, MaintenanceFormSheet } from "./MaintenanceFormSheet.tsx";
 import { RecurrenceNotice, useRecurrenceHistory } from "./RecurrenceNotice.tsx";
 import { OptionalZones } from "./bmw/ZoneSheets.tsx";
@@ -150,7 +150,7 @@ export function SymptomsSheet({
         <>
           <div className="form-group maintenance-sheet-summary">
             <a className="maintenance-action primary symptom-download" href={api.symptomReportUrl} download>
-              <DocumentIcon /> {t("SymptomsSheet.downloadWorkshopSummary")}
+              <Icon name="document" size={18} /> {t("SymptomsSheet.downloadWorkshopSummary")}
             </a>
             <p className="maintenance-meta">{t("SymptomsSheet.aMechanicCanOpenAllEntriesInA")}</p>
           </div>
@@ -351,7 +351,7 @@ function AddSymptom({
               {(attrs) => (
                 <>
                   <div className="maintenance-action symptom-picker">
-                    <PaperclipIcon size={16} />
+                    <Icon name="clip" size={16} />
                     {file ? t("SymptomsSheet.replaceFile") : t("SymptomsSheet.chooseFile")}
                     <input {...attrs} ref={picker} type="file" accept=".jpg,.jpeg,.png,.webp,.ogg,.mp3,.wav,.m4a,.mp4"
                       onChange={(event) => setFile(event.target.files?.[0])} />

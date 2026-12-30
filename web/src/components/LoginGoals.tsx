@@ -1,4 +1,4 @@
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { useState } from "react";
 import { t } from "../lib/i18n.ts";
 import { formatKopecks } from "../lib/money.ts";

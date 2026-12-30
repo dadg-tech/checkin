@@ -29,7 +29,7 @@ import {
   type VoiceRowPatch,
 } from "../lib/voice.ts";
 import { Sheet } from "../ui/Sheet.tsx";
-import { MicIcon, PlusIcon, StopIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { VoiceRowEditor } from "../features/expenses/voice/VoiceRowEditor.tsx";
 import { METER_BARS, voiceErrorMessage, voiceWarning } from "../features/expenses/voice/voiceHelpers.ts";
 import { useVoiceRecorder } from "../features/expenses/voice/useVoiceRecorder.ts";
@@ -420,7 +420,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
                 else void startRecording();
               }}
             >
-              {state.phase === "recording" ? <StopIcon size={28} /> : <MicIcon size={28} />}
+              {state.phase === "recording" ? <Icon name="stop" size={28} /> : <Icon name="mic" size={28} />}
             </button>
             <div className="voice-status">{renderStatus()}</div>
           </div>
@@ -535,7 +535,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
                 disabled={editingLocked}
                 onClick={addRow}
               >
-                <PlusIcon size={14} />
+                <Icon name="plus" size={14} />
                 {t("VoiceBatchSheet.addAnotherRow")}
               </button>
             )}

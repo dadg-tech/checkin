@@ -8,7 +8,7 @@ import { garageCover, HeroImage } from "../ui/HeroImage.tsx";
 import type { SessionResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { currentAdminSection } from "../lib/admin-navigation.ts";
-import { BrandMark, Icon, TelegramIcon } from "./Icons.tsx";
+import { BrandMark, Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { AccessRequiredNotice } from "./AccessRequiredNotice.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 

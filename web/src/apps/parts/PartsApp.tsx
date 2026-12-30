@@ -1,5 +1,5 @@
 import { ChoiceGroup } from "../../ui/ChoiceGroup.tsx";
-import { Icon } from "../../components/Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { t } from "../../lib/i18n.ts";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { CarOption, CarResponse, ServiceLog, ServiceZone, SessionResponse, WorkOrderLine } from "@shared/types";

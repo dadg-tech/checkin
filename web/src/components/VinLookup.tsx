@@ -4,7 +4,7 @@ import { useBmwCatalogQuery } from "../lib/queries.ts";
 import type { CreateCarRequest, SaveCarPassportRequest } from "@shared/types";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { bmwTypeCode, normalizeVin } from "../lib/vin.ts";
-import { Icon, SearchIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CurrencyField } from "./CurrencyField.tsx";
 import "./OnboardingSheet.css";
 import { StsScan } from "./StsScan.tsx";
@@ -88,7 +88,7 @@ export function NewCarFields({ value, onChange, disabled }: {
             ) : search === null ? (
               <button type="button" className="sheet-nav-btn vin-open" disabled={disabled}
                 onClick={() => setSearch("")}>
-                <SearchIcon size={17} /> {bmw ? t("VinLookup.lookUpABMWByVIN") : t("VinLookup.addVIN")}
+                <Icon name="search" size={17} /> {bmw ? t("VinLookup.lookUpABMWByVIN") : t("VinLookup.addVIN")}
               </button>
             ) : (
               <>

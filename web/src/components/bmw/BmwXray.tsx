@@ -2,7 +2,7 @@ import { t } from "../../lib/i18n.ts";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ServiceZone } from "@shared/types";
 import { zoneIds, zoneNames, type ZoneViewProps } from "../../lib/service-map.ts";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { usePinchZoom } from "./usePinchZoom.ts";
 import { useHorizontalSwipe } from "../../mobile/useHorizontalSwipe.ts";
 import { ZoneSymbol } from "./ZoneSymbol.tsx";

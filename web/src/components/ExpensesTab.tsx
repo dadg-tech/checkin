@@ -31,7 +31,7 @@ import { AccountingGapBanner } from "./AccountingGapBanner.tsx";
 import { ExpenseComparison } from "./ExpenseComparison.tsx";
 import { ExpenseTrend } from "./ExpenseTrend.tsx";
 import { FuelTrend } from "./FuelTrend.tsx";
-import { CategoryIcon, ChevronRightIcon, DownloadIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MonthPicker } from "./MonthPicker.tsx";
 import { MarketPrices } from "./MarketPrices.tsx";
 import { MonthlyReportPanel } from "./MonthlyReportPanel.tsx";
@@ -101,7 +101,7 @@ function ExpenseDonut({
         </g>
       </svg>
       <span className="expenses-donut-key tnum" data-category={largest.category}>
-        {!inSummary && <CategoryIcon category={largest.category} size={22} />}
+        {!inSummary && <Icon name={largest.category} size={22} />}
         {largest.sharePercent}%
         {inSummary && <span>{getCategoryMeta(largest.category).label}</span>}
       </span>
@@ -129,7 +129,7 @@ function CategoryBreakdown({
               onClick={() => onSelectCategory(item.category)}
             >
               <span className="expenses-category-glyph" aria-hidden="true">
-                <CategoryIcon category={item.category} size={17} />
+                <Icon name={item.category} size={17} />
               </span>
               <span>{getCategoryMeta(item.category).label}<span className="sr-only"> · {t("App.transactions")}</span></span>
               <span className="expenses-category-value tnum">
@@ -137,7 +137,7 @@ function CategoryBreakdown({
                 {showDonut && <span className="expenses-meta">{item.sharePercent === 0 ? "<1%" : `${item.sharePercent}%`}</span>}
               </span>
               <span className="chevron" aria-hidden="true">
-                <ChevronRightIcon />
+                <Icon name="next" size={12} weight="bold" />
               </span>
             </button>
           </li>
@@ -469,7 +469,7 @@ export function ExpensesTab({
                 <Icon name="layers" size={18} />
                 {period === "year" ? t("ExpensesTab.yearInReview") : t("ExpensesTab.summaryCard")}
                 <span>{wrapped.period}</span>
-                <ChevronRightIcon />
+                <Icon name="next" size={12} weight="bold" />
               </button>
             ) : null}
           </>
@@ -494,9 +494,9 @@ export function ExpensesTab({
 
       <details className="expenses-tools">
         <summary>
-          <DownloadIcon size={17} />
+          <Icon name="download" size={17} />
           {onOpenBank ? t("ExpensesTab.reportsAndImport") : t("ExpensesTab.reports")}
-          <ChevronRightIcon />
+          <Icon name="next" size={12} weight="bold" />
         </summary>
         <div className="expenses-header-actions">
           {onOpenBank && (
@@ -512,7 +512,7 @@ export function ExpensesTab({
               disabled={exporting !== null}
               onClick={() => void handleExport("xlsx")}
             >
-              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "xlsx" ? "Excel…" : "Excel"}</span>
+              <Icon name="download" size={15} /><span>{t("ExpensesTab.report")} {exporting === "xlsx" ? "Excel…" : "Excel"}</span>
             </button>
             <button
               type="button"
@@ -521,7 +521,7 @@ export function ExpensesTab({
               disabled={exporting !== null}
               onClick={() => void handleExport("csv")}
             >
-              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "csv" ? "CSV…" : "CSV"}</span>
+              <Icon name="download" size={15} /><span>{t("ExpensesTab.report")} {exporting === "csv" ? "CSV…" : "CSV"}</span>
             </button>
           </div>
         </div>
@@ -588,7 +588,7 @@ export function ExpensesTab({
             {plan.incomplete && <p className="expenses-meta">{t("ExpensesTab.incompleteEstimateCheckPricesDatesAndMileage")}</p>}
           </div>
           <button type="button" className="expenses-control" aria-haspopup="dialog" onClick={() => onOpenForecast(plan)}>
-            {t("ExpensesTab.expenseForecast")} <ChevronRightIcon />
+            {t("ExpensesTab.expenseForecast")} <Icon name="next" size={12} weight="bold" />
           </button>
         </section>
       )}
@@ -619,7 +619,7 @@ export function ExpensesTab({
                       <span className="expenses-entry">
                         <span className="expenses-category-label">
                           <span className="expenses-category-glyph" data-category={expense.category} aria-hidden="true">
-                            <CategoryIcon category={expense.category} size={14} />
+                            <Icon name={expense.category} size={14} />
                           </span>
                           {getCategoryMeta(expense.category).label}
                         </span>
@@ -635,7 +635,7 @@ export function ExpensesTab({
                           {t(canChangeRecord(expense.createdBy) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense")}
                         </span>
                       </span>
-                      <ChevronRightIcon />
+                      <Icon name="next" size={12} weight="bold" />
                     </button>
                   </li>
                 ))}

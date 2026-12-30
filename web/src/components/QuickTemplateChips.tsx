@@ -2,7 +2,7 @@ import { t } from "../lib/i18n.ts";
 import type { ExpenseTemplate } from "@shared/types";
 import { formatKopecks } from "../lib/money.ts";
 import { selectQuickTemplates } from "../lib/quick-templates.ts";
-import { CategoryIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./QuickTemplateChips.css";
 
 interface QuickTemplateChipsProps {
@@ -43,7 +43,7 @@ export function QuickTemplateChips({
               onClick={() => onQuickSave(template)}
             >
               <span className="quick-template-chip-icon" aria-hidden="true">
-                <CategoryIcon category={template.category} size={16} />
+                <Icon name={template.category} size={16} />
               </span>
               <span className="quick-template-chip-name">{template.name}</span>
               {amountKopecks != null && amountKopecks > 0 ? (

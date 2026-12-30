@@ -5,7 +5,7 @@ import type { SessionResponse } from "@shared/types";
 import { garageCover, HeroImage } from "../ui/HeroImage.tsx";
 import { api, ApiError, getErrorMessage } from "../lib/api.ts";
 import { HistoryRecordLabel } from "./HistorySelection.tsx";
-import { BrandMark, TelegramIcon } from "./Icons.tsx";
+import { BrandMark, TelegramIcon } from "../ui/Icon.tsx";
 
 import { clearPendingTransfer, storeTransferOIDCResume } from "../lib/history-transfer-location.ts";
 

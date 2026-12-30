@@ -1,5 +1,5 @@
 import { prefersReducedMotion } from "../lib/motion.ts";
-import { AnimatedMoney } from "../lib/motion/AnimatedNumber.tsx";
+import { AnimatedMoney } from "../ui/Number.tsx";
 import { lazy, memo, Suspense, useCallback, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
 import type { Expense, ExpenseTemplate, MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";

@@ -7,7 +7,7 @@ import { volumeUnit } from "../../../lib/money.ts";
 import { formatMonthRu } from "../../../lib/date.ts";
 import { formatConsumption, formatWrappableKopecks, formatOdometerKm } from "../../../lib/money.ts";
 import { monthlyPace } from "../../../lib/monthly-norm.ts";
-import { ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 function operationCountLabel(count: number): string {
   const mod10 = count % 10;
@@ -61,7 +61,7 @@ export function HeroMetricsBar({ car, summary, summaryError, month, home, onOpen
                 </>
               )}
             </span>
-            <ChevronRightIcon size={14} />
+            <Icon name="next" size={14} weight="bold" />
           </button>
         </div>
       ) : (

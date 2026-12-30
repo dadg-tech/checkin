@@ -13,7 +13,7 @@ import { VehicleMigration, sources } from "./VehicleMigration.tsx";
 import type { MigrationOptions } from "../lib/vehicle-migration.ts";
 import { CsvOriginalError, CsvPreview } from "./CsvPreview.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
-import { DownloadIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./CsvImportSheet.css";
 
 interface Props {
@@ -34,7 +34,7 @@ function ExampleLink() {
           event.preventDefault();
         }
       }}>
-      <DownloadIcon size={20} /> {t("CsvImportSheet.downloadSampleSpreadsheet")}
+      <Icon name="download" size={20} /> {t("CsvImportSheet.downloadSampleSpreadsheet")}
     </a>
   );
 }

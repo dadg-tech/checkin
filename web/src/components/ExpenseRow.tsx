@@ -9,7 +9,7 @@ import { formatExpenseDateRu } from "../lib/date.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { formatUsedSupplies } from "../lib/supplies.ts";
 import { FreshExpense } from "./ExpenseFeedback.ts";
-import { CategoryIcon, ChevronRightIcon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 
 function warrantyLabel(items?: Warranty[]) {
@@ -78,13 +78,13 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
     >
       <span className="row-left">
         <span className="row-glyph" data-category={category}>
-          <CategoryIcon category={category} size={20} />
+          <Icon name={category} size={20} />
         </span>
         <span className="row-text">
           <span className="row-title">{isExpense ? getCategoryMeta(category).label : item.title}</span>
           {props.groupedByDate && <time className="sr-only" dateTime={date}>{dateLabel}</time>}
           {details && <span className="row-sub">{details}</span>}
-          {!isExpense && item.attachmentCount > 0 && <span className="row-sub"><PaperclipIcon size={13} /> {t("ExpenseRow.files")} {item.attachmentCount}</span>}
+          {!isExpense && item.attachmentCount > 0 && <span className="row-sub"><Icon name="clip" size={13} /> {t("ExpenseRow.files")} {item.attachmentCount}</span>}
           {warranty && <span className="row-sub">{warranty}</span>}
           <RecordByline author={item.createdBy} />
           {"expense" in props && props.actionLabel && <span className="row-action">{props.actionLabel}</span>}
@@ -93,7 +93,7 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
       <span className="row-right">
         {isExpense && item.attachmentCount > 0 && (
           <span className="att-count-pill tnum" role="img" aria-label={t("ExpenseRow.attachmentsAttachmentCount", { attachmentCount: item.attachmentCount })}>
-            <PaperclipIcon />
+            <Icon name="clip" size={14} />
             {item.attachmentCount > 1 && item.attachmentCount}
           </span>
         )}
@@ -101,7 +101,7 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
           <span className="row-amount tnum">{formatKopecks(item.amountKopecks, { currency: isExpense ? item.ledgerCurrency : undefined })}</span>
         )}
         <span className="chevron" aria-hidden="true">
-          <ChevronRightIcon />
+          <Icon name="next" size={12} weight="bold" />
         </span>
       </span>
     </button>

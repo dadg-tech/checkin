@@ -5,7 +5,7 @@ import { sampleStudioDrive, studioDrive } from "../../../lib/garage-motion.ts";
 import { t } from "../../../lib/i18n.ts";
 import { prefersReducedMotion } from "../../../lib/motion.ts";
 import { useTabFilter } from "../../../lib/tab-memory.ts";
-import { Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 // Both lighting layers share the supplied shot's coordinates and move with it.
 export function StudioFloor() {

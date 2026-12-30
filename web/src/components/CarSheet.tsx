@@ -23,7 +23,7 @@ import type { ThemePreference } from "../lib/theme.ts";
 import { CarPassportSection } from "./CarPassportSection.tsx";
 import "./CarSheet.css";
 import { Sheet } from "../ui/Sheet.tsx";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CarAppearanceSection } from "../features/garage/car-sheet/CarAppearanceSection.tsx";
 import { CarCoverSection } from "../features/garage/car-sheet/CarCoverSection.tsx";
 import { CarDataSection } from "../features/garage/car-sheet/CarDataSection.tsx";
@@ -239,7 +239,7 @@ export function CarSheet({
             <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={visualOpen}
               aria-controls={visualPanelId} onClick={() => setVisualOpen(!visualOpen)}>
               {t(bmw ? "CarSheet.photoAndCover" : "CarSheet.homeScreenPhoto")}
-              <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+              <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           </div>
           <div id={visualPanelId} className="car-visual-panel" hidden={!visualOpen}>
@@ -296,7 +296,7 @@ export function CarSheet({
                 <Icon name="bookmark" size={17} />
                 <span>{t("CarSheet.carQuickFacts")}</span>
               </span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           </div>
         ) : null}

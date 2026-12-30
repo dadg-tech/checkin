@@ -4,7 +4,7 @@ import { getCategoryMeta } from "../lib/categories.ts";
 import { expenseAmountKopecks } from "../lib/draft.ts";
 import { restoreFields, type StoredExpenseDraft } from "../lib/expense-drafts.ts";
 import { formatKopecks } from "../lib/money.ts";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 function ageLabel(updatedAt: number) {
   const minutes = Math.floor((Date.now() - updatedAt) / 60_000);
@@ -57,7 +57,7 @@ export function ExpenseDraftOffer({ offers, cachedKey, dirty, onResume, onDelete
               setSelected(offers[(index + 1) % offers.length]?.idempotencyKey);
               setConfirm(undefined);
             }}>
-            {index + 1}/{offers.length} <ChevronRightIcon />
+            {index + 1}/{offers.length} <Icon name="next" size={12} weight="bold" />
           </button>
         )}
       </div>

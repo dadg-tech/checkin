@@ -7,7 +7,7 @@ import { api, getErrorMessage } from "../lib/api.ts";
 import { onAdminSession } from "../lib/api/http.ts";
 import { queryKeys, useDevLoginMutation } from "../lib/queries.ts";
 import { adminSections, type AdminSection } from "../lib/admin-navigation.ts";
-import { BrandMark, Icon, SearchIcon } from "./Icons.tsx";
+import { BrandMark, Icon } from "../ui/Icon.tsx";
 import { forgetIssuedInvite, inviteKey, InviteSection } from "./InviteSection.tsx";
 import { ProductAnalytics } from "./ProductAnalytics.tsx";
 import "./AdminPanel.css";
@@ -242,7 +242,7 @@ function Members({ userId, enabled }: ViewProps) {
   return (
     <>
       <div className="admin-search">
-        <SearchIcon size={18} />
+        <Icon name="search" size={18} />
         <input
           ref={searchInput}
           type="search"

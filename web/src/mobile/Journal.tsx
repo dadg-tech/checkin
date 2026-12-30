@@ -1,7 +1,7 @@
 import { GlassButton } from "../ui/GlassSurface.tsx";
 import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatedMoney } from "../lib/motion/AnimatedNumber.tsx";
+import { AnimatedMoney } from "../ui/Number.tsx";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Expense, ExpenseCategory, ExpenseListResponse, ServiceLog } from "@shared/types";
 import { RecordByline } from "../components/RecordByline.tsx";

@@ -6,7 +6,7 @@ import { forgetExpenseRecovery, loadExpenseRecoveries, rememberExpenseRecovery }
 import { formatKopecks } from "../lib/money.ts";
 import { useUploadAttachmentMutation } from "../lib/queries.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
-import type { ToastState } from "./ToastPill.tsx";
+import type { ToastState } from "../ui/Toast.tsx";
 
 export const FreshExpense = createContext<number | null>(null);
 

@@ -3,7 +3,7 @@ import { parseDate } from "@internationalized/date";
 import { Button, Calendar, CalendarCell, CalendarGrid, Heading } from "react-aria-components/Calendar";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 import type { DateFieldProps } from "../components/DateField.tsx";
-import { Icon } from "../components/Icons.tsx";
+import { Icon } from "./Icon.tsx";
 import {
   composeIsoFromSegments, EMPTY_DATE_SEGMENTS, normalizeSegmentInput, padSegment, parseIsoSegments,
   SEGMENT_LENGTHS, stepSegmentValue, type DateSegment, type DateSegments,

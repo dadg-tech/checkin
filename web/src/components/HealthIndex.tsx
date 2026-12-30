@@ -4,7 +4,7 @@ import { todayIso } from "../lib/date.ts";
 import { healthIndex, issuePoints, servicePoints } from "../lib/health-index.ts";
 import { healthTone } from "../lib/vehicle-hub.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
 import "./HealthIndex.css";
@@ -67,7 +67,7 @@ export function HealthIndex({
             <span>{t("HealthIndex.issues")} {index.open}</span>
           </span>
         </span>
-        <span className="chevron"><ChevronRightIcon /></span>
+        <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {expanded && (
         <>
@@ -95,7 +95,7 @@ export function HealthIndex({
                   <span className="maintenance-meta">{t("HealthIndex.ifResolved")} · {index.score + factor.gain}/100 (+{factor.gain})</span>
                 </span>
                 <strong className="tnum">−{factor.points}</strong>
-                <span className="chevron"><ChevronRightIcon /></span>
+                <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
               </button>
             );
           })}

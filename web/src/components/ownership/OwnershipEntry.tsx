@@ -1,7 +1,7 @@
 import { t } from '../../lib/i18n.ts';
 import { useGarageAccess } from "../../lib/garage-access.tsx";
 import type { Expense, MonthlySummaryResponse, ServiceZone } from "@shared/types";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import "./OwnershipEntry.css";
 
 export type OwnershipAction = {

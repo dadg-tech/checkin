@@ -1025,8 +1025,13 @@ test("service action capsules preserve separate touch targets and keep icons abo
   const done = actions.getByRole("button", { name: "Отметить выполненным", exact: true });
   await expect(done).toHaveAccessibleDescription(/Замена фильтров/);
   const later = actions.getByRole("button", { name: "Позже" });
-  const a = (await done.boundingBox())!;
-  const b = (await later.boundingBox())!;
+  // Read both targets in the same animation frame during the tab transition.
+  const [a, b] = await done.or(later).evaluateAll(buttons =>
+    buttons.map(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+  if (!a || !b) throw new Error("Both service actions must be present");
   expect(Math.min(a.width, a.height, b.width, b.height)).toBeGreaterThanOrEqual(44);
   expect(a.x + a.width <= b.x || a.y + a.height <= b.y).toBeTruthy();
   await expect(actions.locator(".task-glass")).toHaveCSS("pointer-events", "none");

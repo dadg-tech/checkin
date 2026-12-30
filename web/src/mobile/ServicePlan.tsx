@@ -11,7 +11,7 @@ import {
   type ServicePlanPreset,
 } from "./empty-states.ts";
 import { MaintenanceAssigneeField } from "../components/MaintenanceAssigneeField.tsx";
-import { Glyph } from "./Glyph.tsx";
+import { Glyph } from "../ui/Icon.tsx";
 import { ServiceForm, serviceField, serviceHint } from "./ServiceForm.tsx";
 
 export type { ServicePlanPreset };

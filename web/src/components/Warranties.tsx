@@ -16,7 +16,7 @@ import {
   useDeleteWarrantyMutation, useSaveWarrantyMutation, useSearchQuery, useWarrantiesQuery,
 } from "../lib/queries.ts";
 import { AttachmentSection } from "./AttachmentSection.tsx";
-import { DocumentIcon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./Warranties.css";
 
 type Source = {
@@ -70,7 +70,7 @@ function WarrantyPicker({ onPick, warranties }: { onPick: (source: Source) => vo
               <span className="maintenance-meta">
                 {entry.kind} · {formatDateRu(entry.date, 0)}
                 {entry.amount !== null && " · " + formatKopecks(entry.amount)}
-                {entry.count > 0 && <> · <PaperclipIcon size={12} /> {entry.count}</>}
+                {entry.count > 0 && <> · <Icon name="clip" size={12} /> {entry.count}</>}
               </span>
             </span>
           </button>
@@ -192,7 +192,7 @@ export function Warranties({ source, onNotify, reminders }: {
   return (
     <section className={source ? "warranty-inline" : "section-block"} aria-label={t("Warranties.warranties")}>
       <div className="section-head">
-        <h2 className="section-title"><DocumentIcon size={20} />{t("Warranties.warranties")}</h2>
+        <h2 className="section-title"><Icon name="document" size={20} />{t("Warranties.warranties")}</h2>
         {manageCar && <button type="button" className="section-action" aria-label={adding ? t("Warranties.cancelNewWarranty") : t("Warranties.addWarranty")}
           onClick={() => { setExpanded(null); setAdding(adding ? null : source ?? "pick"); }}>
           {adding ? t("Warranties.close") : t("Warranties.add")}
@@ -230,7 +230,7 @@ export function Warranties({ source, onNotify, reminders }: {
               </span>
               {(w.expired || w.dueSoon) && <span className="maintenance-badge" data-level={w.expired ? "overdue" : "due_soon"}>{w.expired ? t("Warranties.expired") : t("Warranties.soon")}</span>}
               {!source && <span className="warranty-file-count maintenance-meta">
-                {w.attachmentCount ? <><PaperclipIcon size={15} /> {w.attachmentCount}</> : t("Warranties.noReceipt")}
+                {w.attachmentCount ? <><Icon name="clip" size={15} /> {w.attachmentCount}</> : t("Warranties.noReceipt")}
               </span>}
             </button>
             {expanded === w.id && (

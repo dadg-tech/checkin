@@ -15,7 +15,7 @@ import { carOptions, queryKeys, usePartsPlanQuery, useRetrofitProjectsQuery, use
 import { findRecurrences } from "../lib/recurrence.ts";
 import { retrofitStatuses } from "../lib/retrofits.ts";
 import { shareLink } from "../lib/share-link.ts";
-import { UploadIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
 type Selection = {
@@ -213,7 +213,7 @@ function StoLinkBuilder({
       <div className="service-book-toolbar-row">
         <button type="button" className="service-book-btn primary" disabled={!total || create.isPending || busy}
           onClick={() => create.mutate()}>
-          <UploadIcon size={18} />
+          <Icon name="upload" size={18} />
           {create.isPending ? t("StoLinkSection.creatingLink") : active ? t("StoLinkSection.replaceMechanicLink") : t("StoLinkSection.createMechanicLink")}
         </button>
         <button type="button" className="service-book-btn" disabled={create.isPending || busy} onClick={onCancel}>{t("StoLinkSection.cancel")}</button>

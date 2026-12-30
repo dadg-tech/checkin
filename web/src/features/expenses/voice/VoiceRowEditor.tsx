@@ -1,6 +1,6 @@
 import type { ExpenseCategory } from "@shared/types";
 import { ReadingInput } from "../../../components/ReadingInput.tsx";
-import { Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { CATEGORIES, getCategoryMeta } from "../../../lib/categories.ts";
 import { t } from "../../../lib/i18n.ts";
 import { distanceLabel, ledgerLabel, volumeLabel, volumeUnit } from "../../../lib/money.ts";
