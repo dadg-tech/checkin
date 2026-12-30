@@ -1,10 +1,14 @@
 package store
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,10 +54,25 @@ func (s *CarRepo) IngestTelemetry(ctx context.Context, event domain.TelemetryEve
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return nil, false, err
 	}
-	actor := s.scope.ActorID
-	if actor == 0 {
-		actor = s.scope.UserID
+	stored, created, err := s.ingestTelemetryTx(ctx, tx, event)
+	if err != nil {
+		return nil, false, err
 	}
+	if err := tx.Commit(); err != nil {
+		return nil, false, err
+	}
+	return stored, created, nil
+}
+
+func (s *CarRepo) ingestActor() domain.UserID {
+	if s.scope.ActorID != 0 {
+		return s.scope.ActorID
+	}
+	return s.scope.UserID
+}
+
+func (s *CarRepo) ingestTelemetryTx(ctx context.Context, tx *sql.Tx, event domain.TelemetryEvent) (*domain.StoredTelemetryEvent, bool, error) {
+	actor := s.ingestActor()
 	ctx = WithActor(ctx, actor)
 	codes, err := json.Marshal(event.DTCCodes)
 	if err != nil {
@@ -90,10 +109,264 @@ func (s *CarRepo) IngestTelemetry(ctx context.Context, event domain.TelemetryEve
 			return nil, false, err
 		}
 	}
+	return stored, true, nil
+}
+
+const obdTripColumns = `id, car_id, external_id, started_at, ended_at, duration_seconds, vin, adapter_name,
+	is_auto_detected, sample_count, dtc_count, max_rpm, max_speed_kmh, max_coolant_c, min_coolant_c,
+	avg_voltage, odometer_km, telemetry_event_id, created_at` + authorColumn
+
+func scanOBDTrip(row scanner, withPayload bool) (*domain.StoredOBDTrip, []byte, error) {
+	var trip domain.StoredOBDTrip
+	var startedAt, author, endedAt sql.NullString
+	var maxRPM, avgVoltage sql.NullFloat64
+	var maxSpeed, maxCoolant, minCoolant, odometer, telemetryEventID sql.NullInt64
+	var isAutoDetected int
+	dest := []any{
+		&trip.ID, &trip.CarID, &trip.ExternalID, &startedAt, &endedAt, &trip.DurationSeconds, &trip.VIN,
+		&trip.AdapterName, &isAutoDetected, &trip.SampleCount, &trip.DTCCount, &maxRPM, &maxSpeed,
+		&maxCoolant, &minCoolant, &avgVoltage, &odometer, &telemetryEventID, &trip.CreatedAt, &author,
+	}
+	var payload []byte
+	if withPayload {
+		dest = append(dest, &payload)
+	}
+	err := row.Scan(dest...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	trip.IsAutoDetected = isAutoDetected != 0
+	if trip.StartedAt, err = time.Parse(telemetryTimeLayout, startedAt.String); err != nil {
+		return nil, nil, err
+	}
+	if endedAt.Valid {
+		parsed, err := time.Parse(telemetryTimeLayout, endedAt.String)
+		if err != nil {
+			return nil, nil, err
+		}
+		trip.EndedAt = &parsed
+	}
+	if maxRPM.Valid {
+		value := maxRPM.Float64
+		trip.MaxRPM = &value
+	}
+	if maxSpeed.Valid {
+		value := maxSpeed.Int64
+		trip.MaxSpeedKmh = new(int)
+		*trip.MaxSpeedKmh = int(value)
+	}
+	if maxCoolant.Valid {
+		value := maxCoolant.Int64
+		trip.MaxCoolantC = new(int)
+		*trip.MaxCoolantC = int(value)
+	}
+	if minCoolant.Valid {
+		value := minCoolant.Int64
+		trip.MinCoolantC = new(int)
+		*trip.MinCoolantC = int(value)
+	}
+	if avgVoltage.Valid {
+		value := avgVoltage.Float64
+		trip.AvgVoltage = &value
+	}
+	if odometer.Valid {
+		value := odometer.Int64
+		trip.OdometerKm = &value
+	}
+	if telemetryEventID.Valid {
+		value := telemetryEventID.Int64
+		trip.TelemetryEventID = &value
+	}
+	trip.CreatedBy = decodeAuthor(author)
+	return &trip, payload, nil
+}
+
+// IngestOBDTrip stores the compressed trip and its summary telemetry atomically.
+func (s *CarRepo) IngestOBDTrip(ctx context.Context, trip domain.OBDTripIngest) (*domain.StoredOBDTrip, bool, error) {
+	if err := trip.NormalizeAndValidate(); err != nil {
+		return nil, false, err
+	}
+	event := trip.SummaryTelemetryEvent()
+	if err := event.NormalizeAndValidate(); err != nil {
+		return nil, false, err
+	}
+	payloadGzip, err := encodeOBDTripPayload(trip)
+	if err != nil {
+		return nil, false, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return nil, false, err
+	}
+	actor := s.ingestActor()
+	existing, _, err := scanOBDTrip(tx.QueryRowContext(ctx,
+		`SELECT `+obdTripColumns+` FROM car_obd_trips WHERE car_id = ? AND external_id = ?`,
+		s.scope.CarID, trip.ID), false)
+	if err == nil {
+		if existing.CreatedBy == nil || existing.CreatedBy.ID != actor {
+			return nil, false, ErrIdempotencyConflict
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, false, err
+		}
+		return existing, false, nil
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return nil, false, err
+	}
+	ctx = WithActor(ctx, actor)
+	storedEvent, created, err := s.ingestTelemetryTx(ctx, tx, event)
+	if err != nil {
+		return nil, false, err
+	}
+	if !created && !telemetrySummaryMatches(storedEvent, event) {
+		return nil, false, ErrIdempotencyConflict
+	}
+	aggregates := trip.Aggregates()
+	vin := ""
+	if trip.VIN != nil {
+		vin = *trip.VIN
+	}
+	isAutoDetected := 0
+	if trip.IsAutoDetected {
+		isAutoDetected = 1
+	}
+	var endedAt any
+	if trip.EndedAt != nil {
+		endedAt = trip.EndedAt.UTC().Format(telemetryTimeLayout)
+	}
+	stored, _, err := scanOBDTrip(tx.QueryRowContext(ctx, `
+		INSERT INTO car_obd_trips (car_id, external_id, started_at, ended_at, duration_seconds, vin,
+			adapter_name, is_auto_detected, sample_count, dtc_count, max_rpm, max_speed_kmh,
+			max_coolant_c, min_coolant_c, avg_voltage, odometer_km, payload_gzip,
+			telemetry_event_id, created_at, created_by_user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		RETURNING `+obdTripColumns,
+		s.scope.CarID, trip.ID, trip.StartedAt.UTC().Format(telemetryTimeLayout), endedAt,
+		trip.DurationSeconds, vin, trip.AdapterName, isAutoDetected, aggregates.SampleCount,
+		aggregates.DTCCount, aggregates.MaxRPM, aggregates.MaxSpeedKmh, aggregates.MaxCoolantC,
+		aggregates.MinCoolantC, aggregates.AvgVoltage, storedEvent.OdometerKm, payloadGzip,
+		storedEvent.ID, domain.Timestamp(), actor), false)
+	if err != nil {
+		return nil, false, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, false, err
 	}
 	return stored, true, nil
+}
+
+func encodeOBDTripPayload(trip domain.OBDTripIngest) ([]byte, error) {
+	raw, err := json.Marshal(trip)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	writer := gzip.NewWriter(&buf)
+	if _, err := writer.Write(raw); err != nil {
+		return nil, err
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func telemetrySummaryMatches(stored *domain.StoredTelemetryEvent, summary domain.TelemetryEvent) bool {
+	if stored == nil || !stored.ObservedAt.Equal(summary.ObservedAt) ||
+		!equalInt64Ptr(stored.OdometerKm, summary.OdometerKm) ||
+		!equalFloat64Ptr(stored.BatteryV, summary.BatteryV) ||
+		!equalFloat64Ptr(stored.FuelPct, summary.FuelPct) ||
+		!equalFloat64Ptr(stored.SocPct, summary.SocPct) ||
+		!equalFloat64Ptr(stored.SohPct, summary.SohPct) ||
+		!slices.Equal(stored.DTCCodes, summary.DTCCodes) {
+		return false
+	}
+	return true
+}
+
+func equalInt64Ptr(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func equalFloat64Ptr(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// OBDTrips lists stored trips for the scoped car without payload blobs.
+func (s *CarRepo) OBDTrips(ctx context.Context, limit int) ([]domain.StoredOBDTrip, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	rows, err := s.DB.QueryContext(ctx, `
+		SELECT `+obdTripColumns+` FROM car_obd_trips
+		WHERE car_id = ?
+		ORDER BY started_at DESC, id DESC
+		LIMIT ?`, s.scope.CarID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	trips := make([]domain.StoredOBDTrip, 0)
+	for rows.Next() {
+		trip, _, err := scanOBDTrip(rows, false)
+		if err != nil {
+			return nil, err
+		}
+		trips = append(trips, *trip)
+	}
+	return trips, rows.Err()
+}
+
+// OBDTrip loads one trip scoped to the car and decompresses its full payload.
+func (s *CarRepo) OBDTrip(ctx context.Context, id int64) (*domain.StoredOBDTripDetail, error) {
+	stored, payload, err := scanOBDTrip(s.DB.QueryRowContext(ctx, `
+		SELECT `+obdTripColumns+`, payload_gzip FROM car_obd_trips
+		WHERE car_id = ? AND id = ?`, s.scope.CarID, id), true)
+	if err != nil {
+		return nil, err
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	raw, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, err
+	}
+	var ingest domain.OBDTripIngest
+	if err := json.Unmarshal(raw, &ingest); err != nil {
+		return nil, err
+	}
+	detail := &domain.StoredOBDTripDetail{
+		StoredOBDTrip: *stored,
+		Samples:       ingest.Samples,
+		DTCSnapshots:  ingest.DTCSnapshots,
+	}
+	if detail.Samples == nil {
+		detail.Samples = []domain.OBDTripSample{}
+	}
+	if detail.DTCSnapshots == nil {
+		detail.DTCSnapshots = []domain.OBDTripDTCSnapshot{}
+	}
+	return detail, nil
 }
 
 func (s *CarRepo) upsertDTCDrafts(ctx context.Context, tx *sql.Tx, codes []string, observedAt string) error {

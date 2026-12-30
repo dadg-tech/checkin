@@ -8,16 +8,17 @@ import (
 type AutomationScope string
 
 const (
-	AutomationFuel     AutomationScope = "fuel"
-	AutomationOdometer AutomationScope = "odometer"
-	AutomationWatch    AutomationScope = "watch"
-	AutomationNotice   AutomationScope = "notice"
-	AutomationWidget   AutomationScope = "widget"
+	AutomationFuel      AutomationScope = "fuel"
+	AutomationOdometer  AutomationScope = "odometer"
+	AutomationWatch     AutomationScope = "watch"
+	AutomationNotice    AutomationScope = "notice"
+	AutomationWidget    AutomationScope = "widget"
+	AutomationTelemetry AutomationScope = "telemetry"
 )
 
 func (s AutomationScope) Valid() bool {
 	return s == AutomationFuel || s == AutomationOdometer || s == AutomationWatch ||
-		s == AutomationNotice || s == AutomationWidget
+		s == AutomationNotice || s == AutomationWidget || s == AutomationTelemetry
 }
 
 func ParseAutomationAmount(rubles, minor, code string) (Kopecks, error) {

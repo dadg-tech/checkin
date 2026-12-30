@@ -220,7 +220,7 @@ OAuth limits tools, resources, overview and cover requests to the selected owned
 
 - Only the car owner may list, create or revoke automation tokens. Family editors receive `403`.
 - `GET /api/v1/cars/{carId}/automation-tokens`: `200` `AutomationTokenListResponse`.
-- `POST /api/v1/cars/{carId}/automation-tokens`: `CreateAutomationTokenRequest` (`name` `1..80`, `scope`: `fuel|odometer|watch|notice|widget`). Returns `201` `CreateAutomationTokenResponse` (`cka_` secret once, 90-day TTL; `404` on archived car).
+- `POST /api/v1/cars/{carId}/automation-tokens`: `CreateAutomationTokenRequest` (`name` `1..80`, `scope`: `fuel|odometer|watch|notice|widget|telemetry`). Returns `201` `CreateAutomationTokenResponse` (`cka_` secret once, 90-day TTL; `404` on archived car).
 - `DELETE /api/v1/cars/{carId}/automation-tokens/{id}`: idempotent `204`.
 - `POST /api/v1/hooks/fuel` and `POST /api/v1/hooks/odometer`: `POST` only (`405`), Bearer token matching scope on active car (`401`/`403`), rejects `Origin` or non-TLS non-loopback (`403`), body max 4 KiB of JSON strings, requires `Idempotency-Key` (`409 idempotency_conflict` on mismatch). Monotonic odometer guard (`1..9999999`, `400` if below current). Returns `201`/`200` `AutomationHookResponse`.
   - `/hooks/fuel`: `AutomationFuelHookRequest` (`liters`, `odometerKm`, `tank`: `full|partial`, optional non-future `date`). Send either `ledgerCurrency` matching the car and `amountMinor` as a positive integer string up to `"10000000000"`, or the legacy decimal string `amountRub` on RUB cars only.
@@ -230,6 +230,13 @@ OAuth limits tools, resources, overview and cover requests to the selected owned
 ### Widget summary
 
 - `GET /api/v1/hooks/widget-summary`: Bearer `widget` token on the active car, same origin and TLS rules. Read-only and compact: returns `200` `AutomationWidgetSummaryResponse` with only `carName`, `odometerKm`, current `month`, `monthSpendKopecks`, ledger `currency`, and `nextDue` (nearest `maintenance` item or `payment` recurring template, or `null`). Never includes VIN, plate, user contact data, private notes, comments, or attachments. Sends `Cache-Control: no-store`.
+
+### OBD telemetry
+
+- `POST /api/v1/hooks/telemetry`: `POST` only (`405`), Bearer `telemetry` token on the active car, same origin and TLS rules as other hooks, body max 16 KiB. Accepts `TelemetryEvent` (`source`, `observedAt`, optional `odometerKm`, `batteryV`, `fuelPct`, `socPct`, `sohPct`, `dtcCodes`, `externalId`). A new event returns `201` `StoredTelemetryEvent`; an identical replay with the same `externalId` and actor returns `200` with the stored event. A new event upserts `dtc_symptom_drafts` for valid trouble codes and records a positive `odometerKm` as an odometer reading. Another actor reusing the same `externalId` returns `409 idempotency_conflict`.
+- `POST /api/v1/hooks/obd-trips`: `POST` only (`405`), Bearer `telemetry` token on the active car, same origin and TLS rules. Raw body max 5 MiB; optional `Content-Encoding: gzip` is decompressed with a 10 MiB cap (`413 body_too_large` over either limit). Accepts the iOS `OBDTripIngestRequest` JSON: `id`, `startedAt`, optional nullable `endedAt`, `vin`, `odometerKm`, `adapterName`, `isAutoDetected`, `durationSeconds`, `samples[]` (max 50000, each with `timestamp`, optional PIDs, `rawHex`), and `dtcSnapshots[]` (max 500). In one transaction it stores the gzipped canonical payload in `car_obd_trips` and ingests a summary `TelemetryEvent` (`source: "obd2"`, `externalId` equal to `id`, `observedAt` from `endedAt`, the latest sample timestamp, or `startedAt`; last valid `batteryV` `4..30`, last valid `fuelPct` `0..100`, deduplicated valid DTC codes up to 32, and rounded `odometerKm` from top-level or maximum sample value). New trip returns `201` `StoredOBDTrip`; replay by the same actor with the same `id` returns `200` without duplicating telemetry, drafts, or odometer readings; another actor, or an existing `obd2` summary with the same `externalId` but different fields, returns `409 idempotency_conflict`.
+- `GET /api/v1/cars/{carId}/obd-trips`: car-scoped read (foreign or unknown car returns `404`), optional `?limit=` (default 50, max 200). Returns `200` `{ items: StoredOBDTrip[] }` ordered by `startedAt` newest first, without payload blobs.
+- `GET /api/v1/cars/{carId}/obd-trips/{id}`: car-scoped read returning `200` `StoredOBDTripDetail` with decompressed `samples[]` and `dtcSnapshots[]`, or `404` for missing or foreign trips.
 
 ### Inbound email receipts
 

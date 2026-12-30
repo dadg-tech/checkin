@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/big"
 	"net/http"
@@ -22,9 +24,12 @@ import (
 )
 
 const (
-	automationTokenPrefix = "cka_"
-	automationTokenBytes  = 32
-	maxHookJSONBodyBytes  = 4 << 10
+	automationTokenPrefix       = "cka_"
+	automationTokenBytes        = 32
+	maxHookJSONBodyBytes        = 4 << 10
+	maxTelemetryHookBodyBytes   = 16 << 10
+	maxOBDTripHookBodyBytes     = 5 << 20
+	maxOBDTripUncompressedBytes = 10 << 20
 )
 
 func isAutomationHookPath(path string) bool {
@@ -38,7 +43,9 @@ func isAutomationHookPath(path string) bool {
 		prefix + "/hooks/watch/close",
 		prefix + "/hooks/inbound-email",
 		prefix + "/hooks/bank-notice",
-		prefix + "/hooks/widget-summary":
+		prefix + "/hooks/widget-summary",
+		prefix + "/hooks/telemetry",
+		prefix + "/hooks/obd-trips":
 		return true
 	}
 	return false
@@ -312,6 +319,61 @@ func (a *integrationsAPI) hookOdometer(w http.ResponseWriter, r *http.Request) {
 		Created: created,
 		Message: msg,
 	})
+}
+
+func (a *integrationsAPI) hookTelemetry(w http.ResponseWriter, r *http.Request) {
+	var event domain.TelemetryEvent
+	if !decodeJSONReader(w, http.MaxBytesReader(w, r.Body, maxTelemetryHookBodyBytes), &event) {
+		return
+	}
+	stored, created, err := carRequest(r).garage.IngestTelemetry(r.Context(), event)
+	if err != nil {
+		if errors.Is(err, store.ErrIdempotencyConflict) {
+			sendError(w, http.StatusConflict, "idempotency_conflict", "Этот идентификатор уже сохранён другим подключением.", "externalId")
+			return
+		}
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, creationStatus(created), stored)
+}
+
+func (a *integrationsAPI) hookOBDTrip(w http.ResponseWriter, r *http.Request) {
+	body := http.MaxBytesReader(w, r.Body, maxOBDTripHookBodyBytes)
+	var src io.Reader = body
+	switch strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Encoding"))) {
+	case "", "identity":
+	case "gzip":
+		reader, err := gzip.NewReader(body)
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				sendError(w, http.StatusRequestEntityTooLarge, "body_too_large", "Запрос слишком большой. Сократите текст или уменьшите файл и попробуйте снова.", "")
+			} else {
+				sendError(w, http.StatusBadRequest, "invalid_json", "Не удалось прочитать переданные данные. Обновите страницу и повторите действие.", "")
+			}
+			return
+		}
+		defer reader.Close()
+		src = http.MaxBytesReader(w, reader, maxOBDTripUncompressedBytes)
+	default:
+		sendError(w, http.StatusUnsupportedMediaType, "unsupported_encoding", "Поддерживается только сжатие gzip.", "Content-Encoding")
+		return
+	}
+	var trip domain.OBDTripIngest
+	if !decodeJSONReader(w, src, &trip, "endedAt", "vin", "odometerKm") {
+		return
+	}
+	stored, created, err := carRequest(r).garage.IngestOBDTrip(r.Context(), trip)
+	if err != nil {
+		if errors.Is(err, store.ErrIdempotencyConflict) {
+			sendError(w, http.StatusConflict, "idempotency_conflict", "Этот идентификатор уже сохранён другим подключением.", "id")
+			return
+		}
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, creationStatus(created), stored)
 }
 
 type bankNoticeHookResponse struct {
