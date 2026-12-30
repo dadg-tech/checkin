@@ -176,6 +176,15 @@
 [data-platform] .m-title-row { @apply flex items-center gap-3 min-w-0; }
 [data-platform] .m-head .m-sub { @apply max-w-full; }
 [data-platform] .m-head.has-back .m-title { font-size: min(var(--fs-24), 9vw); letter-spacing: var(--tracking-title); overflow-wrap: anywhere; }
+/* Nested phone pages share the sheet header: round back button and a centred title. */
+[data-layout="compact"] .m-head.has-back { @apply grid gap-2; grid-template-columns: minmax(0, 1fr) minmax(var(--tap-size), auto); }
+[data-layout="compact"] .m-head.has-back .m-title-row { @apply grid gap-2; grid-template-columns: var(--tap-size) minmax(0, 1fr); }
+[data-layout="compact"] .m-head.has-back .m-title-row > div { @apply justify-self-center text-center max-w-full; }
+[data-layout="compact"] .mobile-scroll .m-head.has-back .m-title {
+  font: var(--fw-semibold) var(--fs-17)/1.25 var(--font);
+  letter-spacing: -.02em;
+}
+[data-layout="compact"] .m-head.has-back .m-back.icon-only { @apply rounded-circle text-content; background: var(--grouped-row); }
 [data-platform] .m-icon {
   @apply relative size-[36px] flex-none rounded-circle grid place-items-center surface-base frame-outline text-content;
   transition: transform .25s var(--spring), scale var(--duration-press) var(--ease-out);

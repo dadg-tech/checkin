@@ -61,8 +61,8 @@
 /* grouped */
 /* Every phone sheet: grip, close on the left, centred title, action on the right. */
 [data-layout="compact"] :is(.panel-sheet, .ios-sheet) {
-  --surface-sheet: var(--sheet-bg);
-  --grouped-bg: var(--sheet-bg);
+  --surface-sheet: var(--sheet-base);
+  --grouped-bg: var(--sheet-base);
   --grouped-row: var(--sheet-row);
   --surface-1: var(--sheet-row);
 }
@@ -74,7 +74,10 @@
   padding: 6px var(--space-4) 10px;
 }
 [data-layout="compact"] .ios-sheet .sheet-header .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) {
-  grid-template-columns: minmax(var(--tap-size), 1fr) minmax(0, auto) minmax(var(--tap-size), 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+[data-layout="compact"] .ios-sheet .sheet-header .sheet-nav-btn:not(.sheet-glass-btn) {
+  @apply px-1 surface-clear text-action text-label-copy whitespace-nowrap;
 }
 [data-layout="compact"] .ios-sheet .sheet-header { padding-top: 14px; }
 [data-layout="compact"] .ios-sheet .sheet-header[data-swipe]::before {
@@ -114,6 +117,37 @@
   @apply rounded-ui-md;
 }
 .app-viewport[data-layout="compact"] .compose-sheet .compose-quick button { @apply frame-reset rounded-control; background: var(--sheet-row); }
+
+/* Borderless grouped cards on nested pages and in sheets. */
+.app-viewport[data-layout="compact"]:has(.road-overview, .m-view > .parts-app) { --page-bg: var(--grouped-bg); }
+[data-layout="compact"] .m-view:has(> .road-overview, > .parts-app) {
+  --surface-1: var(--grouped-row);
+  --accent: var(--brand);
+  --accent-soft: var(--brand-soft);
+}
+[data-layout="compact"] .m-view .road-primary :is(button.road-parking-action, .road-new) {
+  @apply w-full min-h-[64px] px-4 py-3 frame-reset rounded-mobile-card;
+  background: var(--grouped-row);
+}
+[data-layout="compact"] .m-view .road-new { @apply grid gap-x-3 gap-y-0.5 text-start; grid-template-columns: minmax(0, 1fr) auto; }
+[data-layout="compact"] .m-view .road-new b { @apply text-body-copy system-weight-regular; }
+[data-layout="compact"] .m-view .road-new > .ic { @apply static self-center size-[20px] text-action; grid-area: 1 / 2 / 3; transform: none; }
+[data-layout="compact"] .m-view .road-primary .road-parking-action > span { @apply text-body-copy system-weight-regular; }
+[data-layout="compact"] .m-view .road-parking-action > .ic:first-child { @apply text-action; }
+[data-layout="compact"] .m-view > .road-overview .mobile-trip-current:has(> .road-new) { @apply p-0; }
+[data-layout="compact"] .m-view > .road-overview .auto-section { border-top: 0; @apply pt-1; }
+[data-layout="compact"] .m-view > .road-overview .auto-section-title h2 { @apply text-label-copy weight-semibold text-secondary; letter-spacing: 0; }
+[data-layout="compact"] .m-view > .parts-app :is(.own-card, .parts-panel) { @apply frame-reset elevation-flat rounded-mobile-card; }
+[data-layout="compact"] .m-view > .parts-app :is(.parts-app-tabs, .own-switch) > button {
+  border-radius: var(--selection-radius);
+  @apply text-center;
+}
+[data-layout="compact"] .m-view > .parts-app :is(.parts-app-tabs, .own-switch) > button[aria-pressed="true"] {
+  background: var(--selection-fill);
+  @apply text-action elevation-control;
+}
+[data-layout="compact"] .panel-sheet .more-car-picker { @apply rounded-mobile-card px-4 overflow-hidden; background: var(--sheet-row); }
+[data-layout="compact"] .panel-sheet .family-card { @apply frame-reset; }
 
 [data-layout="compact"] :is(.mobile-service-form, .mobile-document-date, .trip-form.home-form, #parking-start .home-form) {
   @apply gap-0;

@@ -675,7 +675,6 @@
 [data-layout="compact"] .journal-batch-bar { top: calc(var(--tap-size) + var(--space-3)); }
 @container batch (width < 17rem) {
   [data-layout="compact"] .journal-batch-bar { position: static; }
-  [data-layout="compact"] .m-head.has-back .m-title { font-size: min(var(--fs-24), 6.5vw); }
 }
 @media (max-height: 560px) {
   [data-platform] .journal-batch-bar { position: static; }

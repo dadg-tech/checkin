@@ -186,7 +186,7 @@ export function CarSheet({
       title={t("CarSheet.car")}
       onClose={requestClose}
       dismissDisabled={busy}
-      rightAction={compact && <button type="button" className="sheet-nav-btn sheet-glass-btn" disabled={busy} onClick={requestClose}
+      leftAction={compact && <button type="button" className="sheet-nav-btn sheet-glass-btn" disabled={busy} onClick={requestClose}
         aria-label={mileageOnly ? t("CarSheet.closeWithoutSaving") : t("CarSheet.done")}>
         <Icon name="close" size={18} />
       </button>}

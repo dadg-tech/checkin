@@ -168,7 +168,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
               {t("ServiceBook.serviceBook")}
             </h1>
             <button type="button" className="service-book-btn service-book-back" onClick={requestClose} disabled={passportBusy}>
-              <Icon name="back" size={16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
+              <Icon name={compact ? "chevron-left" : "back"} size={compact ? 22 : 16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
             </button>
           </div>
           <p className="service-book-subtitle text-secondary wrap-anywhere">{t("ServiceBook.digitalVehiclePassport")}</p>

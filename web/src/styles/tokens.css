@@ -277,7 +277,7 @@
   --selection-fill: var(--grouped-row);
   --grouped-bg: #f2f2f7;
   --grouped-row: var(--n-0);
-  --sheet-bg: #f2f2f7;
+  --sheet-base: #f2f2f7;
   --sheet-row: var(--n-0);
   --ink-2: #626268;
   --ink-3: #67676e;
@@ -296,7 +296,7 @@
 :root[data-theme="dark"] :is(.app-viewport, .service-book-page)[data-layout="compact"] {
   --grouped-bg: var(--n-1000);
   --grouped-row: #1c1c1e;
-  --sheet-bg: #1c1c1e;
+  --sheet-base: #1c1c1e;
   --sheet-row: #2c2c2e;
   --selection-track: color-mix(in srgb, var(--ink-1) 12%, transparent);
   --selection-fill: #38383a;
