@@ -2680,6 +2680,7 @@ export interface OBDTripDTCSnapshot {
   dtcCount: number;
   codes: string[];
   rawHex: string;
+  capturedBeforeTripStart?: boolean;
 }
 
 export interface StoredOBDTrip {

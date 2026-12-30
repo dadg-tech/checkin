@@ -255,11 +255,12 @@ type OBDTripSample struct {
 }
 
 type OBDTripDTCSnapshot struct {
-	Timestamp time.Time `json:"timestamp"`
-	MilOn     bool      `json:"milOn"`
-	DTCCount  int       `json:"dtcCount"`
-	Codes     []string  `json:"codes"`
-	RawHex    string    `json:"rawHex"`
+	Timestamp               time.Time `json:"timestamp"`
+	MilOn                   bool      `json:"milOn"`
+	DTCCount                int       `json:"dtcCount"`
+	Codes                   []string  `json:"codes"`
+	RawHex                  string    `json:"rawHex"`
+	CapturedBeforeTripStart bool      `json:"capturedBeforeTripStart,omitempty"`
 }
 
 func (s *OBDTripSamples) UnmarshalJSON(data []byte) error {

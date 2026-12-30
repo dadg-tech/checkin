@@ -43,7 +43,7 @@ func obdTripPayload(id, startedAt, secondAt, endedAt string) string {
     {"timestamp": "%s", "rpm": 3150, "speedKmh": 94, "engineLoadPercent": 48.5, "throttlePercent": 31.5, "coolantTempC": 91, "fuelLevelPercent": 61.5, "moduleVoltage": 14.2, "intakeAirTempC": 26, "mapKPa": 88, "mafGramsPerSec": 12.4, "acceleratorPedalPercent": 28.5, "oilTempC": 95, "barometricPressureKPa": 101, "latitude": 55.76, "longitude": 37.64, "rawHex": {"010C": "3136", "010D": "5E"}}
   ],
   "dtcSnapshots": [
-    {"timestamp": "%s", "milOn": true, "dtcCount": 2, "codes": ["P0171", "U0100"], "rawHex": "43010171020000"}
+    {"timestamp": "%s", "milOn": true, "dtcCount": 2, "codes": ["P0171", "U0100"], "rawHex": "43010171020000", "capturedBeforeTripStart": true}
   ]
 }`, id, startedAt, endedAt, startedAt, secondAt, startedAt)
 }
@@ -220,7 +220,8 @@ func TestOBDTripHookAndReadEndpoints(t *testing.T) {
 	_ = reader.Close()
 	if storedPayload.ID != firstID || len(storedPayload.Samples) != 2 ||
 		storedPayload.Samples[0].RawHex["010C"] != "1AF8" ||
-		len(storedPayload.DTCSnapshots) != 1 || storedPayload.DTCSnapshots[0].RawHex != "43010171020000" {
+		len(storedPayload.DTCSnapshots) != 1 || storedPayload.DTCSnapshots[0].RawHex != "43010171020000" ||
+		!storedPayload.DTCSnapshots[0].CapturedBeforeTripStart {
 		t.Fatalf("stored trip payload = %+v", storedPayload)
 	}
 
