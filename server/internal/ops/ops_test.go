@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/common/expfmt"
+	"github.com/prometheus/common/model"
+
 	"checkin/server/internal/store"
 	"checkin/server/internal/storetest"
 )
@@ -71,10 +74,14 @@ func TestMetricsGoldenSignalsAndPrometheus(t *testing.T) {
 	var out bytes.Buffer
 	m.WritePrometheus(&out, nil, []WorkerStatus{{Name: "telegram_poller", Enabled: true, Running: true, Status: "ok", LastBeatUnix: now.Unix()}})
 	text := out.String()
+	parser := expfmt.NewTextParser(model.UTF8Validation)
+	if _, err := parser.TextToMetricFamilies(bytes.NewReader(out.Bytes())); err != nil {
+		t.Fatalf("prometheus output failed to parse: %v\n%s", err, text)
+	}
 	for _, want := range []string{
-		`checkin_http_requests_total{route_group="api",method="GET",status_class="2xx"} 1`,
-		`checkin_http_requests_total{route_group="api",method="POST",status_class="5xx"} 1`,
-		`checkin_http_5xx_ratio_5m 0.500000`,
+		`checkin_http_requests_total{method="GET",route_group="api",status_class="2xx"} 1`,
+		`checkin_http_requests_total{method="POST",route_group="api",status_class="5xx"} 1`,
+		`checkin_http_5xx_ratio_5m 0.5`,
 		`checkin_http_panics_total 1`,
 		`checkin_telegram_poll_errors_total 1`,
 		`checkin_reminder_check_errors_total 1`,

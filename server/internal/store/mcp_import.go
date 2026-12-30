@@ -310,13 +310,12 @@ func importDateMatchQuery(pg bool, count int) string {
 }
 
 func (index *mcpImportMatchIndex) loadDateMatches(ctx context.Context, tx *sql.Tx, pg bool, args []any, count int, signatures map[string]bool) error {
-	rows, err := tx.QueryContext(ctx, importDateMatchQuery(pg, count), args...)
+	rows, err := scanAll[expenseRow](ctx, tx, importDateMatchQuery(pg, count), args...)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		e, err := scanExpenseRow(rows, false, false)
+	for i := range rows {
+		e, err := rows[i].toDomain()
 		if err != nil {
 			return err
 		}
@@ -328,7 +327,7 @@ func (index *mcpImportMatchIndex) loadDateMatches(ctx context.Context, tx *sql.T
 			index.exact[signature] = max(index.exact[signature], e.ID)
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func importExternalMatchQuery(count int) string {
@@ -683,8 +682,8 @@ type importStoredRow struct {
 }
 
 func (s *MCPRepo) validateImportDuplicateMatch(ctx context.Context, tx *sql.Tx, row importStoredRow) error {
-	current, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
-		"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.matchID))
+	current, err := scanExpenseOne(ctx, tx,
+		"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.matchID)
 	if errors.Is(err, ErrNotFound) {
 		return importPreviewStaleError()
 	}
@@ -989,8 +988,8 @@ func (s *MCPRepo) rollbackImportTx(ctx context.Context, tx *sql.Tx, importID int
 			blocked = append(blocked, fmt.Sprintf("%d (deleted)", row.row))
 			continue
 		}
-		current, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
-			"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.expenseID.Int64))
+		current, err := scanExpenseOne(ctx, tx,
+			"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.expenseID.Int64)
 		if errors.Is(err, ErrNotFound) {
 			blocked = append(blocked, fmt.Sprintf("%d (deleted)", row.row))
 			continue

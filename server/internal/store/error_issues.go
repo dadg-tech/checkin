@@ -55,6 +55,54 @@ type RecordErrorIssueResult struct {
 	ShouldKeep bool
 }
 
+type errorIssueRow struct {
+	ID            int64          `db:"id"`
+	Fingerprint   string         `db:"fingerprint"`
+	Source        string         `db:"source"`
+	Level         string         `db:"level"`
+	Title         string         `db:"title"`
+	SampleMessage string         `db:"sample_message"`
+	SampleStack   string         `db:"sample_stack"`
+	SampleRoute   string         `db:"sample_route"`
+	SampleMeta    string         `db:"sample_meta_json"`
+	Status        string         `db:"status"`
+	Occurrences   int64          `db:"occurrences"`
+	FirstSeenAt   string         `db:"first_seen_at"`
+	LastSeenAt    string         `db:"last_seen_at"`
+	LastAlertedAt sql.NullString `db:"last_alerted_at"`
+}
+
+func (r errorIssueRow) toDomain() ErrorIssue {
+	issue := ErrorIssue{
+		ID:            r.ID,
+		Fingerprint:   r.Fingerprint,
+		Source:        r.Source,
+		Level:         r.Level,
+		Title:         r.Title,
+		SampleMessage: r.SampleMessage,
+		SampleStack:   r.SampleStack,
+		SampleRoute:   r.SampleRoute,
+		SampleMeta:    r.SampleMeta,
+		Status:        ErrorIssueStatus(r.Status),
+		Occurrences:   r.Occurrences,
+		FirstSeenAt:   r.FirstSeenAt,
+		LastSeenAt:    r.LastSeenAt,
+	}
+	if r.LastAlertedAt.Valid {
+		v := r.LastAlertedAt.String
+		issue.LastAlertedAt = &v
+	}
+	return issue
+}
+
+func errorIssueRowsToDomain(rows []errorIssueRow) []ErrorIssue {
+	issues := make([]ErrorIssue, 0, len(rows))
+	for i := range rows {
+		issues = append(issues, rows[i].toDomain())
+	}
+	return issues
+}
+
 const (
 	maxStoredErrorIssues   = 500
 	scrubbedDiagnosticCode = "diagnostic_issue"
@@ -81,23 +129,15 @@ func (s *OpsRepo) RecordErrorIssue(ctx context.Context, input RecordErrorIssueIn
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var existing ErrorIssue
-	var lastAlerted sql.NullString
-	err = tx.QueryRowContext(ctx, `
+	row, err := scanOne[errorIssueRow](ctx, tx, `
 		SELECT id, fingerprint, source, level, title, sample_message, sample_stack, sample_route,
 		       sample_meta_json, status, occurrences, first_seen_at, last_seen_at, last_alerted_at
 		FROM error_issues
-		WHERE fingerprint = ?`, input.Fingerprint,
-	).Scan(
-		&existing.ID, &existing.Fingerprint, &existing.Source, &existing.Level,
-		&existing.Title, &existing.SampleMessage, &existing.SampleStack, &existing.SampleRoute,
-		&existing.SampleMeta, &existing.Status, &existing.Occurrences,
-		&existing.FirstSeenAt, &existing.LastSeenAt, &lastAlerted,
-	)
+		WHERE fingerprint = ?`, input.Fingerprint)
 
 	var result RecordErrorIssueResult
 	switch {
-	case errors.Is(err, sql.ErrNoRows):
+	case errors.Is(err, ErrNotFound):
 		var id int64
 		insertErr := tx.QueryRowContext(ctx, `
 			INSERT INTO error_issues (
@@ -133,10 +173,7 @@ func (s *OpsRepo) RecordErrorIssue(ctx context.Context, input RecordErrorIssueIn
 	case err != nil:
 		return RecordErrorIssueResult{}, err
 	default:
-		if lastAlerted.Valid {
-			v := lastAlerted.String
-			existing.LastAlertedAt = &v
-		}
+		existing := row.toDomain()
 		nextStatus := existing.Status
 		regressed := false
 		if existing.Status == ErrorIssueResolved {
@@ -232,7 +269,7 @@ func (s *OpsRepo) ScrubLegacyErrorIssues(ctx context.Context) (int64, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx, `
+	rows, err := scanAll[errorIssueRow](ctx, tx, `
 		SELECT id, fingerprint, source, title, sample_message, sample_stack, sample_route, sample_meta_json
 		FROM error_issues
 		ORDER BY id
@@ -241,24 +278,11 @@ func (s *OpsRepo) ScrubLegacyErrorIssues(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	var legacy []ErrorIssue
-	for rows.Next() {
-		var item ErrorIssue
-		if err := rows.Scan(
-			&item.ID, &item.Fingerprint, &item.Source, &item.Title,
-			&item.SampleMessage, &item.SampleStack, &item.SampleRoute, &item.SampleMeta,
-		); err != nil {
-			rows.Close()
-			return 0, err
-		}
+	for i := range rows {
+		item := rows[i].toDomain()
 		if legacyErrorIssueNeedsScrub(item) {
 			legacy = append(legacy, item)
 		}
-	}
-	if err := rows.Close(); err != nil {
-		return 0, err
-	}
-	if err := rows.Err(); err != nil {
-		return 0, err
 	}
 
 	var scrubbed int64
@@ -281,6 +305,12 @@ func (s *OpsRepo) ScrubLegacyErrorIssues(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return scrubbed, nil
+}
+
+type errorIssuePruneRow struct {
+	ID         int64  `db:"id"`
+	Status     string `db:"status"`
+	LastSeenAt string `db:"last_seen_at"`
 }
 
 func parseErrorIssueTime(raw string) (time.Time, bool) {
@@ -314,20 +344,15 @@ func (s *OpsRepo) PruneErrorIssues(ctx context.Context, now time.Time, resolvedR
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx, `SELECT id, status, last_seen_at FROM error_issues`)
+	rows, err := scanAll[errorIssuePruneRow](ctx, tx, `SELECT id, status, last_seen_at FROM error_issues`)
 	if err != nil {
 		return 0, err
 	}
 	var expiredIDs []int64
-	for rows.Next() {
-		var id int64
-		var status ErrorIssueStatus
-		var rawSeen string
-		if err := rows.Scan(&id, &status, &rawSeen); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		seenAt, ok := parseErrorIssueTime(rawSeen)
+	for i := range rows {
+		id := rows[i].ID
+		status := ErrorIssueStatus(rows[i].Status)
+		seenAt, ok := parseErrorIssueTime(rows[i].LastSeenAt)
 		if !ok {
 			continue
 		}
@@ -341,12 +366,6 @@ func (s *OpsRepo) PruneErrorIssues(ctx context.Context, now time.Time, resolvedR
 				expiredIDs = append(expiredIDs, id)
 			}
 		}
-	}
-	if err := rows.Close(); err != nil {
-		return 0, err
-	}
-	if err := rows.Err(); err != nil {
-		return 0, err
 	}
 
 	var deleted int64
@@ -378,10 +397,10 @@ func (s *OpsRepo) ListErrorIssues(ctx context.Context, status string, limit int)
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	var rows *sql.Rows
+	var rows []errorIssueRow
 	var err error
 	if status != "" && status != "all" {
-		rows, err = s.DB.QueryContext(ctx, `
+		rows, err = scanAll[errorIssueRow](ctx, s.DB, `
 			SELECT id, fingerprint, source, level, title, sample_message, sample_stack, sample_route,
 			       sample_meta_json, status, occurrences, first_seen_at, last_seen_at, last_alerted_at
 			FROM error_issues
@@ -389,7 +408,7 @@ func (s *OpsRepo) ListErrorIssues(ctx context.Context, status string, limit int)
 			ORDER BY last_seen_at DESC, id DESC
 			LIMIT ?`, status, limit)
 	} else {
-		rows, err = s.DB.QueryContext(ctx, `
+		rows, err = scanAll[errorIssueRow](ctx, s.DB, `
 			SELECT id, fingerprint, source, level, title, sample_message, sample_stack, sample_route,
 			       sample_meta_json, status, occurrences, first_seen_at, last_seen_at, last_alerted_at
 			FROM error_issues
@@ -399,27 +418,7 @@ func (s *OpsRepo) ListErrorIssues(ctx context.Context, status string, limit int)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	issues := make([]ErrorIssue, 0)
-	for rows.Next() {
-		var item ErrorIssue
-		var lastAlerted sql.NullString
-		if err := rows.Scan(
-			&item.ID, &item.Fingerprint, &item.Source, &item.Level,
-			&item.Title, &item.SampleMessage, &item.SampleStack, &item.SampleRoute,
-			&item.SampleMeta, &item.Status, &item.Occurrences,
-			&item.FirstSeenAt, &item.LastSeenAt, &lastAlerted,
-		); err != nil {
-			return nil, err
-		}
-		if lastAlerted.Valid {
-			v := lastAlerted.String
-			item.LastAlertedAt = &v
-		}
-		issues = append(issues, item)
-	}
-	return issues, rows.Err()
+	return errorIssueRowsToDomain(rows), nil
 }
 
 func (s *OpsRepo) UpdateErrorIssueStatus(ctx context.Context, id int64, status ErrorIssueStatus) (ErrorIssue, error) {
@@ -434,27 +433,15 @@ func (s *OpsRepo) UpdateErrorIssueStatus(ctx context.Context, id int64, status E
 	if affected == 0 {
 		return ErrorIssue{}, ErrNotFound
 	}
-	var item ErrorIssue
-	var lastAlerted sql.NullString
-	err = s.DB.QueryRowContext(ctx, `
+	row, err := scanOne[errorIssueRow](ctx, s.DB, `
 		SELECT id, fingerprint, source, level, title, sample_message, sample_stack, sample_route,
 		       sample_meta_json, status, occurrences, first_seen_at, last_seen_at, last_alerted_at
 		FROM error_issues
-		WHERE id = ?`, id,
-	).Scan(
-		&item.ID, &item.Fingerprint, &item.Source, &item.Level,
-		&item.Title, &item.SampleMessage, &item.SampleStack, &item.SampleRoute,
-		&item.SampleMeta, &item.Status, &item.Occurrences,
-		&item.FirstSeenAt, &item.LastSeenAt, &lastAlerted,
-	)
+		WHERE id = ?`, id)
 	if err != nil {
 		return ErrorIssue{}, err
 	}
-	if lastAlerted.Valid {
-		v := lastAlerted.String
-		item.LastAlertedAt = &v
-	}
-	return item, nil
+	return row.toDomain(), nil
 }
 
 func (s *OpsRepo) OpenErrorIssueCount(ctx context.Context) (int64, error) {
@@ -484,19 +471,14 @@ func (s *OpsRepo) HealthCheck(ctx context.Context) (journalMode string, err erro
 // PendingErrorAlerts uses the bounded issue table as a durable, coalesced retry queue.
 // Never export historical free-form messages as diagnostic codes.
 func (s *OpsRepo) PendingErrorAlerts(ctx context.Context) ([]ErrorIssue, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,fingerprint,source,level,sample_message,sample_route,occurrences
+	rows, err := scanAll[errorIssueRow](ctx, s.DB, `SELECT id,fingerprint,source,level,sample_message,sample_route,occurrences
  FROM error_issues WHERE status='open' AND last_alerted_at IS NULL ORDER BY id LIMIT 500`)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var issues []ErrorIssue
-	for rows.Next() {
-		var i ErrorIssue
-		if err := rows.Scan(&i.ID, &i.Fingerprint, &i.Source, &i.Level, &i.SampleMessage, &i.SampleRoute, &i.Occurrences); err != nil {
-			return nil, err
-		}
-		issues = append(issues, i)
+	for i := range rows {
+		issues = append(issues, rows[i].toDomain())
 	}
-	return issues, rows.Err()
+	return issues, nil
 }

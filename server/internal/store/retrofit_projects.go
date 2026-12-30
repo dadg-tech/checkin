@@ -145,7 +145,7 @@ func (s *MaintenanceRepo) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id
 	if err := rows.Err(); err != nil || len(projects) == 0 {
 		return projects, err
 	}
-	links, err := tx.QueryContext(ctx, `
+	linked, err := scanAll[retrofitExpenseRow](ctx, tx, `
 		SELECT `+expenseSelectCols(s.isPG())+`, l.project_id
 		FROM retrofit_project_expenses l
 		JOIN expenses e ON e.car_id = l.car_id AND e.id = l.expense_id
@@ -154,17 +154,24 @@ func (s *MaintenanceRepo) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id
 	if err != nil {
 		return nil, err
 	}
-	defer links.Close()
-	for links.Next() {
-		var projectID int64
-		expense, err := scanExpenseWithCount(links, &projectID)
+	for i := range linked {
+		expense, err := linked[i].toDomain()
 		if err != nil {
 			return nil, err
 		}
-		p := &projects[index[projectID]]
+		p := &projects[index[linked[i].ProjectID]]
 		p.Expenses = append(p.Expenses, expense)
 	}
-	return projects, links.Err()
+	return projects, nil
+}
+
+type retrofitExpenseRow struct {
+	expenseRow
+	ProjectID int64 `db:"project_id"`
+}
+
+func (r retrofitExpenseRow) toDomain() (domain.Expense, error) {
+	return r.expenseRow.toDomain()
 }
 
 func (s *MaintenanceRepo) retrofitProjectTx(ctx context.Context, tx *sql.Tx, id int64) (RetrofitProject, error) {

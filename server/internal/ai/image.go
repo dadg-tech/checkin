@@ -4,13 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"image"
 	"image/png"
-	"mime/multipart"
-	"net/textproto"
 	"strings"
 	"time"
+
+	"github.com/openai/openai-go"
 
 	"checkin/server/internal/domain"
 )
@@ -22,73 +21,56 @@ func (s *Service) GenerateStudioCover(ctx context.Context, scope Scope, image []
 	return s.editImage(ctx, scope, image, contentType)
 }
 
-func (s *Service) editImage(ctx context.Context, scope Scope, image []byte, contentType string) ([]byte, int64, error) {
-	var body bytes.Buffer
-	form := multipart.NewWriter(&body)
-	fields := map[string]string{
-		"model": s.config.ImageModel, "prompt": studioPrompt, "background": "transparent",
-		"output_format": "png", "size": "1536x1024", "quality": s.config.ImageQuality,
-	}
-	// The OpenAI image-edit schema has no storage parameter.
-	if !strings.EqualFold(s.base.Hostname(), "api.openai.com") {
-		fields["store"] = "false"
-	}
-	for key, value := range fields {
-		if err := form.WriteField(key, value); err != nil {
-			return nil, 0, ErrUpstream
-		}
-	}
+func (s *Service) editImage(ctx context.Context, scope Scope, imageData []byte, contentType string) ([]byte, int64, error) {
 	filename := "car.jpg"
 	if contentType == "image/png" {
 		filename = "car.png"
 	}
-	header := textproto.MIMEHeader{}
-	header.Set("Content-Disposition", `form-data; name="image"; filename="`+filename+`"`)
-	header.Set("Content-Type", contentType)
-	part, err := form.CreatePart(header)
-	if err != nil {
-		return nil, 0, ErrUpstream
+	params := openai.ImageEditParams{
+		Image: openai.ImageEditParamsImageUnion{
+			OfFile: openai.File(bytes.NewReader(imageData), filename, contentType),
+		},
+		Model:        openai.ImageModel(s.config.ImageModel),
+		Prompt:       studioPrompt,
+		Background:   openai.ImageEditParamsBackgroundTransparent,
+		OutputFormat: openai.ImageEditParamsOutputFormatPNG,
+		Size:         openai.ImageEditParamsSize1536x1024,
+		Quality:      openai.ImageEditParamsQuality(s.config.ImageQuality),
 	}
-	if _, err := part.Write(image); err != nil {
-		return nil, 0, ErrUpstream
-	}
-	if err := form.Close(); err != nil {
-		return nil, 0, ErrUpstream
+	// The OpenAI image-edit schema has no storage parameter.
+	if !strings.EqualFold(s.base.Hostname(), "api.openai.com") {
+		params.SetExtraFields(map[string]any{"store": "false"})
 	}
 
 	var resultPNG []byte
 	spec := callSpec{
 		feature: "studio_cover", model: s.config.ImageModel, bucket: domain.AIQuotaStudio,
-		path: "/images/edits", contentType: form.FormDataContentType(), timeout: 35 * time.Second, maxBytes: 20 << 20,
+		timeout: 35 * time.Second, maxBytes: 20 << 20,
 	}
-	id, err := s.call(ctx, scope, spec, body.Bytes(), func(raw []byte) (tokenUsage, error) {
-		var result struct {
-			Data []struct {
-				B64JSON string `json:"b64_json"`
-			}
-			Usage struct {
-				InputTokens  int64 `json:"input_tokens"`
-				OutputTokens int64 `json:"output_tokens"`
-			}
-		}
-		if json.Unmarshal(raw, &result) != nil || len(result.Data) == 0 {
-			return tokenUsage{}, ErrUpstream
-		}
-		usage := tokenUsage{PromptTokens: result.Usage.InputTokens, CompletionTokens: result.Usage.OutputTokens}
-		data, err := base64.StdEncoding.DecodeString(result.Data[0].B64JSON)
+	id, err := s.call(ctx, scope, spec, func(reqCtx context.Context) (tokenUsage, bool, error) {
+		resp, err := s.sdk.Images.Edit(reqCtx, params)
 		if err != nil {
-			return usage, ErrUpstream
+			refund, mapped := classifySDKError(err)
+			return tokenUsage{}, refund, mapped
+		}
+		if len(resp.Data) == 0 {
+			return tokenUsage{}, true, ErrUpstream
+		}
+		usage := tokenUsage{PromptTokens: resp.Usage.InputTokens, CompletionTokens: resp.Usage.OutputTokens}
+		data, err := base64.StdEncoding.DecodeString(resp.Data[0].B64JSON)
+		if err != nil {
+			return usage, true, ErrUpstream
 		}
 		config, err := png.DecodeConfig(bytes.NewReader(data))
 		if err != nil || config.Width > 4096 || config.Height > 4096 {
-			return usage, ErrUpstream
+			return usage, true, ErrUpstream
 		}
 		decoded, err := png.Decode(bytes.NewReader(data))
 		if err != nil || !hasVisiblePixels(decoded) {
-			return usage, ErrUpstream
+			return usage, true, ErrUpstream
 		}
 		resultPNG = data
-		return usage, nil
+		return usage, false, nil
 	})
 	return resultPNG, id, err
 }

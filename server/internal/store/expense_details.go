@@ -21,36 +21,9 @@ func encodeExpenseLineItems(items []domain.ExpenseLineItem) (string, error) {
 	return string(raw), nil
 }
 
-func decodeExpenseLineItems(raw string) ([]domain.ExpenseLineItem, error) {
-	items := []domain.ExpenseLineItem{}
-	if raw == "" || raw == "[]" {
-		return items, nil
-	}
-	if err := json.Unmarshal([]byte(raw), &items); err != nil {
-		return nil, err
-	}
-	if items == nil {
-		items = []domain.ExpenseLineItem{}
-	}
-	return items, nil
-}
-
-func decodeExpenseLinksRaw(raw string) ([]domain.ExpenseLink, error) {
-	links := []domain.ExpenseLink{}
-	if raw == "" || raw == "[]" {
-		return links, nil
-	}
-	if err := json.Unmarshal([]byte(raw), &links); err != nil {
-		return nil, err
-	}
-	if links == nil {
-		links = []domain.ExpenseLink{}
-	}
-	return links, nil
-}
-
-func decodeExpenseExtras(e *domain.Expense, tankStatus, datePrecision, subcategory, lineItems string,
-	refundOf sql.NullInt64, refundReason string, external sql.NullString, links string) error {
+func decodeExpenseExtras(e *domain.Expense, tankStatus, datePrecision, subcategory string,
+	lineItems []domain.ExpenseLineItem, links []domain.ExpenseLink,
+	refundOf sql.NullInt64, refundReason string, external sql.NullString) {
 	if tankStatus == "" {
 		if e.IsFullTank {
 			tankStatus = string(domain.TankFull)
@@ -65,11 +38,10 @@ func decodeExpenseExtras(e *domain.Expense, tankStatus, datePrecision, subcatego
 	}
 	e.DatePrecision = domain.DatePrecision(datePrecision)
 	e.Subcategory = subcategory
-	items, err := decodeExpenseLineItems(lineItems)
-	if err != nil {
-		return err
+	if lineItems == nil {
+		lineItems = []domain.ExpenseLineItem{}
 	}
-	e.LineItems = items
+	e.LineItems = lineItems
 	if refundOf.Valid {
 		id := refundOf.Int64
 		e.RefundOfExpenseID = &id
@@ -82,12 +54,10 @@ func decodeExpenseExtras(e *domain.Expense, tankStatus, datePrecision, subcatego
 	} else {
 		e.ExternalTransactionID = nil
 	}
-	parsedLinks, err := decodeExpenseLinksRaw(links)
-	if err != nil {
-		return err
+	if links == nil {
+		links = []domain.ExpenseLink{}
 	}
-	e.Links = parsedLinks
-	return nil
+	e.Links = links
 }
 
 func (s *carCore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain.Expense) error {

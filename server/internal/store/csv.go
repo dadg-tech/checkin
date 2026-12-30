@@ -180,13 +180,12 @@ func csvIndex(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, reco
 		query += ` AND created_by_user_id = ?`
 		args = append(args, ownerID)
 	}
-	rows, err := tx.QueryContext(ctx, query+` ORDER BY entry_date, id`, args...)
+	rows, err := scanAll[expenseRow](ctx, tx, query+` ORDER BY entry_date, id`, args...)
 	if err != nil {
 		return index, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		e, err := scanExpense(rows)
+	for i := range rows {
+		e, err := rows[i].toDomain()
 		if err != nil {
 			return index, err
 		}
@@ -204,7 +203,7 @@ func csvIndex(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, reco
 			}
 		}
 	}
-	return index, rows.Err()
+	return index, nil
 }
 
 func (index csvMatchIndex) classify(r domain.CSVRecord) domain.CSVPreviewRow {

@@ -244,7 +244,7 @@ func expenseAuditFields(e domain.Expense) []auditField {
 func (s *carCore) recordStateTx(ctx context.Context, tx *sql.Tx, recordType string, id int64) ([]auditField, error) {
 	switch recordType {
 	case RecordTypeExpense:
-		e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
+		e, err := scanExpenseOne(ctx, tx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id)
 		if err != nil {
 			return nil, err
 		}

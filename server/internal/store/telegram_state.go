@@ -296,20 +296,7 @@ func (s *TelegramRepo) RecentExpenses(ctx context.Context, limit int) ([]domain.
 	if limit <= 0 {
 		limit = 5
 	}
-	rows, err := s.DB.QueryContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? ORDER BY e.entry_date DESC, e.id DESC LIMIT ?", s.scope.CarID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := make([]domain.Expense, 0, limit)
-	for rows.Next() {
-		e, err := scanExpenseWithCount(rows)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, e)
-	}
-	return items, rows.Err()
+	return scanAllExpenses(ctx, s.DB, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? ORDER BY e.entry_date DESC, e.id DESC LIMIT ?", s.scope.CarID, limit)
 }
 
 func (s *TelegramRepo) RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error) {
@@ -333,7 +320,7 @@ func (s *TelegramRepo) RecentServiceLogs(ctx context.Context, limit int) ([]doma
 }
 
 func (s *TelegramRepo) ExpenseByID(ctx context.Context, id int64) (domain.Expense, error) {
-	return scanExpenseWithCount(s.DB.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
+	return scanExpenseOne(ctx, s.DB, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id)
 }
 
 func (s *TelegramRepo) ServiceLogByID(ctx context.Context, id int64) (domain.ServiceLog, error) {

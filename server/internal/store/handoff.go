@@ -321,6 +321,7 @@ func (s *HandoffRepo) SubmitHandoffInvoice(ctx context.Context, id int64, invoic
 
 type handoffQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
 func (s *HandoffRepo) handoffLinkedRecords(ctx context.Context, tx handoffQueryer, h domain.Handoff) (*domain.ServiceLog, *domain.Expense, error) {
@@ -338,9 +339,9 @@ func (s *HandoffRepo) handoffLinkedRecords(ctx context.Context, tx handoffQuerye
 		}
 	}
 	if h.ExpenseID != nil {
-		loaded, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
+		loaded, err := scanExpenseOne(ctx, tx,
 			"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?",
-			s.scope.CarID, *h.ExpenseID))
+			s.scope.CarID, *h.ExpenseID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, err
 		}
