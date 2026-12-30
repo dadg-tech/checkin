@@ -6,7 +6,7 @@ import { t } from "../../../lib/i18n.ts";
 import { useOfflineQueue } from "../../../lib/offline-queue-context.tsx";
 import { JournalTransfer } from "../../../components/JournalTransfer.tsx";
 import { RecoveryGuide } from "../../../components/RecoveryGuide.tsx";
-import { ChevronRightIcon, DownloadIcon, UploadIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import type { CarSheetFocus } from "../useCarDetails.ts";
 
 interface CarDataSectionProps {
@@ -55,11 +55,11 @@ export function CarDataSection({ section, open, focusSection, car, carLocked, on
           className="pwa-install-row"
         >
           <span>
-            <DownloadIcon size={15} />
+            <Icon name="download" size={15} />
             <span>{t("CarSheet.downloadExpenseSpreadsheet")}</span>
           </span>
           <span className="chevron">
-            <ChevronRightIcon />
+            <Icon name="next" size={12} weight="bold" />
           </span>
         </a> : <p className="pwa-hint-cell" role="status">{t("CarSheet.connectToTransfer")}</p>}
         {!section && <button
@@ -71,21 +71,21 @@ export function CarDataSection({ section, open, focusSection, car, carLocked, on
         >
           <span>{t("CarSheet.moreTransferOptions")}</span>
           <span className="chevron" aria-hidden="true">
-            <ChevronRightIcon />
+            <Icon name="next" size={12} weight="bold" />
           </span>
         </button>}
         <div id={advancedDataId} hidden={!section && !advancedDataOpen}>
           {(section || advancedDataOpen) && <>
             <button type="button" className="pwa-install-row btn-control" onClick={exportExcel} disabled={excelBusy || !queue.isOnline}>
-              <span><DownloadIcon size={15} /><span>{excelBusy ? t("CarSheet.preparingExcel") : t("CarSheet.downloadExpensesAsExcel")}</span></span>
+              <span><Icon name="download" size={15} /><span>{excelBusy ? t("CarSheet.preparingExcel") : t("CarSheet.downloadExpensesAsExcel")}</span></span>
             </button>
             {excelError && <p className="car-field-error" role="alert">{excelError}</p>}
             {!carLocked && !car.archivedAt && <button type="button" className="pwa-install-row btn-control" onClick={onImportCsv}>
               <span>
-                <UploadIcon size={15} />
+                <Icon name="upload" size={15} />
                 <span>{t("CarSheet.uploadExpenseSpreadsheet")}</span>
               </span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>}
           </>}
         </div>

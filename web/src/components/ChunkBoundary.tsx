@@ -48,11 +48,11 @@ export function LazyPanel<P extends object>({
       fallback={(
         <div className="sheet-error-box" role="alert">
           <span>{errorMessage}</span>
-          <button type="button" className="sheet-retry-btn" onClick={retry}>
+          <button type="button" className="sheet-retry-btn min-h-tap shrink-0" onClick={retry}>
             {t("App.retry")}
           </button>
           {onClose && (
-            <button type="button" className="sheet-retry-btn" onClick={onClose}>
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" onClick={onClose}>
               {closeLabel}
             </button>
           )}

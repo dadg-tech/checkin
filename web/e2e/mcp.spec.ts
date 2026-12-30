@@ -42,7 +42,7 @@ test("в режиме просмотра можно отключить инте�
 test("владелец выпускает токен, пишет через MCP и отзывает доступ", { tag: "@smoke" }, async ({ page, request, baseURL }, testInfo) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
   const settings = await openMcpSettings(page);
   const endpoint = new URL("/api/v1/mcp", baseURL).href;
   await expect(settings.getByText("Активных подключений пока нет.")).toBeVisible();
@@ -237,7 +237,7 @@ test("предупреждение о токене видно только в п
     })) },
   }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
   const settings = await openMcpSettings(page);
   const soon = settings.getByRole("listitem").filter({ hasText: "Клиент 7" });
   await expect(soon.getByText(/Срок истекает/)).toBeVisible();

@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { spring } from "../lib/motion/presets.ts";
 import { useGridPill } from "../lib/motion/useGridPill.ts";
@@ -47,7 +49,7 @@ import { validateTemplateDraft } from "../lib/templates.ts";
 import { tripDates } from "../lib/trips.ts";
 import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
 import { useExpenseDrafts } from "./useExpenseDrafts.ts";
-import { CategoryIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
 import { LazySheet } from "./LazySheet.tsx";
 import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
@@ -473,7 +475,10 @@ export function ExpenseSheet({
   const priceInput = draft.fuelPriceInput ?? (inferredPrice === null ? "" : kopecksToInputString(inferredPrice));
   const parsedDraftLiters = draft.category === "fuel" ? parseLiters(draft.litersInput) : null;
   const unchanged = completion && matchesExpense(draft, completion);
-  const canSubmit = (mobileEntry || amountInput.trim() !== "" || priceDriven) && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
+  const hasAmount = mobileEntry && mobile.platform === "mobile"
+    ? parsedAmount !== null || (priceDriven && Boolean(draft.fuelPriceInput?.trim()))
+    : mobileEntry || amountInput.trim() !== "" || priceDriven;
+  const canSubmit = hasAmount && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
   const today = todayIso();
   const validation = mobileEntry && draft.date > today
     ? { ok: false, field: "date", error: t("ExpenseSheet.expenseDateCannotBeInTheFuture") } as const
@@ -764,7 +769,7 @@ export function ExpenseSheet({
     }
   }
 
-  function startReceiptApply(baseline: ExpenseDraft, baselineLiters = "") {
+  function startReceiptApply(baseline: ExpenseDraft, baselineLiters = "", keepAmount = false) {
     return async (recognized: RecognizedReceiptFields, signal: AbortSignal) => {
       const { date, amountKopecks } = recognized;
       if (!inboundDraftId && date && amountKopecks !== null) {
@@ -782,7 +787,8 @@ export function ExpenseSheet({
         }
       }
       setDraft((current) => {
-        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized, baselineLiters);
+        const fields = keepAmount ? { ...recognized, amountKopecks: null } : recognized;
+        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, fields, baselineLiters);
         const ai = recognized.ai;
         let updated = next;
         if (ai && current.source !== "qr") {
@@ -816,7 +822,7 @@ export function ExpenseSheet({
     cancelReceiptLift();
     setErrorText(null);
     setCanRetry(false);
-    void receipt.select(file, startReceiptApply(draft));
+    void receipt.select(file, startReceiptApply(draft, "", keepEnteredAmount));
   }
 
   function scanReceiptQr() {
@@ -828,7 +834,7 @@ export function ExpenseSheet({
 
   function refineReceipt(text: string) {
     cancelReceiptLift();
-    void receipt.refine(text, startReceiptApply(draft, receiptLitersBaseline.current));
+    void receipt.refine(text, startReceiptApply(draft, receiptLitersBaseline.current, keepEnteredAmount));
   }
 
   function keepAmountFocus(event: MouseEvent<HTMLButtonElement>) {
@@ -884,15 +890,17 @@ export function ExpenseSheet({
 
   function applyTemplate(next: ExpenseTemplateValues, template?: ExpenseTemplate) {
     const canReplaceComment = !draft.comment || draft.comment === templateNote.current;
+    const keepAmount = amountInput.trim() !== "";
     templateNote.current = canReplaceComment ? next.comment : undefined;
     local.session.current?.setTemplateId(template?.id ?? null);
     flushSync(() => {
       setLitersEdit(undefined);
       setRecordPanel(null);
       setDraft((prev) => ({
-        ...prev, category: next.category, amountInput: next.amountInput, litersInput: next.litersInput,
+        ...prev, category: next.category, amountInput: keepAmount ? amountInput : next.amountInput, litersInput: next.litersInput,
         comment: canReplaceComment ? next.comment : prev.comment,
-        fuelPriceInput: next.fuelPriceInput ?? null, gallons: undefined, exchange: undefined,
+        fuelPriceInput: keepAmount ? null : next.fuelPriceInput ?? null, gallons: undefined,
+        exchange: keepAmount ? prev.exchange : undefined,
       }));
     });
     amountInputRef.current?.focus({ preventScroll: true });
@@ -935,6 +943,7 @@ export function ExpenseSheet({
   const recognized = receipt.status.kind === "review" ? receipt.status.fields : null;
   const amountRecognized = recognized?.amountKopecks != null && parsedAmount === recognized.amountKopecks &&
     !needsReceiptSplit(recognized);
+  const keepEnteredAmount = mobileEntry && draft.amountInput.trim() !== "" && !amountRecognized;
   const fresh = sheetState?.mode === "add" && !sheetState.resume && !sheetState.repeat && !activeTemplate;
   const dirty = sheetState?.mode === "add" && Boolean(pendingFile || receipt.status.kind !== "idle" ||
     draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)));
@@ -1239,7 +1248,7 @@ export function ExpenseSheet({
   );
 
   const capturePanel = isAdd ? (
-    <div className="expense-capture" data-expanded={captureExpanded || undefined}>
+    <div className="expense-capture items-stretch" data-expanded={captureExpanded || undefined}>
       {currency === "RUB" && <ReceiptFilePicker
         label={t("ExpenseSheet.receiptOrEstimate")}
         receipt={receipt}
@@ -1255,7 +1264,7 @@ export function ExpenseSheet({
   ) : null;
 
   const categoryPills = !completion && !compact && (
-    <div className="cat-pills" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
+    <div className="cat-pills grid grid-cols-3 gap-2" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
       {CATEGORIES.map((category) => (
         <button
           key={category.id}
@@ -1266,9 +1275,9 @@ export function ExpenseSheet({
           aria-pressed={draft.category === category.id}
           onClick={() => changeCategory(category.id)}
         >
-          <CategoryIcon category={category.id} size={21} />{category.label}
+          <Icon name={category.id} size={21} />{category.label}
           {draft.category === category.id && (
-            <span className="category-check" aria-hidden="true"><Icon name="check" size={14} /></span>
+            <span className="category-check grid absolute" aria-hidden="true"><Icon name="check" size={14} /></span>
           )}
         </button>
       ))}

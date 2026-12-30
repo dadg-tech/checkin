@@ -23,7 +23,7 @@ import type {
 } from "../lib/onboarding.ts";
 import { useCreateMaintenanceItemMutation, useCreateRepairMutation } from "../lib/queries.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
-import { Icon, TelegramIcon } from "./Icons.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./ProgressiveOnboarding.css";
 
@@ -79,14 +79,14 @@ export function ActivationGoalPanel({
     >
       {selected ? (
         <>
-          <div className="goal-activation-head">
-            <div className="goal-activation-selected-title">
-              <span className="goal-activation-icon" aria-hidden="true">
+          <div className="goal-activation-head flex flex-wrap items-center justify-between gap-2">
+            <div className="goal-activation-selected-title flex items-center gap-2 min-w-0">
+              <span className="goal-activation-icon flex-none grid place-items-center" aria-hidden="true">
                 <Icon name={selected.icon} size={18} />
               </span>
               <h3 id={headingId}>{selected.title}</h3>
             </div>
-            <div className="goal-activation-head-actions">
+            <div className="goal-activation-head-actions flex items-center gap-1">
               <button type="button" className="onboarding-dismiss-btn" onClick={onResumeGoal}>
                 {t("onboarding.goalChange")}
               </button>
@@ -96,7 +96,7 @@ export function ActivationGoalPanel({
             </div>
           </div>
           <p className="onboarding-card-sub">{selected.unknownHistoryHint ?? selected.description}</p>
-          <label className="goal-unknown-toggle" htmlFor={unknownId}>
+          <label className="goal-unknown-toggle flex items-center gap-2 min-h-tap" htmlFor={unknownId}>
             <input
               id={unknownId}
               type="checkbox"
@@ -105,7 +105,7 @@ export function ActivationGoalPanel({
             />
             <span>{t("onboarding.goalUnknownHistory")}</span>
           </label>
-          <div className="onboarding-card-actions">
+          <div className="onboarding-card-actions flex flex-wrap gap-2">
             <button
               type="button"
               className="onboarding-primary-btn"
@@ -134,26 +134,26 @@ export function ActivationGoalPanel({
         </>
       ) : (
         <>
-          <div className="goal-activation-head">
+          <div className="goal-activation-head flex flex-wrap items-center justify-between gap-2">
             <h3 id={headingId}>{t("onboarding.goalPromptTitle")}</h3>
             <button type="button" className="onboarding-dismiss-btn" onClick={onSkipGoal}>
               {t("onboarding.goalSkip")}
             </button>
           </div>
           <p className="onboarding-card-sub">{t("onboarding.goalPromptSub")}</p>
-          <div className="goal-activation-grid" role="group" aria-label={t("onboarding.goalPromptTitle")}>
+          <div className="goal-activation-grid grid gap-2" role="group" aria-label={t("onboarding.goalPromptTitle")}>
             {options.map((option) => (
               <button
                 key={option.id}
                 type="button"
-                className="goal-activation-choice"
+                className="goal-activation-choice flex items-center gap-2 min-h-tap wrap-anywhere"
                 data-activation-goal={option.id}
                 onClick={() => onSelectGoal(option.id)}
               >
-                <span className="goal-activation-icon" aria-hidden="true">
+                <span className="goal-activation-icon flex-none grid place-items-center" aria-hidden="true">
                   <Icon name={option.icon} size={18} />
                 </span>
-                <span className="goal-activation-choice-copy">
+                <span className="goal-activation-choice-copy min-w-0 grid">
                   <strong>{option.title}</strong>
                   <small>{option.description}</small>
                 </span>
@@ -161,7 +161,7 @@ export function ActivationGoalPanel({
               </button>
             ))}
           </div>
-          <label className="goal-unknown-toggle" htmlFor={unknownId}>
+          <label className="goal-unknown-toggle flex items-center gap-2 min-h-tap" htmlFor={unknownId}>
             <input
               id={unknownId}
               type="checkbox"
@@ -215,16 +215,16 @@ export function ActivationChecklist({
   if (!showTourPrompt && !showChecklist) return null;
 
   return (
-    <div className="onboarding-stack">
+    <div className="onboarding-stack grid gap-3 min-w-0">
       {showTourPrompt && (
         <section className="onboarding-card onboarding-tour-banner" aria-labelledby={tourHeadingId}>
-          <div className="onboarding-card-head">
+          <div className="onboarding-card-head flex items-start justify-between gap-2">
             <h2 id={tourHeadingId} className="onboarding-card-title">{t("ProgressiveOnboarding.updatedInterface")}</h2>
           </div>
           <p className="onboarding-card-sub">
             {t("ProgressiveOnboarding.enterReceiptsFasterSetUpMaintenanceInPlace")}
           </p>
-          <div className="onboarding-card-actions">
+          <div className="onboarding-card-actions flex flex-wrap gap-2">
             <button type="button" className="onboarding-primary-btn" onClick={onOpenTour}>
               {t("ProgressiveOnboarding.view")}
             </button>
@@ -237,14 +237,14 @@ export function ActivationChecklist({
 
       {showChecklist && checklist.role === "guest" && (
         <section className="onboarding-card onboarding-guest-card" aria-labelledby={checklistHeadingId}>
-          <div className="onboarding-card-head">
+          <div className="onboarding-card-head flex items-start justify-between gap-2">
             <h2 id={checklistHeadingId} className="onboarding-card-title">{checklist.title}</h2>
             <button type="button" className="onboarding-dismiss-btn" onClick={onDismissChecklist}>
               {t("ProgressiveOnboarding.hide")}
             </button>
           </div>
           <p className="onboarding-card-sub">{checklist.subtitle}</p>
-          <div className="onboarding-card-actions">
+          <div className="onboarding-card-actions flex flex-wrap gap-2">
             <button
               type="button"
               className="onboarding-secondary-btn"
@@ -263,8 +263,8 @@ export function ActivationChecklist({
         const stepIcon = nextItem?.action === "setup" ? "car" : nextItem?.action === "maintenance_plan" ? "calendar" : "edit";
         return (
           <section className="onboarding-card onboarding-checklist onboarding-setup-card" aria-labelledby={checklistHeadingId}>
-            <div className="onboarding-card-head">
-              <div className="onboarding-card-title-row">
+            <div className="onboarding-card-head flex items-start justify-between gap-2">
+              <div className="onboarding-card-title-row flex flex-wrap items-center gap-2 min-w-0">
                 <h2 id={checklistHeadingId} className="onboarding-card-title">
                   {t("ProgressiveOnboarding.letsSetUpYourCar")}
                 </h2>
@@ -279,14 +279,14 @@ export function ActivationChecklist({
             {nextItem && (
               <button
                 type="button"
-                className="onboarding-next-step"
+                className="onboarding-next-step flex items-center justify-between gap-2 min-h-tap wrap-anywhere"
                 onClick={() => onAction(firstExpense ? "expense" : nextItem.action)}
               >
-                <span className="onboarding-next-step-main">
-                  <span className="onboarding-next-step-icon" aria-hidden="true">
+                <span className="onboarding-next-step-main flex items-start gap-3 min-w-0">
+                  <span className="onboarding-next-step-icon flex-none grid place-items-center min-h-tap" aria-hidden="true">
                     <Icon name={stepIcon} size={20} />
                   </span>
-                  <span className="onboarding-next-step-copy">
+                  <span className="onboarding-next-step-copy grid min-w-0">
                     <strong>{nextItem.title}</strong>
                     <small>{firstExpense ? t("OnboardingSheet.firstExpenseHint") : nextItem.description}</small>
                   </span>
@@ -294,7 +294,7 @@ export function ActivationChecklist({
                 <span className="onboarding-next-step-arrow"><Icon name="next" size={18} /></span>
               </button>
             )}
-            <ul className="onboarding-step-summary">
+            <ul className="onboarding-step-summary grid gap-1.5">
               {checklist.items.map((item, index) => (
                 <li
                   key={item.id}
@@ -312,7 +312,7 @@ export function ActivationChecklist({
               <ActivationGoalPanel {...goalActivation} onAction={onAction} />
             )}
             {botReceiptUrl && (
-              <TelegramLink href={botReceiptUrl} className="onboarding-bot-link">
+              <TelegramLink href={botReceiptUrl} className="onboarding-bot-link inline-flex items-center gap-2 min-h-tap">
                 <TelegramIcon />
                 <span>{t("ProgressiveOnboarding.quickEntryViaTelegramBot")}</span>
                 <Icon name="next" size={14} />
@@ -324,8 +324,8 @@ export function ActivationChecklist({
 
       {showChecklist && checklist.role === "editor" && (
         <section className="onboarding-card onboarding-checklist" aria-labelledby={checklistHeadingId}>
-          <div className="onboarding-card-head">
-            <div className="onboarding-card-title-row">
+          <div className="onboarding-card-head flex items-start justify-between gap-2">
+            <div className="onboarding-card-title-row flex flex-wrap items-center gap-2 min-w-0">
               <h2 id={checklistHeadingId} className="onboarding-card-title">{checklist.title}</h2>
               <span className="onboarding-progress-badge tnum">
                 {checklist.completedCount} {t("ProgressiveOnboarding.of")} {checklist.totalCount}
@@ -344,7 +344,7 @@ export function ActivationChecklist({
                     <span className="onboarding-step-mark done" aria-hidden="true">
                       <Icon name="check" size={14} />
                     </span>
-                    <span className="onboarding-step-text">
+                    <span className="onboarding-step-text min-w-0 grid">
                       <strong>{item.title}</strong>
                       <small>{item.description}</small>
                     </span>
@@ -356,11 +356,11 @@ export function ActivationChecklist({
                     onClick={() => onAction(item.action)}
                   >
                     <span className="onboarding-step-mark" aria-hidden="true" />
-                    <span className="onboarding-step-text">
+                    <span className="onboarding-step-text min-w-0 grid">
                       <strong>{item.title}</strong>
                       <small>{item.description}</small>
                     </span>
-                    <span className="onboarding-step-cta">
+                    <span className="onboarding-step-cta inline-flex items-center justify-end">
                       {item.actionLabel}
                       <Icon name="next" size={14} />
                     </span>
@@ -373,7 +373,7 @@ export function ActivationChecklist({
             <ActivationGoalPanel {...goalActivation} onAction={onAction} />
           )}
           {botReceiptUrl && (
-            <TelegramLink href={botReceiptUrl} className="onboarding-bot-link">
+            <TelegramLink href={botReceiptUrl} className="onboarding-bot-link inline-flex items-center gap-2 min-h-tap">
               <TelegramIcon />
               <span>{t("ProgressiveOnboarding.quickEntryViaTelegramBot")}</span>
               <Icon name="next" size={14} />
@@ -530,14 +530,14 @@ export function MaintenanceQuickSetupCard({
     <div ref={cardRef} className="maintenance-quick-setup">
       {!expanded ? (
         <div className="maintenance-quick-intro">
-          <div className="maintenance-quick-head">
+          <div className="maintenance-quick-head flex items-start gap-3">
             <span className="row-glyph"><Icon name="calendar" /></span>
-            <div className="maintenance-quick-copy">
+            <div className="maintenance-quick-copy grid min-w-0">
               <strong>{t("ProgressiveOnboarding.setUpServiceCalendar")}</strong>
               <span>{t("ProgressiveOnboarding.enterTheLastOrNextServiceDateFor")}</span>
             </div>
           </div>
-          <div className="onboarding-card-actions">
+          <div className="onboarding-card-actions flex flex-wrap gap-2">
             <button
               type="button"
               className="onboarding-primary-btn"
@@ -566,7 +566,7 @@ export function MaintenanceQuickSetupCard({
             setSubmitError(null);
           }}
         >
-          <div className="maintenance-quick-form-head">
+          <div className="maintenance-quick-form-head flex items-center justify-between gap-2">
             <strong>{t("ProgressiveOnboarding.serviceCalendar")}</strong>
             <button
               type="button"
@@ -603,10 +603,10 @@ export function MaintenanceQuickSetupCard({
             </button>
           </div>
 
-          <fieldset className="maintenance-quick-fields" disabled={busy}>
+          <fieldset className="maintenance-quick-fields grid gap-3 min-w-0" disabled={busy}>
             {!unknownLast ? (
-              <div className="maintenance-quick-grid">
-                <div className="onboarding-field">
+              <div className="maintenance-quick-grid grid gap-3">
+                <div className="onboarding-field grid gap-1 min-w-0">
                   <label htmlFor={`${baseId}-last-date`}>{t("ProgressiveOnboarding.lastServiceDate")}</label>
                   <input
                     id={`${baseId}-last-date`}
@@ -622,7 +622,7 @@ export function MaintenanceQuickSetupCard({
                   )}
                 </div>
 
-                <div className="onboarding-field">
+                <div className="onboarding-field grid gap-1 min-w-0">
                   <label htmlFor={`${baseId}-mileage`}>{distanceLabel(t("ProgressiveOnboarding.serviceMileageKm"))}</label>
                   <ReadingInput unit={regional.distance}
                     id={`${baseId}-mileage`}
@@ -639,7 +639,7 @@ export function MaintenanceQuickSetupCard({
                 </div>
               </div>
             ) : (
-              <div className="onboarding-field">
+              <div className="onboarding-field grid gap-1 min-w-0">
                 <label htmlFor={`${baseId}-next-due`}>{t("ProgressiveOnboarding.nextServiceDate")}</label>
                 <input
                   id={`${baseId}-next-due`}
@@ -655,8 +655,8 @@ export function MaintenanceQuickSetupCard({
               </div>
             )}
 
-            <div className="maintenance-quick-grid">
-              <div className="onboarding-field">
+            <div className="maintenance-quick-grid grid gap-3">
+              <div className="onboarding-field grid gap-1 min-w-0">
                 <label htmlFor={`${baseId}-months`}>{t("ProgressiveOnboarding.intervalMonths")}</label>
                 <input
                   id={`${baseId}-months`}
@@ -673,7 +673,7 @@ export function MaintenanceQuickSetupCard({
               </div>
 
               {!unknownLast && lastKm && (
-                <div className="onboarding-field">
+                <div className="onboarding-field grid gap-1 min-w-0">
                   <label htmlFor={`${baseId}-distance`}>{distanceLabel(t("ProgressiveOnboarding.intervalKm"))}</label>
                   <ReadingInput unit={regional.distance}
                     id={`${baseId}-distance`}
@@ -693,7 +693,7 @@ export function MaintenanceQuickSetupCard({
           </fieldset>
 
           {dueDate && isValidIsoDate(dueDate) && validMonths && !invalidDistance && !excessiveMileage && (
-            <div className="maintenance-quick-preview" aria-live="polite" data-overdue={overdue || undefined}>
+            <div className="maintenance-quick-preview flex items-center gap-3" aria-live="polite" data-overdue={overdue || undefined}>
               <Icon name="calendar" size={18} />
               <div>
                 <strong>{overdue ? t("ProgressiveOnboarding.serviceOverdue") : t("ProgressiveOnboarding.nextService")}</strong>
@@ -712,7 +712,7 @@ export function MaintenanceQuickSetupCard({
             </div>
           )}
 
-          <div className="onboarding-card-actions">
+          <div className="onboarding-card-actions flex flex-wrap gap-2">
             <button type="submit" className="onboarding-primary-btn" disabled={busy || !isOnline}>
               {busy ? t("ProgressiveOnboarding.saving") : t("ProgressiveOnboarding.saveCalendar")}
             </button>
@@ -771,13 +771,13 @@ export function ProgressiveVinCard({ carId, onOpenPassport }: ProgressiveVinCard
 
   return (
     <section className="onboarding-card onboarding-vin-card" aria-labelledby={headingId}>
-      <div className="onboarding-card-head">
+      <div className="onboarding-card-head flex items-start justify-between gap-2">
         <h2 id={headingId} className="onboarding-card-title">{t("ProgressiveOnboarding.addVehicleVIN")}</h2>
       </div>
       <p className="onboarding-card-sub">
         {t(bmw ? "ProgressiveOnboarding.unlockPartsDetailsSuppliesAndTheBMWParts" : "ProgressiveOnboarding.vehicleVinHint")}
       </p>
-      <div className="onboarding-card-actions">
+      <div className="onboarding-card-actions flex flex-wrap gap-2">
         <button type="button" className="onboarding-primary-btn" onClick={onOpenPassport}>
           {t("ProgressiveOnboarding.enterVIN")}
         </button>

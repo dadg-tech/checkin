@@ -1,5 +1,7 @@
+import { Icon } from "../ui/Icon.tsx";
 import { useState } from "react";
 import { t } from "../lib/i18n.ts";
+import { formatKopecks } from "../lib/money.ts";
 import { checkEstimate } from "../lib/estimate.ts";
 import { loginGoal, loginGoals, selectLoginGoal } from "../lib/login-goals.ts";
 
@@ -10,8 +12,8 @@ export function LoginGoals() {
   const text = [t("LoginGoals.sampleRows"), feeIncluded && t("LoginGoals.feeRow"),
     duplicate && t("LoginGoals.duplicateRow"), t("LoginGoals.totalRow")].filter(Boolean).join("\n");
   const report = checkEstimate(text, [], [], "2026-01-01", [], "RUB");
-  const total = report.totalKopecks / 100;
-  const difference = ((report.quotedKopecks ?? report.totalKopecks) - report.totalKopecks) / 100;
+  const quote = report.quotedKopecks ?? report.totalKopecks;
+  const difference = (quote - report.totalKopecks) / 100;
   const labels = {
     estimate: t("LoginGoals.estimate"),
     forecast: t("LoginGoals.forecast"),
@@ -19,8 +21,11 @@ export function LoginGoals() {
   };
   return (
     <details className="auth-goals">
-      <summary className="support-link">{goal ? labels[goal] : t("LoginGoals.try")}</summary>
-      <div className="auth-actions">
+      <summary className="support-link">
+        {goal ? labels[goal] : t("LoginGoals.try")}
+        <Icon name="chevron-down" size={16} />
+      </summary>
+      <div className="auth-actions flex flex-col gap-3">
         <p className="auth-subtitle">{t("LoginGoals.sample")}</p>
         <label>
           <input type="checkbox" checked={feeIncluded} onChange={event => setFeeIncluded(event.target.checked)} />
@@ -30,10 +35,16 @@ export function LoginGoals() {
           <input type="checkbox" checked={duplicate} onChange={event => setDuplicate(event.target.checked)} />
           {t("LoginGoals.addDuplicate")}
         </label>
-        <p className="auth-subtitle" role="status">
-          {difference === 0 ? t("LoginGoals.match") : difference > 0 ?
-            t("LoginGoals.difference", { total, difference }) : t("LoginGoals.over", { total, difference: -difference })}
-        </p>
+        <div role="status">
+          <dl className="auth-quote-totals">
+            <div><dt>{t("LoginGoals.itemTotal")}</dt><dd>{formatKopecks(report.totalKopecks, { currency: "RUB" })}</dd></div>
+            <div><dt>{t("LoginGoals.shopTotal")}</dt><dd>{formatKopecks(quote, { currency: "RUB" })}</dd></div>
+          </dl>
+          <p className="auth-subtitle">
+            {difference === 0 ? t("LoginGoals.match") : difference > 0 ?
+              t("LoginGoals.difference", { difference }) : t("LoginGoals.over", { difference: -difference })}
+          </p>
+        </div>
         {report.rows.some(row => row.duplicateOf) && <p className="auth-subtitle">{t("LoginGoals.duplicateFound")}</p>}
         <strong>{t("LoginGoals.goal")}</strong>
         {loginGoals.map(value => <button key={value} type="button" className="auth-secondary-btn"
@@ -42,7 +53,7 @@ export function LoginGoals() {
             selectLoginGoal(next);
             setGoal(next);
           }}>
-          {goal === value && "✓ "}{labels[value]}
+          {goal === value && <Icon name="check" size={16} />}{labels[value]}
         </button>)}
         {goal && <p className="auth-subtitle" role="status">{t("LoginGoals.continue")}</p>}
       </div>

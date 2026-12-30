@@ -71,7 +71,7 @@ flowchart TD
   ```sh
   docker compose -f deploy/compose.demo.yaml up --build --wait
   ```
-- In a private window, open the [demo garage](http://127.0.0.1:18080) and click **Локальный вход (dev)**.
+- In a private window, open the [demo garage](http://127.0.0.1:18080) and click **Открыть демогараж**.
 - Use fictional data only.
 - The command `docker compose -f deploy/compose.demo.yaml down` removes the temporary garage.
 

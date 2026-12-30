@@ -9,7 +9,7 @@ import { formatDateRu } from "../lib/date.ts";
 import { formatWrappableKopecks as money } from "../lib/money.ts";
 import { queryKeys } from "../lib/queries.ts";
 import { settlementText, settleTrip, withoutParticipant } from "../lib/trip-split.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import "./TripSplitSheet.css";
 
 function Entry({ expense, people, payment, onChange }: {
@@ -20,13 +20,13 @@ function Entry({ expense, people, payment, onChange }: {
 }) {
   const title = getCategoryMeta(expense.category).label;
   return (
-    <div className="form-group trip-split-group" role="group" aria-label={`${title} · ${money(expense.amountKopecks)}`}>
+    <div className="form-group trip-split-group p-3" role="group" aria-label={`${title} · ${money(expense.amountKopecks)}`}>
       <div>
-        <div className="trip-line"><strong>{title}</strong><strong>{money(expense.amountKopecks)}</strong></div>
+        <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0"><strong>{title}</strong><strong>{money(expense.amountKopecks)}</strong></div>
         <span className="maintenance-meta">{formatDateRu(expense.date, new Date().getFullYear())}
           {expense.comment && ` · ${expense.comment}`}</span>
       </div>
-      <label className="trip-line">
+      <label className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
         {expense.amountKopecks < 0 ? t("TripSplitSheet.whoReceivedTheRefund") : t("TripSplitSheet.paidBy")}
         <select value={payment?.payer ?? 0} onChange={(e) => {
           const payer = Number(e.target.value);
@@ -39,7 +39,7 @@ function Entry({ expense, people, payment, onChange }: {
         </select>
       </label>
       {payment && (
-        <div className="trip-split-shares" role="group" aria-label={t("TripSplitSheet.splitBetween")}>
+        <div className="trip-split-shares flex flex-wrap gap-1" role="group" aria-label={t("TripSplitSheet.splitBetween")}>
           <span className="maintenance-meta">{t("TripSplitSheet.splitBetween")}</span>
           {people.map((name, i) => {
             const id = i + 1;
@@ -144,16 +144,16 @@ function Result({ name, data }: { name: string; data: TripSplitReport }) {
   };
   return (
     <>
-      <div className="form-group trip-split-group">
+      <div className="form-group trip-split-group p-3">
         <span className="maintenance-meta">{t("TripSplitSheet.sharedExpenses")} {data.payments.length} {t("TripSplitSheet.of")} {data.expenses.length}</span>
-        <strong className="trip-total">{money(result.total)}</strong>
+        <strong className="trip-total block wrap-anywhere">{money(result.total)}</strong>
         <span className="maintenance-meta">{t("TripSplitSheet.amountsUpdateFromTheLogIncludeNewExpenses")}</span>
       </div>
       <section className="section-block">
         <h3 className="section-title">{t("TripSplitSheet.whoPaysWhom")}</h3>
-        <div className="form-group trip-split-group">
+        <div className="form-group trip-split-group p-3">
           {result.transfers.map(({ from, to, amount }, i) => (
-            <div className="trip-line trip-split-result-row" key={i}><span>{from} → {to}</span><strong>{money(amount)}</strong></div>
+            <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0 trip-split-result-row" key={i}><span>{from} → {to}</span><strong>{money(amount)}</strong></div>
           ))}
           {!result.transfers.length && (hasSharedExpenses ? t("TripSplitSheet.everyoneIsSettled") : t("TripSplitSheet.noSharedExpenses"))}
         </div>
@@ -166,7 +166,7 @@ function Result({ name, data }: { name: string; data: TripSplitReport }) {
       </section>
       <section className="section-block">
         <h3 className="section-title">{t("TripSplitSheet.travelers")}</h3>
-        <div className="form-group trip-split-group">
+        <div className="form-group trip-split-group p-3">
           {result.people.map((person) => (
             <div className="trip-split-result-row" key={person.name}>
               <strong>{person.name}</strong>
@@ -249,12 +249,12 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
     }
   };
   return (
-    <DraggableSheet key={draft ? "edit" : "result"} open formLayout focusOnOpen focusableBody
+    <Sheet key={draft ? "edit" : "result"} open formLayout focusOnOpen focusableBody
       title={t("TripSplitSheet.sharedExpenses2")} onClose={close} dismissDisabled={save.isPending}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={close} disabled={save.isPending}>{t("TripSplitSheet.back")}</button>}
       bottomAction={current && writable && (confirm ? <>
         <div role="alert" className="sheet-error-box">{confirm.message}</div>
-        <div className="trip-actions">
+        <div className="trip-actions flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
           <button type="button" className="maintenance-action" onClick={() => ask(null)}>{t("TripSplitSheet.cancel")}</button>
           <button type="button" className="maintenance-action danger"
             disabled={confirm.action === "delete" ? busy || !!stale : confirm.action === "refresh" ? disconnected || query.isFetching : false}
@@ -273,7 +273,7 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
         </button>
       </>)}>
       <div className="trip-split">
-        <div className="trip-title"><h3>{trip.name}</h3></div>
+        <div className="trip-title flex gap-3 items-start wrap-anywhere"><h3>{trip.name}</h3></div>
         {(query.error || disconnected) && <div className="maintenance-query-state trip-query-state">
           <span role="status">{disconnected ? t("TripSplitSheet.connectToCalculateShares") : getErrorMessage(query.error)}</span>
           {!disconnected && <button className="section-action" type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("TripSplitSheet.retry")}</button>}
@@ -282,12 +282,12 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
         {draft && writable ? (
           <fieldset disabled={save.isPending || !!confirm || !!stale}>
             <Editor data={draft} ask={ask} onChange={(next) => { setDraft(next); if (save.error) save.reset(); }} />
-            {!!report?.participants.length && <button className="maintenance-action danger trip-split-delete" type="button" disabled={busy || !!stale}
+            {!!report?.participants.length && <button className="maintenance-action danger trip-split-delete justify-self-start" type="button" disabled={busy || !!stale}
               onClick={() => ask({ action: "delete", message: t("TripSplitSheet.deleteTravelersAndTheSplitExpensesWillRemain") })}>{t("TripSplitSheet.deleteSplit")}</button>}
           </fieldset>
         ) : report && <Result key={report.revision} data={report} name={trip.name} />}
         {!writable && <p className="maintenance-meta">{t("TripSplitSheet.thisSplitIsReadOnly")}</p>}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -12,8 +12,8 @@ import { useCreateReceiptExpensesMutation } from "../lib/queries.ts";
 import { receiptExpenses, receiptRow, receiptTotals, type ReceiptRow } from "../lib/receipt.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
-import { PlusIcon } from "./Icons.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import type { RecognizedReceiptFields } from "./ReceiptFilePicker.tsx";
 import "./ReceiptExpensesSheet.css";
 
@@ -116,7 +116,7 @@ export function ReceiptExpensesSheet({
   }
 
   return (
-    <DraggableSheet
+    <Sheet
       open
       formLayout
       swipeToDismiss
@@ -156,8 +156,8 @@ export function ReceiptExpensesSheet({
           {rows.map((row, index) => {
             const label = row.name.trim() || t("ReceiptExpensesSheet.itemValue", { value: index + 1 });
             return (
-              <div key={index} className="receipt-line" data-included={row.included}>
-                <label className="receipt-check">
+              <div key={index} className="receipt-line grid items-center gap-x-1" data-included={row.included}>
+                <label className="receipt-check grid place-items-center self-stretch">
                   <input
                     type="checkbox"
                     aria-label={t("ReceiptExpensesSheet.includeLabel", { label: label })}
@@ -220,7 +220,7 @@ export function ReceiptExpensesSheet({
               setConfirmed(false);
               setError("");
             }}>
-              <PlusIcon /> {t("ReceiptExpensesSheet.addItem")}
+              <Icon name="plus" size={16} /> {t("ReceiptExpensesSheet.addItem")}
             </button>
           )}
         </fieldset>
@@ -261,6 +261,6 @@ export function ReceiptExpensesSheet({
         </fieldset>
         {file && <p className="receipt-note">{t("ReceiptExpensesSheet.theFullReceiptWillBeAttachedToThe")}</p>}
       </form>
-    </DraggableSheet>
+    </Sheet>
   );
 }

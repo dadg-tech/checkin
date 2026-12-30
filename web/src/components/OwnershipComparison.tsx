@@ -113,7 +113,7 @@ function ComparisonForm({ projection, plannedTotal }: Props) {
         <label><input type="checkbox" checked={taxIncluded} onChange={event => setTaxIncluded(event.target.checked)} />
           {t("OwnershipComparison.taxIncluded")}
         </label>}
-      <div className="ownership-fields">
+      <div className="ownership-fields grid gap-3">
         <ScenarioFields inputs={keep} onChange={setKeep} defaults={defaults} invalid={left.invalid} />
         <ScenarioFields inputs={replace} onChange={setReplace} invalid={right.invalid} />
       </div>

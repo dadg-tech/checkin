@@ -1,4 +1,4 @@
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { ledgerLabel } from "../lib/money.ts";
 import { ReadingInput } from "./ReadingInput.tsx";
 import { regional } from "../lib/regional.ts";
@@ -88,7 +88,7 @@ function PassportRow({
   onCopy: (label: string, value: string) => void;
 }) {
   return (
-    <div className="passport-row">
+    <div className="passport-row grid relative wrap-anywhere">
       <dt>{label}</dt>
       <dd>
         <span>{value}</span>
@@ -97,7 +97,7 @@ function PassportRow({
         </div>
         <button
           type="button"
-          className="passport-copy"
+          className="passport-copy absolute grid place-items-center"
           aria-label={copyLabel}
           title={copyLabel}
           onClick={() => onCopy(copyLabel, value)}
@@ -109,11 +109,15 @@ function PassportRow({
   );
 }
 
-export function CarPassportSection({ open, save, profileBusy, readOnly }: {
+export function CarPassportSection({ open, save, profileBusy, readOnly, profilePlate, onEditingChange, onPlateSaved, vinTarget }: {
   open: boolean;
   save: ReturnType<typeof useSaveCarPassportMutation>;
   profileBusy: boolean;
   readOnly: boolean;
+  profilePlate?: string;
+  onEditingChange?: (editing: boolean) => void;
+  onPlateSaved?: (plate: string) => void;
+  vinTarget?: (element: HTMLButtonElement | HTMLInputElement | null) => void;
 }) {
   const { bmw } = useModuleFeatures();
   const passport = useCarPassportQuery(open);
@@ -159,7 +163,9 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
 
   useLayoutEffect(() => {
     if (pendingFocus.current !== null) {
-      document.getElementById(pendingFocus.current)?.focus();
+      const target = document.getElementById(pendingFocus.current);
+      target?.focus();
+      if (vinTarget && pendingFocus.current === vinId) target?.scrollIntoView({ block: "start" });
       pendingFocus.current = null;
     }
   });
@@ -174,6 +180,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
   }
 
   function startEditing(snapshot: CarPassport) {
+    onEditingChange?.(true);
     pendingFocus.current = vinId;
     setCopyStatus(null);
     setSaveNotice("");
@@ -181,7 +188,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
     setPolicyError(null);
     updateDraft({
       vin: snapshot.vin,
-      plate: snapshot.plate,
+      plate: profilePlate ?? snapshot.plate,
       engine: snapshot.engine,
       engineNumber: snapshot.engineNumber,
       trim: snapshot.trim,
@@ -197,6 +204,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
   }
 
   function stopEditing() {
+    onEditingChange?.(false);
     pendingFocus.current = editId;
     updateDraft(null);
   }
@@ -257,7 +265,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
     }
     setSaveError(null);
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         vin: current.vin,
         profile: current.profile,
         plate: current.plate,
@@ -275,6 +283,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
         },
         items: current.items.map(({ key, value }) => ({ key, value })),
       });
+      onPlateSaved?.(saved.plate);
       stopEditing();
       setSaveNotice(current.profile ? t("CarPassportSection.passportAndProfileSaved") : t("CarPassportSection.passportSaved"));
     } catch (error) {
@@ -421,6 +430,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
             <input
               {...fieldAttributes(vinId, vinHintId)}
               name="vin"
+              ref={vinTarget}
               value={draft.vin}
               autoComplete="off"
               autoCapitalize="characters"
@@ -464,7 +474,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
             const keyId = rowInputId(row.id, "key");
             const valueId = rowInputId(row.id, "value");
             return (
-              <div className="passport-edit-row" key={row.id}>
+              <div className="passport-edit-row grid gap-2" key={row.id}>
                 <div className="passport-field">
                   <label htmlFor={keyId}>{t("CarPassportSection.name")}{number}</label>
                   <input
@@ -508,7 +518,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
             {t("CarPassportSection.addRow")}
           </button>
           {renderError()}
-          <div className="passport-form-actions">
+          <div className="passport-form-actions flex flex-wrap gap-2">
             <button type="button" className="pwa-install-row passport-action" disabled={save.isPending} onClick={stopEditing}>
               {t("CarPassportSection.cancel")}
             </button>
@@ -521,6 +531,16 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
         <div className="form-group">
           {snapshot ? (
             <>
+              <button
+                id={editId}
+                ref={policyDraft || readOnly ? undefined : vinTarget}
+                type="button"
+                className="pwa-install-row passport-action"
+                disabled={readOnly || !!policyDraft}
+                onClick={() => startEditing(snapshot)}
+              >
+                {hasPassportData ? t("CarPassportSection.editPassport") : t("CarPassportSection.fillInPassport")}
+              </button>
               {hasPassportData ? (
                 <dl className="passport-values">
                   {snapshot.vin ? (
@@ -611,7 +631,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
                       onChange={(event) => setPolicyDraft({ ...policyDraft, notes: event.target.value })} />
                   </div>
                   {policyError && <p className="passport-error" id={policyErrorId} role="alert">{policyError}</p>}
-                  <div className="passport-form-actions">
+                  <div className="passport-form-actions flex flex-wrap gap-2">
                     <button type="button" className="pwa-install-row passport-action" disabled={policyBusy}
                       onClick={() => { setPolicyDraft(null); setPolicyError(null); }}>{t("CarPassportSection.cancel")}</button>
                     <button type="submit" className="sheet-primary-btn" aria-disabled={policyBusy}>
@@ -620,15 +640,6 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
                   </div>
                 </form>
               )}
-              <button
-                id={editId}
-                type="button"
-                className="pwa-install-row passport-action"
-                disabled={readOnly}
-                onClick={() => startEditing(snapshot)}
-              >
-                {t("CarPassportSection.editPassport")}
-              </button>
             </>
           ) : null}
           {passport.isError ? (

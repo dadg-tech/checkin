@@ -6,7 +6,7 @@ import { csvColumnLabel, csvHeaderError, csvRowError } from "../lib/csv-messages
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { formatLiters, formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
-import { CategoryIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 interface Props {
   preview: CsvPreviewResponse;
@@ -25,7 +25,7 @@ function Values({ values }: { values: CsvValues }) {
   return (
     <div className="csv-values" data-category={v.category}>
       <div className="csv-between">
-        <strong><CategoryIcon category={v.category} size={18} />{getCategoryMeta(v.category).label}</strong>
+        <strong><Icon name={v.category} size={18} />{getCategoryMeta(v.category).label}</strong>
         <b>{formatWrappableKopecks(v.amountKopecks)}</b>
       </div>
       {measures.length > 0 && <small>{measures.join(" · ")}</small>}
@@ -46,7 +46,7 @@ function ReviewRow({ row, decisions, onDecide }: Pick<Props, "decisions" | "onDe
   const error = row.error && csvRowError(row.error);
   const origin = matchRow ? t("CsvPreview.row") + matchRow : t("CsvPreview.inJournal");
   return (
-    <li className="csv-row">
+    <li className="csv-row grid grid-cols-1 gap-1.5">
       <small className="csv-between">
         <span>{t("CsvPreview.row2")} {row.row}</span>
         {values && <time dateTime={values.date}>{formatDateRu(values.date, 0)}</time>}
@@ -92,7 +92,7 @@ export function CsvPreview({ preview, decisions, onDecide }: Props) {
 
   return (
     <>
-      {blocked && <div role="alert" className="csv-problems">
+      {blocked && <div role="alert" className="csv-problems grid gap-2">
         {preview.headerErrors.map((message, i) => {
           const display = csvHeaderError(message, currency);
           return <div key={i}>
@@ -105,7 +105,7 @@ export function CsvPreview({ preview, decisions, onDecide }: Props) {
       <details className="csv-group csv-columns" open={blocked || preview.needsUnits || known < preview.columns.length}>
         <summary>{t("CsvPreview.recognizedColumns")} {known} {t("CsvPreview.of")} {preview.columns.length}</summary>
         {preview.columns.map(({ header, label }, i) => (
-          <div className="csv-mapping" key={i}>
+          <div className="csv-mapping grid gap-2 items-center" key={i}>
             <span>{header || `${t("CsvPreview.column")} ${i + 1}`}</span>
             <Icon name="forward" size={16} />
             <strong className={!label ? "csv-error" : ""}>{label ? csvColumnLabel(label) : t("CsvPreview.unrecognized")}</strong>

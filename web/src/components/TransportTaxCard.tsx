@@ -120,15 +120,15 @@ export function TransportTaxCard({
 
   return (
     <section className="cost-surface transport-tax-card" aria-labelledby={headingId}>
-      <header className="cost-surface-head">
-        <div className="cost-surface-title-group">
+      <header className="cost-surface-head flex flex-wrap items-start justify-between gap-2 min-w-0">
+        <div className="cost-surface-title-group min-w-0">
           <p className="cost-surface-kicker">{t("TransportTaxCard.taxRegionalRate")}</p>
           <h4 id={headingId} className="cost-surface-title">{t("TransportTaxCard.vehicleTax")}</h4>
         </div>
         <span className="cost-surface-tag">{t("TransportTaxCard.estimate")}</span>
       </header>
-      <div className="transport-tax-controls">
-        <label className="transport-tax-field">
+      <div className="transport-tax-controls grid grid-cols-1 gap-3 min-w-0">
+        <label className="transport-tax-field grid gap-1 min-w-0">
           <span>{t("TransportTaxCard.powerHp")}</span>
           <input
             type="text"
@@ -141,7 +141,7 @@ export function TransportTaxCard({
             onChange={event => handleHpChange(event.target.value)}
           />
         </label>
-        <label className="transport-tax-field">
+        <label className="transport-tax-field grid gap-1 min-w-0">
           <span>{t("TransportTaxCard.region")}</span>
           <select
             value={regionCode}

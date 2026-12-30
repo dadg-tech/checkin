@@ -24,7 +24,7 @@ export function ExpenseAnomalyGuard({
           <p>{warning.detail}</p>
         </div>
       ))}
-      <div className="expense-anomaly-actions">
+      <div className="expense-anomaly-actions flex flex-wrap gap-2">
         <button
           type="button"
           className="expense-anomaly-confirm"

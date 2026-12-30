@@ -1,5 +1,6 @@
+import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
 import { t } from "../lib/i18n.ts";
-import { useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import type { CarResponse, TireChangeover, TireSeason, TireSet } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -11,11 +12,12 @@ import { useExpensesQuery, useSaveTiresMutation, useTiresQuery } from "../lib/qu
 import { buildKolesaDaromTireUrl, parseTireSizes } from "../lib/shop-links.ts";
 import { PartsAppLink, ShopLink } from "./ShopLinks.tsx";
 import { tireSetUsage } from "../lib/tires.ts";
-import { DateField } from "./DateField.tsx";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { SelectField } from "./SelectField.tsx";
 import "./TireSets.css";
+
+const DatePicker = lazy(() => import("../ui/DatePicker.tsx"));
 
 const seasonLabels: Record<TireSeason, string> = { summer: t("TireSets.summer"), winter: t("TireSets.winter") };
 const seasonOptions: readonly { value: TireSeason; label: string }[] = [
@@ -25,7 +27,7 @@ const seasonOptions: readonly { value: TireSeason; label: string }[] = [
 
 type TireEditor =
   | { kind: "set"; set: TireSet }
-  | { kind: "changeover"; change?: TireChangeover; initialSeason?: TireSeason };
+  | { kind: "changeover"; change?: TireChangeover };
 
 export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline: boolean; shop?: { cpaTemplate?: string } }) {
   const query = useTiresQuery();
@@ -34,51 +36,60 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
   const [editor, setEditor] = useState<TireEditor | null>(null);
   const data = query.data;
   const latest = data?.changeovers[0];
-  const needsInitialTireChoice = Boolean(
-    data &&
-    data.changeovers.length === 0 &&
-    !data.sets.some((set) => set.model || set.size || set.storageLocation),
-  );
+  const firstInstallation = data && !disabled && !latest &&
+    (shop || !data.sets.some(set => set.model || set.size || set.storageLocation));
 
   return (
     <section className="section-block tire-sets" aria-labelledby="tires-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id="tires-heading">{t("TireSets.seasonalTires")}</h2>
-        <button type="button" className="section-action" disabled={!data || disabled}
+        {!firstInstallation && <button type="button" className="section-action" disabled={!data || disabled}
           onClick={() => setEditor({ kind: "changeover" })}>
           {t("TireSets.recordChange")}
-        </button>
+        </button>}
       </div>
-      {needsInitialTireChoice && !disabled && (
-        <div className="ios-group tire-quick-prompt">
-          <div className="tire-quick-copy">
-            <strong>{t("TireSets.whichTiresAreOnYourCar")}</strong>
-            <span>{t("TireSets.chooseTheCurrentSetToStartTrackingTire")}</span>
-          </div>
-          <div className="tire-quick-actions">
-            <button
-              type="button"
-              className="tire-quick-btn"
-              onClick={() => setEditor({ kind: "changeover", initialSeason: "summer" })}
-            >
-              <Icon name="sun" size={18} />
-              {t("TireSets.summerTiresFitted")}
-            </button>
-            <button
-              type="button"
-              className="tire-quick-btn"
-              onClick={() => setEditor({ kind: "changeover", initialSeason: "winter" })}
-            >
-              <Icon name="snow" size={18} />
-              {t("TireSets.winterTiresFitted")}
-            </button>
-          </div>
-        </div>
+      {firstInstallation
+        ? <TireChangeoverEditor key={car.id} inline carKm={car.odometerKm} renderSets={renderSets} />
+        : renderSets()}
+      {data && (latest ? (
+        <details className="ios-group tire-history">
+          <summary>{t("TireSets.tireChangeHistory")}</summary>
+          <ol aria-label={t("TireSets.tireChanges")}>
+            {data.changeovers.map((change) => (
+              <li key={change.id}>
+                <button type="button" className="ios-row tire-history-row" disabled={disabled}
+                  onClick={() => setEditor({ kind: "changeover", change })}>
+                  <span><strong>{seasonLabels[change.season]}</strong><br />
+                    <time dateTime={change.date}>{formatDateRu(change.date, 0)}</time>
+                  </span>
+                  <span className="tnum">{formatOdometerKm(change.odometerKm)}</span>
+                  <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : !firstInstallation && <p className="tire-empty-note">{t("TireSets.mileageStartsFromTheFirstRecordedInstallation")}</p>)}
+      {editor?.kind === "set" && <TireSetEditor set={editor.set} onClose={() => setEditor(null)}
+        otherPurchase={data?.sets.find(set => set.season !== editor.set.season)?.purchaseExpenseId} />}
+      {editor?.kind === "changeover" && (
+        <TireChangeoverEditor
+          change={editor.change}
+          latest={latest}
+          carKm={car.odometerKm}
+          onClose={() => setEditor(null)}
+        />
       )}
+    </section>
+  );
+
+  function renderSets(draft?: TireSeason) {
+    return (
       <div className="ios-group" role="group" aria-label={t("TireSets.tireSets")}>
         {data?.sets.map((set) => {
           const { active, mileageKm } = tireSetUsage(set, data.changeovers, car);
           const description = [set.model, set.size].filter(Boolean).join(" · ");
+          const empty = !active && !description && !set.purchaseDate && !set.storageLocation && !set.lifespanKm;
           const sizes = parseTireSizes(set.size);
           const wear = set.lifespanKm && mileageKm !== null ? Math.max(0, mileageKm / set.lifespanKm) : null;
           const needsReplacement = wear !== null && wear >= 0.85;
@@ -89,26 +100,27 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
                 <span className="season-icon" data-season={set.season}>
                   <Icon name={set.season === "summer" ? "sun" : "snow"} size={22} />
                 </span>
-                <span className="tire-set-description">
+                <span className="tire-set-description grid min-w-0 wrap-anywhere">
                   <strong>{seasonLabels[set.season]}</strong>
                   {description && <span>{description}</span>}
                   {set.purchaseDate && <span>{t("TireSets.purchased")} {formatDateRu(set.purchaseDate, 0)}</span>}
                   {set.lifespanKm && <span>{t("TireSets.lifespan")} {formatOdometerKm(set.lifespanKm)}</span>}
                   {set.storageLocation && <span>{t("TireSets.storedAt")} {set.storageLocation}</span>}
-                  {!description && !set.purchaseDate && !set.storageLocation && <span>{t("TireSets.noDetailsProvided")}</span>}
+                  {active && latest && <span>{t("TireSets.installedAt")} {formatOdometerKm(latest.odometerKm)}</span>}
                 </span>
                 <span className="tire-set-usage">
                   {active && <span className="tire-set-active">{t("TireSets.onCar")}</span>}
                   {mileageKm === null
-                    ? <span>{t("TireSets.mileageUnknown")}</span>
+                    ? <span>{draft === set.season ? t("TireSets.notSaved") : !empty ? t("TireSets.mileageUnknown")
+                      : disabled ? t("TireSets.noDetailsProvided") : t("TireSets.addDetails")}</span>
                     : <strong className="tnum">{formatOdometerKm(mileageKm)}</strong>}
                 </span>
-                <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+                <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
               </button>
-              {shop ? <div className="parts-tire-shopping">
-                {wear !== null && <div className="parts-tire-wear">
+              {shop ? <div className="parts-tire-shopping flex flex-wrap items-center gap-2 [&_a]:inline-flex [&_a]:min-h-tap [&_a]:items-center">
+                {wear !== null && <div className="flex basis-full flex-wrap items-center gap-2 text-secondary text-[length:var(--text-meta)]">
                   <span>{t("TireSets.lifeUsed")} {Math.round(wear * 100)}%</span>
-                  <progress aria-label={t("TireSets.tireLifeUsed")} value={Math.min(1, wear)} max={1} />
+                  <progress className="min-w-[4rem] flex-1 accent-content" aria-label={t("TireSets.tireLifeUsed")} value={Math.min(1, wear)} max={1} />
                   {needsReplacement && <strong className="parts-badge">{t("TireSets.replaceSoon")}</strong>}
                 </div>}
                 {sizes.map((size, index) => <ShopLink key={index}
@@ -133,38 +145,8 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
           </div>
         )}
       </div>
-      {data && (latest ? (
-        <details className="ios-group tire-history">
-          <summary>{t("TireSets.tireChangeHistory")}</summary>
-          <ol aria-label={t("TireSets.tireChanges")}>
-            {data.changeovers.map((change) => (
-              <li key={change.id}>
-                <button type="button" className="ios-row tire-history-row" disabled={disabled}
-                  onClick={() => setEditor({ kind: "changeover", change })}>
-                  <span><strong>{seasonLabels[change.season]}</strong><br />
-                    <time dateTime={change.date}>{formatDateRu(change.date, 0)}</time>
-                  </span>
-                  <span className="tnum">{formatOdometerKm(change.odometerKm)}</span>
-                  <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </details>
-      ) : <p className="tire-empty-note">{t("TireSets.mileageStartsFromTheFirstRecordedInstallation")}</p>)}
-      {editor?.kind === "set" && <TireSetEditor set={editor.set} onClose={() => setEditor(null)}
-        otherPurchase={data?.sets.find(set => set.season !== editor.set.season)?.purchaseExpenseId} />}
-      {editor?.kind === "changeover" && (
-        <TireChangeoverEditor
-          change={editor.change}
-          initialSeason={editor.initialSeason}
-          latest={latest}
-          carKm={car.odometerKm}
-          onClose={() => setEditor(null)}
-        />
-      )}
-    </section>
-  );
+    );
+  }
 }
 
 function TireSetEditor({ set, otherPurchase, onClose }: {
@@ -251,18 +233,19 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
   );
 }
 
-function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }: {
+function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSets }: {
   change?: TireChangeover;
-  initialSeason?: TireSeason;
   latest?: TireChangeover;
   carKm: number;
-  onClose: () => void;
-}) {
+} & (
+  | { inline: true; onClose?: never; renderSets: (draft?: TireSeason) => ReactNode }
+  | { inline?: false; onClose: () => void; renderSets?: never }
+)) {
   const save = useSaveTiresMutation();
   const initialKm = change?.odometerKm ?? Math.max(carKm, latest?.odometerKm ?? 0);
   const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     defaultValues: {
-      season: change?.season ?? initialSeason ?? (latest?.season === "summer" ? "winter" : "summer"),
+      season: inline ? undefined : change?.season ?? (latest?.season === "summer" ? "winter" : "summer"),
       date: change?.date ?? todayIso(),
       odometerKm: initialKm > 0 ? String(initialKm) : "",
     },
@@ -270,22 +253,29 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
   const field = save.error instanceof ApiError ? save.error.field : undefined;
   const fieldError = field === "odometerKm" || field === "date" || field === "season";
 
-  return (
-    <MaintenanceFormSheet title={change ? t("TireSets.editTireChange") : t("TireSets.recordTireChange")}
-      busy={isSubmitting} error={fieldError ? null : save.error} onClose={onClose}
-      onSubmit={handleSubmit(async ({ odometerKm, ...values }) => {
-        try {
-          await save.mutateAsync({ id: change?.id, changeover: { ...values, odometerKm: Number(odometerKm) } });
-          onClose();
-        } catch (err) {
-          const name = err instanceof ApiError ? err.field : undefined;
-          if (name === "odometerKm" || name === "date" || name === "season") {
-            setError(name, { message: getErrorMessage(err) });
-          }
-        }
-      })}>
+  const season = useWatch({ control, name: "season" });
+  const reading = useWatch({ control, name: "odometerKm" });
+  const startKm = parseOdometerKm(reading);
+  const submit = handleSubmit(async ({ season, date, odometerKm }) => {
+    if (!season || isSubmitting) return;
+    try {
+      await save.mutateAsync({ id: change?.id, changeover: { season, date, odometerKm: Number(odometerKm) } });
+      onClose?.();
+    } catch (err) {
+      const name = err instanceof ApiError ? err.field : undefined;
+      if (name === "odometerKm" || name === "date" || name === "season") {
+        setError(name, { message: getErrorMessage(err) });
+      }
+    }
+  });
+  const fields = (
       <fieldset className="form-group maintenance-fields" disabled={isSubmitting}>
-        <MaintenanceField label={t("TireSets.installedSet")} error={errors.season?.message}>
+        {inline ? <Controller control={control} name="season" render={({ field }) => (
+          <ChoiceGroup className="tire-quick-actions flex flex-wrap gap-2" buttonClassName="tire-quick-btn" label={t("TireSets.installedSet")}
+            choices={seasonOptions.map(item => item.value)} value={field.value ?? null} onChange={field.onChange}>
+            {season => <><Icon name={season === "summer" ? "sun" : "snow"} size={18} />{seasonLabels[season]}</>}
+          </ChoiceGroup>
+        )} /> : <MaintenanceField label={t("TireSets.installedSet")} error={errors.season?.message}>
           {(attributes, labelId) => (
             <Controller
               control={control}
@@ -303,7 +293,7 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
               )}
             />
           )}
-        </MaintenanceField>
+        </MaintenanceField>}
         <MaintenanceField label={t("TireSets.changeDate")} error={errors.date?.message}>
           {(attributes, labelId) => (
             <Controller
@@ -313,24 +303,48 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
                 validate: (date) => (isValidIsoDate(date) && date <= todayIso()) || t("TireSets.chooseTodayOrAnEarlierDate"),
               }}
               render={({ field }) => (
-                <DateField
-                  {...attributes}
-                  labelId={labelId}
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  fieldRef={field.ref}
-                  max={todayIso()}
-                />
+                <Suspense fallback={<div aria-busy="true" style={{ minHeight: "var(--tap-size)" }} />}>
+                  <DatePicker
+                    {...attributes}
+                    labelId={labelId}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    fieldRef={field.ref}
+                    max={todayIso()}
+                  />
+                </Suspense>
               )}
             />
           )}
         </MaintenanceField>
-        <DistanceInput label={t("TireSets.odometerKm")} inputMode="numeric" error={errors.odometerKm?.message}
+        <DistanceInput label={t("TireSets.odometerKm")} groupKilometers inputMode="numeric" error={errors.odometerKm?.message}
           control={control} name="odometerKm" rules={{
-            validate: (km) => (/^\d{1,7}$/.test(km.trim()) && Number(km) > 0) || t("TireSets.enterAWholeNumberFrom1To9"),
+            validate: (km) => (/^\d{1,7}$/.test(km?.trim() ?? "") && Number(km) > 0) || t("TireSets.enterAWholeNumberFrom1To9"),
           }} />
       </fieldset>
+  );
+  if (inline) return <>
+    <form className="ios-group tire-quick-prompt" noValidate onSubmit={submit}>
+      <div className="tire-quick-copy">
+        <strong>{t("TireSets.whichTiresAreOnYourCar")}</strong>
+        <span aria-live="polite">{season && startKm
+          ? <>{t("TireSets.trackingFrom")} {formatOdometerKm(startKm)}</>
+          : t("TireSets.mileageStartsFromTheFirstRecordedInstallation")}</span>
+      </div>
+      {fields}
+      {errors.season && <span role="alert">{errors.season.message}</span>}
+      {save.error && !fieldError && <span role="alert">{getErrorMessage(save.error)}</span>}
+      <button className="tire-quick-btn" type="submit" disabled={!season || isSubmitting}>
+        {t("TireSets.saveInstallation")}
+      </button>
+    </form>
+    {renderSets(season)}
+  </>;
+  return (
+    <MaintenanceFormSheet title={change ? t("TireSets.editTireChange") : t("TireSets.recordTireChange")}
+      busy={isSubmitting} error={fieldError ? null : save.error} onClose={onClose} onSubmit={submit}>
+      {fields}
     </MaintenanceFormSheet>
   );
 }

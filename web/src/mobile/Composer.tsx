@@ -1,3 +1,4 @@
+import "../styles/secondary.css";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ReadingInput } from "../components/ReadingInput.tsx";
@@ -14,7 +15,8 @@ import { locale, t } from "../lib/i18n.ts";
 import { distanceLabel, formatKopecks, formatOdometerKm, ledgerLabel, parseOdometerKm } from "../lib/money.ts";
 import { useExpenseHistoryQuery, useTripsQuery } from "../lib/queries.ts";
 import { regional } from "../lib/regional.ts";
-import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
+import { useDrag } from "@use-gesture/react";
+import { resistance, shouldCommit } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
@@ -443,9 +445,11 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   }} />;
 
   const iconSave = mobile.platform === "mobile" && review && !replay;
+  const sampleAmount = currency === "RUB" ? "2 080 ₽" : `60 ${currency}`;
   const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : review ? t("Composer.save") : t("Composer.next");
   const proceed = <button type="button" className={iconSave ? "compose-next compose-save" : "compose-next"}
-    aria-label={proceedLabel} disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
+    aria-label={proceedLabel} aria-describedby={review ? undefined : "compose-next-hint"}
+    disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
     onClick={() => review ? form.current?.requestSubmit() : openReview()}>
     {iconSave ? <Glyph name="check" /> : proceedLabel}
   </button>;
@@ -473,7 +477,11 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         <button type="button" className="compose-retry" onClick={() => setVoice(true)}>{t("Composer.retryDictation")}</button>
       </div>
       <textarea className="compose-text" ref={textarea} hidden={Boolean(review)} aria-label={t("Composer.entryText")}
-        placeholder={t("Composer.whatHappened")} rows={2} value={text} onChange={(event) => setText(event.target.value)} />
+        placeholder={t("Composer.refueled31LForSampleAmount", { sampleAmount: sampleAmount })}
+        rows={2} value={text} onChange={(event) => setText(event.target.value)} />
+      {!review && <p className="compose-context" id="compose-next-hint">
+        {t("Composer.tapNextToReviewTheEntry")}
+      </p>}
       {!review && <div className="compose-quick" role="group" aria-label={t("Composer.frequentCategories")}>
         {frequent.map(kind => <button type="button" key={kind} onClick={() => openReview(kind)}>{kindLabel(kind)}</button>)}
         {lastFuel && !hasDraft &&
@@ -598,13 +606,23 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, panelRef, onDra
 }) {
   const dialog = useComposerDialog(onClose, 2);
   const panel = panelRef;
-  const swipe = useRef<{ id: number; y: number; motion: ReturnType<typeof trackMotion> } | null>(null);
-  function resetSwipe() {
-    swipe.current = null;
-    if (!panel.current) return;
-    panel.current.removeAttribute("data-dragging");
-    panel.current.style.translate = "";
-  }
+  const bindGrip = useDrag<PointerEvent>(({ event, first, last, canceled, movement: [, dy], velocity, direction }) => {
+    const node = panel.current;
+    if (!node) return;
+    if (first) {
+      onDragStart?.();
+      return;
+    }
+    if (last || canceled) {
+      node.removeAttribute("data-dragging");
+      node.style.translate = "";
+      if (!canceled && event.type === "pointerup" && shouldCommit(dy, velocity[1] * direction[1], 64)) onClose();
+      return;
+    }
+    if (prefersReducedMotion()) return;
+    node.setAttribute("data-dragging", "");
+    node.style.translate = `0 ${dy < 0 ? resistance(dy * .35, 24) : dy}px`;
+  }, { pointer: { keys: false } });
   const first = useRef(true);
   useLayoutEffect(() => {
     if (review) {
@@ -624,26 +642,8 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, panelRef, onDra
     onClose();
   }}>
     <section ref={panel} className="overlay-panel panel-sheet compose-sheet" tabIndex={-1}>
-      <div className="panel-grab" aria-hidden="true"
-        onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return;
-          onDragStart?.();
-          swipe.current = { id: event.pointerId, y: event.clientY, motion: trackMotion(event.clientY, event.timeStamp) };
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }} onPointerMove={(event) => {
-          const drag = swipe.current;
-          if (!panel.current || drag?.id !== event.pointerId) return;
-          drag.motion.move(event.clientY, event.timeStamp);
-          if (prefersReducedMotion()) return;
-          const dy = event.clientY - drag.y;
-          panel.current.setAttribute("data-dragging", "");
-          panel.current.style.translate = `0 ${dy < 0 ? resistance(dy * .35, 24) : dy}px`;
-        }} onPointerUp={(event) => {
-          const drag = swipe.current;
-          if (drag?.id !== event.pointerId) return;
-          resetSwipe();
-          if (shouldCommit(event.clientY - drag.y, drag.motion.release(event.timeStamp), 64)) onClose();
-        }} onPointerCancel={resetSwipe} onLostPointerCapture={resetSwipe} />
+      {/* Keep WebKit from taking over the next drag for native text selection. */}
+      <div className="panel-grab" aria-hidden="true" onMouseDown={event => event.preventDefault()} {...bindGrip()} />
       {children}
     </section>
   </dialog>;

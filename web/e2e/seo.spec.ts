@@ -75,7 +75,7 @@ test("сервер выставляет noindex только для внутре
 test("открытая главная сохраняет индексацию, закрытый путь и передача истории получают noindex", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Локальный вход (dev)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
 
   await page.goto("/admin");

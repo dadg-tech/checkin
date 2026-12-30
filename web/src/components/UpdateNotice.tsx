@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n.ts";
 import { useEffect, useState } from "react";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 // Session checks may still be running when the new worker activates.
 const initialWorker = navigator.serviceWorker?.controller;
@@ -45,7 +45,7 @@ export function UpdateNotice({ deferred }: { deferred: boolean }) {
 
   if (!available || deferred) return null;
   return (
-    <div className="update-notice" role="status">
+    <div className="update-notice flex items-center gap-1 wrap-anywhere" role="status">
       {t("UpdateNotice.aNewVersionIsAvailable")}
       <button type="button" onClick={() => window.location.reload()}>{t("UpdateNotice.update")}</button>
       <button type="button" aria-label={t("UpdateNotice.updateLater")} onClick={() => setAvailable(false)}>

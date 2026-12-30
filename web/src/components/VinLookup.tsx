@@ -4,7 +4,7 @@ import { useBmwCatalogQuery } from "../lib/queries.ts";
 import type { CreateCarRequest, SaveCarPassportRequest } from "@shared/types";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { bmwTypeCode, normalizeVin } from "../lib/vin.ts";
-import { Icon, SearchIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CurrencyField } from "./CurrencyField.tsx";
 import "./OnboardingSheet.css";
 import { StsScan } from "./StsScan.tsx";
@@ -69,7 +69,7 @@ export function NewCarFields({ value, onChange, disabled }: {
     <>
       <div className="setup-field vin-model">
         <label htmlFor={`${inputId}-name`}>{t("VinLookup.newCarName")}</label>
-        <input className="garage-name-input" ref={nameRef}
+        <input className="garage-name-input min-w-0 min-h-tap" ref={nameRef}
           id={`${inputId}-name`} placeholder={t("VinLookup.forExampleKiaRio")} value={value.name} maxLength={80}
           disabled={disabled} required onChange={(event) => onChange({ ...value, name: event.target.value })} />
       </div>
@@ -77,7 +77,7 @@ export function NewCarFields({ value, onChange, disabled }: {
         onChange={currency => onChange({ ...value, currency })} />
       <details className="setup-optional">
         <summary className="disclosure-btn">{t("OnboardingSheet.optionalVehicleDetails")} <Icon name="next" size={16} /></summary>
-        <div className="setup-optional-fields">
+        <div className="setup-optional-fields grid grid-cols-1 gap-3">
           <div className="vin-lookup">
             {value.vin ? (
               <div className="vin-selected">
@@ -88,7 +88,7 @@ export function NewCarFields({ value, onChange, disabled }: {
             ) : search === null ? (
               <button type="button" className="sheet-nav-btn vin-open" disabled={disabled}
                 onClick={() => setSearch("")}>
-                <SearchIcon size={17} /> {bmw ? t("VinLookup.lookUpABMWByVIN") : t("VinLookup.addVIN")}
+                <Icon name="search" size={17} /> {bmw ? t("VinLookup.lookUpABMWByVIN") : t("VinLookup.addVIN")}
               </button>
             ) : (
               <>
@@ -96,7 +96,7 @@ export function NewCarFields({ value, onChange, disabled }: {
                   <label htmlFor={inputId}>VIN</label>
                   <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={closeSearch}>{t("VinLookup.cancel")}</button>
                 </div>
-                <input id={inputId} className="garage-name-input" value={search} placeholder={t("VinLookup.17Characters")}
+                <input id={inputId} className="garage-name-input min-w-0 min-h-tap" value={search} placeholder={t("VinLookup.17Characters")}
                   autoFocus autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
                   disabled={disabled} aria-describedby={`${inputId}-hint`}
                   onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
@@ -123,13 +123,13 @@ export function NewCarFields({ value, onChange, disabled }: {
           </div>
           {value.spec !== undefined && (
             <label className="vin-spec">{t("VinLookup.trim")}
-              <input className="garage-name-input" value={value.spec} maxLength={80} disabled={disabled}
+              <input className="garage-name-input min-w-0 min-h-tap" value={value.spec} maxLength={80} disabled={disabled}
                 onChange={(event) => onChange({ ...value, spec: event.target.value })} />
             </label>
           )}
           {value.plate !== undefined && (
             <label className="vin-spec">{t("VinLookup.licensePlate")}
-              <input className="garage-name-input" value={value.plate} maxLength={24} disabled={disabled}
+              <input className="garage-name-input min-w-0 min-h-tap" value={value.plate} maxLength={24} disabled={disabled}
                 onChange={(event) => onChange({ ...value, plate: event.target.value })} />
             </label>
           )}

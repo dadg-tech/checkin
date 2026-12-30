@@ -1,20 +1,21 @@
+@reference "../styles/utilities.css";
+
 .tire-sets .section-head {
-  align-items: center;
-  gap: var(--space-2);
+  @apply items-center gap-2;
 }
 
 .tire-sets .section-action,
 .tire-history summary {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
 }
 
 .tire-sets button:disabled {
-  cursor: default;
+  @apply cursor-default;
 }
 
 .tire-sets .section-action {
   color: var(--action-hover);
-  text-align: right;
+  @apply text-right;
 }
 
 .tire-sets .ios-group :focus-visible {
@@ -22,35 +23,27 @@
 }
 
 .tire-sets .section-action:disabled {
-  opacity: 0.55;
+  @apply opacity-55;
 }
 
 .tire-set-row,
 .tire-history-row {
-  gap: var(--space-2);
+  @apply gap-2;
 }
 
 .tire-set-description {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  @apply flex-1 gap-[2px];
 }
 
 .tire-set-description > span,
 .tire-set-usage > span,
 .tire-history-row time,
 .tire-empty-note {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
 .tire-set-usage {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  text-align: right;
+  @apply grid justify-items-end gap-[2px] text-right;
 }
 
 .tire-set-usage .tire-set-active {
@@ -58,15 +51,14 @@
 }
 
 .tire-history summary {
-  align-content: center;
+  @apply content-center;
   padding: 8px 15px;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .tire-history ol {
   list-style: none;
-  margin: 0;
-  padding: 0;
+  @apply m-0 p-0;
 }
 
 .tire-history li {
@@ -74,7 +66,7 @@
 }
 
 .tire-history-row > :first-child {
-  flex: 1;
+  @apply flex-1;
 }
 
 .tire-empty-note {
@@ -82,66 +74,54 @@
 }
 
 .tire-quick-prompt {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  @apply grid gap-3 p-4;
 }
 
 .tire-quick-copy {
-  display: grid;
-  gap: 2px;
+  @apply grid gap-[2px];
 }
 
 .tire-quick-copy strong {
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply text-ui-row weight-semibold text-content;
 }
 
 .tire-quick-copy span {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
   line-height: 1.4;
 }
 
-.tire-quick-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 .tire-quick-btn {
-  appearance: none;
-  border: 0;
+  @apply appearance-none frame-reset;
   flex: 1 1 9.5rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
+  @apply inline-flex items-center justify-center gap-2 min-h-tap;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply rounded-input surface-tinted text-content;
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply cursor-pointer;
   transition: opacity var(--duration-state) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .tire-quick-btn:hover {
-    opacity: 0.85;
+    @apply opacity-85;
   }
 }
 
 .tire-set-group + .tire-set-group { border-top: 1px solid var(--line-strong); }
 
-.tire-shop-bridge { padding-inline: var(--space-3); }
+.tire-shop-bridge { @apply px-3; }
 
 .tire-shop-bridge a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap-size);
+  @apply inline-flex items-center min-h-tap;
+}
+
+.tire-quick-prompt .tire-quick-btn[aria-pressed="true"],
+.tire-quick-prompt .tire-quick-btn[type="submit"]:enabled {
+  @apply surface-accent text-on-action;
+}
+
+.tire-quick-prompt .tire-quick-btn:disabled {
+  @apply opacity-55 cursor-default;
 }

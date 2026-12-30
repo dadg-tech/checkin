@@ -8,7 +8,7 @@ import { detectWebPushSupport, getBrowserPushDevice, guessDeviceLabel, subscribe
 const SUBSCRIPTION_INCOMPLETE = "subscription_incomplete";
 const PERMISSION_DISMISSED = "permission_dismissed";
 
-export function deliveryStatus({ telegram, webPush, ntfy, email }: NotificationChannelsState) {
+export function deliveryStatus({ telegram, webPush, ntfy, email }: NotificationChannelsState, inactive = t("NotificationChannelsSection.off")) {
   const active = [];
   if (telegram.available && telegram.enabled) active.push("Telegram");
   const count = webPush.subscriptions.length;
@@ -20,7 +20,7 @@ export function deliveryStatus({ telegram, webPush, ntfy, email }: NotificationC
   }
   if (ntfy.available && ntfy.enabled && ntfy.topic) active.push("ntfy");
   if (email.available && email.enabled && email.verified && email.address) active.push(t("NotificationChannelsSection.emailTitle"));
-  return active.join(" · ") || t("NotificationChannelsSection.off");
+  return active.join(" · ") || inactive;
 }
 
 export function useNotificationChannels(userId: number, enabled: boolean) {

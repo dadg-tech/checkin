@@ -6,9 +6,10 @@ export const SEARCH_DEBOUNCE_MS = 200;
 export const SEARCH_MIN_QUERY_LENGTH = 2;
 export const SEARCH_SERVER_LIMIT = 15;
 
-export type SearchSectionId = "actions" | "expenses" | "service" | "maintenance" | "partsNotes";
+export type SearchSectionId = "recent" | "actions" | "expenses" | "service" | "maintenance" | "partsNotes";
 
 export const SEARCH_SECTION_ORDER: readonly SearchSectionId[] = [
+  "recent",
   "actions",
   "expenses",
   "service",
@@ -25,7 +26,7 @@ export interface ActionSearchItem {
 }
 
 export type UnifiedSearchResult =
-  | { kind: "action"; id: string; section: "actions"; action: ActionSearchItem }
+  | { kind: "action"; id: string; section: "actions" | "recent"; action: ActionSearchItem }
   | { kind: "expense"; id: string; section: "expenses"; expense: Expense }
   | { kind: "serviceLog"; id: string; section: "service"; serviceLog: ServiceLog }
   | { kind: "maintenance"; id: string; section: "maintenance"; item: MaintenanceItem }
@@ -40,6 +41,7 @@ export interface SearchResultSection {
 export interface CommandSearchInput {
   query: string;
   actions: ActionSearchItem[];
+  recentActionIds?: readonly string[];
   expenses: Expense[];
   serviceLogs: ServiceLog[];
   maintenance: MaintenanceItem[];
@@ -152,17 +154,25 @@ export function noteSearchText(note: CarNote): (string | number | null | undefin
 export function buildCommandSearchModel(input: CommandSearchInput): CommandSearchModel {
   const term = normalizeSearchQuery(input.query);
   if (!term) {
-    const actions = input.actions.map<UnifiedSearchResult>((action) => ({
-      kind: "action",
-      id: "action:" + action.id,
-      section: "actions",
-      action,
+    const choices = new Map(input.actions.map(action => [action.id, action]));
+    const recent: UnifiedSearchResult[] = [];
+    for (const id of input.recentActionIds ?? []) {
+      const action = choices.get(id);
+      if (!action) continue;
+      recent.push({ kind: "action", id: "action:" + id, section: "recent", action });
+      choices.delete(id);
+    }
+    const actions = [...choices.values()].map<UnifiedSearchResult>(action => ({
+      kind: "action", id: "action:" + action.id, section: "actions", action,
     }));
+    const sections: SearchResultSection[] = [];
+    if (recent.length) sections.push({ id: "recent", items: recent });
+    if (actions.length) sections.push({ id: "actions", items: actions });
     return {
       query: input.query,
       term,
-      sections: actions.length ? [{ id: "actions", items: actions }] : [],
-      flat: actions,
+      sections,
+      flat: [...recent, ...actions],
     };
   }
 

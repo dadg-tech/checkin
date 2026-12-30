@@ -120,9 +120,9 @@ test("zoneSummary различает no_data и ok, берёт последню�
     createdAt: "", updatedAt: "",
   }], [], []);
 
-  assert.equal(stats.engine.status, "urgent");
+  assert.equal(stats.engine.status, "issue");
   const summary = zoneSummary(byZone.engine, stats.engine.status);
-  assert.equal(summary.status, "urgent");
+  assert.equal(summary.status, "issue");
   assert.equal(summary.recordCount, 5);
   assert.equal(summary.lastWork?.title, "Новая работа");
   assert.equal(summary.nextAction?.title, "Люфт");
@@ -132,4 +132,20 @@ test("zoneSummary различает no_data и ok, берёт последню�
   assert.equal(calm.status, "ok");
   assert.equal(calm.lastWork?.title, "Новая работа");
   assert.equal(calm.nextAction, null);
+});
+
+test("only high severity issues use the urgent marker, even with multiple records in one zone", () => {
+  const issue = {
+    id: 1, title: "Noise", description: "", status: "open" as const, reportedDate: "2026-01-01",
+    reportedOdometerKm: null, maintenanceItemId: null, resolvedAt: null, resolvedLogId: null,
+    createdAt: "", updatedAt: "",
+  };
+  for (const severity of ["low", "medium", "high"] as const) {
+    const map = buildServiceMap({
+      logs: [], expenses: [],
+      assignments: [{ target: "issue", id: 1, zones: ["front"] }, { target: "issue", id: 2, zones: ["front"] }],
+    }, [], [{ ...issue, severity: "low" }, { ...issue, id: 2, severity }], [], []);
+    assert.equal(map.stats.front.status, severity === "high" ? "urgent" : "issue");
+    assert.equal(zoneSummary(map.byZone.front, map.stats.front.status).status, map.stats.front.status);
+  }
 });

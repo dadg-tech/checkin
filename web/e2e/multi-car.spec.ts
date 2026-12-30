@@ -69,13 +69,28 @@ test("гараж показывает лимит и сохраняет дост�
   await expect(backup.getByText(/Полную резервную копию с вложениями создаёт администратор/)).toBeVisible();
   await expect(backup.locator('a[href="/api/v1/backup"]')).toHaveCount(0);
   const garage = await openProfile(page, "garage");
-  await expect(garage.getByText("Достигнут лимит активных машин.", { exact: false })).toBeVisible();
+  const limitHint = garage.getByText("Достигнут лимит активных машин.", { exact: false });
+  await expect(limitHint).toBeVisible();
   await expect(garage.getByRole("button", { name: "Добавить машину" })).toHaveCount(0);
   const rejected = await page.request.post("/api/v1/cars", { data: { name: "Лишняя машина" } });
   expect(rejected.status()).toBe(403);
   expect((await rejected.json()).error.code).toBe("car_limit_reached");
 
-  await garage.getByRole("button", { name: `Архивировать «${car.name}»` }).click();
+  const archive = garage.getByRole("button", { name: `Архивировать «${car.name}»` });
+  const confirmation = garage.getByRole("group", { name: `Архивировать «${car.name}»` });
+  await garage.locator(".garage-car-name[aria-current]").click();
+  await expect(confirmation).toBeHidden();
+  expect((await archive.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await archive.click();
+  await expect(confirmation).toContainText(`Перенести «${car.name}» в архив?`);
+  await expect(confirmation).toContainText("в разделе «Архив»");
+  await expect(limitHint).toBeHidden();
+  await expect(confirmation.getByRole("button", { name: "Архивировать", exact: true })).toBeVisible();
+  await confirmation.getByRole("button", { name: "Отмена" }).click();
+  await expect(limitHint).toBeVisible();
+  await expect(garage.getByRole("list", { name: "Активные машины" })).toContainText(car.name);
+  await archive.click();
+  await confirmation.getByRole("button", { name: "Архивировать", exact: true }).click();
   await expect(page.getByRole("list", { name: "Архивные машины" })).toContainText(car.name);
   await page.reload();
   await expect(page.getByText("В гараже нет активных машин.")).toBeVisible();
@@ -97,6 +112,7 @@ test("гараж показывает лимит и сохраняет дост�
   const restore = nextGarage.getByRole("button", { name: `Восстановить «${car.name}»` });
   await expect(restore).toBeDisabled();
   await nextGarage.getByRole("button", { name: "Архивировать «Городской автомобиль»" }).click();
+  await nextGarage.getByRole("button", { name: "Архивировать", exact: true }).click();
   await expect(restore).toBeEnabled();
   await restore.click();
   await expect(nextGarage.getByRole("list", { name: "Активные машины" })).toContainText(car.name);
@@ -233,7 +249,7 @@ test("переключает машины, запоминает выбор и о
   } finally {
     releaseGarage();
   }
-  await expect(page.getByRole("dialog", { name: "Дело", exact: true }).getByLabel("Название"))
+  await expect(page.getByRole("dialog", { name: "Задача", exact: true }).getByLabel("Название"))
     .toHaveValue(item.title);
   expect(carReads).toEqual([secondPath]);
   await page.keyboard.press("Escape");
@@ -252,7 +268,7 @@ test("переключает машины, запоминает выбор и о
   const settings = await openProfile(page);
   await settings.getByRole("button", { name: "Выйти", exact: true }).click();
   // Start measuring the next login only when the old garage has unmounted.
-  const login = page.getByRole("button", { name: "Локальный вход (dev)" });
+  const login = page.getByRole("button", { name: "Открыть демогараж" });
   await expect(login).toBeVisible();
   garageListRequests = 0;
   await login.click();
@@ -267,6 +283,6 @@ test("переключает машины, запоминает выбор и о
   await expect(page.getByText("Эта машина недоступна в вашем гараже.")).toBeVisible();
   expect(carReads).toEqual([otherAccountCar.path]);
   await expect(hero).not.toContainText(secondName);
-  await expect(page.getByRole("dialog", { name: "Дело", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Задача", exact: true })).toHaveCount(0);
   await expectOnlyCar(page, otherAccountCar.car.name);
 });

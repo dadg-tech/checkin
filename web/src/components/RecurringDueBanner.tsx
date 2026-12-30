@@ -85,8 +85,8 @@ function RecurringDuePayment({ template, dueDate, today }: {
   }
 
   return (
-    <div className="recurring-due-payment" aria-busy={busy}>
-      <div className="recurring-due-details">
+    <div className="recurring-due-payment grid gap-2" aria-busy={busy}>
+      <div className="recurring-due-details grid wrap-anywhere">
         <strong>{template.name}</strong>
         <span className="tnum">{template.amountKopecks !== null && formatKopecks(template.amountKopecks)}</span>
         <time dateTime={dueDate}>{formatFullDateRu(dueDate)}</time>
@@ -102,11 +102,11 @@ function RecurringDuePayment({ template, dueDate, today }: {
           {t("RecurringDueBanner.postpone")}
         </button>
       </details>
-      <div className="recurring-due-actions">
+      <div className="recurring-due-actions grid grid-cols-2 gap-2">
         <button type="button" className="maintenance-action primary" disabled={busy || handled} onClick={() => void act("confirm")}>{t("RecurringDueBanner.recordPayment")}</button>
         <button type="button" className="maintenance-action" disabled={busy || handled} onClick={() => void act("skip")}>{t("RecurringDueBanner.skip")}</button>
       </div>
-      {candidates && <div className="recurring-due-payment">
+      {candidates && <div className="recurring-due-payment grid gap-2">
         {candidates.map(candidate => <button key={candidate.id} type="button" className="maintenance-action"
           disabled={busy || handled} onClick={() => void act("confirm", candidate.id)}>
           {t("RecurringDueBanner.linkPayment")} · {formatFullDateRu(candidate.date)} · {candidate.comment || candidate.source} · #{candidate.id}

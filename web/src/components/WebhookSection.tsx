@@ -4,7 +4,7 @@ import type { CarOption, Webhook, WebhookEvent } from "@shared/types";
 import { ApiError, getErrorMessage, webhooksApi } from "../lib/api.ts";
 import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField } from "./TokenControls.tsx";
 import "./WebhookSection.css";
 
@@ -44,7 +44,7 @@ export default function WebhookSection(props: Props) {
       <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={open}
         aria-controls={panel} onClick={() => { setOpen(!open); setOpened(true); }}>
         {t("Webhooks.title")}
-        <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       <div id={panel} hidden={!open}>
         {opened && <WebhookPanel {...props} />}
@@ -138,7 +138,7 @@ function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
               <label key={id}><input type="checkbox" name={id} /><span>{label}<small>{id}</small></span></label>
             ))}
           </fieldset>
-          <button className="odo-save-btn" type="submit" disabled={locked}>{t("Webhooks.create")}</button>
+          <button className="odo-save-btn min-h-tap shrink-0" type="submit" disabled={locked}>{t("Webhooks.create")}</button>
         </form>
       )}
       {error && <div className="sheet-error-box" role="alert">{error}</div>}

@@ -1,21 +1,19 @@
+@reference "../styles/utilities.css";
+
 .inspection-row {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
 }
 
 .inspection-row .ios-row {
-  min-width: 0;
+  @apply min-w-0;
 }
 
 .inspection-start {
-  color: var(--ink-1);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-ui-label weight-semibold;
 }
 
 .inspection-edit {
-  display: grid;
-  place-items: center;
+  @apply grid place-items-center;
   flex: 0 0 48px;
   border-inline-start: 1px solid var(--line-strong);
   outline-offset: -3px;
@@ -26,32 +24,29 @@
 }
 
 .inspection-heading {
-  justify-content: flex-start;
-  padding-inline: var(--space-1);
-  overflow-wrap: anywhere;
+  @apply justify-start px-1 wrap-anywhere;
 }
 
 .inspection-row > .maintenance-row-title {
-  flex: 1;
-  min-width: 0;
+  @apply flex-1 min-w-0;
 }
 
 .inspection-results {
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .inspection-check {
-  gap: 6px;
+  @apply gap-[6px];
   padding: 9px 12px;
 }
 
 .inspection-check .maintenance-row-title {
-  margin-right: 4px;
+  @apply mr-[4px];
 }
 
 .inspection-check .maintenance-action {
   flex: 0 0 auto;
-  min-width: 52px;
+  @apply min-w-[52px];
   padding-inline: 10px;
 }
 
@@ -67,13 +62,8 @@
 
 .inspection-check [aria-pressed="true"][data-result="failed"],
 .inspection-results [data-failed="true"] {
-  color: color-mix(in srgb, var(--danger) 73%, var(--ink-1));
+  @apply text-danger-strong;
   background: var(--danger-soft);
-}
-
-.inspection-footer {
-  display: grid;
-  gap: var(--space-2);
 }
 
 .inspection-footer .maintenance-progress {
@@ -85,31 +75,25 @@
 }
 
 .inspection-results {
-  margin: 0;
+  @apply m-0;
   padding: 0 14px 10px;
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
 }
 
 .inspection-results li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  @apply flex items-baseline justify-between gap-[10px];
   border-top: 0.5px solid var(--line-strong);
   padding-block: 6px;
 }
 
 .inspection-results strong {
-  flex-shrink: 0;
+  @apply shrink-0;
   padding: 2px 6px;
-  color: var(--ink-2);
-  border-radius: var(--radius-xs);
+  @apply text-secondary rounded-ui-xs;
 }
 
 .inspection-seasons {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
+  @apply grid-cols-4;
 }
 
 .inspection-seasons button {

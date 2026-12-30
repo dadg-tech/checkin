@@ -1,5 +1,6 @@
+import { GlassButton } from "../ui/GlassSurface.tsx";
 import { createPortal } from "react-dom";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords, ParkingSession, Trip } from "@shared/types";
 import { queryKeys, useWarrantiesQuery } from "../lib/queries.ts";
@@ -13,33 +14,65 @@ import { Glyph, MobileSheet } from "./ui.tsx";
 
 interface EventRow { key: string; title: string; meta: string; icon: string; tint: string; open: () => void; when?: string }
 const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+const dateWithYear = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const numberFormat = new Intl.NumberFormat(locale);
 
-function EventPanel({ events, unread, failed, pending, busy, error, canMark, close, mark, retry }: {
-  events: EventRow[]; unread: Set<string>; failed: boolean; pending: boolean; busy: boolean; error: boolean; canMark: boolean;
-  close: () => void; mark: (keys: string[]) => void; retry: () => void;
+function EventPanel({ events, unread, failed, pending, error, canMark, close, markAll, undo, retry }: {
+  events: EventRow[]; unread: Set<string>; failed: boolean; pending: boolean; error: boolean; canMark: boolean;
+  close: (key?: string) => void; markAll: () => void; undo?: () => void; retry: () => void;
 }) {
-  return <MobileSheet title={t("Events.events")} className="events-panel" onClose={close} sub={events.length ? unread.size ? t("Events.unread") + unread.size : t("Events.allEventsRead") : undefined}
-    footer={unread.size > 0 && canMark ? <button className="btn-primary wide" type="button" disabled={busy} onClick={() => mark([...unread])}>{t("Events.markAllAsRead")}</button> : undefined}>
+  return <MobileSheet title={t("Events.events")} className="events-panel" onClose={() => close()} sub={events.length ? unread.size ? t("Events.unread") + unread.size : t("Events.allEventsRead") : undefined}
+    footer={canMark && (undo || unread.size > 0) ? <button className="events-mark-read w-full min-h-tap rounded-(--r-control)" type="button" onClick={undo ?? markAll}>
+      {undo ? t("Service.undo") : t("Events.markAllAsRead2")}
+    </button> : undefined}>
     <div>
       {pending && <p role="status">{t("Events.loadingEvents")}</p>}
       {failed && <p role="status">{t("Events.couldnTLoadEvents")} <button className="btn-ghost" type="button" onClick={retry}>{t("Events.tryAgain")}</button></p>}
       {error && <p role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
       {events.length > 0 ? <div className="notif-list">{events.map(event => <button key={event.key} className={"notif-item" + (unread.has(event.key) ? "" : " read")} type="button" onClick={() => {
-        if (canMark && unread.has(event.key)) mark([event.key]);
-        close(); event.open();
+        close(unread.has(event.key) ? event.key : undefined);
+        event.open();
       }}>
-        {unread.has(event.key) && <span className="events-sr">{t("Events.unread2")}</span>}
+        {unread.has(event.key) && <span className="events-sr sr-only">{t("Events.unread2")}</span>}
         <span className="unread" aria-hidden="true" /><span className={"op-ico tint-" + event.tint}><Glyph name={event.icon} /></span>
-        <span className="body"><span className="t">{event.title}</span><span className="m">{event.meta}</span></span>
-        {event.when && <span className="when">{event.when}</span>}<Glyph name="chevron-right" className="xs events-row-chevron" />
-      </button>)}</div> : !pending && !failed && <div className="events-empty"><span><Glyph name="calendar" /></span><strong>{t("Events.noEventsYet")}</strong><p>{t("Events.serviceRemindersAndOtherGarageNotificationsWillAppear")}</p></div>}
+        <span className="body"><span className="t">{event.title}</span><span className="m">{[event.meta, event.when].filter(Boolean).join(" · ")}</span></span>
+        <Glyph name="chevron-right" className="xs events-row-chevron text-muted opacity-65" />
+      </button>)}</div> : !pending && !failed && <div className="events-empty grid justify-items-center gap-2 px-2.5 pt-[18px] pb-5 text-center">
+        <span className="grid size-[44px] place-items-center rounded-(--radius-sm) bg-(--surface-1) text-secondary"><Glyph name="calendar" /></span>
+        <strong>{t("Events.noEventsYet")}</strong>
+        <p className="max-w-[29ch] text-secondary text-caption leading-[1.4]">{t("Events.serviceRemindersAndOtherGarageNotificationsWillAppear")}</p>
+      </div>}
     </div>
   </MobileSheet>;
 }
 
-export function Events({ records, recordsFailed, recordsPending, retryRecords, parking, trip, policies, items, onOpenDocument }: {
-  records?: MobileRecords; recordsFailed: boolean; recordsPending: boolean; retryRecords: () => void;
+function EventBanner({ event, dismiss, activate }: { event: EventRow; dismiss: () => void; activate: () => void }) {
+  const startY = useRef<number | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(dismiss, 4000);
+    return () => window.clearTimeout(timer);
+  }, [dismiss]);
+
+  return <button type="button" className="event-banner absolute inset-x-0 top-full flex items-center gap-3 shadow-control" onClick={activate}
+    onPointerDown={e => {
+      startY.current = e.clientY;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }}
+    onPointerCancel={() => { startY.current = null; }}
+    onPointerUp={e => {
+      if (startY.current !== null && startY.current - e.clientY >= 24) dismiss();
+      startY.current = null;
+    }}>
+    <Glyph name="bell" />
+    <span role="status" className="min-w-0">
+      <strong className="block truncate text-label-copy">{event.title}</strong>
+      <small className="block truncate mt-0.5 text-caption text-secondary">{[event.meta, event.when].filter(Boolean).join(" · ")}</small>
+    </span>
+  </button>;
+}
+
+export function Events({ sourcesLoading, records, recordsFailed, recordsPending, retryRecords, parking, trip, policies, items, onOpenDocument }: {
+  sourcesLoading: boolean; records?: MobileRecords; recordsFailed: boolean; recordsPending: boolean; retryRecords: () => void;
   parking?: ParkingSession | null; trip?: Trip | null; policies?: InsurancePolicy[]; items?: MaintenanceItem[]; onOpenDocument: (kind: "osago" | "license" | "list" | "inbox") => void;
 }) {
   const { platform, navigate, openParking, forms, maintenance, isOnline, isArchived, readOnly, notify } = useMobile();
@@ -54,12 +87,16 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
   const ref = useRef<HTMLButtonElement>(null);
   const suppressClick = usePull(ref, !open, show, "events");
   const today = todayIso();
+  function eventDate(day: string) {
+    const format = day.slice(0, 4) === today.slice(0, 4) ? dateFormat : dateWithYear;
+    return format.format(new Date(day));
+  }
   // Keys identify the particular due occurrence, not its status or presentation.
   const events: EventRow[] = [];
   for (const item of items ?? []) {
     if (item.status === "ok") continue;
     const detail = item.status === "overdue" ? t("Events.overdue") : t("Events.dueSoon");
-    const due = item.dueDate ? dateFormat.format(new Date(item.dueDate)) : item.dueOdometerKm !== null ? numberFormat.format(item.dueOdometerKm) + " " + t("Events.km") : undefined;
+    const due = item.dueDate ? eventDate(item.dueDate) : item.dueOdometerKm !== null ? numberFormat.format(item.dueOdometerKm) + " " + t("Events.km") : undefined;
     events.push({ key: "maintenance:" + item.id + ":" + (item.dueDate ?? "") + ":" + (item.dueOdometerKm ?? ""), title: item.title, meta: detail, icon: item.kind === "service" ? "wrench" : "doc", tint: item.status === "overdue" ? "fuel" : "amber", when: due, open: () => forms.openMaintenanceItem(item) });
   }
   const warranties = useWarrantiesQuery(isOnline && !isArchived);
@@ -69,18 +106,21 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
     events.push({
       key: "warranty:" + warranty.id + ":" + warranty.endDate + ":" + (warranty.endKm ?? ""),
       title: warranty.title, meta: t("DocumentInbox.expiring"), icon: "shield", tint: "amber",
-      when: dateFormat.format(new Date(end)), open: () => onOpenDocument("inbox"),
+      when: eventDate(end), open: () => onOpenDocument("inbox"),
     });
   }
   const osago = currentOsago(policies, today);
   for (const [kind, day, label] of [["osago", osago?.endDate || records?.osagoExpiry, t("Events.osago")], ["license", records?.licenseExpiry, t("Events.driverSLicense")]] as const) {
     const remaining = day ? daysBetweenIsoDates(today, day) : null;
     if (remaining === null || remaining > 30 || !day) continue;
-    events.push({ key: "expiry:" + kind + ":" + day, title: label, meta: remaining < 0 ? t("Events.expired") : t("Events.expiringSoon"), icon: kind === "osago" ? "shield" : "person", tint: kind === "osago" ? "teal" : "violet", when: dateFormat.format(new Date(day)), open: () => onOpenDocument(kind) });
+    events.push({ key: "expiry:" + kind + ":" + day, title: label, meta: remaining < 0 ? t("Events.expired") : t("Events.expiringSoon"), icon: kind === "osago" ? "shield" : "person", tint: kind === "osago" ? "teal" : "violet", when: eventDate(day), open: () => onOpenDocument(kind) });
   }
   for (const issue of maintenance.issuesQuery.data?.items ?? []) {
     if (issue.status !== "open") continue;
-    events.push({ key: "issue:" + issue.id, title: issue.title, meta: t("Events.openIssue"), icon: "alert", tint: "amber", open: () => forms.openMaintenanceSheet({ kind: "issue", issue }) });
+    events.push({
+      key: "issue:" + issue.id, title: issue.title, meta: t("Events.openIssue"), icon: "alert", tint: "amber",
+      when: eventDate(issue.reportedDate), open: () => forms.openMaintenanceSheet({ kind: "issue", issue }),
+    });
   }
   if (parking) events.push({ key: "parking:" + parking.id, title: parking.spotNote || t("Events.parking"), meta: t("Events.vehicleIsParked"), icon: "parking", tint: "parking", open: openParking });
   if (trip) events.push({ key: "trip:" + trip.id, title: trip.name || t("Events.currentTrip"), meta: t("Events.tripStarted"), icon: "map", tint: "teal", open: () => navigate("road") });
@@ -98,18 +138,59 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
       notify(t("Events.couldnTMarkEventsAsRead"));
     },
   });
+  const [pendingRead, setPendingRead] = useState<string[]>([]);
+  const canMark = Boolean(records && isOnline && !isArchived && !readOnly && !mutation.isPending);
   const read = new Set(records?.readEvents);
-  const marking = new Set(mutation.isPending ? mutation.variables : []);
+  const marking = new Set(mutation.isPending ? mutation.variables : canMark ? pendingRead : []);
   const unread = new Set(events.filter(event => records && !read.has(event.key) && !marking.has(event.key)).map(event => event.key));
+  const { mutate: markRead } = mutation;
+  // The API only adds read keys. Keep the exact batch local until the undo window ends or the panel closes.
+  useEffect(() => {
+    if (!pendingRead.length) return;
+    if (!canMark) { setPendingRead([]); return; }
+    const timer = window.setTimeout(() => {
+      markRead(pendingRead);
+      setPendingRead([]);
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [pendingRead, canMark, markRead]);
+  function closeEvents(opened?: string) {
+    const keys = opened ? [...pendingRead, opened] : pendingRead;
+    if (canMark && keys.length) markRead(keys);
+    setPendingRead([]);
+    setOpen(false);
+  }
+  const seen = useRef<Set<string> | null>(null);
+  const [bannerKey, setBannerKey] = useState<string | null>(null);
+  const dismiss = useCallback(() => setBannerKey(null), []);
+  useLayoutEffect(() => {
+    if (!records || !isOnline || sourcesLoading || warranties.isLoading) return;
+    const previous = seen.current;
+    const fresh = previous && events.find(event => unread.has(event.key) && !previous.has(event.key));
+    const known = previous ?? new Set<string>();
+    for (const event of events) known.add(event.key);
+    seen.current = known;
+    if (open || platform !== "mobile" || isArchived) dismiss();
+    else if (fresh) setBannerKey(fresh.key);
+    else if (bannerKey && !unread.has(bannerKey)) dismiss();
+  });
+  const banner = !open && bannerKey && unread.has(bannerKey) ? events.find(event => event.key === bannerKey) : undefined;
   const title = events.find(event => unread.has(event.key))?.title ?? (recordsFailed ? t("Events.couldnTLoad") : recordsPending ? isOnline ? t("Events.loading") : t("Events.offline") : t("Events.noNewEvents"));
-  const trigger = <button type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
+  const ToolButton = toolbar ? "button" : GlassButton;
+  const trigger = <ToolButton type="button" className={"events-trigger relative z-1 flex flex-none self-center items-center justify-center gap-2 w-[min(100%,246px)] mb-2 min-h-tap" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
     title={title} aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
     onClick={event => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } setOpen(true); }}>
     <Glyph name="bell" />
-    <span className={toolbar || (!unread.size && !recordsFailed && isOnline) ? "sr-only" : "events-trigger-summary"}><span className="events-trigger-label">{t("Events.events")}</span>{" "}<span className="events-trigger-title">{title}</span></span>
-    {unread.size > 0 && <span className="events-trigger-count"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
-  </button>;
+    <span className="sr-only">{t("Events.events")} {title}</span>
+    {unread.size > 0 && <span className="events-trigger-count flex-none min-w-[18px] px-[5px] py-0.5 rounded-control bg-(--accent-soft) text-content text-[length:var(--fs-11)] tabular-nums leading-[1.2] text-center"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
+  </ToolButton>;
   return <>{toolbar ? createPortal(trigger, toolbar) : trigger}
-  {open && <EventPanel events={events} unread={unread} failed={recordsFailed} pending={recordsPending && isOnline} busy={mutation.isPending} error={mutation.isError} canMark={Boolean(records && isOnline && !isArchived && !readOnly && !mutation.isPending)}
-    retry={retryRecords} close={() => setOpen(false)} mark={keys => mutation.mutate(keys)} />}</>;
+  {banner && <EventBanner key={banner.key} event={banner} dismiss={dismiss} activate={() => {
+    dismiss();
+    if (canMark) mutation.mutate([banner.key]);
+    banner.open();
+  }} />}
+  {open && <EventPanel events={events} unread={unread} failed={recordsFailed} pending={recordsPending && isOnline} error={mutation.isError} canMark={canMark}
+    retry={retryRecords} close={closeEvents} markAll={() => setPendingRead([...unread])}
+    undo={pendingRead.length ? () => setPendingRead([]) : undefined} />}</>;
 }

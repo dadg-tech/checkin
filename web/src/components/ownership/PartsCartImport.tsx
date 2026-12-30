@@ -148,7 +148,7 @@ export function PartsCartImport({ busy, tires = false }: { busy: boolean; tires?
         {(destination === "tires" ? tireItems : items).map(item => {
           const attempt = destination === "tires" ? tireAttempts.get(item.id) : currentAttempts?.get(item.id);
           const needsSku = destination === "plan" && !item.sku;
-          return <div key={item.id} className="own-card own-stack" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+          return <div key={item.id} className="own-card own-stack min-w-0 wrap-anywhere">
             <label>
               {destination === "tires"
                 ? <input type="radio" name={tireRadioName} checked={selectedTire?.id === item.id}

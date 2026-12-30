@@ -1,11 +1,11 @@
 import type { Page } from "@playwright/test";
-import { expect, expenseAmount, expenseSave, openCarSettings, openQuickActions, test } from "./garage.ts";
+import { closeProfile, expect, expenseAmount, expenseSave, openProfile, openQuickActions, test } from "./garage.ts";
 
 async function openSettings(page: Page) {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  return (await openCarSettings(page)).getByRole("region", { name: "Приложение", exact: true });
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
+  return (await openProfile(page, "install")).getByRole("region", { name: "Приложение", exact: true });
 }
 
 test("synthetic iOS guidance covers browsers without an install prompt", async ({ page }) => {
@@ -67,7 +67,7 @@ offlineTest("a pending offline expense delays the synthetic update until sync su
   const panel = await openSettings(page);
   await expect(panel).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page.keyboard.press("Escape");
+  await closeProfile(page);
   await context.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   await expect(page.locator(".app-canvas")).toHaveAttribute("data-has-offline", "true");
@@ -84,11 +84,22 @@ offlineTest("a pending offline expense delays the synthetic update until sync su
   await expect(notice).toHaveCount(0);
   let release!: () => void;
   const hold = new Promise<void>(resolve => { release = resolve; });
-  await context.route("**/expenses", async route => {
-    if (route.request().method() === "POST") await hold;
-    await route.continue();
+  // WebKit can bypass context.route when a service worker controls the page.
+  // Hold the real sync request before it reaches the worker in every browser.
+  let started!: () => void;
+  const request = new Promise<void>(resolve => { started = resolve; });
+  await page.exposeFunction("holdExpenseSync", () => { started(); return hold; });
+  await page.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = async (input, init) => {
+      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+      const url = new URL(input instanceof Request ? input.url : input, location.href);
+      if (method === "POST" && url.pathname.endsWith("/expenses")) {
+        await (window as typeof window & { holdExpenseSync: () => Promise<void> }).holdExpenseSync();
+      }
+      return send.call(window, input, init);
+    };
   });
-  const request = context.waitForEvent("request", r => r.method() === "POST" && r.url().endsWith("/expenses"));
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   try {

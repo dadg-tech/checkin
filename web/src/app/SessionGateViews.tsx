@@ -1,5 +1,5 @@
-import { BrandMark } from "../components/Icons.tsx";
-import { useEffect } from "react";
+import { BrandMark, Icon } from "../ui/Icon.tsx";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CarsResponse } from "@shared/types";
 import { OfflineBanner } from "../components/OfflineBanner.tsx";
@@ -15,9 +15,9 @@ const loadingShell = <div className="loading-shell" role="status">{t("SessionGat
 
 export function SessionLoadingView() {
   return (
-    <div className="app-stage">
-      <div className="app-viewport">
-        <div className="app-canvas">
+    <div className="app-stage flex justify-center">
+      <div className="app-viewport relative flex flex-col">
+        <div className="app-canvas relative min-h-0 flex flex-col">
           <main className="app-scroll">
             <div className="app-scroll-inner" style={{ paddingTop: "32px" }}>
               {loadingShell}
@@ -37,9 +37,9 @@ interface SessionOfflineViewProps {
 
 export function SessionOfflineView({ isOnline, onRetryConnection, onRetry }: SessionOfflineViewProps) {
   return (
-    <div className="app-stage">
-      <div className="app-viewport">
-        <div className="app-canvas" data-has-offline="true">
+    <div className="app-stage flex justify-center">
+      <div className="app-viewport relative flex flex-col">
+        <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline="true">
           <OfflineBanner
             visible
             isOffline={!isOnline}
@@ -47,7 +47,7 @@ export function SessionOfflineView({ isOnline, onRetryConnection, onRetry }: Ses
           />
           <main className="auth-screen">
             <div className="auth-card">
-              <div className="auth-brand">
+              <div className="auth-brand grid gap-2">
                 <BrandMark />
                 <h1 className="auth-title">{t("SessionGate.checkIn")}</h1>
                 <p className="auth-subtitle">
@@ -80,7 +80,7 @@ interface DadgNoticeBannerProps {
 export function DadgNoticeBanner({ notice, onDismiss }: DadgNoticeBannerProps) {
   return (
     <div
-      className="dadg-notice"
+      className="dadg-notice flex items-center gap-3"
       data-status={notice === "dadg_linked" ? "success" : "error"}
       role={notice === "dadg_linked" ? "status" : "alert"}
     >
@@ -93,21 +93,28 @@ export function DadgNoticeBanner({ notice, onDismiss }: DadgNoticeBannerProps) {
       </span>
       <button
         type="button"
-        className="dadg-notice-dismiss"
+        className="dadg-notice-dismiss grid place-items-center min-h-tap shrink-0"
         onClick={onDismiss}
         aria-label={t("SessionGate.dismiss")}
       >
-        ×
+        <Icon name="close" size={18} />
       </button>
     </div>
   );
 }
 
-// Mounted only after the same identity, consent and transfer checks as the
-// workspace. Reuse its scoped query while the screen code is in flight.
-export function GarageLoading({ userId, startParam }: { userId: number; startParam: string | null }) {
+// Mount only after identity, consent and transfer checks. Start the scoped
+// requests before rendering the workspace, even if its module is already warm.
+export function GarageBootstrap({ userId, startParam, children }: {
+  userId: number;
+  startParam: string | null;
+  children?: ReactNode;
+}) {
   const client = useQueryClient();
-  useEffect(() => {
+  const [started, setStarted] = useState(false);
+  useLayoutEffect(() => {
+    if (started) return;
+    setStarted(true);
     const list = client.getQueryData<CarsResponse>(carsKey(userId));
     if (!list) return;
     const link = parseGarageDeepLink(window.location.search, startParam);
@@ -116,6 +123,6 @@ export function GarageLoading({ userId, startParam }: { userId: number; startPar
     const scope = createCarScope(userId, selected.id);
     void client.prefetchQuery(carOptions(scope));
     if (!link?.tab) void client.prefetchQuery(summaryOptions(scope, currentMonthIso()));
-  }, [client, userId, startParam]);
-  return loadingShell;
+  }, [client, userId, startParam, started]);
+  return started && children ? children : loadingShell;
 }

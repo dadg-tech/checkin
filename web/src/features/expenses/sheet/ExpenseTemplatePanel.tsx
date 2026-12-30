@@ -1,7 +1,8 @@
+import "../../../styles/templates.css";
 import { useRef } from "react";
 import { flushSync } from "react-dom";
 import { t } from "../../../lib/i18n.ts";
-import { Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 
 export function ExpenseTemplatePanel({
   templateKey,
@@ -33,7 +34,7 @@ export function ExpenseTemplatePanel({
   if (templateKey) {
     return (
       <div className="form-group template-save-panel">
-        <div className="template-save-head">
+        <div className="template-save-head justify-between">
           <label htmlFor="expense-template-name" className="template-save-label">
             {t("ExpenseSheet.saveAsTemplate")}
           </label>
@@ -46,7 +47,7 @@ export function ExpenseTemplatePanel({
             {t("ExpenseSheet.cancel")}
           </button>
         </div>
-        <div className="odo-inline-row">
+        <div className="odo-inline-row flex items-center gap-2">
           <input
             ref={templateNameRef}
             id="expense-template-name"
@@ -64,7 +65,7 @@ export function ExpenseTemplatePanel({
           />
           <button
             type="button"
-            className="odo-save-btn"
+            className="odo-save-btn min-h-tap shrink-0"
             disabled={pending || templateName.trim() === ""}
             onClick={onSave}
           >

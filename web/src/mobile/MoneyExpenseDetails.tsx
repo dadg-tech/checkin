@@ -1,13 +1,15 @@
+import "../styles/secondary.css";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Expense, ServiceLog, Trip } from "@shared/types";
 import { RecordByline } from "../components/RecordByline.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
-import { todayIso } from "../lib/date.ts";
+import { formatExpenseDateRu, todayIso } from "../lib/date.ts";
 import { exchangeLabel } from "../lib/exchange.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
-import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
+import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../lib/money.ts";
+import { volumeFactor } from "../lib/regional.ts";
 import { useAttachmentsQuery, useDeleteExpenseMutation, useExpenseQuery, useServiceLogsQuery } from "../lib/queries.ts";
 import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
 import { useMobile } from "./context.ts";
@@ -81,8 +83,11 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
   const money = (amount: number) => formatKopecks(amount, { currency });
   const amount = money(signedMoneyAmount(expense));
   const title = works[0]?.title || moneyCategories[expense.category].label;
+  const fuelPrice = expense.category === "fuel" && expense.liters != null && expense.liters > 0 && !isMoneyRefund(expense)
+    ? formatKopecks(Math.round(expense.amountKopecks * volumeFactor / expense.liters), { currency, alwaysShowKopecks: true }) + "/" + volumeUnit()
+    : null;
   const subtitle = [moneyDay(expense.date, todayIso(), expense.datePrecision),
-    isMoneyRefund(expense) && t("ExpenseRow.refund"), expense.liters != null && formatLiters(expense.liters),
+    isMoneyRefund(expense) && t("ExpenseRow.refund"), expense.liters != null && formatLiters(expense.liters), fuelPrice,
     expense.odometerKm != null && formatOdometerKm(expense.odometerKm)].filter(Boolean).join(" · ");
 
   useLayoutEffect(() => {
@@ -116,7 +121,8 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
 
   const footer = (writable || onBack) && <div className="money-operation-foot">
     {confirming ? <div className="money-operation-confirm" data-confirm-delete="">
-      <strong>{t("MoneyExpenseDetails.deleteTheExpenseForAmount", { amount: amount })}</strong>
+      <strong>{t("MoneyExpenseDetails.deleteTheExpenseForAmount", { amount })}</strong>
+      <p>{title} · {formatExpenseDateRu(expense.date, expense.datePrecision, Number(todayIso().slice(0, 4)))}</p>
       {hasWorks && <p>{t("MoneyExpenseDetails.theWorkEntryWillStayInHistory")}</p>}
       {expense.attachmentCount > 0 && <p>{t("MoneyExpenseDetails.attachmentsWillBePermanentlyDeleted")}</p>}
       {error && <p role="alert">{error}</p>}
@@ -131,11 +137,11 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
         if (onEdit) onEdit(expense);
         else onClose();
         expenses.handleOpenEditExpense(expense, opener ?? undefined);
-      }}><Glyph name="edit" /></button>}
-      {onBack && <button type="button" className="btn-ghost wide" data-trip-back="" onClick={onBack}>{backLabel}</button>}
+      }}><Glyph name="edit" />{t("MobileExpenseTemplates.edit")}</button>}
       {writable && <button type="button" className="btn-ghost" ref={deleteRef} data-delete-expense=""
         aria-label={t("MoneyExpenseDetails.deleteExpense")} title={t("MoneyExpenseDetails.deleteExpense")}
-        onClick={() => setConfirming(true)}><Glyph name="trash" /></button>}
+        onClick={() => setConfirming(true)}><Glyph name="trash" />{t("MoneyExpenseDetails.delete")}</button>}
+      {onBack && <button type="button" className="btn-ghost wide" data-trip-back="" onClick={onBack}>{backLabel}</button>}
     </div>}
   </div>;
   const body = <>

@@ -47,46 +47,56 @@ func (e *Engine) VoiceDisclosure() (host, consentKey string) {
 // DocumentText performs local extraction only. Callers can identify private
 // documents before saving an attachment or invoking a structured parser.
 func (e *Engine) DocumentText(ctx context.Context, data []byte, contentType string) (string, error) {
+	text, _, err := e.DocumentTextWithCoverage(ctx, data, contentType)
+	return text, err
+}
+
+// DocumentTextWithCoverage reports the consecutive scanned pages actually sent to OCR.
+// Embedded PDF text and single images have no scanned page count.
+func (e *Engine) DocumentTextWithCoverage(ctx context.Context, data []byte, contentType string) (string, int, error) {
+	pages := 0
 	if contentType != "application/pdf" {
 		if e == nil || e.ocr == nil {
-			return "", ErrNoText
+			return "", 0, ErrNoText
 		}
-		return e.ocr.RecognizeText(ctx, data)
+		text, err := e.ocr.RecognizeText(ctx, data)
+		return text, 0, err
 	}
 	ctx, finish, err := beginPDF(ctx, data, 38*time.Second)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer finish()
 	text, err := pdfText(ctx, data)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	if strings.TrimSpace(text) == "" && e != nil && e.ocr != nil {
 		if binary, lookErr := exec.LookPath("pdftoppm"); lookErr == nil {
 			for page := 1; page <= 3; page++ {
 				image, renderErr := renderPDFPage(ctx, binary, data, page)
 				if ctx.Err() != nil {
-					return "", ctx.Err()
+					return "", 0, ctx.Err()
 				}
 				if renderErr != nil || len(image) == 0 {
 					break
 				}
 				pageText, ocrErr := e.ocr.RecognizeText(ctx, image)
 				if ocrErr != nil {
-					return "", ocrErr
+					return "", 0, ocrErr
 				}
 				if len(text)+len(pageText)+1 > maxPDFTextBytes {
-					return "", errors.New("PDF OCR text limit exceeded")
+					return "", 0, errors.New("PDF OCR text limit exceeded")
 				}
+				pages = page
 				text += "\n" + pageText
 			}
 		}
 	}
 	if strings.TrimSpace(text) == "" {
-		return "", ErrNoText
+		return "", 0, ErrNoText
 	}
-	return text, nil
+	return text, pages, nil
 }
 
 // TranscribeVoice lets the chat route questions before attempting to parse an entry.

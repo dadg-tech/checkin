@@ -1,11 +1,36 @@
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
-import { SheetNotice } from "../components/DraggableSheet.tsx";
+import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { ToastState } from "../ui/Toast.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { t } from "../lib/i18n.ts";
+import { SheetNotice } from "../ui/Sheet.tsx";
 import type { ExpenseFeedbackStore } from "../components/ExpenseFeedback.ts";
-import { ToastPill } from "../components/ToastPill.tsx";
 import { currentMonthIso } from "../lib/date.ts";
 import { monthlyComparison } from "../lib/monthly-norm.ts";
 import { usePushOffer } from "./usePushOffer.ts";
 import { useSummaryQuery } from "../lib/queries.ts";
+
+// A first sheet can open offline before the notification chunk has been cached.
+const Toast = lazy(async () => {
+  try {
+    return await import("../ui/Toast.tsx");
+  } catch {
+    return { default: OfflineToast };
+  }
+});
+
+function OfflineToast({ notice }: { id: string; notice: ToastState | null }) {
+  if (!notice) return null;
+  const dismiss = notice.onDismiss ?? notice.onSwipe;
+  return <div className="toast-pill" role="status">
+    <span className="toast-message">{notice.message}</span>
+    {notice.actionLabel && notice.onAction &&
+      <button type="button" className="toast-action-btn min-h-tap shrink-0" onClick={notice.onAction}>{notice.actionLabel}</button>}
+    {dismiss && <button type="button" className="toast-dismiss grid place-items-center shrink-0"
+      aria-label={t("ToastPill.dismissNotification")} onClick={dismiss}>
+      <Icon name="close" size={18} />
+    </button>}
+  </div>;
+}
 
 interface NotificationProps {
   feedback: ExpenseFeedbackStore;
@@ -32,20 +57,16 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
   const pushOffer = usePushOffer(userId, canOfferPush, installed);
   const feedbackToast = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot);
   const toast = feedbackToast ?? pushOffer;
+  const id = useId();
+  // Warm the save notification after the first sheet paint, outside the opener's flushSync.
+  const [prepared, setPrepared] = useState(false);
   useEffect(() => {
-    const onDismiss = !sheetOpen ? toast?.onDismiss : undefined;
-    if (!onDismiss) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.key !== "Escape") return;
-      if (document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"], :popover-open')) return;
-      const active = document.activeElement;
-      if (!(active instanceof Element) || !active.closest(".toast-pill")) return;
-      event.preventDefault();
-      onDismiss();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [sheetOpen, toast?.onDismiss]);
+    if (!sheetOpen || prepared) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setPrepared(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sheetOpen, prepared]);
   // Reuse the overview's refresh without restarting the success message timer.
   const month = currentMonthIso();
   const compare = feedbackToast?.saved?.date.slice(0, 7) === month;
@@ -54,5 +75,8 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
     (!summary.isStale || summary.data.recentExpenses?.some(row => row.id === feedbackToast?.saved?.id))
     ? monthlyComparison(summary.data) : null;
   const visible = toast && comparison ? { ...toast, message: `${toast.message} · ${comparison}` } : toast;
-  return <ToastPill toast={sheetOpen ? null : visible} />;
+  if (sheetOpen ? !prepared : !visible) return null;
+  return <Suspense fallback={null}>
+    <Toast id={id} notice={sheetOpen ? null : visible} />
+  </Suspense>;
 }

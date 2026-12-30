@@ -1,3 +1,4 @@
+import { ProfileSwitch } from "../ui/Switch.tsx";
 import { language, t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CalendarFeedFilters, CalendarFeedState } from "@shared/types";
@@ -17,7 +18,7 @@ import {
   useDeleteCalendarFeedMutation,
   useUpdateCalendarFeedMutation,
 } from "../lib/queries.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField } from "./TokenControls.tsx";
 
 function calendarError(error: unknown): string {
@@ -50,7 +51,7 @@ export function CalendarFeedSection(props: CalendarFeedSectionProps) {
           onClick={() => setExpanded(!expanded)}
         >
           {t("CalendarFeedSection.calendarSync")}
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
         </button>
       </div>
       <p className="sheet-section-note">{t("CalendarFeedSection.seeMaintenanceInsuranceWarrantiesTireChangesAndTax")}</p>
@@ -238,18 +239,13 @@ function CalendarFeedPanel({
       {!isOnline && <p role="status">{t("CalendarFeedSection.youAreOfflineReconnectToManageCalendarSync")}</p>}
       <div className="form-group" aria-busy={busy.startsWith("filter-")}>
         {CALENDAR_FEED_CATEGORIES.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            className="form-cell profile-switch"
-            role="switch"
-            aria-checked={draft.filters[key]}
-            aria-disabled={filterLocked}
-            onClick={() => void toggleFilter(key)}
+          <ProfileSwitch key={key}
+            checked={draft.filters[key]}
+            locked={filterLocked}
+            onChange={() => void toggleFilter(key)}
           >
             {label}
-            <span aria-hidden="true" />
-          </button>
+          </ProfileSwitch>
         ))}
       </div>
       {draft.active ? (
@@ -266,11 +262,11 @@ function CalendarFeedPanel({
           {confirm === "rotate" ? (
             <div className="mcp-confirm">
               <p>{t("CalendarFeedSection.theOldLinkWillStopWorkingImmediatelyCreate")}</p>
-              <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
+              <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending} onClick={() => {
                 setConfirm(null);
                 clearFeedback();
               }}>{t("CalendarFeedSection.cancel")}</button>
-              <button type="button" className="odo-save-btn" disabled={pending || !isOnline || readOnly}
+              <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending || !isOnline || readOnly}
                 onClick={() => void rotate()}>
                 {busy === "rotate" ? t("CalendarFeedSection.replacing") : t("CalendarFeedSection.confirmReplacement")}
               </button>
@@ -278,7 +274,7 @@ function CalendarFeedPanel({
           ) : confirm === "delete" ? (
             <div className="mcp-confirm">
               <p>{t("CalendarFeedSection.turnOffCalendarSync")}</p>
-              <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
+              <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending} onClick={() => {
                 setConfirm(null);
                 clearFeedback();
               }}>{t("CalendarFeedSection.cancel")}</button>
@@ -307,7 +303,7 @@ function CalendarFeedPanel({
           {readOnly ? (
             <p>{t("CalendarFeedSection.restoreWriteAccessToConnectACalendar")}</p>
           ) : (
-            <button type="button" className="odo-save-btn" disabled={!isOnline || readOnly || pending}
+            <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={!isOnline || readOnly || pending}
               onClick={() => void connect()}>
               {busy === "create" ? t("CalendarFeedSection.connecting") : t("CalendarFeedSection.connectCalendar")}
             </button>

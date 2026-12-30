@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "rea
 import type { AutomationToken, AutomationTokenScope, CarOption, CreateAutomationTokenResponse } from "@shared/types";
 import { createCarApi, getErrorMessage } from "../lib/api.ts";
 import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { ActiveTokensList, CopyField, type TokenAction, type TokenListState } from "./TokenControls.tsx";
 
 const integrations = {
@@ -65,7 +65,7 @@ export function AutomationAccessSection(props: Props) {
       <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
         aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
         {t("AutomationAccessSection.shortcutsAndSmartHome")}
-        <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
         {expanded && <AutomationTokenPanel key={props.car.id} {...props} />}
@@ -232,7 +232,7 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
             <input key={scope} ref={nameRef} type="text" defaultValue={config.name} maxLength={80}
               autoComplete="off" disabled={action?.kind === "issue"} />
           </label>
-          <button type="submit" className="odo-save-btn" disabled={!isOnline || !items || !!action}>
+          <button type="submit" className="odo-save-btn min-h-tap shrink-0" disabled={!isOnline || !items || !!action}>
             {action?.kind === "issue" ? t("AutomationAccessSection.creating") : config.issue}
           </button>
         </form>

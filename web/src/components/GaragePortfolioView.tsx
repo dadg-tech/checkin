@@ -1,3 +1,6 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
+import { Icon } from "../ui/Icon.tsx";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
 import "./GaragePortfolioView.css";
@@ -69,7 +72,7 @@ function PortfolioSparkline({
   );
   if (!points.length || sharedMax <= 0) {
     return (
-      <div className="gp-spark">
+      <div className="gp-spark flex flex-col gap-1">
         <div className="gp-spark-empty" aria-label={`${label}: ${t("GaragePortfolioView.noData")}`}>
           —
         </div>
@@ -81,7 +84,7 @@ function PortfolioSparkline({
   const step = points.length > 1 ? (width - barW) / (points.length - 1) : 0;
 
   return (
-    <div className="gp-spark">
+    <div className="gp-spark flex flex-col gap-1">
       <svg
         className="gp-spark-svg"
         viewBox={`0 0 ${width} ${height}`}
@@ -205,19 +208,19 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
 
   return (
     <main className="gp-page" aria-label={t("GaragePortfolioView.entireGarage")}>
-      <header className="gp-header">
-        <div className="gp-header-top">
-          <button type="button" className="gp-back-btn" onClick={onBack}>
-            {t("GaragePortfolioView.backToCar")}
+      <header className="gp-header flex flex-col gap-3">
+        <div className="gp-header-top flex items-center justify-between gap-3 flex-wrap">
+          <button type="button" className="gp-back-btn inline-flex items-center gap-1.5" onClick={onBack}>
+            <Icon name="back" size={16} /> {t("GaragePortfolioView.backToCar")}
           </button>
-          <div className="gp-month-nav" aria-label={t("GaragePortfolioView.selectMonth")}>
+          <div className="gp-month-nav inline-flex items-center gap-2" aria-label={t("GaragePortfolioView.selectMonth")}>
             <button
               type="button"
               className="gp-month-btn"
               onClick={() => handleStepMonth(-1)}
               aria-label={t("GaragePortfolioView.previousMonth")}
             >
-              ‹
+              <Icon name="previous" size={18} />
             </button>
             <span className="gp-month-label">{formatMonthRu(month)}</span>
             <button
@@ -227,12 +230,12 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
               disabled={month >= maxMonth}
               aria-label={t("GaragePortfolioView.nextMonth")}
             >
-              ›
+              <Icon name="next" size={18} />
             </button>
           </div>
         </div>
 
-        <div className="gp-title-row">
+        <div className="gp-title-row flex items-end justify-between gap-3 flex-wrap">
           <div>
             <h1 className="gp-title">{t("GaragePortfolioView.entireGarage")}</h1>
             <p className="gp-subtitle">
@@ -274,10 +277,10 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
           </button>
         </div>
       ) : data ? (
-        <div className="gp-sections">
+        <div className="gp-sections flex flex-col gap-4">
           {/* 1. Portfolio Roll-up */}
           <section className="gp-card" aria-labelledby="gp-portfolio-heading">
-            <div className="gp-card-head">
+            <div className="gp-card-head flex items-start justify-between gap-3 flex-wrap">
               <div>
                 <h2 id="gp-portfolio-heading" className="gp-card-title">
                   {t("GaragePortfolioView.monthlyPortfolioSummary")}
@@ -318,7 +321,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                         )}
                   </div>
                   {basis === "accrual" ? (
-                    <div className="gp-kpi-breakdown">
+                    <div className="gp-kpi-breakdown flex flex-wrap">
                       <span>{t("GaragePortfolioView.fuelAndWashes")} {portfolioMoney(accrual.fuelWashKopecks)}</span>
                       <span>{t("GaragePortfolioView.service")} {portfolioMoney(accrual.serviceKopecks)}</span>
                       <span>{t("GaragePortfolioView.insurance")} {portfolioMoney(accrual.insuranceKopecks)}</span>
@@ -327,7 +330,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                         <span>{t("GaragePortfolioView.other")} {portfolioMoney(accrual.otherKopecks)}</span>
                       )}
                       {accrual.marketKopecks !== null && (
-                        <label className="gp-inline-check">
+                        <label className="gp-inline-check inline-flex items-center gap-1.5">
                           <input
                             type="checkbox"
                             checked={includeMarket}
@@ -338,7 +341,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                       )}
                     </div>
                   ) : (
-                    <div className="gp-kpi-breakdown">
+                    <div className="gp-kpi-breakdown flex flex-wrap">
                       <span>{t("GaragePortfolioView.paymentsAndRefundsFor")} {formatMonthRu(data.portfolio.month)}</span>
                     </div>
                   )}
@@ -350,7 +353,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                     {portfolioMoney(sinkingFund.monthlyReserveKopecks)}
                     <span className="gp-kpi-unit">{perMonth}</span>
                   </div>
-                  <div className="gp-kpi-breakdown">
+                  <div className="gp-kpi-breakdown flex flex-wrap">
                     <span>{t("GaragePortfolioView.threeMonthTotal")} {portfolioMoney(sinkingFund.total3mKopecks)}</span>
                     <span>{t("GaragePortfolioView.service")} {portfolioMoney(sinkingFund.maintenance3mKopecks)}</span>
                     <span>{t("GaragePortfolioView.policies")} {portfolioMoney(sinkingFund.insurance3mKopecks)}</span>
@@ -368,7 +371,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
               </p>
             )}
 
-            <div className="gp-coverage" aria-label={t("GaragePortfolioView.coverage")}>
+            <div className="gp-coverage flex flex-wrap items-center gap-2" aria-label={t("GaragePortfolioView.coverage")}>
               <span className="gp-coverage-title">{t("GaragePortfolioView.coverage2")}</span>
               <span className="gp-pill tnum">
                 {t("GaragePortfolioView.activeCarsIncluded")} {data.portfolio.coverage.activeCars} {t("GaragePortfolioView.of")} {data.portfolio.coverage.totalAccessibleCars}
@@ -401,16 +404,16 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                 {data.portfolio.cars.map((car) => {
                   const money = currencyFormatter(currencyForCar(car.carId));
                   return (
-                    <li key={car.carId} className="gp-car-rollup-row">
+                    <li key={car.carId} className="gp-car-rollup-row flex items-center justify-between gap-3">
                       <button
                         type="button"
-                        className="gp-car-link"
+                        className="gp-car-link inline-flex items-center gap-1.5"
                         onClick={() => onSelectCar(car.carId)}
                       >
                         <strong>{car.carName}</strong>
                         {car.accessRole === "editor" && <span className="gp-role-tag">{t("GaragePortfolioView.familyCar")}</span>}
                       </button>
-                      <div className="gp-car-rollup-nums">
+                      <div className="gp-car-rollup-nums flex flex-col items-end">
                         <span>
                           {basis === "cash"
                             ? money(car.cashKopecks)
@@ -435,7 +438,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
 
           {/* 2. Unified Dual-Trigger Calendar */}
           <section className="gp-card" aria-labelledby="gp-calendar-heading">
-            <div className="gp-card-head">
+            <div className="gp-card-head flex items-start justify-between gap-3 flex-wrap">
               <div>
                 <h2 id="gp-calendar-heading" className="gp-card-title">
                   {t("GaragePortfolioView.maintenanceCalendar")}
@@ -470,8 +473,8 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             ) : (
               <ul className="gp-calendar-list tnum">
                 {filteredEvents.map((ev) => (
-                  <li key={ev.id} className="gp-cal-row" data-trigger={ev.trigger}>
-                    <div className="gp-cal-main">
+                  <li key={ev.id} className="gp-cal-row flex items-start justify-between gap-3" data-trigger={ev.trigger}>
+                    <div className="gp-cal-main flex flex-col gap-1 min-w-0">
                       <div className="gp-cal-badges">
                         <button
                           type="button"
@@ -494,7 +497,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                       <div className="gp-cal-title">{ev.title}</div>
                       {ev.detail && <div className="gp-cal-detail">{ev.detail}</div>}
                     </div>
-                    <div className="gp-cal-side">
+                    <div className="gp-cal-side flex flex-col items-end shrink-0">
                       <div className="gp-cal-date">{formatDateRu(ev.date, 0)}</div>
                       {ev.amountKopecks !== null ? (
                         <div className="gp-cal-amount">{currencyFormatter(currencyForCar(ev.carId))(ev.amountKopecks)}</div>
@@ -514,7 +517,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                 </h3>
                 <ul className="gp-incomplete-list">
                   {data.calendar.incomplete.map((item, idx) => (
-                    <li key={`${item.carId}-${item.kind}-${idx}`} className="gp-incomplete-row">
+                    <li key={`${item.carId}-${item.kind}-${idx}`} className="gp-incomplete-row flex flex-col">
                       <div className="gp-cal-badges">
                         <button
                           type="button"
@@ -538,7 +541,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
 
           {/* 3. Lifecycle TCO Benchmarking */}
           <section className="gp-card" aria-labelledby="gp-tco-heading">
-            <div className="gp-card-head">
+            <div className="gp-card-head flex items-start justify-between gap-3 flex-wrap">
               <div>
                 <h2 id="gp-tco-heading" className="gp-card-title">
                   {t("GaragePortfolioView.carComparisonLifecycleTCO")}
@@ -566,15 +569,15 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
               </div>
             </div>
 
-            <div className="gp-tco-controls">
-              <div className="gp-car-chips" role="group" aria-label={t("GaragePortfolioView.carsInComparison")}>
+            <div className="gp-tco-controls flex items-center justify-between gap-3 flex-wrap">
+              <div className="gp-car-chips flex flex-wrap gap-2" role="group" aria-label={t("GaragePortfolioView.carsInComparison")}>
                 {data.comparison.cars.map((car) => {
                   const selected = !excludedCarIds.has(car.carId);
                   return (
                     <button
                       key={car.carId}
                       type="button"
-                      className="gp-car-chip"
+                      className="gp-car-chip inline-flex items-center gap-1.5"
                       aria-pressed={selected}
                       onClick={() => toggleCarInComparison(car.carId)}
                     >
@@ -585,7 +588,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                 })}
               </div>
 
-              <label className="gp-inline-check">
+              <label className="gp-inline-check inline-flex items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={includeMarket}
@@ -642,10 +645,10 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                     return (
                       <tr key={car.carId}>
                         <td>
-                          <div className="gp-tco-car-cell">
+                          <div className="gp-tco-car-cell flex flex-col gap-1">
                             <button
                               type="button"
-                              className="gp-car-link"
+                              className="gp-car-link inline-flex items-center gap-1.5"
                               onClick={() => onSelectCar(car.carId)}
                             >
                               <strong>{car.carName}</strong>

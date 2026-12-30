@@ -1,19 +1,17 @@
+@reference "../styles/utilities.css";
+
 .recurring-due {
-  padding: var(--space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--card-radius);
+  @apply p-3 frame-glass rounded-panel;
   background: var(--glass-bg), var(--surface-sheet);
   box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-1);
 }
 
 .recurring-due-title {
   margin: 0 0 var(--space-2);
-  font-size: var(--text-label);
+  @apply text-ui-label;
 }
 
 .recurring-due-payment {
-  display: grid;
-  gap: var(--space-2);
   padding: var(--space-2) 0;
 }
 
@@ -22,26 +20,16 @@
 }
 
 .recurring-due-details {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-1) var(--space-2);
-  overflow-wrap: anywhere;
 }
 
 .recurring-due-details time {
-  grid-column: 1 / -1;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-}
-
-.recurring-due-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  @apply col-span-full text-secondary text-ui-meta;
 }
 
 .recurring-due-actions button {
-  min-height: 44px;
+  @apply min-h-[44px];
   transition: scale 120ms ease;
 }
 
@@ -52,10 +40,10 @@
 @media (prefers-reduced-motion: reduce) {
   .recurring-due-actions button {
     transition: none;
-    transform: none;
+    @apply transform-none;
   }
 
   .recurring-due-actions button:active:not(:disabled) {
-    scale: none;
+    @apply scale-none;
   }
 }

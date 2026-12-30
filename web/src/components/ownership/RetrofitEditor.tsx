@@ -10,7 +10,7 @@ import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { formatWrappableKopecks as money, kopecksToInputString, parseRublesToKopecks } from "../../lib/money.ts";
 import { useExpensesQuery } from "../../lib/queries.ts";
 import { retrofitStatuses, retrofitTotals } from "../../lib/retrofits.ts";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { MonthPicker } from "../MonthPicker.tsx";
 
 export function ExpenseInfo({ expense }: { expense: Expense }) {
@@ -149,13 +149,13 @@ export function RetrofitEditor({ initial, projects, busy, error, onSave, onCance
         const part = line.kind === "part";
         const update = (patch: Partial<Line>) => setLines(lines.map(item => item === line ? { ...item, ...patch } : item));
         return <fieldset key={line.key} className="retrofit-item own-stack" aria-label={part ? t("RetrofitEditor.part") : t("RetrofitEditor.labour")}>
-          <div className="retrofit-name">
+          <div className="retrofit-name grid gap-2">
             <label>{part ? t("RetrofitEditor.part") : t("RetrofitEditor.labour")}
               <input required pattern=".*\S.*" maxLength={120} autoFocus={line.key >= (initial?.items.length ?? 0)}
                 placeholder={part ? t("RetrofitEditor.camera") : t("RetrofitEditor.installation")} value={line.title} onChange={e => update({ title: e.target.value })} />
             </label>
             <button type="button" aria-label={t("RetrofitEditor.remove") + (line.title || t("RetrofitEditor.item") + (index + 1))}
-              onClick={() => setLines(lines.filter(item => item !== line))}><Icon name="close" /></button>
+              onClick={() => setLines(lines.filter(item => item !== line))}><Icon name="trash" /></button>
           </div>
           <div className="retrofit-pair">
             {part && <label>{t("RetrofitEditor.partNumber")}

@@ -1,5 +1,5 @@
 import type { ServiceZone } from "@shared/types";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 
 const symbols = {
   engine: "engine",

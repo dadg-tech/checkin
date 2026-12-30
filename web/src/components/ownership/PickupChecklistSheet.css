@@ -1,78 +1,50 @@
+@reference "../../styles/utilities.css";
+
 .pickup-checklist {
-  padding: var(--space-3);
-  margin-block: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--surface-1);
-  overflow-wrap: anywhere;
+  @apply p-3 my-2 frame-outline rounded-input surface-base wrap-anywhere;
 }
 
 .pickup-checklist > summary {
-  padding-block: var(--space-2);
-  cursor: pointer;
-  color: var(--ink-1);
-  font-weight: var(--weight-semibold);
+  @apply py-2 cursor-pointer text-content weight-semibold;
 }
 
 .pickup-checklist-group,
 .pickup-warranty-fields {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
+  @apply grid gap-2 min-inline-0;
 }
 
 .pickup-checklist-group fieldset,
 fieldset.pickup-checklist-group {
-  border: 0;
-  padding: 0;
-  margin: 0;
+  @apply frame-reset p-0 m-0;
 }
 
 .pickup-checklist-group legend {
-  padding: 0;
-  margin-block-end: var(--space-2);
-  font-weight: var(--weight-semibold);
+  @apply p-0 mbe-2 weight-semibold;
 }
 
 .pickup-checklist .pickup-check {
-  display: grid;
+  @apply grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-2);
-  padding-block: var(--space-2);
-  min-height: var(--tap-size);
-  cursor: pointer;
-  color: var(--ink-1);
+  @apply gap-2 py-2 min-h-tap cursor-pointer text-content;
 }
 
 .pickup-checklist .pickup-check input {
-  width: 1.2rem;
-  height: 1.2rem;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--ink-1);
+  @apply size-[1.2rem] m-0 p-0 accent-content;
 }
 
 .pickup-check small {
-  display: block;
-  color: var(--ink-2);
+  @apply block text-secondary;
 }
 
-.pickup-photo { position: relative; cursor: pointer; }
-.pickup-photo input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.pickup-photo { @apply relative cursor-pointer; }
+.pickup-photo input { @apply absolute inset-0 w-full; opacity: 0; @apply cursor-pointer; }
 .pickup-photo span,
 .pickup-checklist button {
-  display: grid;
-  place-items: center;
-  min-height: var(--tap-size);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply grid place-items-center min-h-tap px-2 frame-outline rounded-input surface-group text-content;
   font: inherit;
 }
 
 .pickup-photo:focus-within { outline: 2px solid var(--ink-1); }
-.pickup-checklist button:disabled { opacity: .55; }
-.pickup-warranty-fields label { display: grid; gap: var(--space-1); }
+.pickup-checklist button:disabled { @apply opacity-55; }
+.pickup-warranty-fields label { @apply grid gap-1; }

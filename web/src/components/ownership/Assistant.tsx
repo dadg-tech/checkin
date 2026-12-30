@@ -1,3 +1,4 @@
+import { Icon } from "../../ui/Icon.tsx";
 import { t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useRef, useState } from "react";
@@ -53,16 +54,16 @@ export function AssistantConsentFields({ review, history, busy, truncated, onCha
     onChange({ ...review, facts: next });
   };
   return <>
-    <div className="own-consent-head">
+    <div className="own-consent-head flex flex-wrap items-center justify-between gap-2">
       {showTitle && <strong>{t("Assistant.reviewBeforeSending")}</strong>}
-      <span className="own-privacy-pill">{t("Assistant.privateReview")}</span>
+      <span className="own-privacy-pill inline-flex items-center">{t("Assistant.privateReview")}</span>
     </div>
     <div className="own-note">{t(
       "Assistant.weLlSendTheInformationSelectedBelowTo", { provider: review.provider },
     )}</div>
     {truncated && <span className="own-note">{t("Assistant.theBeginningOfTheSummaryWasSelectedFor")}</span>}
     {factLines.length >= 2 && (
-      <div className="own-fact-list" role="group" aria-label={t("Assistant.quicklyRemoveLinesFromTheSummary")}>
+      <div className="own-fact-list flex flex-wrap gap-1.5" role="group" aria-label={t("Assistant.quicklyRemoveLinesFromTheSummary")}>
         {factLines.slice(0, 6).map((line, idx) => (
           <button
             key={`${idx}-${line.slice(0, 24)}`}
@@ -73,7 +74,7 @@ export function AssistantConsentFields({ review, history, busy, truncated, onCha
             onClick={() => removeFactLine(idx)}
           >
             <span>{line}</span>
-            <span className="own-fact-remove" aria-hidden="true">×</span>
+            <span className="own-fact-remove" aria-hidden="true"><Icon name="close" size={16} /></span>
           </button>
         ))}
       </div>

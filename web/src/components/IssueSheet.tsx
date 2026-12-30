@@ -1,3 +1,6 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
+import { Icon } from "../ui/Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -99,7 +102,7 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
         <button type="button" className="maintenance-action primary" disabled={busy} onClick={() => onOrganize(issue.id)}>{t("IssueSheet.findAWorkshop")}</button>
       ) : null}
       {canChange && issue?.status === "open" ? (
-        <button type="button" className="sheet-primary-btn" disabled={busy} onClick={() => onResolve(issue)}>{t("IssueSheet.closeWithRepair")}</button>
+        <button type="button" className="sheet-primary-btn" disabled={busy} onClick={() => onResolve(issue)}>{t("IssueSheet.recordRepairAndClose")}</button>
       ) : null}
       <fieldset className="form-group maintenance-fields" disabled={busy || !canChange}>
         <MaintenanceInput label={t("IssueSheet.title")} registration={register("title")} error={errors.title?.message} maxLength={120} />
@@ -137,7 +140,7 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
             </div>
           </div>
         ) : (
-          <button type="button" className="destructive-cell" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("IssueSheet.deleteIssue2")}</button>
+          <button type="button" className="destructive-cell" disabled={busy} onClick={() => setConfirmDelete(true)}><Icon name="trash" size={16} /> {t("IssueSheet.deleteIssue2")}</button>
         )
       ) : null}
     </MaintenanceFormSheet>

@@ -1,58 +1,41 @@
+@reference "../styles/utilities.css";
+
 .vin-lookup, .vin-spec, .vin-match {
-  display: grid;
-  flex-basis: 100%;
-  min-width: 0;
-  gap: 6px;
-  font-size: var(--text-label);
+  @apply grid basis-full min-w-0 gap-[6px] text-ui-label;
 }
 
 .vin-model {
   flex: 1 1 175px;
-  min-width: 0;
+  @apply min-w-0;
 }
 
 .vin-lookup .garage-name-input, .vin-model .garage-name-input, .vin-spec .garage-name-input {
-  width: 100%;
+  @apply w-full;
 }
 
 .vin-lookup .vin-open, .vin-selected, .vin-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: var(--weight-semibold);
+  @apply flex items-center gap-[8px] weight-semibold;
 }
 
 .vin-selected, .vin-heading {
-  justify-content: space-between;
+  @apply justify-between;
 }
 
 .vin-note, .vin-match span, .vin-selected span {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-  font-weight: var(--fw-medium);
+  @apply text-secondary text-ui-meta system-weight-medium;
   line-height: 1.45;
 }
 
 .vin-selected strong, .vin-match strong {
-  display: block;
-  color: var(--ink-1);
-  font-size: var(--text-row);
-  font-weight: var(--weight-bold);
-  overflow-wrap: anywhere;
+  @apply block text-content text-ui-row weight-bold wrap-anywhere;
 }
 
 .vin-match {
-  background: var(--accent-soft);
-  padding: 12px;
-  border-radius: var(--control-radius);
-  overflow-wrap: anywhere;
+  @apply surface-tinted p-[12px] rounded-input wrap-anywhere;
 }
 
 .vin-match .sheet-nav-btn {
-  text-align: left;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  padding: 0;
+  @apply text-left text-ui-label weight-semibold p-0;
 }
 
 .car-passport .passport-values + .vin-match {
@@ -60,39 +43,31 @@
 }
 
 .sts-scan, .sts-review {
-  display: grid;
-  flex-basis: 100%;
-  min-width: 0;
-  gap: 6px;
+  @apply grid basis-full min-w-0 gap-[6px];
 }
 
 .sts-scan .sts-review {
-  gap: 8px;
+  @apply gap-[8px];
   padding: 10px 12px;
   margin: 2px 0 0;
   border: 1px solid var(--accent-soft);
-  border-radius: var(--control-radius);
+  @apply rounded-input;
 }
 
 .sts-review legend {
   padding-inline: 4px;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-label weight-semibold;
 }
 
 .sts-scan-button {
   justify-self: start;
-  text-align: start;
-  min-height: 44px;
+  @apply text-start min-h-[44px];
 }
 
 .sts-scan-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 4px 12px;
 }
 
 .sts-scan-status button {
-  min-height: 44px;
+  @apply min-h-[44px];
 }

@@ -73,8 +73,8 @@ export function RepairVsSellCard({
       data-verdict={result?.verdict}
       aria-labelledby={headingId}
     >
-      <header className="cost-surface-head">
-        <div className="cost-surface-title-group">
+      <header className="cost-surface-head flex flex-wrap items-start justify-between gap-2 min-w-0">
+        <div className="cost-surface-title-group min-w-0">
           <p className="cost-surface-kicker">{t("RepairVsSellCard.repairOrSell12Months")}</p>
           <h4 id={headingId} className="cost-surface-title">{t("RepairVsSellCard.repairOrSell")}</h4>
         </div>

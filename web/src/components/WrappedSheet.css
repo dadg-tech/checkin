@@ -1,59 +1,42 @@
+@reference "../styles/utilities.css";
+
 .wrapped-preview {
   width: min(100%, 352px);
-  margin-inline: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  @apply mx-auto;
 }
 
 .wrapped-poster,
 .wrapped-loading {
   width: min(100%, clamp(222px, (100dvh - 268px) * .8, 352px));
   aspect-ratio: 4 / 5;
-  border-radius: var(--radius-md);
+  @apply rounded-ui-md;
   margin: 0 auto 8px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  position: relative;
+  @apply grid place-items-center overflow-hidden relative;
   container-type: inline-size;
   background: var(--n-900);
   color: var(--n-0);
 }
 
 .wrapped-poster canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+  @apply block size-full;
 }
 
 .wrapped-poster span {
-  position: absolute;
+  @apply absolute;
   line-height: 1;
-  white-space: nowrap;
+  @apply whitespace-nowrap;
 }
 
 .wrapped-preview :is(a, button) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
+  @apply flex items-center justify-center gap-[6px] min-h-[44px];
   text-decoration: none;
-  cursor: pointer;
-}
-
-.wrapped-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  @apply cursor-pointer;
 }
 
 .wrapped-actions > * {
-  flex: 1;
-  min-width: 0;
+  @apply flex-1 min-w-0;
   padding-inline: 4px;
-  font-size: var(--text-label);
+  @apply text-ui-label;
 }
 
 .wrapped-actions > button.sheet-primary-btn {
@@ -61,10 +44,7 @@
 }
 
 .wrapped-link {
-  border: 0;
-  background: transparent;
-  color: var(--ink-1);
-  border-radius: var(--control-radius);
+  @apply frame-reset surface-clear text-content rounded-input;
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -80,19 +60,18 @@
 }
 
 .wrapped-actions .wrapped-link {
-  background: var(--surface-sheet);
+  @apply surface-panel;
 }
 
 .wrapped-link:active, .wrapped-link:disabled {
-  opacity: .6;
+  @apply opacity-60;
 }
 
 .wrapped-preview p {
   margin: 4px 0;
-  font-size: var(--text-label);
-  overflow-wrap: anywhere;
+  @apply text-ui-label wrap-anywhere;
 }
 
 .wrapped-text {
-  white-space: pre-line;
+  @apply whitespace-pre-line;
 }

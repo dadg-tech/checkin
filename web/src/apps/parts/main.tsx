@@ -6,9 +6,8 @@ import { ErrorBoundary } from "../../components/ErrorBoundary.tsx";
 import { PartsApp } from "./PartsApp.tsx";
 import "../../styles/tokens.css";
 import "../../styles/base.css";
-import "../../styles/list.css";
-import "../../styles/sheet.css";
-import "../../styles/maintenance.css";
+import "../../styles/garage.css";
+import "../../styles/records.css";
 import "../../components/ownership/OwnershipSheet.css";
 import "./PartsApp.css";
 

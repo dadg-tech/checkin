@@ -1,178 +1,260 @@
+@reference "../styles/utilities.css";
+
+[data-platform] .chart-wrap { @apply relative; flex: 1; @apply min-h-0 mt-[8px] flex; flex-direction: column; }
+[data-platform] .chart-plot { @apply relative flex-1 min-h-0 ml-[38px] flex items-end gap-[14px]; padding: 14px 8px 20px; }
+[data-platform] .chart-grid-lines { @apply absolute; inset: 14px 0 20px 0; @apply flex flex-col justify-between pointer-events-none; }
+[data-platform] .chart-grid-lines i { @apply block h-px; background: var(--chart-grid); }
+[data-platform] .chart-y { @apply absolute left-0 top-[8px] bottom-[20px] w-[32px] flex flex-col justify-between text-size-11 weight-semibold text-muted text-right; font-variant-numeric: tabular-nums; }
+[data-platform] .chart-col { flex: 1; @apply h-full min-w-0 flex; flex-direction: column; @apply justify-end items-center gap-[6px] relative; z-index: 1; }
+[data-platform] .chart-bar { width: min(100%, 42px); height: calc(var(--h, 50) * 1%); border-radius: 10px 10px 4px 4px; background: var(--bar); transform-origin: center bottom; @apply relative; }
+[data-platform] .chart-col.cur .chart-bar { @apply surface-accent elevation-panel; }
+[data-platform] .chart-col:hover .chart-bar { filter: brightness(1.06) saturate(1.06); }
+[data-platform] .chart-month { @apply absolute; bottom: -17px; @apply text-size-11 weight-semibold text-secondary; }
+[data-platform] .chart-col.cur .chart-month { @apply text-content weight-bold; }
+[data-platform] .chart-foot { @apply flex-none flex items-center justify-between gap-[10px] pt-[4px] text-size-11 weight-medium text-secondary; }
+[data-platform] .m-chart { padding: 12px 14px; }
+[data-platform] .m-chart .chart-wrap { @apply mt-[6px] h-[156px]; }
+[data-platform] .m-chart .chart-plot { @apply ml-[30px] gap-[9px]; padding: 12px 4px 0; }
+[data-platform] .m-chart .chart-y { @apply w-[26px] text-size-11; }
+[data-platform] .m-chart .chart-bar { width: min(100%, 28px); border-radius: 8px 8px 3px 3px; }
+[data-platform] .m-chart .chart-month { @apply text-size-11; bottom: -18px; }
+[data-platform] .m-chart .chart-foot { @apply text-size-11 pt-[6px]; }
+.app-viewport[data-platform] .chart-plot { @apply gap-[8px]; }
+[data-platform] .m-chart { padding: 11px 13px; }
+[data-platform] .m-chart .chart-wrap { @apply h-[146px]; }
+[data-platform] .m-chart .chart-plot { padding: 12px 4px 23px; }
+[data-platform] .m-chart .chart-foot { @apply pt-[10px] text-size-11; }
+[data-platform] .m-chart .chart-wrap { @apply h-[165px]; }
+[data-platform] .m-chart .chart-month { bottom: -20px; }
+[data-layout="compact"] .m-view .journal-item .op-title { @apply system-weight-regular; }
+[data-layout="compact"] .m-view .journal-item .op-meta { @apply text-caption; }
+
+[data-platform] .mobile-month-total { padding-block: 4px; color: var(--panel-ink); }
+[data-platform] .mobile-month-total strong { @apply block; font-size: clamp(29px, 8.5vw, 38px); @apply weight-semibold; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) {
+  [data-layout="compact"] .mobile-month-total strong:has(number-flow-react) {
+    font-size: min(29px, 7.8vw);
+  }
+}
+[data-platform] .mobile-month-total p { @apply mt-[3px] text-secondary text-caption; }
+[data-platform] .mobile-journal-link { @apply min-h-[46px]; }
+[data-platform] .mobile-expenses-categories .stackbar { margin-block: 11px 4px; @apply h-[5px]; }
+[data-platform] .mobile-category-list > button {
+  @apply grid;
+  grid-template-columns: 24px minmax(0, 1fr) fit-content(42%) 4ch 14px;
+  @apply items-center gap-2 w-full min-h-[48px] text-left text-caption;
+}
+[data-platform] .mobile-category-list > button > .ic:first-child { @apply size-[24px]; color: var(--cat-color, var(--cat-other)); }
+[data-platform] .mobile-category-list > button > .ic:last-child { @apply size-[14px] text-muted; }
+[data-platform] .mobile-category-list > button:active { @apply surface-raised; }
+[data-platform] .mobile-category-list > * + * { border-top: 1px solid var(--line); }
+[data-platform] .mobile-category-list span { @apply wrap-anywhere; }
+[data-platform] .mobile-category-list b { font-variant-numeric: tabular-nums; @apply weight-semibold; }
+[data-platform] .mobile-category-list b + span { @apply text-right text-secondary text-size-11; }
+[data-layout="compact"] .mobile-category-list { container: categories / inline-size; }
+@container categories (width < 17rem) {
+  [data-layout="compact"] .mobile-expenses-categories .mobile-category-list > button {
+    grid-template-columns: 24px minmax(0, 1fr) auto 14px;
+    gap: 4px 8px;
+    padding-block: 10px;
+  }
+  [data-platform] .mobile-category-list b { grid-area: 2 / 2 / 3 / -1; }
+  [data-platform] .mobile-category-list b + span { grid-area: 1 / 3; }
+  [data-platform] .mobile-category-list > button > .ic:last-child { grid-area: 1 / 4; }
+}
+
+[data-platform] .auto-section.m-chart { @apply px-0; }
+[data-platform] .m-chart .chart-wrap { @apply mt-[8px] h-[138px]; }
+[data-platform] .m-chart .chart-y { @apply w-[44px] text-secondary top-[6px] bottom-[15px] text-size-11 whitespace-nowrap; }
+[data-platform] .m-chart .chart-plot { margin-inline-start: 51px; padding-block: 12px 22px; }
+[data-platform] .m-chart .chart-grid-lines { inset-block: 12px 22px; }
+[data-layout="compact"] .m-chart { container: expenses-trend / inline-size; }
+@container expenses-trend (width < 17rem) {
+  [data-layout="compact"] .m-chart .chart-wrap { @apply mb-[1rem]; }
+  [data-layout="compact"] .m-chart .chart-y { @apply w-[3rem]; }
+  [data-layout="compact"] .m-chart .chart-plot { margin-inline-start: 3.25rem; }
+  [data-layout="compact"] .m-chart .chart-month { @apply whitespace-nowrap; bottom: -1rem; }
+  [data-layout="compact"] .m-chart .chart-col:nth-of-type(even) .chart-month { bottom: -1.85rem; }
+}
+@container expenses-trend (width < 13rem) {
+  [data-layout="compact"] .m-chart .chart-plot { margin-inline-end: .5rem; }
+}
+[data-platform] .m-chart .chart-col { @apply rounded-ui-xs; }
+[data-platform] .m-chart .chart-bar { background: var(--bar); border-radius: 5px 5px 2px 2px; }
+[data-platform] .m-chart .chart-col.cur .chart-bar { @apply surface-accent elevation-flat; }
+[data-platform] .m-chart .auto-section-title, [data-platform] .m-chart .chart-foot { @apply justify-start flex-wrap; gap: 6px 14px; padding-right: calc(var(--dock-compose-size) + 8px); }
+[data-platform] .m-chart .chart-foot { @apply text-caption; }
+@media (max-width: 360px) {
+  [data-platform] .m-chart .auto-section-title { @apply gap-x-[9px]; }
+  [data-platform] .m-chart .chart-foot { @apply flex-col items-start; }
+}
+[data-platform] .m-chart .chart-foot b { @apply text-content; font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) {
+  [data-platform] .m-chart .chart-month { @apply text-size-11; }
+  [data-platform] .mobile-expenses-categories .mobile-category-list > button { @apply gap-[5px]; }
+}
+
+[data-platform] .mobile-journal-search {
+  @apply flex items-center min-h-[46px] gap-[8px];
+  padding-inline: 12px;
+  @apply frame-outline rounded-ui-sm surface-base text-secondary;
+}
+[data-platform] .mobile-journal-search:focus-within { @apply border-content; }
+[data-platform] .mobile-journal-search .ic { @apply flex-none; }
+[data-platform] .mobile-journal-search input::-webkit-search-decoration { @apply hidden; }
+[data-platform] .mobile-journal-search input { @apply min-h-[44px] flex-1 w-full min-w-0 p-0 frame-reset; outline: 0; @apply surface-none text-content text-label-copy elevation-flat; }
+[data-platform] .mobile-journal-search input::placeholder { @apply text-secondary; opacity: 1; }
+[data-platform] .mobile-journal-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+[data-platform] .mobile-journal-controls { @apply flex items-center justify-between gap-[8px]; }
+[data-platform] .mobile-journal-period { @apply flex items-center gap-[8px] flex-1 min-w-0 text-secondary text-caption; }
+[data-platform] .mobile-journal-period select { @apply flex-1 min-w-0 max-w-[180px]; height: max(44px, 1.6em); @apply frame-outline rounded-mobile-control; padding-inline: 7px; @apply surface-base text-content; font: inherit; font-size: var(--fs-15); }
+[data-platform] .mobile-journal-controls [data-journal-reset] { @apply min-h-[44px] min-w-[44px]; padding-inline: 4px; @apply text-caption weight-semibold text-content; }
+[data-platform] .mobile-journal-filters { @apply flex flex-wrap; gap: 0 2px; }
+[data-platform] .mobile-journal-filters button { @apply relative isolate min-w-[44px] min-h-[44px]; padding-inline: 9px; @apply text-caption text-secondary weight-medium rounded-mobile-control; }
+[data-platform] .mobile-journal-filters button[aria-pressed="true"] { @apply text-content weight-bold; }
+[data-platform] .mobile-journal-filters button[aria-pressed="true"]::before { content: ''; @apply absolute; z-index: -1; inset: 5px 0; @apply surface-group; border-radius: inherit; }
+[data-platform] .mobile-journal-results { @apply pt-[6px]; }
+@media (max-width: 360px) {
+  [data-platform] .mobile-journal-filters button { padding-inline: 7px; }
+}
+
 [data-platform] .money-tools {
-  align-self: flex-start;
-  margin-top: 4px;
+  @apply self-start mt-[4px];
   max-width: calc(100% - var(--dock-compose-size, 56px) - 8px);
-  text-align: start;
+  @apply text-start;
 }
 [data-platform] .m-chart .chart-plot[data-refund-range] .chart-bar {
-  position: absolute;
+  @apply absolute;
   bottom: calc(100% - var(--money-baseline));
 }
 [data-platform] .m-chart .chart-plot[data-refund-range] .chart-bar[data-negative] {
   top: var(--money-baseline);
-  bottom: auto;
+  @apply bottom-auto;
   border-radius: 2px 2px 5px 5px;
 }
 [data-platform] .money-day {
   margin: 9px 0 0;
-  color: var(--ink-2);
-  font-size: var(--fs-11);
-  font-weight: var(--weight-semibold);
+  @apply text-secondary text-size-11 weight-semibold;
 }
-[data-platform] .money-day-group + .money-day-group .money-day { margin-top: 14px; }
-[data-platform] .money-day-group .tint-tires { color: var(--ink-2); }
+[data-layout="wide"] .money-day-group + .money-day-group .money-day { @apply mt-[14px]; }
+[data-platform] .money-day-group .tint-tires { @apply text-secondary; }
 [data-platform] .money-items {
   margin-block: 12px;
-  padding: 0;
+  @apply p-0;
   list-style: none;
 }
 [data-platform] .money-items > li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  @apply flex items-baseline justify-between gap-[8px];
   padding-block: 8px;
   border-bottom: 1px solid var(--line);
 }
-[data-platform] .money-items > li > span { min-width: 0; overflow-wrap: anywhere; }
-[data-platform] .money-items > li > b { flex: none; font-variant-numeric: tabular-nums; text-align: end; }
+[data-platform] .money-items > li > span { @apply min-w-0 wrap-anywhere; }
+[data-platform] .money-items > li > b { @apply flex-none; font-variant-numeric: tabular-nums; @apply text-end; }
 [data-platform] .money-operation-foot {
-  display: grid;
-  width: 100%;
+  @apply grid w-full;
 }
 [data-platform] .money-operation-foot .expense-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  @apply flex flex-wrap items-center justify-between gap-2;
 }
 [data-platform] .money-operation-foot .expense-actions button:not(.wide) {
-  width: var(--tap-size);
-  height: var(--tap-size);
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  flex: none;
+  @apply inline-flex items-center justify-center gap-1;
+  flex: 1 1 auto;
+  @apply min-h-tap px-2;
 }
-[data-platform] .expense-actions [data-edit-expense] { color: var(--brand); }
-[data-platform] :is(.expense-actions, .journal-actions) .ic { width: 20px; height: 20px; }
-[data-platform] :is(.expense-actions, .journal-actions) button:active { opacity: .55; }
+[data-platform] .money-operation-foot [data-trip-back] { @apply basis-full; }
+[data-platform] .money-operation-foot [data-delete-expense] { @apply text-danger; }
+[data-platform] .expense-actions [data-edit-expense] { @apply text-action; }
+[data-platform] :is(.expense-actions, .journal-actions) .ic { @apply size-[20px]; }
+[data-platform] :is(.expense-actions, .journal-actions) button:active { @apply opacity-55; }
 [data-platform] .money-operation-confirm {
-  display: grid;
-  gap: var(--space-2);
-  width: 100%;
+  @apply grid gap-2 w-full;
   padding-block: 8px;
 }
 [data-platform] .money-operation-confirm > strong {
-  font-size: var(--fs-15);
-  font-weight: var(--fw-semibold);
+  @apply text-label-copy system-weight-semibold;
   line-height: 1.35;
 }
 [data-platform] .money-operation-confirm > p {
-  color: var(--ink-2);
-  font-size: var(--fs-13);
+  @apply text-secondary text-caption;
   line-height: 1.4;
 }
-[data-platform] .money-operation-confirm > p[role="alert"] { color: var(--ink-1); }
+[data-platform] .money-operation-confirm > p[role="alert"] { @apply text-content; }
 [data-platform] .money-operation-confirm > div {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 6px;
+  @apply flex justify-end flex-wrap gap-[6px];
 }
 [data-platform] .money-operation-dest {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 5px;
-  width: 100%;
-  min-height: var(--tap-size);
-  border-radius: var(--radius-sm);
-  text-align: start;
+  @apply flex items-center justify-start flex-wrap gap-[5px] w-full min-h-tap rounded-ui-sm text-start;
 }
-[data-platform] .money-operation-dest .ic { flex: none; color: var(--ink-3); }
+[data-platform] .money-operation-dest .ic { @apply flex-none text-muted; }
 @media (hover: hover) {
-  [data-platform] .money-operation-dest:hover { background: var(--surface-2); }
+  [data-platform] .money-operation-dest:hover { @apply surface-group; }
 }
-[data-platform] .money-operation-dest:active { background: var(--surface-2); }
+[data-platform] .money-operation-dest:active { @apply surface-group; }
 
 [data-platform] :is(.money-overview, .money-overview-summary, .money-overview-total, .money-journal, .money-journal-facets) {
-  display: contents;
+  @apply contents;
 }
 
 [data-layout="wide"] .view :is(.money-overview, .money-journal) {
   --money-gap: var(--space-4);
   --money-padding: clamp(14px, 1.6vw, 24px);
-  display: grid;
+  @apply grid;
   gap: var(--money-gap);
-  inline-size: 100%;
-  margin-inline: auto;
+  @apply inline-full mx-auto;
 }
 [data-layout="wide"] .view .money-overview {
   max-inline-size: 74rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
 }
 [data-layout="wide"] .view :is(.money-overview-summary, .money-overview .auto-section, .money-journal-facets, .mobile-journal-results) {
-  min-inline-size: 0;
+  @apply min-inline-0;
   padding: var(--money-padding);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--surface-1);
+  @apply frame-outline rounded-mobile-card surface-base;
 }
 [data-layout="wide"] .view .money-overview-summary {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  @apply col-span-full flex items-center justify-between flex-wrap;
   gap: 10px var(--money-gap);
 }
 [data-layout="wide"] .view .money-overview-total {
-  display: block;
+  @apply block;
   flex: 1 1 18rem;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+  @apply min-inline-0 wrap-anywhere;
 }
 [data-layout="wide"] .view .mobile-month-total strong { font-size: clamp(34px, 3.6vw, 50px); }
-[data-layout="wide"] .view .expense-links { max-inline-size: 100%; }
+[data-layout="wide"] .view .expense-links { @apply max-inline-full; }
 [data-layout="wide"] .view .mobile-journal-link {
   padding-inline: 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-control);
-  background: var(--surface-1);
+  @apply frame-strong rounded-mobile-control surface-base;
 }
-[data-layout="wide"] .view .mobile-journal-link > .ic:first-child { color: var(--ink-1); }
-[data-layout="wide"] .view .money-overview > .auto-section:only-of-type { grid-column: 1 / -1; }
-[data-layout="wide"] .view .mobile-category-list > button { padding-inline: 6px; border-radius: var(--radius-xs); }
-[data-layout="wide"] .view .mobile-category-list b { overflow-wrap: anywhere; }
-[data-layout="wide"] .view .money-overview .m-chart { display: flex; flex-direction: column; }
+[data-layout="wide"] .view .mobile-journal-link > .ic:first-child { @apply text-content; }
+[data-layout="wide"] .view .money-overview > .auto-section:only-of-type { @apply col-span-full; }
+[data-layout="wide"] .view .mobile-category-list > button { padding-inline: 6px; @apply rounded-ui-xs; }
+[data-layout="wide"] .view .mobile-category-list b { @apply wrap-anywhere; }
+[data-layout="wide"] .view .money-overview .m-chart { @apply flex flex-col; }
 [data-layout="wide"] .view .m-chart .chart-wrap { min-block-size: 13.5rem; margin-block: 10px 6px; }
 [data-layout="wide"] .view .m-chart .chart-bar { width: min(70%, 42px); }
 [data-layout="wide"] .view .m-chart :is(.auto-section-title, .chart-foot) {
-  justify-content: space-between;
-  padding-inline: 0;
+  @apply justify-between px-0;
 }
 [data-layout="wide"] .view .m-chart .chart-col:focus-visible {
   outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
-[data-layout="wide"] .view .money-overview > :is(.home-reserve, .accounting-gap-banner) { grid-column: 1 / -1; }
-[data-layout="wide"] .view .money-overview .money-tools { grid-column: 1 / -1; }
-[data-layout="wide"] .view .money-tools { justify-self: start; max-inline-size: 100%; }
+[data-layout="wide"] .view .money-overview > :is(.home-reserve, .accounting-gap-banner) { @apply col-span-full; }
+[data-layout="wide"] .view .money-overview .money-tools { @apply col-span-full; }
+[data-layout="wide"] .view .money-tools { justify-self: start; @apply max-inline-full; }
 
 [data-layout="wide"] .view .money-journal {
   max-inline-size: 68rem;
   container: money-journal / inline-size;
 }
 [data-layout="wide"] .view .money-journal-master {
-  display: grid;
+  @apply grid;
   gap: var(--money-gap);
-  min-inline-size: 0;
+  @apply min-inline-0;
   align-content: start;
 }
-[data-layout="compact"] .money-journal-master { display: contents; }
+[data-layout="compact"] .money-journal-master { @apply contents; }
 [data-layout="wide"] .view .money-journal.money-journal-split {
   max-inline-size: 84rem;
   grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
@@ -181,39 +263,37 @@
 [data-layout="wide"] .view .money-journal.money-journal-split .money-journal-facets {
   grid-template-columns: minmax(0, 1fr);
 }
-[data-layout="wide"] .view .money-journal.money-journal-split .mobile-journal-filters { grid-column: auto; }
+[data-layout="wide"] .view .money-journal.money-journal-split .mobile-journal-filters { @apply col-auto; }
 [data-layout="wide"] .view .money-journal-split .money-day-group {
-  display: block;
+  @apply block;
 }
 [data-layout="wide"] .view .money-journal-split .money-day { margin-block: 10px 2px; }
 [data-layout="wide"] .view .journal-item .op-row.is-selected,
 [data-layout="wide"] .view .journal-item .op-row[aria-current="true"] {
   background: color-mix(in srgb, var(--brand) 10%, transparent);
-  border-radius: var(--radius-sm);
+  @apply rounded-ui-sm;
 }
 [data-layout="wide"] .view .money-journal-facets {
-  display: grid;
+  @apply grid;
   gap: 8px var(--money-gap);
 }
 [data-layout="wide"] .view .mobile-journal-period select { max-inline-size: 16rem; }
-[data-layout="wide"] .view .mobile-journal-summary { min-height: 40px; }
+[data-layout="wide"] .view .mobile-journal-summary { @apply min-h-[40px]; }
 [data-layout="wide"] .view .money-journal .money-day-group { border-top: 1px solid var(--line); }
 [data-layout="wide"] .view .money-journal .money-day { margin-block: 10px 2px; }
-[data-layout="wide"] .view .money-day-operations { min-inline-size: 0; }
-[data-layout="wide"] .view .money-day-operations .op-row { min-height: 52px; padding-inline: 8px; }
+[data-layout="wide"] .view .money-day-operations { @apply min-inline-0; }
+[data-layout="wide"] .view .money-day-operations .op-row { @apply min-h-[52px]; padding-inline: 8px; }
 [data-layout="wide"] .view .money-day-operations .op-amt {
   max-inline-size: 44%;
-  text-align: end;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  @apply text-end whitespace-normal wrap-anywhere;
 }
 @container money-journal (min-width: 39rem) {
   [data-layout="wide"] .view .money-journal-facets {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   }
-  [data-layout="wide"] .view .mobile-journal-filters { grid-column: 1 / -1; }
+  [data-layout="wide"] .view .mobile-journal-filters { @apply col-span-full; }
   [data-layout="wide"] .view .money-journal .money-day-group {
-    display: grid;
+    @apply grid;
     grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
     column-gap: var(--money-gap);
   }
@@ -221,91 +301,77 @@
 }
 @media (hover: hover) {
   [data-layout="wide"] .view :is(.mobile-journal-link, .mobile-journal-filters button, .mobile-category-list > button):hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 }
 
 [data-layout="compact"] .money-overview-summary {
-  display: block;
+  @apply block;
   padding: var(--space-3) var(--space-4) 0;
-  border-radius: var(--r-card);
+  @apply rounded-mobile-card;
   background: var(--grouped-row);
 }
-[data-layout="compact"] .money-overview-summary .mobile-month-total { color: var(--ink-1); }
+[data-layout="compact"] .money-overview-summary .mobile-month-total { @apply text-content; }
 [data-layout="compact"] .money-overview-summary .mobile-journal-link {
-  margin-top: var(--space-2);
-  padding-block: var(--space-3);
+  @apply mt-2 py-3;
   border-top: .5px solid var(--line);
-  font-size: var(--fs-17);
-  font-weight: var(--fw-regular);
+  @apply text-body-copy system-weight-regular;
 }
-[data-layout="compact"] .money-overview :is(.mobile-journal-link, .money-tools) .ic:first-child { color: var(--brand); }
-[data-layout="compact"] .mobile-expenses-categories .mobile-category-list button { font-size: var(--fs-15); }
+[data-layout="compact"] .money-overview :is(.mobile-journal-link, .money-tools) .ic:first-child { @apply text-action; }
+[data-layout="compact"] .mobile-expenses-categories .mobile-category-list button { @apply text-label-copy; }
 [data-layout="compact"] .mobile-expenses-categories { border-top: 0; }
-[data-platform] .expense-month { color: var(--ink-1); background: var(--surface-2); border: 1px solid var(--line); padding-inline: var(--space-3); border-radius: var(--radius-sm); min-height: var(--tap-size); max-width: 100%; }
+[data-platform] .expense-month { @apply text-content surface-group frame-outline px-3 rounded-ui-sm min-h-tap max-w-full; }
 [data-layout="compact"] .month-picker-label {
-  display: inline-flex;
-  align-items: center;
-  color: var(--brand);
-  font-size: var(--fs-15);
-  max-width: 100%;
+  @apply relative inline-flex gap-1 min-h-tap items-center text-action text-label-copy max-w-full;
 }
 [data-layout="compact"] .month-picker-label .expense-month {
-  appearance: none;
-  background: none;
-  font: inherit;
-  color: inherit;
-  border: 0;
-  padding: 0 20px 0 0;
-  border-radius: 0;
+  @apply absolute inset-0;
+  opacity: 0;
+  @apply size-full;
   touch-action: pan-y pinch-zoom;
 }
-[data-layout="compact"] .month-picker-label .ic { pointer-events: none; margin-inline-start: -18px; }
-[data-platform] .money-overview .money-tools { width: 100%; max-width: none; border-block: 1px solid var(--line); min-height: 54px; }
+[data-layout="compact"] .month-picker-label:focus-within { outline: 2px solid var(--brand); }
+[data-layout="compact"] .month-picker-label .ic { @apply pointer-events-none; }
+[data-platform] .money-overview .money-tools { @apply w-full max-w-none; border-block: 1px solid var(--line); @apply min-h-[54px]; }
 [data-layout="compact"] .money-overview .money-tools {
-  border: 0;
-  padding-inline: var(--space-4);
-  border-radius: var(--r-card);
+  @apply frame-reset px-4 rounded-mobile-card;
   background: var(--grouped-row);
 }
-[data-platform] .mobile-expenses-categories .stackbar { gap: 2px; }
-[data-platform] .chart-readout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-2);
-  color: var(--ink-2);
-  font-size: var(--fs-13);
+[data-platform] .mobile-expenses-categories .stackbar { @apply gap-[2px]; }
+[data-layout="compact"] .money-overview :is(.home-reserve, .home-reserve-items) { grid-template-columns: minmax(0, 1fr); }
+@container home-reserve (width < 13rem) {
+  [data-layout="compact"] .money-overview .home-reserve-item[data-editable-price] .home-reserve-row {
+    @apply basis-full;
+  }
 }
-[data-platform] .chart-readout strong { font-size: var(--fs-17); font-variant-numeric: tabular-nums; color: var(--brand); overflow-wrap: anywhere; }
+
+[data-layout="compact"] .chart-readout { padding-inline-end: calc(var(--dock-compose-size) + var(--space-2)); }
+[data-layout="compact"] .chart-open-month { @apply w-full; }
 [data-platform] .chart-open-month {
-  min-height: 32px;
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--surface-1);
-  color: var(--brand);
-  font: inherit;
-  font-size: var(--fs-13);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  cursor: pointer;
+  @apply text-action text-label-copy weight-semibold text-start cursor-pointer;
 }
-[data-platform] .chart-open-month:active { opacity: .62; }
+[data-platform] .chart-open-month > span {
+  @apply flex items-baseline justify-between flex-wrap;
+  gap: var(--space-1) var(--space-2);
+  @apply wrap-anywhere;
+}
+[data-platform] .chart-open-month strong {
+  @apply text-body-copy;
+  font-variant-numeric: tabular-nums;
+  @apply text-content;
+}
+[data-platform] .chart-open-month:active { @apply opacity-62; }
 .app-viewport[data-platform] .m-chart .chart-plot {
-  gap: 0;
-  padding-inline: 0;
+  @apply gap-0 px-0;
   touch-action: pan-y pinch-zoom;
   user-select: none;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
-[data-platform] .m-chart .chart-col { padding: 0; border: 0; background: none; }
+[data-platform] .m-chart .chart-col { @apply p-0 frame-reset surface-none; }
 [data-platform] .m-chart .chart-col.cur { background: var(--panel-soft); }
 [data-layout="compact"] .m-chart .chart-col .chart-bar { width: min(70%, 28px); }
 [data-platform] .m-chart .chart-col .chart-bar { background: color-mix(in srgb, var(--brand) 35%, var(--surface-2)); }
-[data-platform] .m-chart .chart-col.cur .chart-bar { background: var(--brand); }
+[data-platform] .m-chart .chart-col.cur .chart-bar { @apply surface-action; }
 [data-platform] .m-chart .chart-bar[data-negative] { transform-origin: center top; }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .m-chart .chart-bar { animation: chart-rise .3s var(--ease-out) var(--delay) backwards; }
@@ -314,175 +380,157 @@
   @keyframes category-fill { from { transform: scaleX(0); } }
 }
 
-[data-layout="compact"][data-route="journal"] .m-head { gap: 0; }
-[data-layout="compact"][data-route="journal"] .m-title-row { gap: 0; }
-[data-layout="compact"][data-route="journal"] .m-title-row > div { flex: 1; text-align: center; }
-[data-layout="compact"][data-route="journal"] .m-head .m-title { font-size: var(--fs-17); font-weight: var(--fw-semibold); }
-[data-layout="compact"][data-route="journal"] .m-head .m-back.icon-only { margin: 0; }
+[data-layout="compact"][data-route="journal"] .m-head .m-title { @apply text-body-copy system-weight-semibold; }
 [data-layout="compact"] .money-journal-facets {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  @apply gap-1;
 }
 [data-layout="compact"] .mobile-journal-search {
   background: color-mix(in srgb, var(--ink-2) 11%, transparent);
-  border: 0;
-  min-height: var(--tap-size);
+  @apply frame-reset min-h-tap;
+}
+[data-layout="compact"] .mobile-scroll[data-scrolled] .mobile-journal-search:not(:focus-within) {
+  opacity: 0;
+  @apply pointer-events-none;
 }
 [data-layout="compact"] .mobile-journal-search:focus-within { box-shadow: inset 0 0 0 1px var(--brand); }
-[data-layout="compact"] .mobile-journal-search input { font-size: var(--text-body); }
+[data-layout="compact"] .mobile-journal-search input { @apply text-ui-body; }
 [data-layout="compact"] .mobile-journal-controls :is(.mobile-journal-period, .journal-category) {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  min-height: var(--tap-size);
+  @apply relative flex items-center gap-1 min-w-0 min-h-tap;
   flex: 0 1 auto;
-  color: var(--brand);
-  font-size: var(--fs-15);
-  font-weight: var(--fw-medium);
+  @apply text-action text-label-copy system-weight-medium;
 }
-[data-layout="compact"] .mobile-journal-controls label span { overflow-wrap: anywhere; }
-[data-layout="compact"] .mobile-journal-controls label .ic { flex: none; width: 14px; height: 14px; }
+[data-layout="compact"] .mobile-journal-controls label span { @apply wrap-anywhere; }
+[data-layout="compact"] .mobile-journal-controls label .ic { @apply flex-none size-[14px]; }
 [data-layout="compact"] .mobile-journal-controls label select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
+  @apply absolute inset-0 size-full max-w-none;
   opacity: 0;
-  cursor: pointer;
-  font-size: var(--text-body);
+  @apply cursor-pointer text-ui-body;
 }
 [data-layout="compact"] .mobile-journal-controls label:has(:focus-visible) { outline: 2px solid var(--brand); }
 [data-layout="compact"] .mobile-journal-controls [data-journal-reset]:not([hidden]) {
-  display: grid;
-  place-items: center;
-  color: var(--ink-2);
+  @apply grid place-items-center text-secondary;
 }
 [data-layout="compact"] .money-journal .mobile-journal-results {
-  border: 0;
-  padding: 0;
+  @apply frame-reset p-0;
+}
+[data-layout="compact"] .money-journal:not(:has(.journal-batch-bar)) .mobile-journal-results {
+  @apply pb-3;
 }
 [data-layout="compact"] .mobile-journal-summary {
   container-type: inline-size;
-  padding-block: var(--space-2);
-  font-size: var(--fs-15);
+  @apply py-2 text-label-copy;
 }
 [data-layout="compact"] .mobile-journal-summary b {
-  margin: 0;
+  @apply m-0;
   font-size: min(var(--fs-24), 10cqi);
   letter-spacing: var(--tracking-title);
-  font-weight: var(--fw-semibold);
-  overflow-wrap: anywhere;
+  @apply system-weight-semibold wrap-anywhere;
 }
-[data-platform] :is(.money-day-operations, [data-journal-list]) { position: relative; }
+[data-platform] :is(.money-day-operations, [data-journal-list]) { @apply relative; }
 [data-platform] .money-day-group .money-day {
-  position: sticky;
+  @apply sticky;
   align-self: start;
-  top: 0;
+  @apply top-0;
   z-index: 1;
-  padding-block: var(--space-2);
-  background: var(--bg);
+  @apply py-2 surface-canvas;
 }
 [data-layout="compact"] .money-day-group .money-day {
-  top: 56px;
+  @apply top-[56px] mt-2;
   background: var(--grouped-bg);
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
+  @apply text-caption system-weight-medium;
 }
 [data-layout="compact"] .money-day-operations {
   --row-inset: var(--space-4);
   --row-gap: var(--space-3);
-  border-radius: var(--r-card);
+  @apply rounded-mobile-card;
   background: var(--grouped-row);
 }
 [data-layout="compact"] .journal-item {
-  position: relative;
+  @apply relative;
   padding-inline: var(--row-inset);
 }
 [data-layout="compact"] .journal-item .op-row {
-  min-height: 68px;
+  @apply min-h-[68px];
   gap: var(--row-gap);
-  padding-block: var(--space-3);
+  @apply py-3;
 }
 [data-layout="compact"] :is(.money-journal-facets, .mobile-journal-results) { container: journal / inline-size; }
-@container journal (width < 17rem) {
+@container journal (width < 22rem) {
   [data-layout="compact"] .mobile-journal-controls {
-    display: grid;
+    @apply grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 var(--space-2);
   }
   [data-layout="compact"] .mobile-journal-controls label { grid-column: 1; }
   [data-layout="compact"] .mobile-journal-controls [data-journal-reset] { grid-area: 1 / 2 / 3 / 3; }
-  [data-layout="compact"] .journal-item .op-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    row-gap: var(--space-1);
+}
+@container journal (width < 17rem) {
+  [data-layout="compact"] .mobile-journal-controls [data-journal-select] {
+    @apply col-span-full;
+    justify-self: start;
+    @apply px-0;
   }
+  [data-layout="compact"] .journal-item .op-row {
+    @apply grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    @apply gap-y-1;
+  }
+  [data-layout="compact"] .journal-check + .op-ico { @apply hidden; }
   [data-layout="compact"] .journal-item .op-row .op-amt {
     grid-column: 2;
-    max-width: none;
-    text-align: start;
+    @apply max-w-none text-end;
   }
 }
-[data-layout="compact"] .journal-item .op-title { font-size: var(--text-body); font-weight: var(--fw-medium); }
-[data-layout="compact"] .journal-item .op-meta { margin-top: var(--space-1); font-weight: var(--fw-regular); }
+[data-layout="compact"] .journal-item .op-title { @apply text-ui-body system-weight-medium; }
+[data-layout="compact"] .journal-item .op-meta { @apply mt-1 system-weight-regular; }
 [data-layout="compact"] .journal-item .op-amt {
-  font-size: var(--fs-15);
-  font-weight: var(--fw-semibold);
-  max-width: 52%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: end;
+  @apply text-label-copy system-weight-semibold max-w-[52%] whitespace-normal wrap-anywhere text-end;
 }
 @media (max-width: 359px) {
-  [data-layout="compact"] .mobile-journal-controls :is(.mobile-journal-period, .journal-category) { font-size: var(--fs-13); }
+  [data-layout="compact"] .mobile-journal-controls :is(.mobile-journal-period, .journal-category) { @apply text-caption; }
   [data-layout="compact"] .money-day-operations { --row-inset: var(--space-3); --row-gap: var(--space-2); }
 }
-[data-platform] .money-day-operations .journal-item:nth-child(n+9) {
+[data-platform] .money-day-group[data-index] { @apply flow-root; }
+[data-platform] .money-day-operations .journal-item:not([data-index]):nth-child(n+9) {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 56px;
+  contain-intrinsic-block-size: auto 68px;
 }
+[data-layout="wide"] .money-day-operations .journal-item:not([data-index]):nth-child(n+9) { contain-intrinsic-block-size: auto 52px; }
 [data-layout="wide"] .money-day-operations .journal-item + .journal-item { border-top: 1px solid var(--line); }
 [data-layout="compact"] .journal-item + .journal-item::before {
   content: "";
-  position: absolute;
+  @apply absolute;
   inset: 0 0 auto calc(var(--row-inset) + 22px + var(--row-gap));
-  height: 1px;
+  @apply h-px;
   transform: scaleY(.5);
   background: var(--line);
 }
 [data-layout="compact"] .journal-item[data-swipe] {
   --actions-width: calc(2 * var(--tap-size));
   --reveal: 0px;
-  overflow: clip;
+  @apply overflow-clip;
 }
 [data-layout="compact"] .journal-item[data-revealed] { --reveal: var(--actions-width); }
 [data-layout="compact"] .journal-item[data-swipe] .op-row {
-  width: 100%;
+  @apply w-full;
   transform: translateX(calc(-1 * var(--reveal)));
 }
 [data-layout="compact"] .journal-item[data-swipe][data-dragging] .op-row { transition: none; }
 [data-layout="compact"] .journal-actions {
-  position: absolute;
+  @apply absolute;
   inset: 0 var(--space-1) 0 auto;
   z-index: 1;
   width: var(--actions-width);
   translate: calc(100% - var(--reveal)) 0;
   clip-path: inset(0 calc(100% - var(--reveal)) 0 0);
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
 }
 [data-layout="compact"] .journal-actions button {
-  display: grid;
-  place-items: center;
-  width: var(--tap-size);
-  height: var(--tap-size);
-  color: var(--brand);
+  @apply grid place-items-center size-tap text-action;
 }
-[data-layout="compact"] .journal-actions button:last-child { color: var(--danger); }
+[data-layout="compact"] .journal-actions button:last-child { @apply text-danger; }
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] .journal-item[data-dragging] {
     --reveal: clamp(0px, calc(0px - var(--swipe-shift)), var(--actions-width));
@@ -500,142 +548,101 @@
   @keyframes saved-entry { from { opacity: .5; transform: translateY(4px); } }
 }
 
-[data-platform] .mobile-month-total strong, [data-platform] .mobile-category-list b { overflow-wrap: anywhere; }
+[data-platform] .mobile-month-total strong, [data-platform] .mobile-category-list b { @apply wrap-anywhere; }
 [data-platform] .mobile-month-total p, [data-platform] .mobile-category-list b + span { font-variant-numeric: tabular-nums; }
-[data-platform] .journal-item .op-meta .ic { display: inline-block; margin-inline: 2px; vertical-align: -3px; }
-
-[data-platform] .money-empty-card {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-  text-align: start;
-}
-
-[data-platform] .money-empty-templates,
-[data-platform] .money-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
+[data-platform] .journal-item .op-meta .ic { @apply inline-block; margin-inline: 2px; vertical-align: -3px; }
 
 [data-platform] .money-empty-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-height: var(--tap-size);
   padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-control);
-  background: var(--surface-2);
-  color: var(--ink-1);
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
+  @apply frame-strong rounded-mobile-control surface-group text-content text-caption system-weight-medium;
   line-height: 1.25;
-  text-align: start;
-  overflow-wrap: anywhere;
+  @apply text-start;
 }
-[data-platform] .money-empty-chip:active { background: var(--surface-3); }
-
-[data-platform] .money-empty-offline {
-  font-size: var(--fs-13);
-  color: var(--ink-2);
-}
+[data-platform] .money-empty-chip:active { @apply surface-raised; }
 
 @media (hover: hover) and (pointer: fine) {
   [data-platform] .money-empty-chip:hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 }
 
-[data-layout="wide"] .view .money-overview .pending-drafts { grid-column: 1 / -1; }
+[data-layout="wide"] .view .money-overview .pending-drafts { @apply col-span-full; }
 
-[data-platform] .pending-drafts-list { display: flex; flex-direction: column; }
+[data-platform] .pending-drafts-list { @apply flex flex-col; }
 [data-platform] .pending-draft + .pending-draft { border-top: 1px solid var(--line); }
-[data-platform] .pending-draft .r-row { padding-bottom: 4px; }
-[data-platform] .pending-draft-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 4px 10px; }
-[data-platform] .pending-draft-actions .btn-ghost { flex: 1; min-width: 84px; }
-[data-platform] .pending-drafts-feedback { padding: 0 4px var(--space-2); font-size: var(--fs-12); color: var(--ink-2); }
+[data-platform] .pending-draft .r-row { @apply pb-[4px]; }
+[data-platform] .pending-draft-actions { @apply flex flex-wrap gap-2; padding: 0 4px 10px; }
+[data-platform] .pending-draft-actions .btn-ghost { @apply flex-1 min-w-[84px]; }
+[data-platform] .pending-drafts-feedback { padding: 0 4px var(--space-2); @apply text-size-12 text-secondary; }
 
 [data-platform] .journal-select-toggle {
-  min-height: var(--tap-size);
-  min-width: var(--tap-size);
-  padding-inline: var(--space-2);
-  color: var(--brand);
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
-  white-space: nowrap;
+  @apply px-2 text-action text-caption system-weight-medium;
 }
-[data-platform] .journal-select-toggle[aria-pressed="true"] { color: var(--ink-1); }
 [data-platform] .journal-batch-bar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-block: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--surface-1);
+  @apply frame-outline rounded-mobile-card surface-base;
 }
-[data-platform] .journal-batch-summary,
-[data-platform] .journal-batch-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+
+[data-platform] .journal-batch-summary strong {
+  @apply grid gap-[2px] me-auto text-caption system-weight-medium wrap-anywhere;
 }
-[data-platform] .journal-batch-summary strong { font-size: var(--fs-13); font-weight: var(--fw-medium); }
+[data-platform] [data-journal-selected-total] {
+  @apply text-label-copy system-weight-semibold;
+  font-variant-numeric: tabular-nums;
+}
 [data-platform] :is(.journal-batch-summary, .journal-batch-actions) button {
-  min-height: var(--tap-size);
-  padding-inline: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  background: var(--surface-2);
-  color: var(--ink-1);
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
+  @apply min-h-tap min-w-tap px-1 text-action text-caption system-weight-medium;
 }
-[data-platform] .journal-batch-actions button.danger { color: var(--danger); }
-[data-platform] :is(.journal-batch-summary, .journal-batch-actions) button:disabled { opacity: .45; }
+[data-platform] .journal-batch-actions button {
+  @apply flex items-center justify-center gap-1 px-3 rounded-mobile-control surface-group;
+}
+[data-layout="compact"] .journal-batch-actions { @apply w-full; }
+[data-layout="compact"] .journal-batch-actions button {
+  flex: 1 1 auto;
+  @apply max-w-full wrap-anywhere text-center;
+}
+[data-platform] .journal-batch-actions button.danger { @apply text-danger; }
+[data-platform] :is(.journal-batch-summary, .journal-batch-actions) button:disabled { @apply opacity-45; }
 [data-platform] .journal-item[data-selected] .op-row {
   background: color-mix(in srgb, var(--brand) 10%, transparent);
 }
 [data-platform] .journal-item[data-selection-mode] .op-row { transition: opacity .15s var(--ease-out); }
 [data-platform] .journal-item[data-selection-mode][data-selectable="false"] .op-row {
-  opacity: .45;
-  cursor: default;
+  @apply opacity-45 cursor-default;
 }
 [data-platform] .journal-check {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
   border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-  color: transparent;
-  background: var(--surface-1);
+  @apply text-transparent surface-base;
 }
 [data-platform] .journal-check[data-checked] {
-  border-color: var(--brand);
-  background: var(--brand);
+  @apply border-action surface-action;
   color: var(--on-brand, var(--n-0));
 }
-[data-platform] .journal-check .ic { width: 14px; height: 14px; }
-[data-platform] .batch-category-list .auto-row { width: 100%; }
-[data-platform] .batch-category-list .op-ico { width: 32px; height: 32px; }
-[data-platform] .batch-confirm-actions { display: flex; gap: var(--space-2); }
-[data-platform] .batch-confirm-actions button { flex: 1; }
-[data-platform] .batch-confirm-text { margin: 0 0 var(--space-2); font-size: var(--fs-13); color: var(--ink-1); }
-@container journal (width < 17rem) {
-  [data-layout="compact"] .mobile-journal-controls {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-  [data-layout="compact"] .mobile-journal-controls [data-journal-reset] { grid-area: 1 / 3 / 3 / 4; }
-  [data-layout="compact"] .mobile-journal-controls [data-journal-select] { grid-area: 1 / 2 / 3 / 3; }
+[data-platform] .journal-check .ic { @apply size-[14px]; }
+[data-platform] .batch-category-list .auto-row { @apply w-full justify-start; }
+[data-platform] .batch-category-list .auto-row > .op-ico { @apply flex-none size-[32px]; }
+
+[data-platform] .batch-confirm-actions button { @apply flex-1; }
+[data-platform] .batch-confirm-text { margin: 0 0 var(--space-2); }
+
+[data-layout="compact"] .journal-batch-bar { top: calc(var(--tap-size) + var(--space-3)); }
+[data-layout="compact"] .m-actions .journal-selection-done {
+  @apply min-h-tap min-w-tap text-action text-body-copy system-weight-semibold;
+}
+
+[data-platform] .money-analysis h3 {
+  @apply m-0 text-secondary text-caption system-weight-medium;
+}
+[data-platform] .money-analysis button + h3 { @apply mt-5; }
+[data-platform] .money-analysis .auto-row:has(small) { @apply py-3; }
+[data-platform] .money-analysis .auto-row small { line-height: 1.35; @apply whitespace-normal; }
+[data-platform] .annual-cost-details summary {
+  @apply text-action cursor-pointer py-3 min-h-tap;
+}
+[data-platform] .annual-cost-details p { @apply wrap-anywhere; }
+[data-layout="compact"] .journal-item .op-row .op-comment {
+  @apply whitespace-nowrap text-ellipsis overflow-hidden;
+}
+[data-layout="compact"] .journal-item .op-amt {
+  @apply self-start;
+  font-variant-numeric: tabular-nums;
 }

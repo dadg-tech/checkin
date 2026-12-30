@@ -1,3 +1,6 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
+import { Icon } from "../ui/Icon.tsx";
 import { ledgerLabel } from "../lib/money.ts";
 import { t } from "../lib/i18n.ts";
 import { useRef, useState, type FormEvent } from "react";
@@ -13,7 +16,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { CATEGORIES } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
 import { completeWorkSchema, nextMaintenanceDate } from "../lib/maintenance.ts";
-import { formatKopecks, formatOdometerKm, kopecksToInputString, parseOdometerKm } from "../lib/money.ts";
+import { formatKopecks, formatOdometerKm, kopecksToInputString, parseOdometerKm, parseRublesToKopecks } from "../lib/money.ts";
 import { queryKeys, useCompleteMaintenanceItemMutation, useResolveIssueMutation, useSuppliesQuery } from "../lib/queries.ts";
 import { buildPlanCandidateFromSupply, inferZoneFromWork, matchSuppliesForWork, missingConsumablesForWork } from "../lib/supply-match.ts";
 import { formatSupplyQuantity, parseSupplyQuantity, SUPPLY_LOCATIONS, supplyQuantityInput } from "../lib/supplies.ts";
@@ -86,6 +89,8 @@ export function CompleteWorkSheet({
     control,
     name: ["doneDate", "odometerKm", "nextDueDate", "nextDueOdometerKm", "createInterval", "maintenanceItemId"],
   });
+  const costRubles = useWatch({ control, name: "costRubles" });
+  const showCategory = target.kind !== "issue" || (parseRublesToKopecks(costRubles ?? "") ?? 0) > 0;
   const busy = isSubmitting || complete.isPending || resolve.isPending;
   const linkedItem = item ?? items.find((entry) => entry.id === Number(maintenanceItemId));
   const blockedLink = item ? !canCompleteMaintenance(item) : linkedItem && !canChangeRecord(linkedItem.createdBy);
@@ -139,7 +144,7 @@ export function CompleteWorkSheet({
       {showName && <p className="maintenance-note">{name} {t("CompleteWorkSheet.outOfStock")}</p>}
       <button className="maintenance-action" type="button" disabled={state?.status === "pending" || state?.status === "saved"}
         onClick={() => void addToPlan(rowKey, name)}>
-        {state?.status === "saved" ? t("CompleteWorkSheet.onTheList") : state?.status === "pending" ? t("CompleteWorkSheet.adding") : t("CompleteWorkSheet.addToShoppingList")}
+        {state?.status === "saved" ? <><Icon name="check" size={16} /> {t("CompleteWorkSheet.onTheList")}</> : state?.status === "pending" ? t("CompleteWorkSheet.adding") : t("CompleteWorkSheet.addToShoppingList")}
       </button>
       {state?.message && <p className="maintenance-note" role="alert">{state.message}</p>}
     </div>;
@@ -239,6 +244,7 @@ export function CompleteWorkSheet({
       onSubmit={submit}
     >
       <div className="form-group maintenance-sheet-summary">
+        {!item && <span className="maintenance-meta">{t("CompleteWorkSheet.savingClosesThisIssue")}</span>}
         <strong>{workTitle}</strong>
         {retry ? <span className="maintenance-meta">{t("CompleteWorkSheet.resubmitToConfirmThatThisRecordWasSaved")}</span> : null}
       </div>
@@ -281,7 +287,7 @@ export function CompleteWorkSheet({
                 error={retry || busy ? undefined : error}
               >
                 {(attributes) => (
-                  <div className="supply-quantity">
+                  <div className="supply-quantity grid gap-2 items-center">
                     <input {...attributes} value={input} inputMode={supply.unit === "ml" ? "decimal" : "numeric"}
                       onChange={(event) => setSelected(selected.map((row) =>
                         row.supply.id === supply.id ? { ...row, input: event.target.value } : row))}
@@ -333,13 +339,13 @@ export function CompleteWorkSheet({
           <p className="maintenance-note">{selected.length
             ? t("CompleteWorkSheet.enterOnlyWhatYouPaidTodaySuppliesFrom")
             : t("CompleteWorkSheet.aPositiveAmountWillBeAddedToExpenses")}</p>
-          <MaintenanceField label={t("CompleteWorkSheet.expenseCategory")} error={errors.expenseCategory?.message}>
+          {showCategory && <MaintenanceField label={t("CompleteWorkSheet.expenseCategory")} error={errors.expenseCategory?.message}>
             {(attributes) => (
               <select {...attributes} {...register("expenseCategory")}>
                 {CATEGORIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
             )}
-          </MaintenanceField>
+          </MaintenanceField>}
         </>}
         <MaintenanceField label={t("CompleteWorkSheet.comment")} error={errors.comment?.message}>
           {(attributes) => <textarea {...attributes} {...register("comment")} rows={2} maxLength={500} />}

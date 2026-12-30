@@ -1,3 +1,4 @@
+import { Icon } from "../ui/Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { beforeAfterPhotoAspect, computeBeforeAfterLayout, renderBeforeAfterCard } from "../lib/before-after-card.ts";
@@ -142,7 +143,7 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
 
   return <section className="before-after" aria-label={t("BeforeAfterSlider.beforeAndAfter")}>
     <fieldset disabled={exporting} className="before-after-controls">
-      {pickLocal && <div className="before-after-pickers">
+      {pickLocal && <div className="before-after-pickers grid gap-2">
         {[{ label: t("BeforeAfterSlider.beforePhoto"), local: localBefore }, { label: t("BeforeAfterSlider.afterPhoto"), local: localAfter }].map(({ label, local }, index) => (
           <label key={label}>{label}
             <input type="file" accept="image/*" onChange={event => {
@@ -156,7 +157,7 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
         ))}
       </div>}
       {before && after ? <>
-        {choices.length > 2 && <div className="before-after-pickers">
+        {choices.length > 2 && <div className="before-after-pickers grid gap-2">
           {[before, after].map((current, index) => <label key={index}>{index === 0 ? t("BeforeAfterSlider.before") : t("BeforeAfterSlider.after")}
             <select value={choices.indexOf(current)} onChange={event => select(index, Number(event.target.value))}>
               {choices.map((option, number) => <option key={option.id} value={number}>{option.label}</option>)}
@@ -169,8 +170,8 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
             style={{ clipPath: `inset(0 ${100 - beforeClipWidth}% 0 0)` }} />
           {split >= 24 && <span className="before-after-pill">{t("BeforeAfterSlider.before")}</span>}
           {split <= 70 && <span className="before-after-pill before-after-pill-end">{t("BeforeAfterSlider.after")}</span>}
-          <div className="before-after-handle" aria-hidden="true" style={{ left: `${handleX}%`, transform: "translateX(-50%)" }}>
-            <span>‹ ›</span>
+          <div className="before-after-handle absolute grid pointer-events-none" aria-hidden="true" style={{ left: `${handleX}%`, transform: "translateX(-50%)" }}>
+            <span><Icon name="previous" size={14} /><Icon name="next" size={14} /></span>
           </div>
           <input className="before-after-range" type="range" min={0} max={100} value={split}
             aria-label={t("BeforeAfterSlider.beforeAndAfterComparison")} aria-valuetext={t("BeforeAfterSlider.beforeSplitAfterValue", { split: split, value: 100 - split })}
@@ -193,13 +194,13 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
             onPointerCancel={endDrag}
             onLostPointerCapture={endDrag} />
         </div>
-        <div className="before-after-actions">
+        <div className="before-after-actions flex flex-wrap gap-2">
           <button type="button" onClick={() => { setPair([after.id, before.id]); setError(""); }}>{t("BeforeAfterSlider.swapPhotos")}</button>
           <button type="button" onClick={() => void prepareExport()}>{exporting ? t("BeforeAfterSlider.preparingPNG") : t("BeforeAfterSlider.exportCardAsPNG")}</button>
         </div>
       </> : <p role="status">{t("BeforeAfterSlider.addTwoPhotosToCompareThem")}</p>}
     </fieldset>
-    {file && exportUrl && <div className="before-after-actions">
+    {file && exportUrl && <div className="before-after-actions flex flex-wrap gap-2">
       <a href={exportUrl} download={file.name}>{t("BeforeAfterSlider.downloadPNG")}</a>
       {navigator.canShare?.({ files: [file] }) && <button type="button" onClick={() => void share()}>{t("BeforeAfterSlider.sharePNG")}</button>}
     </div>}

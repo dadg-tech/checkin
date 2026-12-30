@@ -15,7 +15,7 @@ import {
   useUploadCarPhotoMutation,
 } from "../../../lib/queries.ts";
 import { photoFrame } from "../../../components/CarCover.tsx";
-import { CameraIcon, DownloadIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { StudioLightsEditor } from "../../../components/StudioLightsEditor.tsx";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -193,13 +193,13 @@ export function CarPhotoSection({
   }
 
   return (
-    <div ref={sectionRef} className="car-photo-settings" tabIndex={-1} role="group" aria-labelledby="car-photo-label">
-      <h3 className="form-group-label" id="car-photo-label"><CameraIcon size={18} /> {t("CarSheet.homeScreenPhoto")}</h3>
+    <div ref={sectionRef} className="car-photo-settings scroll-mt-2 rounded-card" tabIndex={-1} role="group" aria-labelledby="car-photo-label">
+      <h3 className="form-group-label" id="car-photo-label"><Icon name="camera" size={18} /> {t("CarSheet.homeScreenPhoto")}</h3>
       <div className="form-group">
         {photoSrc && (unavailablePhoto === photoSrc ? (
           <p className="pwa-hint-cell" role="status">
             {t("CarSheet.previewUnavailableDownloadTheOriginalInstead")}{" "}
-            <button type="button" className="sheet-retry-btn" onClick={() => setUnavailablePhoto(null)}>{t("CarSheet.retry")}</button>
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" onClick={() => setUnavailablePhoto(null)}>{t("CarSheet.retry")}</button>
           </p>
         ) : (
           <div className="car-photo-preview">
@@ -212,9 +212,9 @@ export function CarPhotoSection({
           </div>
         ))}
 
-        <div className="car-photo-actions">
+        <div className="car-photo-actions flex items-center justify-between gap-2">
           <label className="upload-label-btn btn-control">
-            <CameraIcon size={15} />
+            <Icon name="camera" size={15} />
             <span>
               {uploadPhoto.isPending
                 ? t("CarSheet.loading")
@@ -261,7 +261,7 @@ export function CarPhotoSection({
 
           {car.photoUrl && (
             <a href={api.carPhotoDownloadUrl} className="upload-label-btn btn-control" download>
-              <DownloadIcon size={15} />
+              <Icon name="download" size={15} />
               {t("CarSheet.downloadOriginal")}
             </a>
           )}
@@ -278,7 +278,7 @@ export function CarPhotoSection({
         </div>
 
         {studioPreview && (
-          <div className="studio-ai-preview">
+          <div className="studio-ai-preview grid gap-3 p-3">
             <StudioLightsEditor
               key={studioPreview.previewId}
               src={studioPreview.previewDataUrl}
@@ -286,7 +286,7 @@ export function CarPhotoSection({
               lights={previewLights}
               onChange={setPreviewLights}
             />
-            <div className="studio-ai-preview-actions">
+            <div className="studio-ai-preview-actions flex flex-wrap gap-2">
               <button
                 type="button"
                 className="sheet-primary-btn"
@@ -311,7 +311,7 @@ export function CarPhotoSection({
         )}
 
         {car.studioCover && car.photoStyle === "studio" && !studioPreview && (
-          <div className="studio-saved-lights">
+          <div className="studio-saved-lights grid gap-2">
             <button
               type="button"
               className="upload-label-btn btn-control"
@@ -321,7 +321,7 @@ export function CarPhotoSection({
               {t("CarSheet.adjustHeadlights")}
             </button>
             {lightsEditorOpen && (
-              <div className="studio-lights-panel">
+              <div className="studio-lights-panel grid gap-3 rounded-card p-3">
                 <StudioLightsEditor
                   key={`${car.id}:${photoRevision}`}
                   src={photoRevision}
@@ -329,7 +329,7 @@ export function CarPhotoSection({
                   lights={editingLights}
                   onChange={setEditingLights}
                 />
-                <div className="studio-lights-panel-actions">
+                <div className="studio-lights-panel-actions flex flex-wrap gap-2">
                   <button
                     type="button"
                     className="sheet-primary-btn"

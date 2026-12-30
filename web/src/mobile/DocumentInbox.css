@@ -1,0 +1,46 @@
+@reference "../styles/utilities.css";
+
+[data-platform] .mobile-inbox .r-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+[data-platform] .mobile-inbox .r-meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+[data-platform] .mobile-inbox-item .r-val {
+  @apply max-w-[40%] text-label-copy text-end whitespace-normal wrap-anywhere;
+}
+[data-platform] .mobile-inbox .mobile-inbox-item:not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+[data-platform] .mobile-inbox .mobile-inbox-item > .section-action {
+  @apply flex items-center min-h-tap;
+  padding-inline: var(--tap-size) var(--space-2);
+  @apply text-action text-label-copy whitespace-normal text-start;
+}
+[data-platform] .mobile-inbox .mobile-inbox-warranty { @apply pb-2; }
+[data-platform] .mobile-inbox .mobile-inbox-warranty .maintenance-meta { margin: var(--space-2) 0; }
+[data-platform] .mobile-inbox .mobile-inbox-disclosure[aria-expanded="true"] .chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .mobile-inbox .mobile-inbox-disclosure .chev { transition: transform var(--duration-state) var(--ease-out); }
+}
+
+.inbox-draft > summary::-webkit-details-marker {
+  @apply hidden;
+}
+
+.inbox-draft[open] > summary .chev {
+  transform: rotate(90deg);
+}
+
+.inbox-draft-fields .input {
+  @apply min-inline-0 w-full;
+}

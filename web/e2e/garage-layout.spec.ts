@@ -14,12 +14,14 @@ test("светлая тема открывается по умолчанию, в
   await expect(page.locator(".auto-id")).toContainText("BMW 320Li");
   await expect(root).toHaveAttribute("data-theme", "light");
   await avatar.click();
-  await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+  await page.locator(".theme-toggle").click();
+  await page.locator(".appearance").getByRole("menuitemradio", { name: "Тёмная" }).click();
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(avatar).toBeVisible();
   await expect(root).toHaveAttribute("data-theme", "dark");
   await avatar.click();
-  await page.getByRole("button", { name: "Включить светлую тему" }).click();
+  await page.locator(".theme-toggle").click();
+  await page.locator(".appearance").getByRole("menuitemradio", { name: "Светлая" }).click();
   await expect(root).toHaveAttribute("data-theme", "light");
 });

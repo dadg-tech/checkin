@@ -2,7 +2,7 @@ import { t } from "../../lib/i18n.ts";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ServiceZone } from "@shared/types";
 import { zoneIds, zoneNames, type ZoneViewProps } from "../../lib/service-map.ts";
-import { Icon } from "../Icons.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { usePinchZoom } from "./usePinchZoom.ts";
 import { useHorizontalSwipe } from "../../mobile/useHorizontalSwipe.ts";
 import { ZoneSymbol } from "./ZoneSymbol.tsx";
@@ -29,7 +29,7 @@ function eventTime(event: PointerEvent) {
   return Number.isFinite(event.timeStamp) ? event.timeStamp : performance.now();
 }
 
-const statusText = { none: "", soon: t("BmwXray.serviceDueSoon"), urgent: t("BmwXray.needsAttention") };
+const statusText = { none: "", issue: t("Events.openIssue"), soon: t("BmwXray.serviceDueSoon"), urgent: t("BmwXray.needsAttention") };
 const defaultXray = 76;
 const doubleTapMs = 240;
 
@@ -271,7 +271,7 @@ export function BmwXray({
   return (
     <div className="bmw-xray">
       <div className="bmw-xray-view">
-        <div className="bmw-xray-caption">{t("BmwXray.bmwG30Diagram360")}</div>
+        <div className="bmw-xray-caption absolute pointer-events-none">{t("BmwXray.bmwG30Diagram360")}</div>
         <button type="button" className="bmw-xray-reset" aria-label={t("BmwXray.resetRotation")}
           onClick={() => { resetZoom(); stageEntry.current?.stage.reset(); }}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor"
@@ -281,7 +281,7 @@ export function BmwXray({
         </button>
         <div ref={host} className="bmw-xray-canvas-host" />
       </div>
-      <label className="bmw-xray-slider">
+      <label className="bmw-xray-slider flex gap-3 items-center">
         {t("BmwXray.chassis")}
         <input
           type="range"
@@ -297,11 +297,11 @@ export function BmwXray({
         />
         {t("BmwXray.xRay")}
       </label>
-      <div className="bmw-xray-controls" {...swipe}>
+      <div className="bmw-xray-controls grid items-center" {...swipe}>
         <button type="button" aria-label={t("BmwXray.previousSystem")} onClick={() => stepZone(-1)}>
           <Icon name="previous" size={20} />
         </button>
-        <label className="bmw-xray-picker">
+        <label className="bmw-xray-picker relative flex items-center justify-center gap-1.5 min-h-tap wrap-anywhere">
           <ZoneSymbol zone={selected} />
           <span aria-hidden="true" data-status={stats[selected].status}>{zoneNames[selected]}</span>
           <Icon name="chevron-down" size={14} />

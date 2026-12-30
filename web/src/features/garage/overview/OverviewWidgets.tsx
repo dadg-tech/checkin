@@ -19,9 +19,11 @@ import { formatMaintenanceRemaining } from "../../../lib/maintenance-format.ts";
 import { formatParkingCountdown, formatParkingElapsed } from "../../../lib/parking-sms.ts";
 import { useParkingClock } from "../../../lib/use-parking-clock.ts";
 import type { CarHeroCard } from "../../../components/CarHeroCard.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon, SlidersIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { QuickTemplateChips } from "../../../components/QuickTemplateChips.tsx";
 import { SEVERITY_LABELS } from "../../../components/MaintenanceRows.tsx";
+
+const quickOrb = "quick-action-orb grid aspect-square place-items-center rounded-full";
 
 export const quickControls = {
   fuel: t("OverviewTab.fillUp"),
@@ -60,12 +62,12 @@ export function ActiveParkingBanner({ active, onOpen }: { active: ParkingSession
   return (
     <button type="button" className="guide-entry parking-entry" aria-haspopup="dialog" onClick={onOpen}
       data-tone={timer?.isExpired ? "expired" : warning ? "warning" : undefined}>
-      <CategoryIcon category="parking" size={22} />
+      <Icon name="parking" size={22} />
       <span>{t("OverviewTab.parking")}
         {spot && <small dir="auto">{spot}</small>}
         <small className="tnum" aria-live="off">{timeLabel}</small>
       </span>
-      <ChevronRightIcon size={16} />
+      <Icon name="next" size={16} weight="bold" />
     </button>
   );
 }
@@ -119,36 +121,36 @@ export function HomeAttentionStrip({ selection, maintenance, isLoading, readOnly
 
   return (
     <section className="section-block overview-attention" aria-labelledby="overview-attention-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 id="overview-attention-heading" className="section-title">{t("OverviewTab.upcomingTasks")}</h2>
       </div>
       {issue && (
         <button type="button" className="overview-row" data-tone={highIssue ? "urgent" : "warn"} onClick={() => onOpenIssue(issue)}>
           <Icon name="alert" size={20} />
-          <span className="overview-row-copy">
+          <span className="overview-row-copy grid gap-1 min-w-0 wrap-anywhere">
             <strong dir="auto">{issue.title}</strong>
             <small>{t("CarHeroCard.issueValuePriority", { value: SEVERITY_LABELS[issue.severity] })}</small>
           </span>
-          <ChevronRightIcon size={16} />
+          <Icon name="next" size={16} weight="bold" />
         </button>
       )}
       {task && (
         <button type="button" className="overview-row" data-tone={task === overdue ? "urgent" : task === soon ? "warn" : undefined}
           onClick={() => onOpenItem(task)}>
           <Icon name={task === overdue ? "alert" : "calendar"} size={20} />
-          <span className="overview-row-copy">
+          <span className="overview-row-copy grid gap-1 min-w-0 wrap-anywhere">
             <strong dir="auto">{task.title}</strong>
             <small>{reason} · {remaining}</small>
           </span>
-          <ChevronRightIcon size={16} />
+          <Icon name="next" size={16} weight="bold" />
         </button>
       )}
       {!task && !issue && (
-        <p className="overview-state overview-caption" role={isLoading ? "status" : undefined}>
+        <p className="overview-state overview-caption grid justify-items-start gap-1 p-2" role={isLoading ? "status" : undefined}>
           {isLoading ? t("OverviewTab.loadingPlan") : maintenance ? t("CarHeroCard.noUpcomingServicePlanned") : t("CarHeroCard.servicePlanUnavailable")}
         </p>
       )}
-      <div className="overview-section-links">
+      <div className="overview-section-links flex flex-wrap">
         <button type="button" className="section-action" onClick={onOpenService}>{t("OverviewTab.fullPlan")}</button>
         <button type="button" className="section-action" onClick={onOpenIssues}>{t("MaintenanceTab.issues")}</button>
         {!readOnly && maintenance?.items.length === 0 && (
@@ -212,50 +214,50 @@ export function QuickControlsSection({
 
   const quickButtons: Record<QuickControl, ReactNode> = {
     fuel: <button type="button" onClick={onQuickRefuel} data-category="fuel">
-      <span className="quick-action-orb"><CategoryIcon category="fuel" size={24} /></span>
+      <span className={quickOrb}><Icon name="fuel" size={24} /></span>
       {quickControls.fuel}
     </button>,
     receipt: <button type="button" data-category="service" aria-haspopup="dialog"
       onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}>
-      <span className="quick-action-orb"><Icon name="receipt" size={24} /></span>
+      <span className={quickOrb}><Icon name="receipt" size={24} /></span>
       <span>{quickControls.receipt}</span>
     </button>,
     parking: <button type="button" onClick={onOpenParking} data-category="parking" aria-haspopup="dialog">
-      <span className="quick-action-orb"><CategoryIcon category="parking" size={24} /></span>
+      <span className={quickOrb}><Icon name="parking" size={24} /></span>
       {quickControls.parking}
     </button>,
     wash: <button type="button" onClick={onQuickWash} data-category="wash">
-      <span className="quick-action-orb"><CategoryIcon category="wash" size={24} /></span>
+      <span className={quickOrb}><Icon name="wash" size={24} /></span>
       {quickControls.wash}
     </button>,
     templates: <button type="button" className="quick-action-templates" aria-haspopup="dialog"
       aria-label={compact ? t("QuickTemplateChips.allTemplates") : undefined} onClick={event => onManageTemplates(event.currentTarget)}>
-      <span className="quick-action-orb"><Icon name="bookmark" size={24} /></span>
+      <span className={quickOrb}><Icon name="bookmark" size={24} /></span>
       {quickControls.templates}
     </button>,
     odometer: <button type="button" className="quick-action-odometer" onClick={() => onOpenCarSheet("odometer")}>
-      <span className="quick-action-orb"><Icon name="gauge" size={24} /></span>
+      <span className={quickOrb}><Icon name="gauge" size={24} /></span>
       {quickControls.odometer}
     </button>,
     symptom: <button type="button" className="quick-action-symptom" aria-haspopup="dialog"
       onClick={() => onOwnership({ kind: "ownership", section: "assistant" })}>
-      <span className="quick-action-orb"><Icon name="conversation" size={24} /></span>
+      <span className={quickOrb}><Icon name="conversation" size={24} /></span>
       {quickControls.symptom}
     </button>,
   };
 
   return (
     <>
-      <div className="quick-actions-row" data-compact={compact || undefined}>
-        <div className="quick-actions" role="group" aria-label={t("OverviewTab.quickActions")}
+      <div className="quick-actions-row flex min-w-0 items-start gap-[2px]" data-compact={compact || undefined}>
+        <div className="quick-actions grid min-w-0 flex-auto grid-cols-4 gap-[2px] p-1" role="group" aria-label={t("OverviewTab.quickActions")}
           style={compact ? undefined : { gridTemplateColumns: `repeat(${quickSelection.length}, minmax(0, 1fr))` }}>
           {quickSelection.map(id => <Fragment key={id}>{quickButtons[id]}</Fragment>)}
         </div>
         {showTemplates && (
-          <button type="button" className="quick-edit-btn" aria-label={t("OverviewTab.customize")}
+          <button type="button" className="quick-edit-btn mt-[6px] inline-grid size-tap flex-none place-items-center rounded-control" aria-label={t("OverviewTab.customize")}
             title={t("OverviewTab.customize")} aria-expanded={customizingQuick} aria-controls={quickTrayId}
             onClick={onToggleCustomizingQuick}>
-            <SlidersIcon size={16} />
+            <Icon name="sliders" size={16} />
           </button>
         )}
       </div>
@@ -268,7 +270,7 @@ export function QuickControlsSection({
             onQuickSave={onQuickTemplateTap}
             onOpenTemplates={onManageTemplates}
           />
-          <div className="quick-chip-tray" id={quickTrayId} hidden={!customizingQuick}
+          <div className="quick-chip-tray flex-wrap gap-[6px] rounded-card p-2" id={quickTrayId} hidden={!customizingQuick}
             role="group" aria-label={t("OverviewTab.choose3To5QuickActions")}>
             <p>{t("OverviewTab.choose3To5Actions")}</p>
             {quickControlIds.map(id => {

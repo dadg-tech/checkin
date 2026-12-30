@@ -4,6 +4,35 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
 });
 
+test("family code and submit stay together above the phone keyboard", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Mobile keyboard");
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 743210091 } })).toBeOK();
+  await page.goto("/");
+  const family = await openProfile(page, "family");
+  await expect(family.getByRole("status")).toContainText("Для приглашений на сервере нужно настроить Telegram-бота.");
+  await expect(family.getByLabel("Машина для приглашения")).toHaveCount(0);
+  await expect(family.getByLabel("Роль по приглашению")).toHaveCount(0);
+  await expect(family.getByRole("button", { name: "Ссылка для семьи" })).toHaveCount(0);
+  const form = family.getByRole("form", { name: "Принять приглашение" });
+  await form.getByRole("textbox").fill("sample");
+  const height = Math.min(480, page.viewportSize()!.height - 200);
+  await page.evaluate((height) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { value: height, configurable: true });
+    viewport.dispatchEvent(new Event("resize"));
+  }, height);
+  await expect(page.locator("html")).toHaveAttribute("data-keyboard-open", "true");
+  await expect.poll(() => form.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height);
+  await expect(form.getByRole("button", { name: "Принять" })).toBeEnabled();
+  await form.getByRole("button", { name: "Очистить поле приглашения" }).tap();
+  await expect(form.getByRole("textbox")).toBeFocused();
+  await expect(form.getByRole("textbox")).toHaveValue("");
+  await expect(form.getByRole("button", { name: "Принять" })).toBeDisabled();
+  await page.keyboard.type("replacement");
+  await expect(form.getByRole("textbox")).toHaveValue("replacement");
+  await expect(form.getByRole("button", { name: "Принять" })).toBeEnabled();
+});
+
 test("профиль сохраняет настройки аккаунта, показывает ошибку и возвращает фокус", async ({ page }) => {
   const displayName = "Александра Воронцова";
   const login = await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 743210001, displayName } });
@@ -21,7 +50,7 @@ test("профиль сохраняет настройки аккаунта, п�
   const reminders = page.getByRole("button", { name: "Напоминания", exact: true });
   const security = page.getByRole("dialog", { name: "Вход и сессии", exact: true });
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^MCP и API/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Приложения и помощники/ })).toBeVisible();
   await page.getByRole("button", { name: "Вход и сессии", exact: true }).press("Enter");
   await expect(security).toBeFocused();
   await expect(security).toContainText(displayName);
@@ -89,7 +118,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await page.getByRole("button", { name: "Назад", exact: true }).click();
   await openProfile(page, "security");
   await security.getByRole("button", { name: "Выйти", exact: true }).click();
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
   await openProfile(page, "security");
   await expect(security).not.toContainText(displayName);
   await openProfile(page, "reminders");
@@ -106,7 +135,7 @@ test("в Mini App без сети переключатели недоступн�
   })).toBeOK();
   await page.goto("/");
   await page.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
-  await expect(page.getByRole("button", { name: /^MCP и API/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Приложения и помощники/ })).toBeVisible();
   await page.getByRole("button", { name: "Напоминания", exact: true }).press("Enter");
   const profile = page.getByRole("dialog", { name: "Напоминания", exact: true });
   const soon = profile.getByRole("switch", { name: "Ближайшие сроки" });
@@ -124,7 +153,7 @@ test("в Mini App без сети переключатели недоступн�
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
   await telegramBack();
   await expect(page.getByRole("tab", { name: "Авто", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("button", { name: "Новая запись", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Создать запись", exact: true })).toBeEnabled();
 });
 
 test("выход на всех устройствах завершает обе сессии", async ({ page, request }) => {
@@ -136,7 +165,7 @@ test("выход на всех устройствах завершает обе 
   await page.goto("/");
   await openProfile(page);
   await page.getByRole("button", { name: "Выйти на всех устройствах" }).click();
-  await expect(page.getByRole("button", { name: "Локальный вход (dev)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
   for (const device of [page.request, request]) {
     expect(await (await device.get("/api/v1/auth/session")).json()).toMatchObject({ authenticated: false });
   }

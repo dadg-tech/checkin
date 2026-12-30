@@ -27,8 +27,8 @@ const savedPlaceSchema = z.strictObject({
   category: z.enum(SAVED_PLACE_CATEGORIES),
   address: z.string().trim().max(200),
   note: z.string().trim().max(400),
-  latitude: z.number().finite().min(-90).max(90),
-  longitude: z.number().finite().min(-180).max(180),
+  latitude: z.number().finite().min(-90).max(90).nullable(),
+  longitude: z.number().finite().min(-180).max(180).nullable(),
   favorite: z.boolean(),
   expenseIds: z.array(z.number().int().positive()).max(500),
   serviceLogIds: z.array(z.number().int().positive()).max(500),
@@ -37,7 +37,10 @@ const savedPlaceSchema = z.strictObject({
   parking: parkingSchema.optional(),
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
-}).transform(({ dismissedExpenseIds, dismissedServiceLogIds, ...place }) => {
+}).refine(place => place.latitude === null
+  ? place.longitude === null && place.address.length > 0
+  : place.longitude !== null
+).transform(({ dismissedExpenseIds, dismissedServiceLogIds, ...place }) => {
   const expenses = normalizeDismissedIds(dismissedExpenseIds, place.expenseIds);
   const logs = normalizeDismissedIds(dismissedServiceLogIds, place.serviceLogIds);
   return {
@@ -103,8 +106,8 @@ export interface SavedPlaceInput {
   category: SavedPlaceCategory;
   address?: string;
   note?: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   favorite?: boolean;
   parking?: SavedPlace["parking"];
 }
@@ -314,8 +317,8 @@ export function createSavedPlace(input: SavedPlaceInput, now = Date.now()): Save
     category: input.category,
     address: input.address ?? "",
     note: input.note ?? "",
-    latitude: roundSavedPlaceCoordinate(input.latitude),
-    longitude: roundSavedPlaceCoordinate(input.longitude),
+    latitude: input.latitude === null ? null : roundSavedPlaceCoordinate(input.latitude),
+    longitude: input.longitude === null ? null : roundSavedPlaceCoordinate(input.longitude),
     favorite: input.favorite ?? false,
     expenseIds: [],
     serviceLogIds: [],
@@ -334,8 +337,8 @@ export function updateSavedPlace(place: SavedPlace, input: SavedPlaceInput, now 
     category: input.category,
     address: input.address ?? "",
     note: input.note ?? "",
-    latitude: roundSavedPlaceCoordinate(input.latitude),
-    longitude: roundSavedPlaceCoordinate(input.longitude),
+    latitude: input.latitude === null ? null : roundSavedPlaceCoordinate(input.latitude),
+    longitude: input.longitude === null ? null : roundSavedPlaceCoordinate(input.longitude),
     favorite: input.favorite ?? place.favorite,
     ...(parking ? { parking } : {}),
     updatedAt: now,
@@ -360,11 +363,18 @@ export function savedPlaceFromParking(session: ParkingPlaceSource, name?: string
   }, now);
 }
 
+type PlacePoint = { latitude: number; longitude: number };
+
+export function hasSavedPlacePoint(place: SavedPlace): place is SavedPlace & PlacePoint {
+  return place.latitude !== null && place.longitude !== null;
+}
+
 export function sameSavedPlaceCoordinates(
-  a: { latitude: number; longitude: number },
-  b: { latitude: number; longitude: number },
+  a: Pick<SavedPlace, "latitude" | "longitude">,
+  b: PlacePoint,
 ) {
-  return roundSavedPlaceCoordinate(a.latitude) === roundSavedPlaceCoordinate(b.latitude) &&
+  return a.latitude !== null && a.longitude !== null &&
+    roundSavedPlaceCoordinate(a.latitude) === roundSavedPlaceCoordinate(b.latitude) &&
     roundSavedPlaceCoordinate(a.longitude) === roundSavedPlaceCoordinate(b.longitude);
 }
 
@@ -383,7 +393,7 @@ export function filterSavedPlaces(places: readonly SavedPlace[], filter: SavedPl
       left.id.localeCompare(right.id));
 }
 
-export function savedPlaceDirections(place: Pick<SavedPlace, "latitude" | "longitude">) {
+export function savedPlaceDirections(place: PlacePoint) {
   return {
     yandex: `https://yandex.ru/maps/?rtext=~${place.latitude},${place.longitude}&rtt=auto`,
     twoGis: `https://2gis.ru/geo/${place.longitude},${place.latitude}`,

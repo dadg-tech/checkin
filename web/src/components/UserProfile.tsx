@@ -1,3 +1,7 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
+import { Select } from "../ui/Select.tsx";
+import { ProfileSwitch } from "../ui/Switch.tsx";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
@@ -11,8 +15,8 @@ import { draftConsent, observeExpenseDrafts, setDraftConsent } from "../lib/expe
 import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
 import { LazyPanel } from "./ChunkBoundary.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
-import { ChevronRightIcon, Icon, SlidersIcon } from "./Icons.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 import "./UserProfile.css";
 
@@ -57,12 +61,14 @@ export function ProfileAvatar({ user }: { user: User }) {
     .map((word) => Array.from(word)[0]).join("").toUpperCase();
 
   return (
-    <span className="profile-avatar" aria-hidden="true">
+    <span aria-hidden="true"
+      className="profile-avatar relative inline-grid aspect-square w-[clamp(52px,15vw,64px)] flex-none place-items-center overflow-hidden rounded-full bg-(--accent-soft) text-content text-[length:min(var(--text-title),24px)] leading-none tracking-(--tracking-title) [font-weight:var(--weight-bold)] shadow-[inset_0_0_0_1px_var(--line)]">
       {initials || (
         <Icon name="person" size="60%" />
       )}
       {user.avatarUrl && (
         <img
+          className="absolute inset-0 size-full object-cover"
           key={user.avatarUrl}
           src={user.avatarUrl}
           referrerPolicy="no-referrer"
@@ -100,7 +106,7 @@ export function UserProfile(props: UserProfileProps) {
   const content = <ProfileContent {...props} />;
   if (!onClose || props.section) return content;
   return (
-    <DraggableSheet
+    <Sheet
       open
       title={t("UserProfile.profile")}
       formLayout
@@ -109,7 +115,7 @@ export function UserProfile(props: UserProfileProps) {
       bottomAction={<button type="button" className="sheet-primary-btn" onClick={onClose}>{t("UserProfile.done")}</button>}
     >
       {content}
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -135,14 +141,11 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
     <section className="profile-notifications" aria-labelledby="expense-drafts-heading">
       <h3 className="form-group-label" id="expense-drafts-heading">{t("UserProfile.expenseDrafts")}</h3>
       <div className="form-group">
-        <button type="button" className="form-cell profile-switch" role="switch"
-          aria-checked={enabled === true} aria-disabled={enabled === null} aria-describedby="expense-drafts-note"
-          onClick={() => {
-            if (enabled !== null) setFailed(!setDraftConsent(userId, !enabled));
-          }}>
+        <ProfileSwitch
+          checked={enabled === true} locked={enabled === null} describedBy="expense-drafts-note"
+          onChange={next => setFailed(!setDraftConsent(userId, next))}>
           {t("UserProfile.saveUnfinishedExpensesOnThisDeviceFor30")}
-          <span aria-hidden="true" />
-        </button>
+        </ProfileSwitch>
       </div>
       <p className="sheet-section-note" id="expense-drafts-note" role="status">
         {enabled === null || failed ? t("UserProfile.deviceStorageUnavailableSettingUnchanged")
@@ -155,7 +158,7 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
 function ProfileGroup({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="profile-group" aria-labelledby={id}>
+    <section className="profile-group grid grid-cols-1 content-start gap-2" aria-labelledby={id}>
       <h2 className="form-group-label" id={id}>{title}</h2>
       {children}
     </section>
@@ -220,14 +223,14 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
   const show = (name: ProfileSection) => !section || section === name;
 
   return (
-    <div className="profile-content">
+    <div className="profile-content @container grid grid-cols-1 gap-5 wrap-anywhere">
       {!onClose && show("garage") && children}
-      {show("security") && <div className="profile-identity">
+      {show("security") && <div className="profile-identity flex items-center gap-3 px-1 text-[length:var(--text-meta)] text-secondary">
         <ProfileAvatar user={user} />
         <div>
-          <h2 dir="auto">{user.displayName.trim() || t("UserProfile.telegramAccount")}</h2>
-          <div className="profile-account">
-            <strong><span className="sr-only">{t("UserProfile.access")} </span>{accessLabel(access)}</strong>
+          <h2 dir="auto" className="m-0 mb-1! text-[length:var(--text-title)] leading-(--leading-tight) tracking-(--tracking-title) text-content text-balance!">{user.displayName.trim() || t("UserProfile.telegramAccount")}</h2>
+          <div className="profile-account flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <strong className="text-content [font-weight:var(--weight-semibold)]"><span className="sr-only">{t("UserProfile.access")} </span>{accessLabel(access)}</strong>
             {onOpenAdmin && <span>{t("UserProfile.administrator")}</span>}
             <span className="tnum">Telegram ID {user.telegramId}</span>
             <span className="tnum">{t("HistorySelection.accountNumber")} {user.id}</span>
@@ -236,10 +239,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
       </div>}
 
       {onClose && show("garage") && children}
-      {(show("family") || section === "invite") && <section className="profile-access">
-        <h2 className="form-group-label">{t("UserProfile.garageAccess")}</h2>
+      {(show("family") || section === "invite") && <section className="profile-access grid grid-cols-1 content-start gap-2">
+        {!section && <h2 className="form-group-label">{t("UserProfile.garageAccess")}</h2>}
         <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingAccess")}</div>}>
           {show("family") && <FamilyAccessSection
+            key={`${user.id}:${activeCar?.id}`}
+            initiallyOpen={section === "family"}
             userId={user.id}
             cars={cars}
             activeCarId={activeCar?.id}
@@ -247,50 +252,33 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             canInvite={!readOnly}
             isOnline={isOnline}
           />}
-          {canInviteFriends && <InviteSection userId={user.id} isOnline={isOnline} />}
+          {canInviteFriends && show("invite") && <InviteSection userId={user.id} isOnline={isOnline} />}
         </Suspense>
       </section>}
       {(show("reminders") || section === "calendar") && <ProfileGroup title={t("UserProfile.reminders")}>
+        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
+          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly}
+            topicCount={notifications && switches.filter(([key]) => key !== "aiInsights" && notifications[key]).length} />
+        </Suspense>}
         {show("reminders") && <section className="profile-notifications" aria-labelledby="notifications-heading">
           <h3 className="form-group-label" id="notifications-heading">{t("UserProfile.notificationTypes")}</h3>
           {notifications ? (
             <div className="form-group" aria-busy={update.isPending}>
               {typeof notifications.weatherAlerts === "boolean" && (
-                <label className="form-cell profile-weather-city">
-                  {t("UserProfile.forecastCity")}
-                  <select
-                    value={cityCode}
-                    disabled={locked}
-                    onChange={(event) => update.mutate({ cityCode: event.currentTarget.value })}
-                  >
-                    <option value="">{t("UserProfile.none")}</option>
-                    {weatherCities.map(([code]) => <option key={code} value={code}>{t(`weatherCity.${code}`)}</option>)}
-                  </select>
-                </label>
+                <Select label={t("UserProfile.forecastCity")} value={cityCode} disabled={locked}
+                  onChange={cityCode => update.mutate({ cityCode })}
+                  items={[{ value: "", label: t("UserProfile.none") },
+                    ...weatherCities.map(([code]) => ({ value: code, label: t(`weatherCity.${code}`) }))]} />
               )}
               {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
-                <button
-                  className="form-cell profile-switch"
-                  key={key}
-                  type="button"
-                  role="switch"
-                  aria-checked={notifications[key]}
-                  aria-disabled={locked || (key === "weatherAlerts" && !notifications.weatherAlerts && !cityCode)}
-                  aria-describedby={locked ? "notification-status" : undefined}
-                  onClick={() => {
-                    if (locked) return;
-                    if (key === "weatherAlerts") {
-                      if (cityCode || notifications.weatherAlerts) {
-                        update.mutate({ weatherAlerts: !notifications.weatherAlerts });
-                      }
-                    } else {
-                      update.mutate({ [key]: !notifications[key] });
-                    }
-                  }}
+                <ProfileSwitch key={key}
+                  checked={notifications[key]}
+                  locked={locked || (key === "weatherAlerts" && !notifications.weatherAlerts && !cityCode)}
+                  describedBy={locked ? "notification-status" : undefined}
+                  onChange={next => update.mutate({ [key]: next })}
                 >
                   {label}
-                  <span aria-hidden="true" />
-                </button>
+                </ProfileSwitch>
               ))}
             </div>
           ) : null}
@@ -311,9 +299,6 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           </p>
           {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
         </section>}
-        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
-          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly} />
-        </Suspense>}
         {show("calendar") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
           <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} initiallyOpen={!!section} />
         </Suspense>}
@@ -323,7 +308,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           {show("language") && <LanguageSwitch className="disclosure-btn" />}
           {show("region") && <LazyPanel
             load={loadRegionalSettings}
-            componentProps={{}}
+            componentProps={{ initiallyOpen: section === "region" }}
             loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
             errorMessage={t("UserProfile.couldNotLoadRegionalSettings")}
           />}
@@ -341,7 +326,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               onClick={() => setAdvancedOpen(!advancedOpen)}
             >
               {t("UserProfile.advanced")}
-              <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+              <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           </div>
           <p className="sheet-section-note">{t("UserProfile.chatAssistantsIPhoneShortcutsAppleWatchAndSmart")}</p>
@@ -375,7 +360,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
       {show("security") && <ProfileGroup title={t("UserProfile.accountAndHelp")}>
         <div className="form-group profile-actions">
           {communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
-            <Icon name="journal" /> {t("UserProfile.checkInChannel")} <ChevronRightIcon />
+            <Icon name="journal" /> {t("UserProfile.checkInChannel")} <Icon name="next" size={12} weight="bold" />
           </TelegramLink>}
           {dadgIdEnabled && (dadgLinked ? (
             <div className="form-cell" role="status">
@@ -388,7 +373,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               disabled={dadgLinking || !isOnline}
               onClick={() => void linkDADG()}
             >
-              <Icon name="journal" /> {t("UserProfile.linkDadgId")} <ChevronRightIcon />
+              <Icon name="journal" /> {t("UserProfile.linkDadgId")} <Icon name="next" size={12} weight="bold" />
             </button>
           ))}
           {dadgHandoffUrl && !dadgLinked && (
@@ -398,7 +383,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               target="_blank"
               rel="noopener noreferrer"
             >
-              <Icon name="journal" /> {t("UserProfile.openDadgIdLink")} <ChevronRightIcon />
+              <Icon name="journal" /> {t("UserProfile.openDadgIdLink")} <Icon name="next" size={12} weight="bold" />
             </a>
           )}
           {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
@@ -411,7 +396,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           <SupportLink source="profile" />
           {onOpenAdmin && (
             <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>
-              <SlidersIcon size={20} /> {t("UserProfile.betaManagement")} <ChevronRightIcon />
+              <Icon name="sliders" size={20} /> {t("UserProfile.betaManagement")} <Icon name="next" size={12} weight="bold" />
             </button>
           )}
         </div>

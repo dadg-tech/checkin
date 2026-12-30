@@ -1,25 +1,20 @@
-.my-workshops { overflow-wrap: anywhere; }
+@reference "../../styles/utilities.css";
 
-.my-workshops .own-card { gap: var(--space-3); }
+.my-workshops { @apply wrap-anywhere; }
+
+.my-workshops .own-card { @apply gap-3; }
 
 .workshop-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding: var(--space-3);
-  margin: 0;
-  border-radius: var(--control-radius);
-  background: var(--surface-2);
+  @apply p-3 m-0 rounded-input surface-group;
 }
 
 .workshop-stats dt {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
 .workshop-stats dd {
   margin: var(--space-1) 0 0;
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
   font-variant-numeric: tabular-nums;
 }
 
@@ -27,16 +22,13 @@
 .workshop-recurrence {
   justify-self: start;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--control-radius);
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-weight: var(--weight-semibold);
+  @apply rounded-input surface-tinted text-content weight-semibold;
 }
 
 .workshop-recurrence-warning {
   border: 1px solid currentColor;
-  background: var(--surface-2);
+  @apply surface-group;
   color: var(--cat-service);
 }
 
-.workshop-notes { white-space: pre-wrap; }
+.workshop-notes { @apply whitespace-pre-wrap; }

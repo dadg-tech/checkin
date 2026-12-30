@@ -1,4 +1,4 @@
-import { getTelegramWebApp, isTelegramMiniApp, type TelegramWebApp } from "./telegram.ts";
+import { getTelegramViewport, subscribeTelegramViewport } from "./telegram.ts";
 
 interface ViewportInput {
   innerHeight: number;
@@ -19,7 +19,6 @@ interface ViewportState {
 
 const KEYBOARD_FOCUSED_DROP_PX = 100;
 const ZOOM_SCALE_EPSILON = 0.05;
-const SDK_SCRIPT_ID = "telegram-web-app-sdk";
 
 function isPositiveFinite(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
@@ -105,7 +104,7 @@ export function bindViewportMetrics(): () => void {
 
   const root = document.documentElement;
   const baselineFor = (visualHeight: number | null) => {
-    const tg = isTelegramMiniApp() ? getTelegramWebApp() : null;
+    const tg = getTelegramViewport();
     const stable = tg && isPositiveFinite(tg.viewportStableHeight) ? tg.viewportStableHeight : null;
     if (stable !== null) return stable;
     return Math.max(window.innerHeight, visualHeight ?? 0, tg?.viewportStableHeight ?? 0);
@@ -127,7 +126,8 @@ export function bindViewportMetrics(): () => void {
     scrollTimer = window.setTimeout(() => {
       scrollTimer = null;
       if (document.activeElement === active && active.closest(".sheet-body, .panel-body, .compose-sheet")) {
-        active.scrollIntoView({ block: "nearest", behavior: "auto" });
+        const group = active.closest("[data-reveal-on-focus]");
+        (group ?? active).scrollIntoView({ block: "nearest", behavior: "auto" });
       }
     }, 80);
   };
@@ -136,7 +136,7 @@ export function bindViewportMetrics(): () => void {
     rafId = null;
 
     const vv = window.visualViewport;
-    const tg = isTelegramMiniApp() ? getTelegramWebApp() : null;
+    const tg = getTelegramViewport();
     const tgViewportHeight =
       tg && isPositiveFinite(tg.viewportHeight) ? tg.viewportHeight : null;
     const tgStableHeight = tg && isPositiveFinite(tg.viewportStableHeight) ? tg.viewportStableHeight : null;
@@ -182,7 +182,7 @@ export function bindViewportMetrics(): () => void {
     root.style.setProperty("--vv-offset-top", `${state.offsetTopPx}px`);
     root.setAttribute("data-keyboard-open", state.keyboardOpen ? "true" : "false");
 
-    if (state.keyboardOpen && !wasKeyboardOpen && inputFocused) {
+    if (state.keyboardOpen && inputFocused && (!wasKeyboardOpen || document.activeElement?.closest("[data-reveal-on-focus]"))) {
       scheduleRevealFocused();
     }
     wasKeyboardOpen = state.keyboardOpen;
@@ -219,35 +219,7 @@ export function bindViewportMetrics(): () => void {
   document.addEventListener("focusin", handleFocusIn);
   document.addEventListener("focusout", handleFocusOut);
 
-  let subscribedTg: TelegramWebApp | null = null;
-  let scriptEl: HTMLScriptElement | null = null;
-  let onScriptLoad: (() => void) | null = null;
-
-  const attachTelegram = (tg: TelegramWebApp) => {
-    if (subscribedTg) {
-      return;
-    }
-    subscribedTg = tg;
-    tg.onEvent?.("viewportChanged", requestSync);
-    requestSync();
-  };
-
-  const existingTg = getTelegramWebApp();
-  if (existingTg) {
-    attachTelegram(existingTg);
-  } else {
-    const candidate = document.getElementById(SDK_SCRIPT_ID);
-    if (candidate instanceof HTMLScriptElement) {
-      scriptEl = candidate;
-      onScriptLoad = () => {
-        const loaded = getTelegramWebApp();
-        if (loaded) {
-          attachTelegram(loaded);
-        }
-      };
-      scriptEl.addEventListener("load", onScriptLoad);
-    }
-  }
+  const unsubscribe = subscribeTelegramViewport(requestSync);
 
   return () => {
     if (rafId !== null) {
@@ -262,9 +234,6 @@ export function bindViewportMetrics(): () => void {
     window.visualViewport?.removeEventListener("scroll", requestSync);
     document.removeEventListener("focusin", handleFocusIn);
     document.removeEventListener("focusout", handleFocusOut);
-    subscribedTg?.offEvent?.("viewportChanged", requestSync);
-    if (scriptEl && onScriptLoad) {
-      scriptEl.removeEventListener("load", onScriptLoad);
-    }
+    unsubscribe();
   };
 }

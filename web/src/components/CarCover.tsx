@@ -1,4 +1,4 @@
-import { CarIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { CarResponse } from "@shared/types";
@@ -82,7 +82,7 @@ export function CarCover({ src, alt, photo, eager = false, label, onOpen, chip, 
         <div className="car-cover-open">{frame}</div>
       )}
       {state === "empty" ? (
-        <span className="car-cover-glyph" aria-hidden="true">
+        <span className="car-cover-glyph absolute grid place-items-center pointer-events-none" aria-hidden="true">
           <CarGlyph />
         </span>
       ) : null}
@@ -92,5 +92,5 @@ export function CarCover({ src, alt, photo, eager = false, label, onOpen, chip, 
 }
 
 function CarGlyph() {
-  return <CarIcon size={32} />;
+  return <Icon name="car" size={32} />;
 }

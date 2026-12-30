@@ -62,7 +62,7 @@ export function ParkingSmsSection({ active, car, mapUrl, timer }: { active: Park
       <label>{t("ParkingSheet.recipientNumber")}<input type="tel" value={customPhone} onChange={event => setCustomPhone(event.target.value)} /></label>
       <label>{t("ParkingSheet.smsText")}<textarea rows={2} value={customBody} onChange={event => setCustomBody(event.target.value)} /></label>
     </>}
-    {(sms.phone || sms.body) && <output className="parking-command">{[sms.phone, sms.body].filter(Boolean).join(" · ")}</output>}
+    {(sms.phone || sms.body) && <output className="parking-command block wrap-anywhere">{[sms.phone, sms.body].filter(Boolean).join(" · ")}</output>}
     {city && action === "start" && timerHours !== null && hours !== timerHours &&
       <p className="parking-sms-warning" role="status">
         {t("ParkingSheet.timerSetFor")} {timerHours} {t("ParkingSheet.hSMSFor")} {hours} {t("ParkingSheet.hCheckBothDurationsSoYourReminderArrives")}

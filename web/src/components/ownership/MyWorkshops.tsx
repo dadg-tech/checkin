@@ -30,7 +30,7 @@ function WorkshopDetails({ item }: { item: WorkshopSummary }) {
       {item.masterName && <span>{item.masterName}</span>}
       {item.phone && (dialable ? <a href={`tel:${phone}`}>{item.phone}</a> : <span>{item.phone}</span>)}
     </div>}
-    <dl className="workshop-stats">
+    <dl className="workshop-stats grid grid-cols-2 gap-3">
       <div><dt>{t("MyWorkshops.visits")}</dt><dd>{item.visitCount}</dd></div>
       <div><dt>{t("MyWorkshops.spent")}</dt><dd>{money(item.totalSpentKopecks)}</dd></div>
       <div><dt>{t("MyWorkshops.averagePayment")}</dt><dd>{item.avgCheckKopecks === null ? "—" : money(item.avgCheckKopecks)}</dd></div>

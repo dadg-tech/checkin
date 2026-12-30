@@ -1,10 +1,12 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DURATION, disposePoster, drawFrame, drawPhoto, drawScene, preparePoster, reveal, type Poster, type WrappedPhoto } from "../lib/draw-wrapped.ts";
 import type { WrappedCard } from "../lib/wrapped.ts";
 import { recordWrapped, videoFormat } from "../lib/wrapped-video.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
-import { DownloadIcon, Icon, TelegramIcon, UploadIcon } from "./Icons.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./WrappedSheet.css";
 
@@ -153,18 +155,18 @@ function ReadyPreview({ preview, text, card, photo }: {
     <>
       <PosterView poster={preview.poster} text={text} playing={playing} onEnd={finishPlayback} />
       {error && <p role="alert">{error}</p>}
-      <div className="wrapped-actions">
+      <div className="wrapped-actions flex flex-wrap gap-2">
         <button type="button" className="wrapped-link wrapped-play" onClick={() => setPlaying(!playing)}
           aria-label={playing ? t("WrappedSheet.stopAnimation") : t("WrappedSheet.playAnimation")}>
           <Icon name={playing ? "stop" : "play"} />
         </button>
         {canShare && (
           <button className="sheet-primary-btn" type="button" onClick={share} disabled={video === "recording"}>
-            <UploadIcon size={20} /> {isVideo ? t("WrappedSheet.shareVideo") : t("WrappedSheet.shareCard")}
+            <Icon name="upload" size={20} /> {isVideo ? t("WrappedSheet.shareVideo") : t("WrappedSheet.shareCard")}
           </button>
         )}
         <a className={canShare ? "wrapped-link" : "sheet-primary-btn"} href={url} download={file.name}>
-          <DownloadIcon size={18} /> {isVideo ? t("WrappedSheet.downloadVideo") : t("WrappedSheet.downloadPNG")}
+          <Icon name="download" size={18} /> {isVideo ? t("WrappedSheet.downloadVideo") : t("WrappedSheet.downloadPNG")}
         </a>
         {videoFormat() && (
           <button className="wrapped-link" type="button" disabled={video === "recording"}
@@ -203,14 +205,14 @@ export default function WrappedSheet({ card, photo, onClose }: Props) {
   telegramUrl.searchParams.set("text", card.text);
 
   return (
-    <DraggableSheet open focusOnOpen title={t("WrappedSheet.highlights")} onClose={onClose}
+    <Sheet open focusOnOpen title={t("WrappedSheet.highlights")} onClose={onClose}
       leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose}>{t("WrappedSheet.close")}</button>}
       rightAction={<button type="button" className="sheet-nav-btn right" onClick={() => {
         setPreview({ status: "loading" });
         setWithPhoto(!withPhoto);
       }}>{withPhoto ? t("WrappedSheet.withoutPhoto") : t("WrappedSheet.withPhoto")}</button>}
     >
-      <div className="wrapped-preview">
+      <div className="wrapped-preview grid grid-cols-1 gap-1.5">
         {preview.status === "ready" ? (
           <ReadyPreview preview={preview} text={card.text} card={card} photo={withPhoto ? photo : null} />
         ) : preview.status === "loading" ? (
@@ -225,6 +227,6 @@ export default function WrappedSheet({ card, photo, onClose }: Props) {
           <TelegramIcon /> {t("WrappedSheet.sendTextViaTelegram")}
         </TelegramLink>
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { useId, useRef, useState, type SubmitEvent } from "react";
 import type { ParkingSession } from "@shared/types";
 import "../components/ParkingSheet.css";
@@ -78,7 +80,7 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
         kind: "update", id: session.id, body: active.expiresAt ? { extendMinutes: 60 } : { durationMinutes: 60 },
       })}>{active.expiresAt ? t("Parking.extendTimerByAnHour") : t("Parking.setAOneHourTimer")}</button>}
     </>}
-    {hasExpense ? <p className="parking-recorded">{t("ParkingSheet.expenseRecorded")}</p> : writable && <>
+    {hasExpense ? <p className="parking-recorded justify-self-start px-3 py-2 rounded-(--radius-sm) text-(--success) bg-(--success-soft)">{t("ParkingSheet.expenseRecorded")}</p> : writable && <>
       <label>{ledgerLabel(t("Parking.expense"))}
         <input ref={costInput} className="input" name="cost" inputMode="decimal" required value={cost} disabled={pending}
           aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined}
@@ -165,8 +167,8 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   return <MobileSheet className="mobile-parking-sheet" title={viewing ? t("ParkingSheet.parkingSpotPhoto") : t("Parking.parking")}
     sub={viewing ? undefined : finished ? parkingDate(finished) : active ? active.spotNote || active.zoneCode || undefined : displayCarName(car.name)} onClose={close} busy={mutation.isPending}
     footer={viewing && <button type="button" className="btn-ghost wide" onClick={close}>{t("ParkingSheet.back")}</button>}>
-    {viewing && <img className="parking-full-photo" src={photo.url} alt={t("ParkingSheet.parkingSpotPhoto2")} />}
-    <div className="mobile-parking-content" hidden={viewing}>
+    {viewing && <img className="parking-full-photo w-full max-h-[75dvh] object-contain" src={photo.url} alt={t("ParkingSheet.parkingSpotPhoto2")} />}
+    <div className={viewing ? "mobile-parking-content" : "mobile-parking-content grid gap-3"} hidden={viewing}>
       {!isOnline && <p role="status">{t("Parking.youAreOffline")}</p>}
       {mutation.error && <p role="alert" className="sheet-error-box">
         {forbidden && editor && session ? t("ParkingSheet.onlyThePersonWhoCreatedThisEntryOr") : getErrorMessage(mutation.error)}

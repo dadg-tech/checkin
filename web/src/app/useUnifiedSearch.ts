@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useDebounceValue } from "usehooks-ts";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
   ExpenseListResponse,
@@ -27,6 +28,7 @@ import {
 interface UnifiedSearchOptions {
   query: string;
   actions: ActionSearchItem[];
+  recentActionIds: readonly string[];
   isOnline: boolean;
   maintenance: MaintenanceItem[];
 }
@@ -34,16 +36,6 @@ interface UnifiedSearchOptions {
 export interface UnifiedSearchState extends CommandSearchModel {
   searching: boolean;
   hasResults: boolean;
-}
-
-function useDebouncedValue(value: string, delay: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    if (value === debounced) return;
-    const timer = window.setTimeout(() => setDebounced(value), delay);
-    return () => window.clearTimeout(timer);
-  }, [value, debounced, delay]);
-  return debounced;
 }
 
 function readCachedExpenses(
@@ -63,6 +55,7 @@ function readCachedExpenses(
 export function useUnifiedSearch({
   query,
   actions,
+  recentActionIds,
   isOnline,
   maintenance,
 }: UnifiedSearchOptions): UnifiedSearchState {
@@ -70,7 +63,7 @@ export function useUnifiedSearch({
   const { key } = useCarScope();
   const trimmed = query.trim();
   const term = normalizeSearchQuery(query);
-  const debounced = useDebouncedValue(trimmed, SEARCH_DEBOUNCE_MS);
+  const [debounced] = useDebounceValue(trimmed, SEARCH_DEBOUNCE_MS);
   const debouncedTerm = normalizeSearchQuery(debounced);
   const collectionReady = shouldLoadSearchCollections(debounced);
   const serverEnabled = shouldRunServerSearch(debounced, isOnline);
@@ -101,13 +94,14 @@ export function useUnifiedSearch({
   const model = useMemo(() => buildCommandSearchModel({
     query,
     actions,
+    recentActionIds,
     expenses,
     serviceLogs,
     maintenance,
     parts: parts.data?.items ?? [],
     notes: records.data?.notes ?? [],
     serverMatched,
-  }), [query, actions, expenses, serviceLogs, maintenance, parts.data?.items, records.data?.notes, serverMatched]);
+  }), [query, actions, recentActionIds, expenses, serviceLogs, maintenance, parts.data?.items, records.data?.notes, serverMatched]);
 
   return useMemo(() => ({
     ...model,

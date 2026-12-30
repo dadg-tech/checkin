@@ -1,14 +1,15 @@
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
-import { useLayoutEffect, useRef, useState } from "react";
-import { ChartIcon } from "./Icons.tsx";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "../ui/Icon.tsx";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { formatMonthRu, todayIso } from "../lib/date.ts";
 import { formatKopecks, formatSignedKopecks, formatSignedPercent, formatWrappableKopecks } from "../lib/money.ts";
 import { useMonthlyAnalyticsQuery } from "../lib/queries.ts";
 import { pairYoYMonths, shiftMonthYear } from "../lib/yoy-trend.ts";
-import "./ExpenseTrendYoY.css";
+
+const ExpenseBars = lazy(() => import("./TrendPlot.tsx").then(module => ({ default: module.ExpenseBars })));
 
 const WINDOWS = [6, 12] as const;
 
@@ -76,12 +77,12 @@ function TrendPlot({
   return (
     <>
       {point ? (
-        <div className="expenses-trend-reading">
+        <div className="expenses-trend-reading flex flex-wrap items-center">
           <span>{formatMonthRu(point.month)}</span>
           <strong className="tnum">{formatWrappableKopecks(point.totalKopecks)}</strong>
           <span className="expenses-meta tnum">{t("ExpenseTrend.transactions")} {point.entryCount}</span>
           {pointPair && summary ? (
-            <span className="expenses-yoy-month-delta tnum">
+            <span className="expenses-yoy-month-delta tnum flex-[1_1_100%] text-secondary text-[length:var(--text-meta)] leading-[1.35]">
               {t("ExpenseTrend.lastYear")} {formatKopecks(pointPair.previousKopecks)} ·{" "}
               {pointPair.inProgress ? t("ExpenseTrend.partialMonth") : pointPercent ?? "—"}
             </span>
@@ -102,13 +103,24 @@ function TrendPlot({
           {t("ExpenseTrend.scale")}{hasNegative ? t("ExpenseTrend.absolute") : ""}: 0 · {formatKopecks(maximum / 2)} · {formatKopecks(maximum)}
         </p>
       )}
-      <ol ref={plot} className="expenses-list expenses-trend-plot" data-months={months.length}>
+      <ol ref={plot} className="expenses-list expenses-trend-plot" data-months={months.length}
+        onPointerMove={event => {
+          const list = event.currentTarget;
+          if (event.buttons !== 1 || list.scrollWidth > list.clientWidth) return;
+          const index = Math.floor((event.clientX - list.getBoundingClientRect().left) / list.clientWidth * months.length);
+          if (months[index]) setInspectedMonth(months[index].month);
+        }}>
+        <li className="expenses-trend-bars" aria-hidden="true" style={{ gridColumn: `1 / span ${months.length}` }}>
+          <Suspense fallback={null}>
+            <ExpenseBars months={months} previous={summary?.months} selected={point?.month} maximum={maximum} />
+          </Suspense>
+        </li>
         {months.map((item, index) => {
           const fullMonth = formatMonthRu(item.month);
           const current = item.month === month;
           const pair = summary?.months[index];
           return (
-            <li key={item.month}>
+            <li key={item.month} style={{ gridColumn: index + 1 }}>
               <button
                 type="button"
                 aria-label={`${fullMonth}: ${formatKopecks(item.totalKopecks)}${pair ? `, ${t("ExpenseTrend.lastYear")} ${formatKopecks(pair.previousKopecks)}` : ""}${pair?.inProgress ? t("ExpenseTrend.partialMonth2") : ""}`}
@@ -116,21 +128,7 @@ function TrendPlot({
                 aria-current={current ? "date" : undefined}
                 onClick={() => setInspectedMonth(item.month)}
               >
-                <span className={pair ? "expenses-trend-mark expenses-yoy-mark" : "expenses-trend-mark"} aria-hidden="true">
-                  <span
-                    className="expenses-trend-bar"
-                    data-negative={item.totalKopecks < 0 ? "true" : undefined}
-                    data-partial={pair?.inProgress ? "true" : undefined}
-                    style={{ height: `${maximum ? Math.abs(item.totalKopecks) / maximum * 100 : 0}%` }}
-                  />
-                  {pair ? (
-                    <span
-                      className="expenses-yoy-previous"
-                      data-negative={pair.previousKopecks < 0 ? "true" : undefined}
-                      style={{ height: `${maximum ? Math.abs(pair.previousKopecks) / maximum * 100 : 0}%` }}
-                    />
-                  ) : null}
-                </span>
+                <span className="expenses-trend-mark relative flex justify-center" aria-hidden="true" />
                 <span className="expenses-trend-label" aria-hidden="true">
                   <span>{fullMonth.slice(0, 3).toLowerCase()}</span>
                   {index === 0 || item.month.endsWith("-01") ? (
@@ -144,25 +142,25 @@ function TrendPlot({
       </ol>
       {summary ? (
         <div
-          className="expenses-yoy-summary tnum"
+          className="expenses-yoy-summary tnum mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 border border-solid border-divider rounded-field bg-(--surface-3) text-secondary text-[length:var(--text-meta)] leading-[1.35] [&_strong]:text-content [&_strong]:font-semibold"
           aria-label={summary.inProgressMonth
             ? t("ExpenseTrend.yearOverYearTotalForCompleteMonths")
             : t("ExpenseTrend.yearOverYearTotalForSelectedPeriod")}
         >
           {summary.inProgressMonth ? (
-            <span className="expenses-yoy-summary-scope expenses-meta">
+            <span className="expenses-yoy-summary-scope expenses-meta min-w-0 flex-[1_1_100%]">
               {t("ExpenseTrend.completeMonths")} {formatMonthRu(summary.inProgressMonth)} {t("ExpenseTrend.partialMonth3")}
             </span>
           ) : null}
-          <span className="expenses-yoy-summary-item">
-            <span className="expenses-yoy-dot expenses-yoy-dot-current" aria-hidden="true" />
+          <span className="expenses-yoy-summary-item inline-flex items-center gap-1.5 min-w-0">
+            <span className="expenses-yoy-dot expenses-yoy-dot-current size-2 flex-none rounded-full bg-content" aria-hidden="true" />
             {t("ExpenseTrend.now")} <strong>{formatWrappableKopecks(summary.currentTotalKopecks)}</strong>
           </span>
-          <span className="expenses-yoy-summary-item">
-            <span className="expenses-yoy-dot expenses-yoy-dot-previous" aria-hidden="true" />
+          <span className="expenses-yoy-summary-item inline-flex items-center gap-1.5 min-w-0">
+            <span className="expenses-yoy-dot expenses-yoy-dot-previous size-2 flex-none rounded-full bg-[color-mix(in_srgb,var(--ink-2)_18%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ink-2)_46%,transparent)]" aria-hidden="true" />
             {t("ExpenseTrend.yearAgo")} <strong>{formatWrappableKopecks(summary.previousTotalKopecks)}</strong>
           </span>
-          <span className="expenses-yoy-summary-delta" data-trend={totalTrend}>
+          <span className="expenses-yoy-summary-delta inline-flex items-baseline gap-1.5 ms-auto text-secondary data-[trend=up]:[&_strong]:text-(--danger) data-[trend=down]:[&_strong]:text-(--success)" data-trend={totalTrend}>
             <strong>{formatSignedKopecks(summary.totalDeltaKopecks)}</strong>
             <span>{totalPercent ?? "—"}</span>
           </span>
@@ -196,8 +194,8 @@ export function ExpenseTrend({
 
   return (
     <section className="expenses-panel expenses-trend" aria-labelledby="expenses-trend-heading">
-      <div className="expenses-panel-head">
-        <h3 id="expenses-trend-heading" className="section-title"><ChartIcon size={20} />{t("ExpenseTrend.spendingTrends")}</h3>
+      <div className="expenses-panel-head flex flex-wrap justify-between items-center">
+        <h3 id="expenses-trend-heading" className="section-title"><Icon name="chart" size={20} />{t("ExpenseTrend.spendingTrends")}</h3>
         <div className="expenses-segment" role="group" aria-label={t("ExpenseTrend.trendPeriod")}>
           {WINDOWS.map((size) => (
             <button key={size} type="button" aria-pressed={length === size} onClick={() => setLength(size)}>
@@ -206,10 +204,10 @@ export function ExpenseTrend({
           ))}
         </div>
       </div>
-      <div className="expenses-yoy-toolbar">
+      <div className="expenses-yoy-toolbar mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
-          className="expenses-control expenses-yoy-toggle"
+          className="expenses-control expenses-yoy-toggle aria-pressed:text-content! aria-pressed:bg-(--accent-soft)! aria-pressed:border-[color-mix(in_srgb,var(--ink-1)_32%,transparent)]! aria-pressed:font-semibold! hover:text-content"
           aria-pressed={showYoY}
           onClick={() => setShowYoY((current) => !current)}
         >
@@ -217,13 +215,13 @@ export function ExpenseTrend({
         </button>
         {showYoY && (!previousQuery.data || previousQuery.isError || isOffline) ? (
           previousQuery.isError || isOffline ? (
-            <span className="expenses-yoy-hint expenses-meta" role="status">
+            <span className="expenses-yoy-hint expenses-meta inline-flex min-w-0 flex-wrap items-center gap-2" role="status">
               {previousQuery.data ? t("ExpenseTrend.showingSavedPreviousYear") : isOffline
                 ? t("ExpenseTrend.previousYearUnavailableOffline") : t("ExpenseTrend.couldNotLoadPreviousYear")}
               {previousQuery.isError ? (
                 <button
                   type="button"
-                  className="expenses-control expenses-yoy-retry"
+                  className="expenses-control expenses-yoy-retry py-1! font-semibold! text-content! bg-(--accent-soft)! border-transparent!"
                   onClick={() => void previousQuery.refetch()}
                 >
                   {t("ExpenseTrend.retry")}
@@ -231,12 +229,12 @@ export function ExpenseTrend({
               ) : null}
             </span>
           ) : (
-            <span className="expenses-yoy-hint expenses-meta" role="status">{t("ExpenseTrend.loadingPreviousYear")}</span>
+            <span className="expenses-yoy-hint expenses-meta inline-flex min-w-0 flex-wrap items-center gap-2" role="status">{t("ExpenseTrend.loadingPreviousYear")}</span>
           )
         ) : null}
       </div>
       {query.data && (query.isError || isOffline) && (
-        <div className="expenses-notice" role="status">
+        <div className="expenses-notice flex flex-wrap items-center" role="status">
           <p>{t("ExpenseTrend.showingSavedHistory")}</p>
           {query.isError && <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("ExpenseTrend.retry")}</button>}
         </div>

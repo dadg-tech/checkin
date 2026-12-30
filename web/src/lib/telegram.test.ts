@@ -4,6 +4,9 @@ import {
   computeTelegramSafeAreaVars,
   extractInitDataFromHash,
   getMiniAppUserId,
+  getTelegramViewport,
+  initTelegramWebApp,
+  subscribeTelegramViewport,
   isTelegramLaunchHash,
   syncTelegramBackButton,
   telegramHaptic,
@@ -95,6 +98,40 @@ test("computeTelegramSafeAreaVars omits undefined groups so native Telegram CSS 
       "--tg-content-safe-area-inset-right": "12px",
     },
   );
+});
+
+test("host-only Telegram keeps viewport updates and releases listeners without a native WebView", () => {
+  const events = new Map<string, () => void>();
+  const calls: string[] = [];
+  const tg: TelegramWebApp = {
+    initData: "", platform: "ios", version: "8.0",
+    viewportHeight: 650, viewportStableHeight: 650,
+    ready() { calls.push("ready"); },
+    expand() { calls.push("expand"); },
+    onEvent(name, listener) { events.set(name, listener); },
+    offEvent(name, listener) { if (events.get(name) === listener) events.delete(name); },
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { Telegram: { WebApp: tg }, location: { hash: "" } },
+  });
+  try {
+    const stop = initTelegramWebApp(() => calls.push("attached"));
+    const heights: Array<number | undefined> = [];
+    const unsubscribe = subscribeTelegramViewport(() => heights.push(getTelegramViewport()?.viewportHeight));
+    tg.viewportHeight = 340;
+    events.get("viewportChanged")?.();
+    assert.deepEqual(calls, ["ready", "expand", "attached"]);
+    assert.deepEqual(heights, [650, 340]);
+    assert.equal(getTelegramViewport()?.viewportStableHeight, 650);
+    unsubscribe();
+    stop();
+    assert.equal(events.size, 0);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });
 
 test("syncTelegramBackButton invokes only the top overlay and restores the parent", () => {

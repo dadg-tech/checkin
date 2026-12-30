@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -12,8 +14,8 @@ import { formatOdometerKm } from "../lib/money.ts";
 import { useAssistantStatusQuery, useCreateSymptomMutation, useDeleteSymptomMutation, useSymptomsQuery } from "../lib/queries.ts";
 import { RECURRENCE_WINDOW_DAYS } from "../lib/recurrence.ts";
 import { CopyableAIDraft } from "./CopyableAIDraft.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
-import { DocumentIcon, Icon, PaperclipIcon } from "./Icons.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MaintenanceField, MaintenanceFormSheet } from "./MaintenanceFormSheet.tsx";
 import { RecurrenceNotice, useRecurrenceHistory } from "./RecurrenceNotice.tsx";
 import { OptionalZones } from "./bmw/ZoneSheets.tsx";
@@ -82,7 +84,7 @@ export function SymptomsSheet({
   }
 
   return (
-    <DraggableSheet open title={t("SymptomsSheet.symptoms")} focusOnOpen formLayout onClose={onClose} dismissDisabled={remove.isPending}
+    <Sheet open title={t("SymptomsSheet.symptoms")} focusOnOpen formLayout onClose={onClose} dismissDisabled={remove.isPending}
       leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose} disabled={remove.isPending}>{t("SymptomsSheet.close")}</button>}
       rightAction={(manageCar || canDraft) && <button type="button" className="sheet-nav-btn right" disabled={remove.isPending}
         onClick={() => { setConfirm(null); setAdding(true); }}>{manageCar ? t("SymptomsSheet.entry") : t("SymptomsSheet.draft")}</button>}>
@@ -150,7 +152,7 @@ export function SymptomsSheet({
         <>
           <div className="form-group maintenance-sheet-summary">
             <a className="maintenance-action primary symptom-download" href={api.symptomReportUrl} download>
-              <DocumentIcon /> {t("SymptomsSheet.downloadWorkshopSummary")}
+              <Icon name="document" size={18} /> {t("SymptomsSheet.downloadWorkshopSummary")}
             </a>
             <p className="maintenance-meta">{t("SymptomsSheet.aMechanicCanOpenAllEntriesInA")}</p>
           </div>
@@ -185,7 +187,7 @@ export function SymptomsSheet({
           </div>
         </>
       ) : null}
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -347,11 +349,11 @@ function AddSymptom({
         )}
         {canSave && (
           <>
-            <MaintenanceField label={t("SymptomsSheet.photoAudioOrVideoUpTo10MB")} error={oversized ? t("SymptomsSheet.chooseAFileUpTo10MB") : undefined}>
+            <MaintenanceField label={t("SymptomsSheet.photoAudioOrVideoUpTo10MB2")} error={oversized ? t("SymptomsSheet.chooseAFileUpTo10MB") : undefined}>
               {(attrs) => (
                 <>
                   <div className="maintenance-action symptom-picker">
-                    <PaperclipIcon size={16} />
+                    <Icon name="clip" size={16} />
                     {file ? t("SymptomsSheet.replaceFile") : t("SymptomsSheet.chooseFile")}
                     <input {...attrs} ref={picker} type="file" accept=".jpg,.jpeg,.png,.webp,.ogg,.mp3,.wav,.m4a,.mp4"
                       onChange={(event) => setFile(event.target.files?.[0])} />
@@ -370,7 +372,7 @@ function AddSymptom({
               )}
             </MaintenanceField>
             <p className="maintenance-note">
-              {t("SymptomsSheet.attachmentsAreOptionalWeLlSaveTheDate")} {formatDateRu(today, Number(today.slice(0, 4)))}
+              {t("SymptomsSheet.weLlSaveTheDate")} {formatDateRu(today, Number(today.slice(0, 4)))}
               {odometerKm !== null ? t("SymptomsSheet.andOdometerReadingFormatOdometerKm", { formatOdometerKm: formatOdometerKm(odometerKm) }) : t("SymptomsSheet.andLastKnownOdometerReading")}.
             </p>
           </>

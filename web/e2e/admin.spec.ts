@@ -279,14 +279,30 @@ test("семейный доступ: ссылка открывает тольк�
   const { car }: CreateCarResponse = await created.json();
   await page.goto("/");
   const profile = await openProfile(page, "family");
-  await profile.getByRole("button", { name: /Семейный доступ/ }).click();
+  await expect(profile.getByRole("button", { name: /Семейный доступ/ })).toHaveAttribute("aria-expanded", "true");
   const picker = profile.getByLabel("Машина для приглашения");
   await expect(picker).toHaveValue(String(first.car.id));
+  const sharing = profile.getByRole("region", { name: "Открыть доступ к машине" });
+  const role = sharing.getByLabel("Роль по приглашению");
+  await expect(role).toHaveValue("viewer");
+  await role.selectOption("editor");
   await picker.selectOption({ label: car.name });
+  await expect(role).toHaveValue("viewer");
+  await role.selectOption("fuel_only");
+  const toggle = profile.getByRole("button", { name: /Семейный доступ/ });
+  await toggle.click();
+  await toggle.click();
+  await expect(role).toHaveValue("viewer");
+  await expect(role).toHaveAccessibleDescription("Может просматривать автомобиль и его записи.");
+  await expect(sharing).not.toContainText("смогут записывать");
+  await expect(profile.getByRole("form", { name: "Принять приглашение" })).toBeVisible();
+  await role.selectOption("editor");
   await profile.getByRole("button", { name: "Ссылка для семьи", exact: true }).click();
 
   const invite = profile.getByRole("list", { name: "Приглашения в семью" }).getByRole("listitem");
   await expect(invite).toContainText(car.name);
+  await expect(invite).toContainText("Редактор");
+  await expect(role).toHaveValue("viewer");
   const urlEl = invite.locator(".family-invite-url");
   await expect(urlEl).toBeVisible();
   const fullInviteUrl = (await urlEl.textContent())!.trim();
@@ -302,7 +318,7 @@ test("семейный доступ: ссылка открывает тольк�
   await page.context().setOffline(true);
   await expect(revoke).toBeDisabled();
   await expect(profile.getByRole("button", { name: "Ссылка для семьи" })).toBeDisabled();
-  await expect(profile.getByRole("button", { name: "Создать приглашение" })).toBeDisabled();
+  await expect(profile.getByRole("button", { name: "Создать приглашение" })).toHaveCount(0);
   await page.context().setOffline(false);
   await expect(revoke).toBeEnabled();
 
@@ -312,7 +328,7 @@ test("семейный доступ: ссылка открывает тольк�
   const spouse = await login(spousePage.request, 700000099, "Супруга Редактор");
   await spousePage.goto("/");
   const spouseProfile = await openProfile(spousePage, "family");
-  await spouseProfile.getByRole("button", { name: /Семейный доступ/ }).click();
+  await expect(spouseProfile.getByRole("button", { name: /Семейный доступ/ })).toHaveAttribute("aria-expanded", "true");
   await spouseProfile.getByLabel("Ссылка или код семейного приглашения").fill(fullInviteUrl);
   await spouseProfile.getByRole("button", { name: "Принять", exact: true }).click();
   await expect(spouseProfile.getByLabel("Ссылка или код семейного приглашения")).toHaveValue("");
@@ -326,9 +342,11 @@ test("семейный доступ: ссылка открывает тольк�
 
   await page.reload();
   const reloadedProfile = await openProfile(page, "family");
-  await reloadedProfile.getByRole("button", { name: /Семейный доступ/ }).click();
+  await expect(reloadedProfile.getByRole("button", { name: /Семейный доступ/ })).toHaveAttribute("aria-expanded", "true");
   const memberItem = reloadedProfile.getByRole("list", { name: "Участники семьи" }).getByRole("listitem").filter({ hasText: "Супруга Редактор" });
   await expect(memberItem).toContainText(car.name);
+  await expect(memberItem.getByRole("combobox")).toHaveValue("editor");
+  await expect(reloadedProfile.getByLabel("Роль по приглашению")).toHaveValue("viewer");
   await memberItem.getByRole("button", { name: /Исключить/ }).click();
   await memberItem.getByRole("button", { name: "Отмена", exact: true }).click();
   await expect(await spousePage.request.get(`/api/v1/cars/${car.id}`)).toBeOK();
@@ -338,10 +356,11 @@ test("семейный доступ: ссылка открывает тольк�
   expect((await spousePage.request.get(`/api/v1/cars/${car.id}`)).status()).toBe(404);
   await spouseCtx.close();
   await reloadedProfile.getByRole("button", { name: "Ссылка для семьи" }).click();
+  await expect(invite).toContainText("Наблюдатель");
   await revoke.click();
   await reloadedProfile.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect(revoke).toHaveCount(0);
-  await expect(reloadedProfile.getByRole("button", { name: /Семейный доступ/ })).toContainText("0 из 3");
+  await expect(reloadedProfile.getByRole("button", { name: /Семейный доступ/ })).toContainText("Занято 0 из 3 мест");
 });
 
 isolatedTest("конфликты 409 остаются в обновлённых строках, поиск сохраняется", async ({ page, request }) => {

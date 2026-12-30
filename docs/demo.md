@@ -8,7 +8,7 @@ Use Docker Compose v2.24 or newer with a local Docker Engine 28 or newer. Earlie
 docker compose -f deploy/compose.demo.yaml up --build --wait
 ```
 
-Open [http://127.0.0.1:18080](http://127.0.0.1:18080) in a private browser window and click **Локальный вход (dev)**. No Telegram account, HTTPS certificate or API key is needed. The first build downloads dependencies.
+Open [http://127.0.0.1:18080](http://127.0.0.1:18080) in a private browser window and click **Открыть демогараж**. No Telegram account, HTTPS certificate or API key is needed. The first build downloads dependencies.
 
 The sample BMW 530i ends at 84,312 km and carries twelve months of fictional history: regular full-tank fuel entries, washes, parking, insurance, seasonal tyre changes and a tyre changeover history, an oil service, a brake job and mileage readings that cover the previous calendar month from start to end. The service plan includes completed work, one due-soon task and one overdue task, with document expiry dates, an active warranty and one open minor issue. It also saves a sample quote with a duplicated line so quote review has something to check.
 

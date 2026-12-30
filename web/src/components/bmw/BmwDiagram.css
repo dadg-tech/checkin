@@ -1,3 +1,5 @@
+@reference "../../styles/utilities.css";
+
 .bmw-diagram {
   --bmw-highlight: var(--ink-1);
   --bmw-selected: var(--accent-soft);
@@ -10,31 +12,26 @@
 
 .bmw-diagram-stage {
   --size: min(100cqi, 414px);
-  position: relative;
-  isolation: isolate;
-  display: grid;
+  @apply relative isolate grid;
   grid-template-columns: repeat(2, calc(50% - var(--size) * .21));
   grid-template-rows: repeat(4, minmax(min-content, 1fr));
-  row-gap: var(--space-3);
-  justify-content: space-between;
+  @apply gap-y-3 justify-between;
   min-height: var(--size);
-  padding: 8px;
+  @apply p-[8px];
   user-select: none;
 }
 
 .bmw-car,
 .bmw-overhead {
-  position: absolute;
-  inset: 0;
-  margin: auto;
+  @apply absolute inset-0 m-auto;
   z-index: -1;
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 
 .bmw-car {
   width: calc(var(--size) * .425);
   height: calc(var(--size) * .9);
-  filter: drop-shadow(0 8px 9px color-mix(in srgb, var(--n-1000) 25%, transparent)) drop-shadow(0 2px 2px color-mix(in srgb, var(--n-1000) 21%, transparent));
+  filter: drop-shadow(0 8px 9px var(--n-1000-a25)) drop-shadow(0 2px 2px var(--n-1000-a21));
 }
 
 .bmw-car.generic-car {
@@ -50,7 +47,7 @@
 }
 
 .bmw-target > path {
-  cursor: pointer;
+  @apply cursor-pointer;
   pointer-events: fill;
 }
 
@@ -59,73 +56,65 @@
   stroke-width: 1.75;
 }
 
-.bmw-active > circle:last-child { stroke: var(--on-accent); }
+.bmw-active > circle:last-child { @apply stroke-on-action; }
 
 .bmw-callout {
-  position: relative;
-  display: grid;
-  align-content: center;
-  justify-items: center;
+  @apply relative grid content-center justify-items-center;
   gap: .15rem;
-  min-width: 0;
-  min-height: 66px;
+  @apply min-w-0 min-h-[66px];
   padding: 4px 2px;
-  border: 1px solid var(--glass-border);
+  @apply frame-glass;
   border-radius: clamp(16px, 5.4cqi, 21px);
-  margin: 0;
-  background: var(--glass-bg);
+  @apply m-0 surface-glass;
   box-shadow: var(--glass-specular), var(--glass-ring);
-  color: var(--ink-1);
+  @apply text-content;
   font: inherit;
   font-size: clamp(.8125rem, 3.8cqi, .9375rem);
   font-weight: var(--weight-semibold);
   line-height: 1.16;
   letter-spacing: -.018em;
-  text-align: center;
-  overflow-wrap: anywhere;
-  cursor: pointer;
+  @apply text-center wrap-anywhere cursor-pointer;
 }
 
 .bmw-label { max-width: 7.5em; }
 
 .bmw-symbol {
-  position: relative;
-  display: flex;
   color: var(--bmw-symbol);
-  margin-bottom: 1px;
+  @apply mb-px;
 }
 
 .bmw-symbol > svg:first-child {
   width: clamp(1.25rem, 6.4cqi, 1.625rem);
-  height: auto;
+  @apply h-auto;
 }
 
 .bmw-symbol [data-status] {
-  position: absolute;
-  top: 0;
+  @apply absolute top-0;
   right: -14px;
-  color: var(--warning);
-  border-radius: 50%;
+  @apply text-warning rounded-circle;
   box-shadow: 0 0 0 1.5px var(--bmw-backdrop);
 }
 
-.bmw-symbol [data-status="urgent"] { color: var(--danger); }
+.bmw-symbol [data-status="urgent"] { @apply text-danger; }
+.bmw-callout .bmw-symbol [data-status="issue"] {
+  @apply text-action elevation-flat;
+}
 
 .bmw-count {
   font-size: clamp(.75rem, 3.4cqi, .8125rem);
-  font-weight: var(--fw-regular);
+  @apply system-weight-regular;
   letter-spacing: 0;
-  color: var(--ink-2);
+  @apply text-secondary;
   font-variant-numeric: tabular-nums;
 }
 
 .bmw-callout[aria-pressed="true"] {
   background: var(--bmw-selected);
-  color: var(--ink-1);
+  @apply text-content;
   border-color: color-mix(in srgb, var(--bmw-highlight) 50%, var(--glass-border));
 }
 
-.bmw-callout[aria-pressed="true"] :is(.bmw-symbol, .bmw-count) { color: inherit; }
+.bmw-callout[aria-pressed="true"] :is(.bmw-symbol, .bmw-count) { @apply text-inherit; }
 .bmw-callout[aria-pressed="true"] [data-status] { box-shadow: 0 0 0 1.5px var(--bmw-selected); }
 
 [data-layout="compact"] .bmw-diagram {
@@ -133,29 +122,25 @@
   --bmw-selected: var(--selection-fill);
 }
 [data-layout="compact"] .bmw-callout {
-  box-shadow: none;
+  @apply elevation-flat;
   background: color-mix(in srgb, var(--grouped-row) 92%, transparent);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  font-weight: var(--fw-medium);
+  @apply frame-outline rounded-ui-sm system-weight-medium;
 }
 [data-layout="compact"] .bmw-callout[aria-pressed="true"] {
-  color: var(--brand);
+  @apply text-action;
   background: var(--bmw-selected);
-  border-color: var(--brand);
-  font-weight: var(--fw-semibold);
-  box-shadow: var(--control-shadow);
+  @apply border-action system-weight-semibold elevation-control;
 }
 
 @container (width < 21rem) {
-  .bmw-callout { font-size: var(--text-caption); gap: .125rem; }
-  .bmw-count { font-size: var(--fs-11); }
-  .bmw-symbol [data-status] { width: 14px; height: 14px; right: -12px; }
+  .bmw-callout { @apply text-ui-caption; gap: .125rem; }
+  .bmw-count { @apply text-size-11; }
+  .bmw-symbol [data-status] { @apply size-[14px]; right: -12px; }
 }
 
 @container (width < 19rem) {
   .bmw-diagram-stage { padding-inline: 4px; }
-  .bmw-callout { padding-inline: 0; outline-offset: 1px; }
+  .bmw-callout { @apply px-0 outline-offset-1; }
   /* Fit the longest label across system fonts while respecting larger text settings. */
   .bmw-label { font-size: clamp(.8em, 4.4cqi, 1em); }
 }
@@ -164,7 +149,7 @@
   .bmw-callout[aria-pressed="false"]:hover { background: var(--glass-bg), var(--glass-bg); }
 }
 
-.bmw-callout:active { opacity: .68; }
+.bmw-callout:active { @apply opacity-68; }
 
 @media (prefers-reduced-motion: no-preference) {
   .bmw-callout { transition: color 160ms, background-color 160ms, border-color 160ms, opacity 120ms; }
@@ -175,24 +160,18 @@
   from { opacity: 0; }
 }
 
-.bmw-diagram { position: relative; overflow: clip; }
+.bmw-diagram { @apply relative overflow-clip; }
 .bmw-diagram-stage { touch-action: pan-y; }
 .bmw-diagram .bmw-zoom-reset {
-  position: absolute;
+  @apply absolute;
   inset: auto auto 6px 50%;
   translate: -50% 0;
-  height: 44px;
-  min-width: 50px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  color: var(--brand);
+  @apply h-[44px] min-w-[50px] frame-reset rounded-control text-action;
   background: var(--selection-fill);
-  box-shadow: var(--control-shadow);
-  font-weight: var(--fw-semibold);
+  @apply elevation-control system-weight-semibold;
 }
 [data-layout="compact"] .bmw-callout[aria-pressed="false"] {
-  border-color: transparent;
-  background: var(--surface-2);
+  @apply border-transparent surface-group;
 }
-[data-layout="compact"] .bmw-callout[data-status="soon"] .bmw-symbol { color: var(--warning); }
-[data-layout="compact"] .bmw-callout[data-status="urgent"] .bmw-symbol { color: var(--danger); }
+[data-layout="compact"] .bmw-callout[data-status="soon"] .bmw-symbol { @apply text-warning; }
+[data-layout="compact"] .bmw-callout[data-status="urgent"] .bmw-symbol { @apply text-danger; }

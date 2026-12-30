@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { Icon } from "../ui/Icon.tsx";
+import "./DashboardMileageScan.css";
 import { dashboardMileageKm } from "../lib/dashboard-mileage.ts";
 import { t } from "../lib/i18n.ts";
 import { formatOdometerKm } from "../lib/money.ts";
@@ -51,7 +53,7 @@ export function DashboardMileageScan({ minimum, disabled, onConfirm }: {
   return <div className="mileage-scan">
     <input ref={picker} type="file" accept="image/*" capture="environment" hidden onChange={(event) => void recognize(event)} />
     <button type="button" disabled={disabled || scanning} onClick={() => picker.current?.click()}>
-      {t("DashboardMileageScan.dashboardPhoto")}
+      <Icon name="camera" size={22} />{t("DashboardMileageScan.dashboardPhoto")}
     </button>
     {scanning && <p role="status">{t("DashboardMileageScan.readingMileage")}</p>}
     {error && <p role="status">{error}</p>}

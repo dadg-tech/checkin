@@ -1,88 +1,43 @@
-.car-cheat {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
+@reference "../styles/utilities.css";
 
 .cheat-header {
-  display: grid;
-  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-group);
-  min-width: 0;
-}
-
-.cheat-header-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
+  @apply surface-raised frame-outline rounded-card;
 }
 
 .cheat-car-name {
-  font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply text-ui-body weight-semibold text-content;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .cheat-offline-badge {
-  display: inline-flex;
-  align-items: center;
   padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--warning) 18%, transparent);
-  color: var(--ink-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-}
-
-.cheat-context {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  min-width: 0;
+  @apply rounded-control;
+  @apply surface-warning-soft;
+  @apply text-content text-ui-caption weight-semibold;
 }
 
 .cheat-chip {
-  appearance: none;
-  display: grid;
+  @apply appearance-none grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-1);
-  min-height: 64px;
-  min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-specular);
-  color: var(--ink-1);
+  @apply gap-1 min-h-[64px] min-w-0 p-2 frame-outline rounded-input surface-glass elevation-glass text-content;
   font: inherit;
   font-variant-numeric: tabular-nums;
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
   line-height: 1.25;
-  text-align: left;
-  overflow-wrap: anywhere;
+  @apply text-left wrap-anywhere;
 }
 
 .cheat-chip--copy {
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  color: var(--ink-1);
-  cursor: pointer;
-  touch-action: manipulation;
+  @apply items-center text-content cursor-pointer touch-manipulation;
 }
 
 .cheat-chip--copy > span:not(.cheat-chip-key) {
-  grid-column: 1 / -1;
+  @apply col-span-full;
 }
 
 .cheat-chip--copy > svg {
@@ -91,270 +46,167 @@
 }
 
 .cheat-chip--copy:active {
-  opacity: 0.7;
+  @apply opacity-70;
 }
 
 .cheat-chip-key {
-  color: var(--ink-2);
-  font-size: var(--text-caption);
-  font-weight: var(--fw-semibold);
-  text-transform: uppercase;
+  @apply text-secondary text-ui-caption system-weight-semibold uppercase;
   letter-spacing: 0.02em;
 }
 
 .cheat-chip-feedback {
-  color: var(--success);
-  font-weight: var(--weight-semibold);
-}
-
-.cheat-sections {
-  display: grid;
-  gap: var(--space-5);
-  min-width: 0;
-}
-
-.cheat-section {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
+  @apply text-success weight-semibold;
 }
 
 .cheat-section-title {
-  margin: 0;
+  @apply m-0;
   padding: 0 var(--space-1);
-  color: var(--ink-1);
-  font-size: var(--text-title);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-ui-title weight-semibold;
   letter-spacing: var(--tracking-title);
 }
 
-.cheat-section-blocks {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.cheat-block {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
 .cheat-block-title {
-  margin: 0;
+  @apply m-0;
   padding: 0 var(--space-1);
-  color: var(--ink-2);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-secondary text-ui-label weight-semibold;
 }
 
 .cheat-group {
-  background: var(--surface-sheet);
-  border-radius: var(--radius-group);
-  overflow: hidden;
+  @apply surface-panel rounded-card overflow-hidden;
 }
 
 .cheat-row {
-  appearance: none;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 58px;
+  @apply appearance-none w-full min-h-[58px];
   padding: 10px 14px;
-  border: none;
-  background: transparent;
-  color: var(--ink-1);
+  @apply frame-none surface-clear text-content;
   font: inherit;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
+  @apply text-left cursor-pointer touch-manipulation;
 }
 
 .cheat-row + .cheat-row::before {
   content: "";
-  position: absolute;
-  top: 0;
-  left: 14px;
-  right: 0;
-  height: 0.5px;
+  @apply absolute top-0 left-[14px] right-0 h-[0.5px];
   background: var(--line-strong);
 }
 
 .cheat-row:active {
-  background: var(--surface-3);
+  @apply surface-raised;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .cheat-row:hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 }
 
 .cheat-row-main {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+  @apply gap-[2px];
   flex: 1 1 auto;
 }
 
 .cheat-row-label {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-  font-weight: var(--fw-medium);
+  @apply text-secondary text-ui-meta system-weight-medium;
   line-height: 1.3;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .cheat-row-value {
-  color: var(--ink-1);
-  font-size: var(--fs-17);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-body-copy weight-semibold;
   line-height: 1.3;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .cheat-row-action {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 4px;
-  color: var(--ink-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
+  @apply text-content text-ui-caption weight-semibold;
 }
 
 .cheat-row-action[data-copied] {
-  color: var(--success);
+  @apply text-success;
 }
 
 .cheat-row-action[data-failed] {
-  color: var(--danger);
-  white-space: normal;
-  max-width: 9rem;
-  text-align: right;
+  @apply text-danger whitespace-normal max-w-[9rem] text-right;
 }
 
 .cheat-empty {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-  padding: var(--space-4);
-  background: var(--surface-sheet);
-  border-radius: var(--radius-group);
+  @apply justify-items-start p-4 surface-panel rounded-card;
 }
 
 .cheat-empty-title {
-  color: var(--ink-1);
-  font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-ui-body weight-semibold;
 }
 
 .cheat-empty-text,
 .cheat-empty-note {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-row);
+  @apply m-0 text-secondary text-ui-row;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .cheat-empty-note {
-  font-size: var(--text-meta);
-  color: var(--ink-3);
+  @apply text-ui-meta text-muted;
 }
 
 .cheat-empty-btn {
-  width: auto;
-  min-height: var(--tap-size);
+  @apply w-auto min-h-tap;
   padding-inline: 18px;
-  margin-top: var(--space-1);
-}
-
-.cheat-form {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.cheat-form-section {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
+  @apply mt-1;
 }
 
 .cheat-form-section .form-group-label {
-  margin: 0;
+  @apply m-0;
   padding: 0 var(--space-1) var(--space-2);
-  color: var(--ink-1);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-ui-label weight-semibold;
 }
 
 .cheat-form .form-cell {
-  flex-wrap: wrap;
-  row-gap: 0;
+  @apply flex-wrap gap-y-0;
   padding-block: 8px;
 }
 
 .cheat-form .form-cell label {
   flex: 1 1 8rem;
-  min-width: 0;
+  @apply min-w-0;
 }
 
 .cheat-form .form-cell input,
 .cheat-form .form-cell select {
   flex: 1 1 7rem;
-  min-width: 0;
-  width: auto;
-  min-height: 32px;
-  color: var(--ink-1);
+  @apply min-w-0 w-auto min-h-[32px] text-content;
 }
 
 .cheat-form .form-cell select {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--ink-1);
+  @apply appearance-none frame-none surface-clear text-content;
   font: inherit;
   font-size: var(--text-body);
   font-weight: var(--fw-medium);
   text-align: right;
   text-align-last: right;
   padding: 2px 0;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .cheat-form .form-cell input:disabled,
 .cheat-form .form-cell select:disabled {
-  opacity: 0.5;
+  @apply opacity-50;
 }
 
 .cheat-form-note {
-  margin: 0;
+  @apply m-0;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--surface-3);
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply rounded-input surface-raised text-secondary text-ui-meta;
 }
 
 .sheet-primary-btn.cheat-export-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
+  @apply inline-flex items-center justify-center gap-2;
 }
 
 .cheat-export-btn svg {
-  flex: none;
+  @apply flex-none;
 }
 
 .cheat-export-error {
-  margin-bottom: var(--space-2);
+  @apply mb-2;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -363,6 +215,6 @@
   }
 
   .sheet-primary-btn.cheat-export-btn:active {
-    scale: none;
+    @apply scale-none;
   }
 }

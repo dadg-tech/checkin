@@ -43,12 +43,12 @@ function DeltaBadge({ kopecks, percent }: { kopecks: number | null; percent: num
 
 function GroupRow({ item }: { item: FuelGroupAggregate }) {
   return (
-    <li className="fuel-station-row">
-      <div className="fuel-station-head">
+    <li className="fuel-station-row grid gap-1 min-w-0">
+      <div className="fuel-station-head flex flex-wrap items-center justify-between min-w-0">
         <strong className="fuel-station-name">{item.label}</strong>
         <DeltaBadge kopecks={item.priceDeltaKopecks} percent={item.priceDeltaPercent} />
       </div>
-      <p className="fuel-station-meta">
+      <p className="fuel-station-meta flex flex-wrap items-baseline">
         <span className="tnum">{formatFillCount(item.fillCount)}</span>
         <span className="fuel-station-sep" aria-hidden="true">·</span>
         <span className="tnum">{formatLiters(item.totalLiters)}</span>
@@ -115,8 +115,8 @@ export function FuelStationsPanel({ expenses }: { expenses?: Expense[] }) {
 
   return (
     <section className="fuel-stations" aria-labelledby={headingId}>
-      <div className="fuel-stations-head">
-        <div className="fuel-stations-heading">
+      <div className="fuel-stations-head flex flex-wrap items-center justify-between min-w-0">
+        <div className="fuel-stations-heading grid min-w-0">
           <h4 id={headingId} className="fuel-stations-title">{t("FuelStationsPanel.stationAndFuelAnalysis")}</h4>
           <p className="fuel-stations-caption tnum">
             {analytics.overallAvgPricePerLiterKopecks !== null
@@ -127,7 +127,7 @@ export function FuelStationsPanel({ expenses }: { expenses?: Expense[] }) {
             <p className="fuel-stations-coverage tnum">{t("FuelStationsPanel.data")} {coverage}</p>
           ) : null}
         </div>
-        <div className="fuel-stations-switch" role="group" aria-label={t("FuelStationsPanel.groupFuelDataBy")}>
+        <div className="fuel-stations-switch inline-flex min-w-0" role="group" aria-label={t("FuelStationsPanel.groupFuelDataBy")}>
           <button
             type="button"
             aria-pressed={activeMode === "brand"}
@@ -147,7 +147,7 @@ export function FuelStationsPanel({ expenses }: { expenses?: Expense[] }) {
         </div>
       </div>
       {rows.length > 0 ? (
-        <ul className="fuel-stations-list">
+        <ul className="fuel-stations-list grid gap-2">
           {rows.map((item) => <GroupRow key={item.id} item={item} />)}
         </ul>
       ) : (

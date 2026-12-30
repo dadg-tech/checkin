@@ -74,6 +74,9 @@ interface TelegramSafeAreaVars {
 }
 
 const SDK_SCRIPT_ID = "telegram-web-app-sdk";
+let sdk: ReturnType<typeof import("./telegram-sdk.ts").startTelegramSdk>;
+let chromeColor: string | undefined;
+const viewportListeners = new Set<() => void>();
 
 function parseHashParams(hash: string): Map<string, string> {
   const result = new Map<string, string>();
@@ -227,10 +230,11 @@ export function selectionHaptic(): void {
 export function telegramHaptic(kind: HapticKind): void {
   try {
     const tg = getTelegramWebApp();
+    const haptics = sdk?.haptics ?? tg?.HapticFeedback;
     if (
-      !tg?.HapticFeedback ||
+      !haptics ||
       !isTelegramMiniApp() ||
-      !tg.isVersionAtLeast?.("6.1") ||
+      !tg?.isVersionAtLeast?.("6.1") ||
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
@@ -240,11 +244,11 @@ export function telegramHaptic(kind: HapticKind): void {
     if (lastHaptic?.kind === kind && at - lastHaptic.at < 80) return;
 
     if (kind === "selection") {
-      tg.HapticFeedback.selectionChanged?.();
+      haptics.selectionChanged?.();
     } else if (kind === "light") {
-      tg.HapticFeedback.impactOccurred?.("light");
+      haptics.impactOccurred?.("light");
     } else {
-      tg.HapticFeedback.notificationOccurred?.(kind);
+      haptics.notificationOccurred?.(kind);
     }
     lastHaptic = { kind, at };
   } catch {
@@ -253,6 +257,7 @@ export function telegramHaptic(kind: HapticKind): void {
 }
 
 export function isTelegramQrScannerSupported(): boolean {
+  if (sdk?.scan) return true;
   if (!isTelegramMiniApp()) {
     return false;
   }
@@ -271,13 +276,21 @@ export function openTelegramQrScanner(onText: (text: string) => void): boolean {
   if (!isTelegramQrScannerSupported()) {
     return false;
   }
+  const text = "Наведите камеру на QR-код чека";
+  if (sdk?.scan) {
+    try {
+      return sdk.scan(text, onText);
+    } catch {
+      // Older hosts can advertise the method without accepting the call.
+    }
+  }
   const tg = getTelegramWebApp();
   if (!tg || typeof tg.showScanQrPopup !== "function") {
     return false;
   }
   let handled = false;
   try {
-    tg.showScanQrPopup({ text: "Наведите камеру на QR-код чека" }, (rawText) => {
+    tg.showScanQrPopup({ text }, (rawText) => {
       if (handled) {
         return true;
       }
@@ -302,7 +315,11 @@ function applySafeAreaVarsToDocument(tg: TelegramWebApp): void {
   if (typeof document === "undefined") {
     return;
   }
-  const vars = computeTelegramSafeAreaVars(tg.safeAreaInset, tg.contentSafeAreaInset);
+  const viewport = sdk?.viewport();
+  const vars = computeTelegramSafeAreaVars(
+    viewport?.safeAreaInsets ?? tg.safeAreaInset,
+    viewport?.contentSafeAreaInsets ?? tg.contentSafeAreaInset,
+  );
   const root = document.documentElement;
   for (const [key, value] of Object.entries(vars)) {
     root.style.setProperty(key, value);
@@ -356,13 +373,49 @@ function attachTelegramSdk(onAttach: (tg: TelegramWebApp, fromLoad: boolean) => 
   };
 }
 
+export function getTelegramViewport() {
+  if (!isTelegramMiniApp()) return null;
+  const state = sdk?.viewport();
+  return state ? { viewportHeight: state.height, viewportStableHeight: state.stableHeight } : getTelegramWebApp();
+}
+
+export function subscribeTelegramViewport(listener: () => void) {
+  return attachTelegramSdk(tg => {
+    viewportListeners.add(listener);
+    tg.onEvent?.("viewportChanged", listener);
+    listener();
+    return () => {
+      viewportListeners.delete(listener);
+      tg.offEvent?.("viewportChanged", listener);
+    };
+  });
+}
+
 export function initTelegramWebApp(onSdkReady?: () => void): () => void {
   return attachTelegramSdk((tg) => {
     const syncSafeAreas = () => {
       applySafeAreaVarsToDocument(tg);
     };
 
+    let disposed = false;
     if (isTelegramMiniApp()) {
+      // Keep launch synchronous, including clients without a full Telegram WebView.
+      if (window.Telegram && "WebView" in window.Telegram) {
+        void import("./telegram-sdk.ts").then(({ startTelegramSdk }) => {
+          if (disposed || sdk) return;
+          sdk = startTelegramSdk(() => {
+            syncSafeAreas();
+            for (const listener of viewportListeners) listener();
+          });
+          if (sdk?.colors && chromeColor) syncTelegramChromeColors(chromeColor);
+          if (sdk?.backButton) {
+            if (backEntries.length) showBackButton(sdk.backButton);
+            else ignoreUnsupported(sdk.backButton.hide);
+          }
+        }).catch(() => {
+          // Keep the host WebApp bridge when the lazy chunk or launch parameters are unavailable.
+        });
+      }
       ignoreUnsupported(() => tg.ready());
       ignoreUnsupported(() => tg.expand());
     }
@@ -373,6 +426,12 @@ export function initTelegramWebApp(onSdkReady?: () => void): () => void {
     onSdkReady?.();
 
     return () => {
+      disposed = true;
+      if (sdk) {
+        if (attachedBackButton === sdk.backButton) detachBackButton();
+        sdk.close();
+        sdk = undefined;
+      }
       tg.offEvent?.("safeAreaChanged", syncSafeAreas);
       tg.offEvent?.("contentSafeAreaChanged", syncSafeAreas);
     };
@@ -387,9 +446,12 @@ export function syncTelegramChromeColors(color: string): void {
   if (!tg) {
     return;
   }
-  ignoreUnsupported(() => tg.setHeaderColor?.(color));
-  ignoreUnsupported(() => tg.setBackgroundColor?.(color));
-  ignoreUnsupported(() => tg.setBottomBarColor?.(color));
+  chromeColor = color;
+  const colors = sdk?.colors;
+  const rgb = /^#[a-f0-9]{6}$/i.test(color) ? color as `#${string}` : undefined;
+  ignoreUnsupported(() => rgb && colors?.header ? colors.header(rgb) : tg.setHeaderColor?.(color));
+  ignoreUnsupported(() => rgb && colors?.background ? colors.background(rgb) : tg.setBackgroundColor?.(color));
+  ignoreUnsupported(() => rgb && colors?.bottom ? colors.bottom(rgb) : tg.setBottomBarColor?.(color));
 }
 
 interface TelegramBackEntry {
@@ -436,7 +498,7 @@ export function syncTelegramBackButton(visible: boolean, onBack: () => void, pri
   if (!isTelegramMiniApp()) {
     return () => {};
   }
-  const backButton = getTelegramWebApp()?.BackButton;
+  const backButton = sdk?.backButton ?? getTelegramWebApp()?.BackButton;
   if (!backButton) {
     return () => {};
   }
@@ -456,12 +518,7 @@ export function syncTelegramBackButton(visible: boolean, onBack: () => void, pri
   return () => {
     const index = backEntries.lastIndexOf(entry);
     if (index >= 0) backEntries.splice(index, 1);
-    if (backEntries.length === 0) {
-      if (attachedBackButton === backButton) detachBackButton();
-      else ignoreUnsupported(() => backButton.hide());
-    } else if (attachedBackButton === backButton) {
-      ignoreUnsupported(() => backButton.show());
-    }
+    if (!backEntries.length) detachBackButton();
   };
 }
 

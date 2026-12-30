@@ -33,8 +33,8 @@ type SavedPlace struct {
 	Category               SavedPlaceCategory `json:"category"`
 	Address                string             `json:"address"`
 	Note                   string             `json:"note"`
-	Latitude               float64            `json:"latitude"`
-	Longitude              float64            `json:"longitude"`
+	Latitude               *float64           `json:"latitude"`
+	Longitude              *float64           `json:"longitude"`
 	Favorite               bool               `json:"favorite"`
 	ExpenseIDs             []int64            `json:"expenseIds"`
 	ServiceLogIDs          []int64            `json:"serviceLogIds"`
@@ -67,7 +67,7 @@ type SavedPlaceHistory struct {
 func savedPlaceEqual(a, b SavedPlace) bool {
 	if a.ID != b.ID || a.Name != b.Name || a.Category != b.Category ||
 		a.Address != b.Address || a.Note != b.Note ||
-		a.Latitude != b.Latitude || a.Longitude != b.Longitude ||
+		!sameOptionalValue(a.Latitude, b.Latitude) || !sameOptionalValue(a.Longitude, b.Longitude) ||
 		a.Favorite != b.Favorite || a.CreatedAt != b.CreatedAt {
 		return false
 	}
@@ -317,9 +317,13 @@ func ValidateSavedPlaces(places []SavedPlace) error {
 		default:
 			return &ValidationError{Field: "category", Message: "Выберите тип сохранённого места."}
 		}
-		if math.IsNaN(place.Latitude) || math.IsNaN(place.Longitude) ||
-			math.IsInf(place.Latitude, 0) || math.IsInf(place.Longitude, 0) ||
-			math.Abs(place.Latitude) > 90 || math.Abs(place.Longitude) > 180 {
+		if place.Latitude == nil && place.Longitude == nil {
+			if strings.TrimSpace(place.Address) == "" {
+				return &ValidationError{Field: "address", Message: "Укажите адрес или координаты места."}
+			}
+		} else if place.Latitude == nil || place.Longitude == nil ||
+			math.IsNaN(*place.Latitude) || math.IsNaN(*place.Longitude) ||
+			math.Abs(*place.Latitude) > 90 || math.Abs(*place.Longitude) > 180 {
 			return &ValidationError{Field: "latitude", Message: "Укажите корректные координаты места."}
 		}
 		if place.CreatedAt < 0 || place.UpdatedAt < 0 {

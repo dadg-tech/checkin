@@ -6,7 +6,7 @@ import (
 )
 
 func TestSavedPlaceDismissedIDsNormalizeAndMerge(t *testing.T) {
-	base := SavedPlace{ID: "11111111-1111-4111-8111-111111111111", Name: "Pin", Category: SavedPlaceCategoryService}
+	base := SavedPlace{ID: "11111111-1111-4111-8111-111111111111", Name: "Pin", Address: "Main St", Category: SavedPlaceCategoryService}
 	local := []SavedPlace{base}
 	local[0].ExpenseIDs = []int64{3}
 	local[0].ServiceLogIDs = []int64{10}

@@ -27,7 +27,7 @@ function Purchase({ value, change }: { value: ReviewRow; change: Change }) {
   const locked = state === "duplicate" || state === "changed" || state === "refund";
   const update = (patch: Partial<BankChoice>) => change([value], patch);
   return (
-    <div className="bank-purchase">
+    <div className="bank-purchase grid gap-2">
       <label className="bank-line">
         {!locked && <input type="checkbox" checked={selected} aria-label={candidate.merchant}
           onChange={(e) => update({ selected: e.target.checked })} />}
@@ -89,7 +89,7 @@ function PurchaseGroup({ title, rows, change }: { title: string; rows: ReviewRow
       <summary>{title} · {rows.length}</summary>
       {open && <>
         {state === "new" && rows.length > 1 && (
-          <div className="bank-chips">
+          <div className="bank-chips flex flex-wrap gap-1.5">
             {CATEGORIES.map(({ id, label }) => {
               const group = rows.filter((r) => r.candidate.category === id);
               const all = group.every((r) => r.selected);

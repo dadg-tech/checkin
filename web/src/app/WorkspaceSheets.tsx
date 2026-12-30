@@ -47,8 +47,8 @@ export function WorkspaceServiceBook({ origin, onBack, ...props }: ServiceBookPr
   const backLabel = origin === "car" ? t("ServiceBook.backToCar") : t("ServiceBook.backToService");
   return (
     <Suspense fallback={
-      <main className="service-book-fallback" aria-busy="true">
-        <button type="button" className="service-book-fallback-back" onClick={onBack}>{backLabel}</button>
+      <main className="service-book-fallback flex flex-col items-start gap-3" aria-busy="true">
+        <button type="button" className="service-book-fallback-back inline-flex items-center justify-center min-h-tap" onClick={onBack}>{backLabel}</button>
         <h1 className="service-book-fallback-title">{t("App.serviceBook")}</h1>
         <p className="service-book-fallback-status" role="status">{t("App.loadingServiceBook")}</p>
       </main>

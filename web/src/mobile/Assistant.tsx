@@ -1,4 +1,8 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
+import "./styles/assistant.css";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { AssistantActionDraft, AssistantTurn } from "@shared/types";
 import {
   AssistantConsentFields, assistantRequestError, useAssistantProvider, type AssistantReview,
@@ -236,10 +240,10 @@ function Chat() {
       {!wide && <MobileAvatar />}
       {wide ? <><h1 className="sr-only">{t("Assistant.assistantChat")}</h1>{carPicker}</> : <h1>{carPicker}</h1>}
       <div>
-        <button type="button" data-chat-new aria-label={newChatTitle} title={wide ? newChatTitle : undefined} onClick={() => switchThread()}>
+        {(wide || current.length > 0) && <button type="button" data-chat-new aria-label={newChatTitle} title={wide ? newChatTitle : undefined} onClick={() => switchThread()}>
           <Glyph name="compose" />
           {wide && <span>{newChatTitle}</span>}
-        </button>
+        </button>}
         <button type="button" data-chat-history aria-label={historyTitle} title={wide ? historyTitle : undefined}
           aria-haspopup="dialog" onClick={() => setPanel("history")}>
           <Glyph name="history" />
@@ -250,7 +254,10 @@ function Chat() {
     <div className="ask-conversation">
       {wide ? <Glyph name="sparkles" className="ask-mark" /> : !current.length && <div className="ask-welcome">
         <Glyph name="sparkles" /><h2>{t("Assistant.welcome")}</h2>
-        <p>{t("Assistant.forExampleWhenWereTheSparkPlugsChanged")}</p>
+        {!question.trim() && <button type="button" onClick={() => {
+          changeQuestion(t("Assistant.forExampleWhenWereTheSparkPlugsChanged"));
+          inputRef.current?.focus({ preventScroll: true });
+        }}>{t("Assistant.forExampleWhenWereTheSparkPlugsChanged")}</button>}
       </div>}
       <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={current.length ? 0 : undefined}
         aria-label={t("Assistant.assistantChat")} onScroll={({ currentTarget }) => {
@@ -335,13 +342,23 @@ function Chat() {
       </div>
     </form>
 
-    {panel === "history" && <MobileSheet className="assistant-history-sheet" title={historyTitle} sub={t("Assistant.inThisSession")}
+    {panel === "history" && <MobileSheet className="assistant-history-sheet" title={historyTitle} sub={carName}
       onClose={() => setPanel(null)}>
-      {current[0] && <div className="ask-current">{t("Assistant.current")} · {current[0].question}</div>}
+      {current[0] && <div className="ask-current">
+        <span>{current[0].question}</span>
+        <small>{t("Assistant.current")}</small>
+      </div>}
       {history.map((thread, index) => <button type="button" className="auto-row" data-thread={index} key={thread[0]?.id} onClick={() => switchThread(index)}>
         <Glyph name="clock" /><span>{thread[0]?.question}</span><Glyph name="chevron-right" />
       </button>)}
-      {!current.length && !history.length && <p className="mobile-empty">{t("Assistant.yourChatsWillAppearHere")}</p>}
+      {!current.length && !history.length && <button type="button" className="auto-row" onClick={() => {
+        // Restore the chat's interactivity before the tap ends so iOS can focus the field.
+        flushSync(() => setPanel(null));
+        inputRef.current?.focus({ preventScroll: true });
+      }}>
+        <Glyph name="compose" /><span>{t("Assistant.askYourFirstQuestion")}</span><Glyph name="chevron-right" />
+      </button>}
+      <p className="mobile-empty">{t("Assistant.historyClearsWhenYouReloadOrCloseThe")}</p>
     </MobileSheet>}
     {panel === "record" && <MobileSheet title={t("Assistant.addToJournal")} onClose={() => setPanel(null)}>
       {recordOptions.map(([source, icon, russian, english]) => <button type="button" className="auto-row" data-entry={source} key={source} onClick={() => {

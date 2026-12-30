@@ -1,9 +1,9 @@
 
     * {
-      box-sizing: border-box;
+      @apply box-border;
     }
     :root {
-      color-scheme: light dark;
+      @apply scheme-light-dark;
       --ink: light-dark(#111923, #f3f6fb);
       --muted: light-dark(#506175, #a8b6c9);
       --line: light-dark(#dee5ec, #343b46);
@@ -25,20 +25,15 @@
         BlinkMacSystemFont,
         system-ui,
         sans-serif;
-      overflow-wrap: anywhere;
+      @apply wrap-anywhere;
       font-variant-numeric: tabular-nums;
     }
     main {
-      padding: 16px;
-      max-width: 660px;
-      margin: auto;
+      @apply p-[16px] max-w-[660px] m-auto;
     }
     header,
     nav {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      @apply flex items-center gap-[8px] flex-wrap;
     }
     header {
       font-size: 14px;
@@ -46,16 +41,16 @@
       letter-spacing: -0.2px;
     }
     header svg {
-      width: 43px;
+      @apply w-[43px];
       color: var(--blue);
     }
     .chip {
-      margin-left: auto;
+      @apply ml-auto;
       font-size: 12px;
       font-weight: 550;
       color: var(--muted);
       background: var(--panel);
-      border-radius: 999px;
+      @apply rounded-[999px];
       padding: 4px 9px;
     }
     h1 {
@@ -84,15 +79,14 @@
     }
     button,
     summary {
-      cursor: pointer;
+      @apply cursor-pointer;
       font: inherit;
       font-weight: 550;
-      min-height: 44px;
-      color: inherit;
+      @apply min-h-[44px] text-inherit;
     }
     button {
       border: 0;
-      border-radius: 16px;
+      @apply rounded-[16px];
       padding: 8px 13px;
       background: var(--panel);
       font-size: 14px;
@@ -114,8 +108,7 @@
       color: var(--danger);
     }
     button:disabled {
-      cursor: not-allowed;
-      opacity: 0.55;
+      @apply cursor-not-allowed opacity-55;
     }
     details {
       border-top: 1px solid var(--line);
@@ -127,20 +120,18 @@
       color: var(--blue);
     }
     summary span {
-      display: block;
+      @apply block;
       color: var(--muted);
       font-weight: 400;
       font-size: 14px;
-      padding-top: 3px;
+      @apply pt-[3px];
     }
     meter {
-      width: 100%;
-      height: 12px;
-      display: block;
+      @apply w-full h-[12px] block;
       accent-color: var(--blue);
     }
     strong {
-      display: block;
+      @apply block;
       font-size: 21px;
       letter-spacing: -0.4px;
       color: var(--blue);
@@ -156,8 +147,7 @@
       font-size: 13px;
     }
     .hint {
-      display: block;
-      margin-top: 2px;
+      @apply block mt-[2px];
       font-weight: 400;
     }
     .error {
@@ -170,49 +160,42 @@
     }
     .card {
       background: var(--panel);
-      border-radius: 14px;
-      padding: 12px;
+      @apply rounded-[14px] p-[12px];
       margin: 12px 0;
     }
     .card.confirm {
       border: 1px solid var(--blue);
     }
     .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
+      @apply flex flex-wrap gap-[8px] mt-[12px];
     }
     .grid {
-      display: grid;
+      @apply grid;
       grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px;
+      @apply gap-[10px];
     }
     .field {
-      display: grid;
-      gap: 4px;
+      @apply grid gap-[4px];
       font-size: 13px;
       font-weight: 550;
     }
     .field.wide {
-      grid-column: 1 / -1;
+      @apply col-span-full;
     }
     input,
     select,
     textarea {
-      width: 100%;
-      min-height: 44px;
+      @apply w-full min-h-[44px];
       border: 1px solid var(--line);
-      border-radius: 10px;
+      @apply rounded-[10px];
       background: transparent;
-      color: inherit;
+      @apply text-inherit;
       font: inherit;
       font-size: 16px;
       padding: 8px 10px;
     }
     textarea {
-      min-height: 66px;
-      resize: vertical;
+      @apply min-h-[66px] resize-y;
     }
     fieldset {
       border: 0;
@@ -222,7 +205,7 @@
     legend {
       font-size: 13px;
       font-weight: 650;
-      margin-bottom: 6px;
+      @apply mb-[6px];
     }
     .rows {
       list-style: none;
@@ -232,17 +215,13 @@
     .row-item {
       border-top: 1px solid var(--line);
       padding: 12px 0;
-      display: grid;
-      gap: 6px;
+      @apply grid gap-[6px];
     }
     .row-head {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      flex-wrap: wrap;
+      @apply flex items-start gap-[8px] flex-wrap;
     }
     .row-head strong {
-      display: inline;
+      @apply inline;
       font-size: 15px;
       letter-spacing: 0;
       color: var(--ink);
@@ -253,44 +232,38 @@
       font-size: 13px;
     }
     .row-check {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 34px;
+      @apply inline-flex items-center gap-[6px] min-h-[34px];
       font-size: 13px;
       font-weight: 550;
-      cursor: pointer;
+      @apply cursor-pointer;
     }
     .row-check input {
-      width: 20px;
-      min-height: 20px;
-      height: 20px;
+      @apply size-[20px] min-h-[20px];
       padding: 0;
       accent-color: var(--blue);
     }
     .badge {
-      display: inline-block;
-      border-radius: 999px;
+      @apply inline-block rounded-[999px];
       padding: 2px 8px;
       font-size: 12px;
       font-weight: 650;
       background: var(--panel);
       border: 1px solid var(--line);
-      white-space: nowrap;
+      @apply whitespace-nowrap;
     }
     .badge.ready,
     .badge.created,
     .badge.ok {
       color: var(--ok);
       background: var(--ok-bg);
-      border-color: transparent;
+      @apply border-transparent;
     }
     .badge.possible,
     .badge.warn,
     .badge.skipped {
       color: var(--warn);
       background: var(--warn-bg);
-      border-color: transparent;
+      @apply border-transparent;
     }
     .badge.duplicate,
     .badge.invalid,
@@ -298,18 +271,14 @@
     .badge.rolled_back {
       color: var(--danger);
       background: var(--danger-bg);
-      border-color: transparent;
+      @apply border-transparent;
     }
     .summary-list {
       margin: 8px 0;
-      display: grid;
-      gap: 5px;
+      @apply grid gap-[5px];
     }
     .summary-row {
-      display: flex;
-      gap: 8px;
-      justify-content: space-between;
-      align-items: baseline;
+      @apply flex gap-[8px] justify-between items-baseline;
       font-size: 14px;
     }
     .summary-row dt {
@@ -317,33 +286,28 @@
     }
     .summary-row dd {
       margin: 0;
-      text-align: right;
+      @apply text-right;
       font-weight: 550;
-      white-space: pre-wrap;
+      @apply whitespace-pre-wrap;
     }
     .bars {
-      display: grid;
-      gap: 10px;
+      @apply grid gap-[10px];
       margin: 10px 0;
     }
     .bar-row {
-      display: grid;
-      gap: 4px;
+      @apply grid gap-[4px];
     }
     .bar-label {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
+      @apply flex justify-between gap-[8px];
       font-size: 13px;
     }
     .bar-track {
-      height: 10px;
-      border-radius: 999px;
+      @apply h-[10px] rounded-[999px];
       background: var(--line);
-      overflow: hidden;
+      @apply overflow-hidden;
     }
     .bar-fill {
-      height: 100%;
+      @apply h-full;
       border-radius: inherit;
       background: var(--blue);
     }
@@ -352,12 +316,10 @@
       letter-spacing: 0.4px;
     }
     .kv {
-      display: grid;
-      gap: 8px;
+      @apply grid gap-[8px];
     }
     .kv-row {
-      display: grid;
-      gap: 2px;
+      @apply grid gap-[2px];
     }
     .kv-row dt {
       color: var(--muted);
@@ -372,10 +334,10 @@
       margin: 4px 0 8px;
     }
     .toast {
-      margin-top: 8px;
+      @apply mt-[8px];
     }
     .toast:empty {
-      display: none;
+      @apply hidden;
     }
     .separator {
       border: 0;

@@ -9,9 +9,9 @@ import type { useGarageSelection } from "../features/garage/useGarageSelection.t
 export const loadingShell = (
   <div className="loading-shell" role="status" aria-busy="true">
     <span className="sr-only">{t("App.loading")}</span>
-    <div className="skeleton-stack" aria-hidden="true">
+    <div className="skeleton-stack flex flex-col gap-3" aria-hidden="true">
       <div className="skeleton-card skeleton-hero" />
-      <div className="skeleton-row-pair">
+      <div className="skeleton-row-pair grid grid-cols-2 gap-3">
         <div className="skeleton-card" />
         <div className="skeleton-card" />
       </div>
@@ -41,9 +41,9 @@ export function GarageEmptyState({
 }: GarageEmptyStateProps) {
   return (
     <GarageAccessProvider value={accessValue}>
-      <div className="app-stage">
-        <div className="app-viewport">
-          <div className="app-canvas" data-has-offline={connectionIssue}>
+      <div className="app-stage flex justify-center">
+        <div className="app-viewport relative flex flex-col">
+          <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline={connectionIssue}>
             <OfflineBanner visible={connectionIssue} isOffline={!isOnline} onRetry={onRetryConnection} />
             <AccessBanner />
             <main className="app-scroll">

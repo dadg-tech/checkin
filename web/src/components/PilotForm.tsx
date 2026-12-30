@@ -1,3 +1,4 @@
+import { Icon } from "../ui/Icon.tsx";
 import { distanceFactor } from "../lib/regional.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { useState, type FormEvent } from "react";
@@ -207,7 +208,7 @@ function DraftForm({ board, job, vehicle, isOffline, create, onCreated }: Props 
               onChange={(event) => {
                 setSelected(event.target.checked ? [...selected, p.id] : selected.filter((id) => id !== p.id));
               }} />
-            <span className="maintenance-row-text">
+            <span className="maintenance-row-text grid gap-1 min-w-0">
               <strong>{p.name}</strong>
               <span className="maintenance-meta">{p.kind === "shop" ? t("PilotForm.partsStore") : p.kind === "service" ? t("PilotForm.repairShop") : t("PilotForm.carCare")} · {p.address}{Number.isFinite(km) ? " · " + (km / distanceFactor).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) + (distanceFactor === 1 ? t("PilotForm.km") : t("PilotForm.mi")) : ""}</span>
             </span>
@@ -235,7 +236,7 @@ function Consent({ draft, partners, pending, offline }: {
     <>
       {draft && (
         <section className="form-group" aria-label={t("PilotForm.whatPartnersWillReceive")}>
-          <div className="pilot-preview">
+          <div className="pilot-preview grid grid-cols-1 wrap-anywhere">
             <strong>{t("PilotForm.whatPartnersWillReceive")}</strong>
             <span className="maintenance-meta">{t("PilotForm.allSelectedPartnersWillSeeTheRequestNumber")}</span>
             <span>{[draft.expectedVehicle, vehicleClassLabels[draft.class] ?? draft.class].filter(Boolean).join(" · ")}</span>
@@ -248,7 +249,7 @@ function Consent({ draft, partners, pending, offline }: {
             const names = partners.filter((p) => p.kind === kind).map((p) => p.name);
             if (!names.length) return null;
             return (
-              <div className="pilot-preview" key={kind}>
+              <div className="pilot-preview grid grid-cols-1 wrap-anywhere" key={kind}>
                 <strong>{roles[kind]} · {names.join(", ")}</strong>
                 {draft.needs.length > 0 && <span className="maintenance-meta">{kind === "shop" ? t("PilotForm.onlyItemsYouNeedToBuy") : t("PilotForm.allSupplies")}</span>}
                 {partnerLines(draft.needs, kind).map((line) => <span key={line}>{line}</span>)}
@@ -284,12 +285,12 @@ function PartsEditor({ rows, supplies, onChange }: {
         const match = matches.length === 1 && !row.supplyId ? matches[0] : undefined;
         const need = buildNeed(row, supplies);
         return (
-          <div key={index} className="pilot-line">
+          <div key={index} className="pilot-line grid grid-cols-1 gap-2">
             <div className="pilot-line-name">
               <input value={row.name} maxLength={120} aria-label={t("PilotForm.supplyValue", { value: index + 1 })} placeholder={t("PilotForm.nameOrPartNumber")} required
                 onChange={(e) => update({ name: e.target.value, supplyId: undefined })} />
               <button type="button" className="maintenance-action" aria-label={t(`Удалить ${row.name || "позицию"}`, `Remove ${row.name || "item"}`)}
-                onClick={() => onChange(rows.filter((_, i) => i !== index))}>×</button>
+                onClick={() => onChange(rows.filter((_, i) => i !== index))}><Icon name="trash" size={16} /></button>
             </div>
             <div className="pilot-line-quantity">
               <input value={row.amount} required placeholder={t("PilotForm.quantityNeeded")} aria-label={t("PilotForm.quantityName", { name: row.name })} inputMode={row.unit === "ml" ? "decimal" : "numeric"}

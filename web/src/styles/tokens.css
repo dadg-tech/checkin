@@ -1,5 +1,6 @@
-:root {
-  color-scheme: light;
+:root { @apply scheme-light; }
+
+@theme static {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: cubic-bezier(0.32, 1.28, 0.62, 1);
@@ -109,6 +110,29 @@
   --n-900: #141414;
   --n-950: #0a0a0a;
   --n-1000: #000000;
+  --n-0-a10: rgb(255 255 255 / 10%);
+  --n-0-a16: rgb(255 255 255 / 16%);
+  --n-0-a22: rgb(255 255 255 / 22%);
+  --n-0-a30: rgb(255 255 255 / 30%);
+  --n-0-a45: rgb(255 255 255 / 45%);
+  --n-0-a6: rgb(255 255 255 / 6%);
+  --n-0-a8: rgb(255 255 255 / 8%);
+  --n-0-a88: rgb(255 255 255 / 88%);
+  --n-1000-a21: rgb(0 0 0 / 21%);
+  --n-1000-a22: rgb(0 0 0 / 22%);
+  --n-1000-a25: rgb(0 0 0 / 25%);
+  --n-1000-a44: rgb(0 0 0 / 44%);
+  --n-1000-a50: rgb(0 0 0 / 50%);
+  --n-1000-a55: rgb(0 0 0 / 55%);
+  --n-1000-a60: rgb(0 0 0 / 60%);
+  --n-1000-a68: rgb(0 0 0 / 68%);
+  --n-1000-a72: rgb(0 0 0 / 72%);
+  --n-1000-a80: rgb(0 0 0 / 80%);
+  --n-1000-a90: rgb(0 0 0 / 90%);
+  --n-1000-a92: rgb(0 0 0 / 92%);
+  --scrim-dialog: rgb(0 0 0 / .38);
+  --scrim-record: rgb(0 0 0 / .19);
+  --dock-indicator: color-mix(in srgb, var(--ink-1) 7%, transparent);
   --print-rule: #999999;
   --print-divider: #c8c8cc;
   --print-muted: #3f3f46;
@@ -190,6 +214,12 @@
   --chart-grid: var(--line);
 }
 
+:root {
+  --danger-strong: color-mix(in srgb, var(--danger) 73%, var(--ink-1));
+  --warning-strong: color-mix(in srgb, var(--warning) 48%, var(--ink-1));
+  --warning-soft-fill: color-mix(in srgb, var(--warning) 18%, transparent);
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: var(--n-1000);
@@ -249,6 +279,7 @@
   --ink-2: #626268;
   --ink-3: #67676e;
   --brand: #0064d7;
+  --dock-indicator: color-mix(in srgb, var(--brand) 10%, transparent);
   --brand-soft: #e0edff;
   --line: rgb(60 60 67 / .17);
   --control-shadow: 0 2px 12px rgb(0 0 0 / .075), var(--glass-specular);
@@ -273,39 +304,36 @@
   --sheet-safe-bottom: 0px;
 }
 
+[data-category] {
+  --cat-soft: color-mix(in srgb, var(--cat-color) 14%, transparent);
+}
+
 [data-category="fuel"] {
   --cat-color: var(--cat-fuel);
-  --cat-soft: color-mix(in srgb, var(--cat-fuel) 14%, transparent);
 }
 
 [data-category="service"] {
   --cat-color: var(--cat-service);
-  --cat-soft: color-mix(in srgb, var(--cat-service) 14%, transparent);
 }
 
 [data-category="wash"] {
   --cat-color: var(--cat-wash);
-  --cat-soft: color-mix(in srgb, var(--cat-wash) 14%, transparent);
 }
 
 [data-category="parking"] {
   --cat-color: var(--cat-parking);
-  --cat-soft: color-mix(in srgb, var(--cat-parking) 14%, transparent);
 }
 
 [data-category="insurance"] {
   --cat-color: var(--cat-insurance);
-  --cat-soft: color-mix(in srgb, var(--cat-insurance) 14%, transparent);
 }
 
 [data-category="tires"] {
   --cat-color: var(--cat-tires);
-  --cat-soft: color-mix(in srgb, var(--cat-tires) 14%, transparent);
 }
 
 [data-category="other"] {
   --cat-color: var(--cat-other);
-  --cat-soft: color-mix(in srgb, var(--cat-other) 14%, transparent);
 }
 
 @media (max-width: 360px) {

@@ -79,7 +79,7 @@ export function FriendInvitePrompt({ moment, inMiniApp }: FriendInvitePromptProp
         <>
           <p className="friend-invite-title" role="status">{feedback || t("FriendInvitePrompt.invitationLinkReady")}</p>
           <p className="friend-invite-link">{issued.url}</p>
-          <div className="friend-invite-actions">
+          <div className="friend-invite-actions flex flex-wrap items-center gap-2">
             <button type="button" className="friend-invite-secondary" onClick={() => setFinished(true)}>{t("FriendInvitePrompt.hide")}</button>
           </div>
         </>
@@ -88,7 +88,7 @@ export function FriendInvitePrompt({ moment, inMiniApp }: FriendInvitePromptProp
           <p className="friend-invite-title">{t("FriendInvitePrompt.enjoyingCheckInInviteAFriend")}</p>
           <p className="friend-invite-note">{t("FriendInvitePrompt.aSingleUseLinkGivesYourFriendTheir")}</p>
           {create.isError && <p className="friend-invite-error" role="alert">{getErrorMessage(create.error)}</p>}
-          <div className="friend-invite-actions">
+          <div className="friend-invite-actions flex flex-wrap items-center gap-2">
             <button type="button" className="friend-invite-primary" disabled={create.isPending} onClick={invite}>
               {create.isPending ? t("FriendInvitePrompt.creating") : t("FriendInvitePrompt.inviteAFriend")}
             </button>

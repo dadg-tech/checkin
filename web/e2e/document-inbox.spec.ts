@@ -1,5 +1,23 @@
 import { expect, getActiveCar, test } from "./garage.ts";
 
+test("empty inbox opens the camera or a document picker without claiming a completed review", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786408000 + page.viewportSize()!.width } })).toBeOK();
+  await page.goto("/");
+  const inbox = page.getByRole("region", { name: "Входящие документы" });
+  for (const name of ["Снять чек", "Выбрать файл"]) {
+    await page.locator("[data-documents-inbox]").click();
+    await expect(inbox.getByRole("status")).toHaveText("Документов пока нет.");
+    const picker = page.waitForEvent("filechooser");
+    await inbox.getByRole("button", { name, exact: true }).click();
+    const chooser = await picker;
+    expect(await chooser.element().getAttribute("capture")).toBe(name === "Снять чек" ? "environment" : null);
+    if (name === "Выбрать файл") expect(await chooser.element().getAttribute("accept")).toContain("application/pdf");
+    await chooser.setFiles([]);
+    await page.getByRole("dialog", { name: "Новая запись" }).getByRole("button", { name: "Отмена" }).click();
+  }
+});
+
 test("document review groups uploads, survives reload and reopens on new evidence", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786402000 + page.viewportSize()!.width } })).toBeOK();
@@ -21,12 +39,18 @@ test("document review groups uploads, survives reload and reopens on new evidenc
   const row = inbox.getByRole("button", { name: /Полировка/ });
   await page.locator("[data-documents-inbox]").click();
   await expect(row).toHaveCount(1);
-  await inbox.getByRole("button", { name: "Проверено", exact: true }).click();
+  await expect(row).toContainText(/1\s?000\s?₽/);
+  const mark = inbox.getByRole("button", { name: "Отметить проверенным", exact: true });
+  await expect(mark).toHaveAccessibleDescription("Полировка");
+  expect((await mark.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await mark.click();
   await expect(row).toHaveCount(0);
+  await expect(inbox.getByRole("status")).toHaveText("Все документы проверены.");
   await page.reload();
   await page.locator("[data-documents-inbox]").click();
   await inbox.getByRole("button", { name: "Показать проверенные записи" }).click();
   await expect(row).toHaveCount(1);
+  await expect(mark).toHaveCount(0);
   await upload("three.pdf");
   await page.reload();
   await page.locator("[data-documents-inbox]").click();
@@ -218,7 +242,8 @@ for (const role of ["viewer", "fuel_only", "editor"] as const) {
     expect((await loaded).status()).toBe(200);
     const inbox = page.getByRole("region", { name: "Входящие документы" });
     await expect(inbox).toBeVisible();
-    await expect(inbox.getByRole("status")).toHaveText("Все документы проверены.");
+    await expect(inbox.getByRole("status")).toHaveText("Документов пока нет.");
+    await expect(inbox.getByRole("button", { name: /Снять чек|Выбрать файл/ })).toHaveCount(role === "viewer" ? 0 : 2);
     await expect(inbox.getByRole("button", { name: "Часть записей не загрузилась. Повторить" })).toHaveCount(0);
     expect(inboundRequests).toBe(0);
   });

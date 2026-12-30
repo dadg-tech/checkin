@@ -23,6 +23,21 @@ flowchart LR
 
 A local Compose instance listens on HTTP at `127.0.0.1:8080` using embedded SQLite by default. Setting `DATABASE_URL=postgres://...` switches the store and session backend to PostgreSQL 17 while keeping attachments in the `garage` volume. Remote clients use an HTTPS reverse proxy. Back up both the database and the attachment files together (`checkin backup` exports portable encrypted v2 SQLite archives for both SQLite and PostgreSQL).
 
+## Trace a mobile action
+
+The [screen map](mobile-map.md#maintenance) lists entry points and tests. The [navigation hook](../web/src/app/useWorkspaceNavigation.ts) tracks the current page and return path. The [icon registry](../web/src/ui/Icon.tsx) supplies both mobile glyphs and shared controls.
+
+The table uses paths relative to `/api/v1/cars/{carId}`. See the [HTTP contract](../shared/api-contract.md) for request fields and permissions.
+
+| Action | Client | API and data |
+| --- | --- | --- |
+| Update mileage | [Car core](../web/src/lib/api/car-core.ts) | `POST /odometer` records a reading. Closing the sheet leaves the stored reading unchanged. |
+| Complete maintenance | [Maintenance](../web/src/lib/api/car-maintenance.ts) | `POST /maintenance/{id}/complete` records completed work. `POST /maintenance/{id}/postpone` changes the schedule. |
+| Ask about the car | [Ownership](../web/src/lib/api/car-ownership.ts) | `GET /assistant` reports availability. `POST /assistant` takes the question and consent. |
+| Record an expense | [Expenses](../web/src/lib/api/car-expenses.ts) | `POST /expenses` creates an entry. `GET /expenses` lists transactions and `GET /summary` returns totals. |
+| Start a trip or park | [Mobility](../web/src/lib/api/car-mobility.ts) | `POST /trips` starts a trip. `POST /parking` starts a separate parking session. |
+| Invite a family member | [Car core](../web/src/lib/api/car-core.ts) | `POST /family/invites` creates a role-specific invitation for one car. |
+
 ## Run the background roles separately
 
 The optional [split overlay](../deploy/compose.split.yaml) runs one API, one

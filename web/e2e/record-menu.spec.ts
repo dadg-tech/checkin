@@ -1,11 +1,21 @@
-import { expect, installTelegramBackButton, test } from "./garage.ts";
+import { expect, getActiveCar, installTelegramBackButton, test } from "./garage.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
-  if (page.viewportSize()!.width < 768) await installTelegramBackButton(page);
+  const compact = page.viewportSize()!.width < 768;
+  if (compact) {
+    await installTelegramBackButton(page);
+    const telegramId = 749873000 + page.viewportSize()!.width;
+    await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+    const { path } = await getActiveCar(page.request);
+    await expect(await page.request.post(path + "/expenses", {
+      data: { date: "2026-01-01", category: "wash", amountKopecks: 65000 },
+    })).toBeOK();
+  }
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  if (!compact) await page.getByRole("button", { name: "Открыть демогараж" }).click();
   await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Новая запись", exact: true })).toBeInViewport();
 });
 
 test("удержание не сдвигает карандаш, три источника видны и доступны с клавиатуры", async ({ page }) => {

@@ -5,7 +5,7 @@ import { computeMaintenanceProgress, formatMaintenanceRemaining } from "../lib/m
 import { computeOilEngineHours, type OilEngineHoursConfig } from "../lib/oil-engine-hours.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { ChevronRightIcon, DocumentIcon, WrenchIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 import { OilDualProgressBars } from "./OilEngineHoursCard.tsx";
 
@@ -23,7 +23,7 @@ export const SEVERITY_LABELS: Record<CarIssue["severity"], string> = {
 
 export function MaintenanceStatusPill({ status, count }: { status: MaintenanceStatus; count?: number }) {
   return (
-    <span className="maintenance-badge" data-level={status}>
+    <span className="maintenance-badge inline-flex items-center wrap-anywhere" data-level={status}>
       {STATUS_LABELS[status]}{count !== undefined ? ` · ${count}` : null}
     </span>
   );
@@ -67,9 +67,9 @@ export function MaintenanceItemRow({
     <div className="maintenance-row">
       <button type="button" className="ios-row maintenance-row-main" onClick={() => onOpen(item)}>
         <span className="row-glyph">
-          {item.kind === "service" ? <WrenchIcon /> : <DocumentIcon />}
+          {item.kind === "service" ? <Icon name="service" size={18} /> : <Icon name="document" size={18} />}
         </span>
-        <span className="maintenance-row-text">
+        <span className="maintenance-row-text grid gap-1 min-w-0">
           <span className="maintenance-row-title">{item.title}</span>
           <span className="maintenance-meta tnum">{formatMaintenanceRemaining(item)}</span>
           <RecordByline author={item.createdBy} />
@@ -93,7 +93,7 @@ export function MaintenanceItemRow({
         ) : (
           <MaintenanceStatusPill status={item.status} />
         )}
-        <span className="chevron"><ChevronRightIcon /></span>
+        <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {complete || postpone ? (
         <div className="maintenance-actions maintenance-row-actions">
@@ -124,7 +124,7 @@ export function MaintenanceOdometer({
   const isStale = staleDays !== null && staleDays >= 30;
 
   return (
-    <div className="maintenance-row-text">
+    <div className="maintenance-row-text grid gap-1 min-w-0">
       <span className="maintenance-row-title tnum">{odometerKm ? formatOdometerKm(odometerKm) : t("MaintenanceRows.mileageUnknown")}</span>
       {odometerUpdatedAt ? (
         <span className={`maintenance-meta${isStale ? " is-stale" : ""}`}>

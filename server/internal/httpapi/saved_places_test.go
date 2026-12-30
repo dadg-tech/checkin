@@ -256,3 +256,18 @@ func TestSavedPlacesEndpointEditsUnrelatedPinWithLegacyDuplicates(t *testing.T) 
 		t.Fatalf("new cross-pin conflict with legacy links = %+v", merged)
 	}
 }
+
+func TestSavedPlacesAllowAddressInsteadOfCoordinatePair(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := devLogin(t, api)
+	path := carPath(listCars(t, api, owner)[0].ID) + "/saved-places"
+	body := `{"places":[` + strings.Replace(savedPlaceOwnerJSON, `"latitude":55.75123,"longitude":37.61857`, `"latitude":null,"longitude":null`, 1) + `]}`
+	requireStatus(t, request(api, "PUT", path, body, owner), http.StatusOK)
+	requireErrorCode(t, request(api, "PUT", path, strings.Replace(body, `"latitude":null`, `"latitude":0`, 1), owner), http.StatusBadRequest, "validation_error", "latitude")
+	requireErrorCode(t, request(api, "PUT", path, strings.Replace(body, "Ленина, 1", " ", 1), owner), http.StatusBadRequest, "validation_error", "address")
+	got := response[domain.SavedPlaces](t, request(api, "GET", path, "", owner), http.StatusOK)
+	if len(got.Places) != 1 || got.Places[0].Address != "Ленина, 1" || got.Places[0].Latitude != nil || got.Places[0].Longitude != nil {
+		t.Fatalf("address-only place = %+v", got)
+	}
+}

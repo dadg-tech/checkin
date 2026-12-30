@@ -1163,8 +1163,8 @@ export interface SavedPlace {
   category: SavedPlaceCategory;
   address: string;
   note: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   favorite: boolean;
   expenseIds: number[];
   serviceLogIds: number[];
@@ -3631,6 +3631,7 @@ export interface OdometerVisionResult {
 }
 
 export interface EstimateDraft {
+  scannedPages?: number;
   text: string;
   parser?: "local" | "ai";
   aiItems?: EstimateAIItem[];

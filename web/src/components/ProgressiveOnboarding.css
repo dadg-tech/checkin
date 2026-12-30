@@ -1,121 +1,64 @@
-.onboarding-stack {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
+@reference "../styles/utilities.css";
 
 .onboarding-card {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  box-shadow: var(--elev-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.onboarding-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.onboarding-card-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+  @apply grid gap-3 p-4 surface-base frame-outline rounded-panel elevation-low min-w-0 wrap-anywhere;
 }
 
 .onboarding-card-title {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--weight-bold);
+  @apply m-0 text-ui-body weight-bold;
   letter-spacing: -0.015em;
-  color: var(--ink-1);
+  @apply text-content;
 }
 
 .onboarding-progress-badge {
-  display: inline-flex;
-  align-items: center;
+  @apply inline-flex items-center;
   padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
+  @apply rounded-control surface-tinted text-content text-ui-caption weight-semibold;
 }
 
 .onboarding-card-sub {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply m-0 text-secondary text-ui-meta;
   line-height: 1.45;
-  text-wrap: pretty;
+  @apply text-pretty;
 }
 
 .onboarding-dismiss-btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--ink-2);
+  @apply appearance-none frame-reset surface-clear text-secondary;
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
   padding: var(--space-1) var(--space-2);
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
-  min-height: var(--tap-size);
-  min-width: var(--tap-size);
-  border-radius: var(--radius-small);
-  cursor: pointer;
+  @apply min-h-tap min-w-tap rounded-field cursor-pointer;
 }
 
 .onboarding-dismiss-btn:hover {
-  color: var(--ink-1);
-}
-
-.onboarding-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  @apply text-content;
 }
 
 .onboarding-primary-btn,
 .onboarding-secondary-btn {
-  appearance: none;
-  border: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-height: var(--tap-size);
+  @apply appearance-none frame-reset inline-flex items-center justify-center gap-1 min-h-tap;
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--control-radius);
+  @apply rounded-input;
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply cursor-pointer;
   transition: opacity var(--duration-state) var(--ease-out), background-color var(--duration-state) var(--ease-out);
 }
 
 .onboarding-primary-btn {
-  background: var(--accent);
-  color: var(--on-accent);
+  @apply surface-accent text-on-action;
 }
 
 .onboarding-secondary-btn {
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply surface-group text-content;
 }
 
 .onboarding-primary-btn:disabled,
 .onboarding-secondary-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
+  @apply opacity-55 cursor-default;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -123,15 +66,13 @@
     background: var(--action-hover);
   }
   .onboarding-secondary-btn:not(:disabled):hover {
-    opacity: 0.85;
+    @apply opacity-85;
   }
 }
 
 .onboarding-steps {
   list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
+  @apply m-0 p-0 grid;
   border-top: 1px solid var(--line-strong);
 }
 
@@ -140,131 +81,85 @@
 }
 
 .onboarding-step-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
+  @apply flex items-center gap-3 w-full;
   padding: var(--space-3) 0;
-  text-align: left;
-  color: inherit;
+  @apply text-left text-inherit;
   font: inherit;
 }
 
 .onboarding-step-btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  border-radius: var(--radius-small);
+  @apply appearance-none frame-reset surface-clear cursor-pointer rounded-field;
   transition: opacity var(--duration-state) var(--ease-out);
 }
 
 .onboarding-step-btn:active {
-  opacity: 0.7;
+  @apply opacity-70;
 }
 
 .onboarding-step-mark {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  @apply flex-none size-[24px] rounded-circle;
   border: 2px solid var(--line-strong);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @apply inline-flex items-center justify-center;
 }
 
 .onboarding-step-mark.done {
-  border-color: var(--success);
+  @apply border-success;
   background: var(--success-soft);
-  color: var(--success);
+  @apply text-success;
 }
 
 .onboarding-step-text {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
+  @apply flex-1 gap-[2px];
 }
 
 .onboarding-step-text strong {
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply text-ui-label weight-semibold text-content;
 }
 
 .onboarding-step-item[data-done="true"] .onboarding-step-text strong {
-  color: var(--ink-2);
+  @apply text-secondary;
   text-decoration: line-through;
 }
 
 .onboarding-step-text small {
-  font-size: var(--text-caption);
-  color: var(--ink-2);
+  @apply text-ui-caption text-secondary;
   line-height: 1.35;
 }
 
 .onboarding-step-cta {
   flex: 0 1 30%;
-  min-width: min-content;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  color: var(--ink-1);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
+  @apply min-w-min gap-[2px] text-content text-ui-meta weight-semibold;
 }
 
 .onboarding-bot-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--surface-3);
-  color: var(--ink-1);
+  @apply rounded-input surface-raised text-content;
   text-decoration: none;
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-meta weight-semibold;
 }
 
 .onboarding-bot-link span {
-  flex: 1;
+  @apply flex-1;
 }
 
 .onboarding-bot-link svg {
-  flex: none;
+  @apply flex-none;
 }
 
 /* First-launch owner setup card: one focused next step + compact checklist */
 .onboarding-setup-card {
-  gap: var(--space-3);
+  @apply gap-3;
   padding: var(--space-3) var(--space-4);
 }
 
 .onboarding-setup-card .onboarding-card-head {
-  align-items: center;
+  @apply items-center;
 }
 
 .onboarding-next-step {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap-size);
-  padding: var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--control-radius);
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply appearance-none w-full p-3 frame-strong rounded-input surface-tinted text-content;
   font: inherit;
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
+  @apply text-left cursor-pointer;
 }
 
 .onboarding-next-step:focus-visible {
@@ -272,89 +167,63 @@
   outline-offset: 2px;
 }
 
-.onboarding-next-step-main {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
 .onboarding-next-step-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  min-height: var(--tap-size);
-  color: var(--ink-1);
+  @apply text-content;
 }
 
 .onboarding-next-step-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+  @apply gap-[2px];
 }
 
 .onboarding-next-step-copy strong {
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-row weight-semibold;
   line-height: 1.3;
-  color: var(--ink-1);
+  @apply text-content;
 }
 
 .onboarding-next-step-copy small {
-  font-size: var(--text-meta);
+  @apply text-ui-meta;
   line-height: 1.4;
-  color: var(--ink-2);
+  @apply text-secondary;
 }
 
 .onboarding-next-step-arrow {
-  flex: none;
-  color: var(--ink-1);
+  @apply flex-none text-content;
 }
 
 .onboarding-step-summary {
   list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
+  @apply m-0 p-0;
 }
 
 .onboarding-step-summary li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--text-meta);
+  @apply flex items-center gap-2 min-w-0 text-ui-meta;
   line-height: 1.3;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
+  @apply text-secondary wrap-anywhere;
 }
 
 .onboarding-step-summary .onboarding-step-mark {
-  width: 18px;
-  height: 18px;
+  @apply size-[18px];
   border-width: 1.5px;
 }
 
 .onboarding-step-summary li[data-current] {
-  color: var(--ink-1);
-  font-weight: var(--weight-semibold);
+  @apply text-content weight-semibold;
 }
 
 .onboarding-step-summary li[data-current] .onboarding-step-mark {
-  border-color: var(--ink-1);
-  background: var(--accent-soft);
+  @apply border-content surface-tinted;
 }
 
 .onboarding-step-summary li[data-done] > span:last-child {
-  color: var(--ink-3);
+  @apply text-muted;
   text-decoration: line-through;
 }
 
 .onboarding-step-summary li[data-done] .onboarding-step-mark {
-  border-color: var(--success);
+  @apply border-success;
   background: var(--success-soft);
-  color: var(--success);
+  @apply text-success;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -364,7 +233,7 @@
 
   .onboarding-next-step:active {
     scale: .99;
-    opacity: .86;
+    @apply opacity-86;
   }
 }
 
@@ -377,129 +246,77 @@
 /* Inline Maintenance Quick Setup */
 .maintenance-quick-setup {
   border-top: 0.5px solid var(--line-strong);
-  padding: var(--space-4);
+  @apply p-4;
 }
 
 .maintenance-quick-intro,
 .maintenance-quick-form {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.maintenance-quick-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  @apply grid gap-3;
 }
 
 .maintenance-quick-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+  @apply gap-[2px];
 }
 
 .maintenance-quick-copy strong,
 .maintenance-quick-form-head strong {
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply text-ui-row weight-semibold text-content;
 }
 
 .maintenance-quick-copy span {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  @apply text-ui-meta text-secondary;
   line-height: 1.4;
 }
 
-.maintenance-quick-form-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .maintenance-quick-mode {
-  display: flex;
-  flex-wrap: wrap;
+  @apply flex flex-wrap;
 }
 
 .maintenance-quick-mode button {
   flex: 1 1 auto;
-  min-height: var(--tap-size);
-  white-space: normal;
+  @apply min-h-tap whitespace-normal;
 }
 
 .maintenance-quick-fields {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
+  @apply frame-reset m-0 p-0;
 }
 
 .maintenance-quick-grid {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: var(--space-3);
-}
-
-.onboarding-field {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
 }
 
 .onboarding-field label {
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-2);
+  @apply text-ui-meta weight-semibold text-secondary;
 }
 
 .onboarding-field input {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
+  @apply w-full min-w-0 min-h-tap;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--control-radius);
-  background: var(--surface-sheet);
-  color: var(--ink-1);
+  @apply frame-strong rounded-input surface-panel text-content;
   font: inherit;
   font-size: var(--text-row);
   font-variant-numeric: tabular-nums;
 }
 
 .onboarding-field input[aria-invalid="true"] {
-  border-color: var(--danger);
+  @apply border-danger;
 }
 
 .onboarding-field-error {
-  color: var(--danger);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
+  @apply text-danger text-ui-caption weight-medium;
 }
 
 .maintenance-quick-preview {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-size: var(--text-meta);
+  @apply p-3 rounded-input surface-tinted text-content text-ui-meta;
   font-variant-numeric: tabular-nums;
 }
 
 .maintenance-quick-preview svg {
-  flex: none;
-  color: var(--ink-1);
+  @apply flex-none text-content;
 }
 
 .maintenance-quick-preview strong {
-  display: block;
-  font-size: var(--text-label);
+  @apply block text-ui-label;
 }
 
 .maintenance-quick-preview[data-overdue="true"] {
@@ -507,181 +324,103 @@
 }
 
 .maintenance-quick-preview[data-overdue="true"] :is(svg, strong) {
-  color: var(--danger);
+  @apply text-danger;
 }
 
 /* Shared contextual empty state action groups */
 .empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  @apply mt-1;
 }
 
 .empty-actions .empty-cta {
-  margin-top: 0;
+  @apply mt-0;
 }
 
 .empty-cta.secondary {
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply surface-group text-content;
 }
 
 .onboarding-inline-empty {
-  display: grid;
-  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  margin-top: var(--space-2);
-  border-radius: var(--control-radius);
-  background: var(--surface-3);
+  @apply mt-2 rounded-input surface-raised;
 }
 
 .onboarding-inline-empty p {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply m-0 text-secondary text-ui-meta;
   line-height: 1.45;
 }
 
 .onboarding-inline-empty .empty-actions {
-  justify-content: flex-start;
-  margin-top: 0;
+  @apply justify-start mt-0;
 }
 
 /* Goal-based activation panel (shared across Home, OnboardingSheet & ActivationChecklist) */
 .goal-activation {
-  display: grid;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
+  @apply grid gap-3 pt-3;
   border-top: 1px solid var(--line-strong);
-  min-width: 0;
+  @apply min-w-0;
 }
 
 .goal-activation.compact {
-  padding-top: var(--space-2);
-  border-top-color: var(--line);
-}
-
-.goal-activation-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  @apply pt-2 border-t-divider;
 }
 
 .goal-activation-head h3 {
-  margin: 0;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
-}
-
-.goal-activation-selected-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.goal-activation-head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  @apply m-0 text-ui-label weight-semibold text-content;
 }
 
 .goal-activation-head-actions .onboarding-dismiss-btn {
-  margin: 0;
+  @apply m-0;
 }
 
 .goal-activation-grid {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--space-2);
 }
 
 .goal-activation-choice {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap-size);
+  @apply appearance-none w-full;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--control-radius);
-  background: var(--surface-2);
-  color: var(--ink-1);
+  @apply frame-strong rounded-input surface-group text-content;
   font: inherit;
-  text-align: start;
-  cursor: pointer;
-  overflow-wrap: anywhere;
+  @apply text-start cursor-pointer;
 }
 
 .goal-activation-choice > svg:last-child {
-  flex: none;
-  color: var(--ink-3);
+  @apply flex-none text-muted;
 }
 
 .goal-activation-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-small);
-  background: var(--accent-soft);
-  color: var(--ink-1);
+  @apply size-[32px] rounded-field surface-tinted text-content;
 }
 
 .goal-activation-choice-copy {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
+  @apply flex-1 gap-[2px];
 }
 
 .goal-activation-choice-copy strong {
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-1);
+  @apply text-ui-label weight-semibold text-content;
 }
 
 .goal-activation-choice-copy small {
-  font-size: var(--text-caption);
+  @apply text-ui-caption;
   line-height: 1.35;
-  color: var(--ink-2);
+  @apply text-secondary;
 }
 
 .goal-unknown-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-  cursor: pointer;
+  @apply text-ui-meta text-secondary cursor-pointer;
 }
 
 .goal-unknown-toggle input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  padding: 0;
-  accent-color: var(--brand);
+  @apply flex-none size-[18px] min-h-0 p-0 accent-action;
 }
 
 .goal-activation-resume {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
+  @apply flex flex-wrap gap-2 pt-2;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .goal-activation-choice:hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 }

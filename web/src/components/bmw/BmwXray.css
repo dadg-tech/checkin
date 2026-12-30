@@ -1,41 +1,32 @@
+@reference "../../styles/utilities.css";
+
 .bmw-xray {
   container-type: inline-size;
-  color: var(--ink-1);
-  border-radius: var(--card-radius);
-  overflow: hidden;
+  @apply text-content rounded-panel overflow-hidden;
   user-select: none;
 }
 
 .bmw-xray-view {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  border-radius: var(--radius-group);
+  @apply relative isolate overflow-clip rounded-card;
   background: var(--studio-floor);
 }
 
 .bmw-xray-canvas-host {
-  display: block;
-  width: 100%;
+  @apply block w-full;
 }
 
 .bmw-xray-view canvas {
-  display: block;
-  width: 100%;
+  @apply block w-full;
   height: clamp(196px, 61cqi, 320px);
-  touch-action: none;
-  cursor: grab;
+  @apply touch-none cursor-grab;
 }
 
-.bmw-xray-view canvas:active { cursor: grabbing; }
+.bmw-xray-view canvas:active { @apply cursor-grabbing; }
 
 .bmw-xray button {
-  min-height: 44px;
-  min-width: 44px;
-  border: none;
-  color: inherit;
+  @apply min-h-[44px] min-w-[44px] frame-none text-inherit;
   font: inherit;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .bmw-xray :focus-visible {
@@ -45,82 +36,47 @@
 
 .bmw-xray-caption {
   z-index: 1;
-  position: absolute;
   inset: 12px auto auto 10px;
-  color: var(--ink-2);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  pointer-events: none;
+  @apply text-secondary text-ui-caption weight-medium;
 }
 
 .bmw-xray .bmw-xray-reset {
   z-index: 1;
-  position: absolute;
-  color: var(--brand);
+  @apply absolute text-action;
   inset: 0 0 auto auto;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  border-radius: 50%;
+  @apply grid place-items-center surface-clear rounded-circle;
 }
 
 .bmw-xray-slider {
-  display: flex;
-  gap: 12px;
-  align-items: center;
   padding: 3px 10px;
-  font-size: var(--fs-13);
-  font-weight: var(--fw-semibold);
+  @apply text-caption system-weight-semibold;
 }
 
 .bmw-xray-slider input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  margin: 0;
-  accent-color: var(--brand);
-  cursor: ew-resize;
+  @apply flex-1 min-w-0 h-[44px] m-0 accent-action cursor-ew-resize;
 }
 
 .bmw-xray-controls {
-  display: grid;
   grid-template-columns: var(--tap-size) minmax(0, 1fr) var(--tap-size);
   background: var(--selection-track);
-  border-radius: var(--radius-sm);
-  align-items: center;
+  @apply rounded-ui-sm;
   touch-action: pan-y pinch-zoom;
   margin-block: 4px 6px;
 }
 
 .bmw-xray-controls button {
-  display: grid;
-  place-items: center;
-  background: transparent;
-  color: var(--brand);
-  padding: 0;
-  border-radius: var(--radius-sm);
+  @apply grid place-items-center surface-clear text-action p-0 rounded-ui-sm;
 }
 
 .bmw-xray-picker {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  isolation: isolate;
-  gap: 6px;
-  min-height: var(--tap-size);
-  padding: 8px;
-  text-align: center;
-  color: var(--brand);
-  font-size: var(--text-label);
+  @apply isolate p-[8px] text-center text-action text-ui-label;
   line-height: 1.25;
-  font-weight: var(--fw-semibold);
-  overflow-wrap: anywhere;
+  @apply system-weight-semibold;
 }
 
 .bmw-xray-picker::before {
   content: "";
-  position: absolute;
+  @apply absolute;
   inset: var(--space-1) 0;
   z-index: -1;
   background: var(--selection-fill);
@@ -128,30 +84,24 @@
   box-shadow: var(--control-shadow, var(--elev-1));
 }
 
-.bmw-xray-picker svg { flex: none; }
-.bmw-xray-picker svg:first-child { width: 19px; height: 19px; }
+.bmw-xray-picker svg { @apply flex-none; }
+.bmw-xray-picker svg:first-child { @apply size-[19px]; }
 @container (width < 310px) {
-  .bmw-xray-picker { font-size: var(--fs-13); gap: var(--space-1); }
+  .bmw-xray-picker { @apply text-caption gap-1; }
 }
 .bmw-xray-picker select {
-  position: absolute;
-  inset: 0;
+  @apply absolute inset-0;
   opacity: 0;
-  width: 100%;
-  height: 100%;
-  font-size: var(--text-body);
-  cursor: pointer;
+  @apply size-full text-ui-body cursor-pointer;
   touch-action: pan-y pinch-zoom;
 }
 .bmw-xray-picker:has(:focus-visible)::before { outline: 2px solid var(--brand); }
 
 .bmw-xray-picker span:not([data-status="none"])::after {
   content: "";
-  position: absolute;
+  @apply absolute;
   inset: 8px 6px auto auto;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  @apply size-[7px] rounded-circle;
   background: var(--warning);
   box-shadow: 0 0 0 1px var(--bg);
 }
@@ -160,16 +110,16 @@
 
 @media (hover: hover) and (pointer: fine) {
   .bmw-xray-controls button:hover,
-  .bmw-xray-reset:hover { background-color: var(--surface-2); }
+  .bmw-xray-reset:hover { @apply bg-group; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .map-layer-xray[data-layer-state="active"] .bmw-xray-view::after {
     content: "";
-    position: absolute;
+    @apply absolute;
     inset: 8px 0;
     z-index: 1;
-    pointer-events: none;
+    @apply pointer-events-none;
     background: linear-gradient(90deg, transparent 39%, var(--ink-3) 49%, var(--ink-1) 50%, var(--line-strong) 51%, transparent 52%);
     animation: bmw-xray-scan 780ms var(--ease-out) both;
   }

@@ -5,7 +5,7 @@ import { formatOdometerKm } from "../lib/money.ts";
 import { useOdometerQuery } from "../lib/queries.ts";
 import { servicePredictions } from "../lib/service-prediction.ts";
 import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 type Props = Pick<MaintenanceTabProps, "onOpenItem"> & {
   maintenance: NonNullable<MaintenanceTabProps["maintenance"]["data"]>;
@@ -38,17 +38,17 @@ export function ServicePredictions({ maintenance, onOpenItem }: Props) {
     <section className="ios-group" aria-label={t("ServicePredictions.servicePredictions")}>
       <button type="button" className="ios-row maintenance-row-main" aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}>
-        <span className="maintenance-row-text">
+        <span className="maintenance-row-text grid gap-1 min-w-0">
           <span className="maintenance-row-title">{t("ServicePredictions.whenToPlanService")}</span>
           <span className="maintenance-meta">{next.date
             ? <>{next.task.title} · {next.date <= today ? t("ServicePredictions.reviewNow") : formatFullDateRu(next.date)}</>
             : t("ServicePredictions.notEnoughDataYet")}</span>
         </span>
-        <span className="chevron"><ChevronRightIcon /></span>
+        <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {expanded && (
         <>
-          <div className="health-explanation">
+          <div className="health-explanation grid gap-2">
             <p className="maintenance-meta">{t("ServicePredictions.weShowTheEarliestEstimateFromYourSchedule")}</p>
             <p className="maintenance-meta">{rate
               ? t(`За ${rate.days} дн. пройдено ${formatOdometerKm(rate.km)}. Последний замер — ${formatFullDateRu(rate.latest)}.`,
@@ -57,7 +57,7 @@ export function ServicePredictions({ maintenance, onOpenItem }: Props) {
           </div>
           {rows.map(({ task, date, history, basis }) => (
             <button type="button" key={task.id} className="ios-row plain-sep maintenance-row-main" onClick={() => onOpenItem(task)}>
-              <span className="maintenance-row-text">
+              <span className="maintenance-row-text grid gap-1 min-w-0">
                 <span className="maintenance-row-title">{task.title}</span>
                 <span className="maintenance-meta">{date && basis
                   ? <>{reason[basis]} · {formatFullDateRu(date)}{date <= today && <> · {t("ServicePredictions.reviewNow")}</>}</>
@@ -78,7 +78,7 @@ export function ServicePredictions({ maintenance, onOpenItem }: Props) {
                   <span className="maintenance-meta">{t("ServicePredictions.intervalEstimatesNeedAtLeastThreeLinkedServices")}</span>
                 )}
               </span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           ))}
         </>

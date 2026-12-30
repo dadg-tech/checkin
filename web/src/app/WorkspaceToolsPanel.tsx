@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import type { CarOption, CarResponse, User } from "@shared/types";
 import { Suspense, lazy } from "react";
 import { FreshExpense } from "../components/ExpenseFeedback.ts";
@@ -94,10 +96,10 @@ export function WorkspaceToolsPanel({
     <div
       key={primaryTab}
       id={`panel-${primaryTab}`}
-      className="tab-panel"
+      className="tab-panel flex flex-col gap-4 min-w-0"
       data-tab={tab}
     >
-      <div key={tab} className="tab-panel-body">
+      <div key={tab} className="tab-panel-body flex flex-col min-w-0">
         <TabFiltersContext.Provider value={filters}>
           <FreshExpense.Provider value={freshId}>
             {primaryTab === "overview" ? (

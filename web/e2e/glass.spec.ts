@@ -1,0 +1,45 @@
+import { expect, getActiveCar, test } from "./garage.ts";
+
+test("compact glass stays on controls and the active hero uses one source", async ({ page, browserName }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 749983000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  await page.goto("/");
+  const dock = page.locator(".tabbar .glass-dock");
+  await expect(dock).toBeVisible();
+  const controls = page.locator(".garage-bar button.glass-button");
+  await expect(controls).toHaveCount(3);
+  for (const control of await controls.all()) {
+    await expect(control).toHaveCSS("backdrop-filter", /blur\(/);
+    await expect(control).toHaveCSS("width", "44px");
+    await expect(control).toHaveCSS("height", "44px");
+  }
+  await expect(page.locator(".auto-head.glass-surface, .auto-row.glass-surface")).toHaveCount(0);
+  const hero = page.locator(".auto-photo img");
+  await expect(hero).toHaveAttribute("fetchpriority", "high");
+  await hero.evaluate(async img => { await (img as HTMLImageElement).decode(); });
+  const requests = await page.evaluate(() => performance.getEntriesByType("resource")
+    .filter(entry => /bmw-g30-studio.*\.(avif|webp)$/.test(entry.name)).map(entry => entry.name));
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatch(/\.avif$/);
+  await expect(dock).toHaveCSS("backdrop-filter", /blur\(/);
+  const optics = await dock.evaluate(node => getComputedStyle(node).backdropFilter);
+  expect(optics.includes("url(")).toBe(browserName === "chromium");
+  if (browserName === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+    });
+    for (const node of [dock, controls.first(), page.locator(".tabbar .tab-plus")]) {
+      await expect(node).toHaveCSS("backdrop-filter", "none");
+      await expect(node).toHaveCSS("background-color", /^rgb\(/);
+    }
+  }
+  await page.locator("#tab-maintenance").click();
+  await expect(page.locator(".service-tabs .glass-pill")).toHaveCount(1);
+  await page.locator(".service-tabs button").nth(1).click();
+  await expect(page.locator(".service-tabs [aria-selected=true] .glass-pill")).toHaveCount(1);
+});

@@ -1,32 +1,27 @@
+@reference "./utilities.css";
+
 .template-list-main,
 .template-save-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  @apply flex items-center gap-[10px];
 }
 
 .template-list-name,
 .template-save-label {
-  font-size: var(--text-label);
-  font-weight: var(--fw-semibold);
+  @apply text-ui-label system-weight-semibold;
 }
 
 .template-list-meta,
 .template-list-comment {
-  color: var(--ink-2);
-  font-size: var(--text-caption);
+  @apply text-secondary text-ui-caption;
 }
 
 .template-list-text,
 .template-preview-banner,
 .template-form {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  @apply min-w-0 wrap-anywhere;
 }
 
 .template-list-row {
-  display: grid;
-  gap: var(--space-1);
   padding: 10px 12px 6px;
 }
 
@@ -34,71 +29,40 @@
   border-top: 1px solid var(--line-strong);
 }
 
-.template-list-main {
-  align-items: flex-start;
-}
-
-.template-list-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
 .template-list-actions .maintenance-action {
-  min-height: var(--tap-size);
-}
-
-.template-form {
-  display: grid;
-  gap: var(--space-3);
+  @apply min-h-tap;
 }
 
 .template-preview-banner {
   padding: 8px 10px;
-  border-radius: var(--radius-small);
-  background: var(--accent-soft);
-  font-size: var(--text-meta);
+  @apply rounded-field surface-tinted text-ui-meta;
 }
 
 .template-save-panel {
   padding: 8px 12px 12px;
 }
 
-.template-save-head {
-  justify-content: space-between;
-}
-
 .template-save-toggle {
-  min-height: var(--tap-size);
+  @apply min-h-tap;
   padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-1);
+  @apply frame-reset surface-clear text-content;
   font: inherit;
   font-size: var(--text-label);
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 
 .template-inline-error {
-  margin-top: var(--space-2);
-  color: var(--danger);
-  font-size: var(--text-meta);
+  @apply mt-2 text-danger text-ui-meta;
 }
 
 .template-field-error {
-  margin: 0;
+  @apply m-0;
   padding: 0 14px 8px;
-  color: var(--danger);
-  font-size: var(--text-meta);
+  @apply text-danger text-ui-meta;
 }
 
 .template-schedule select {
-  min-width: 0;
-  max-width: 70%;
-  min-height: var(--tap-size);
-  background: transparent;
-  border: 0;
-  color: var(--ink-1);
+  @apply min-w-0 max-w-[70%] min-h-tap surface-clear frame-reset text-content;
   font: inherit;
   font-size: var(--text-row);
 }

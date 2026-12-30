@@ -1,3 +1,4 @@
+import type { RowMeasurement } from "../ui/VirtualRows.tsx";
 import { exchangeLabel } from "../lib/exchange.ts";
 import { t } from "../lib/i18n.ts";
 import { memo, useContext } from "react";
@@ -8,7 +9,7 @@ import { formatExpenseDateRu } from "../lib/date.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { formatUsedSupplies } from "../lib/supplies.ts";
 import { FreshExpense } from "./ExpenseFeedback.ts";
-import { CategoryIcon, ChevronRightIcon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 
 function warrantyLabel(items?: Warranty[]) {
@@ -19,6 +20,7 @@ function warrantyLabel(items?: Warranty[]) {
 }
 
 interface RowProps {
+  measurement?: RowMeasurement;
   referenceYear: number;
   groupedByDate?: boolean;
 }
@@ -67,30 +69,31 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
 
   return (
     <button
+      {...props.measurement}
       type="button"
       className="ios-row operation-row"
       data-just-saved={("expense" in props && props.fresh) || undefined}
       aria-haspopup="dialog"
       onClick={() => "expense" in props ? props.onSelect(props.expense) : props.onSelect(props.log)}
     >
-      <span className="row-left">
+      <span className="row-left flex items-center min-w-0">
         <span className="row-glyph" data-category={category}>
-          <CategoryIcon category={category} size={20} />
+          <Icon name={category} size={20} />
         </span>
-        <span className="row-text">
+        <span className="row-text min-w-0 wrap-anywhere">
           <span className="row-title">{isExpense ? getCategoryMeta(category).label : item.title}</span>
           {props.groupedByDate && <time className="sr-only" dateTime={date}>{dateLabel}</time>}
           {details && <span className="row-sub">{details}</span>}
-          {!isExpense && item.attachmentCount > 0 && <span className="row-sub"><PaperclipIcon size={13} /> {t("ExpenseRow.files")} {item.attachmentCount}</span>}
+          {!isExpense && item.attachmentCount > 0 && <span className="row-sub"><Icon name="clip" size={13} /> {t("ExpenseRow.files")} {item.attachmentCount}</span>}
           {warranty && <span className="row-sub">{warranty}</span>}
           <RecordByline author={item.createdBy} />
           {"expense" in props && props.actionLabel && <span className="row-action">{props.actionLabel}</span>}
         </span>
       </span>
-      <span className="row-right">
+      <span className="row-right flex items-center gap-2">
         {isExpense && item.attachmentCount > 0 && (
           <span className="att-count-pill tnum" role="img" aria-label={t("ExpenseRow.attachmentsAttachmentCount", { attachmentCount: item.attachmentCount })}>
-            <PaperclipIcon />
+            <Icon name="clip" size={14} />
             {item.attachmentCount > 1 && item.attachmentCount}
           </span>
         )}
@@ -98,7 +101,7 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
           <span className="row-amount tnum">{formatKopecks(item.amountKopecks, { currency: isExpense ? item.ledgerCurrency : undefined })}</span>
         )}
         <span className="chevron" aria-hidden="true">
-          <ChevronRightIcon />
+          <Icon name="next" size={12} weight="bold" />
         </span>
       </span>
     </button>

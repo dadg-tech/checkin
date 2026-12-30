@@ -1,21 +1,20 @@
+@reference "../styles/utilities.css";
+
 .recurrence-notice {
   border-inline-start: 3px solid var(--ink-1);
-  border-radius: var(--radius-sm);
+  @apply rounded-ui-sm;
   padding: 10px 12px;
-  background: var(--surface-2);
-  color: var(--ink-1);
-  font-size: var(--text-meta);
+  @apply surface-group text-content text-ui-meta;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .recurrence-notice ul {
-  display: grid;
-  gap: 6px;
+  @apply grid gap-[6px];
   margin: 4px 0 0;
   padding-inline-start: 1.15em;
 }
 
 .recurrence-notice li span {
-  display: block;
+  @apply block;
 }

@@ -23,7 +23,7 @@ test("из карты доступны артикулы, файлы и проб�
     await expect(dialog.getByLabel("Узел автомобиля")).toHaveValue("brakes");
   }
   await openParts();
-  await dialog.getByRole("button", { name: "Добавить деталь" }).click();
+  await dialog.getByRole("button", { name: "Записать установку" }).click();
   await dialog.getByLabel("Деталь и положение").fill("Суппорт");
   await dialog.getByRole("combobox", { name: "Сторона" }).selectOption("left");
   await dialog.getByRole("combobox", { name: "Ось" }).selectOption("front");

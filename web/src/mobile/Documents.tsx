@@ -4,7 +4,7 @@ import type { CarNote, InsurancePolicy, MaintenanceItem, MobileRecords } from "@
 import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { daysBetweenIsoDates, isValidIsoDate, todayIso } from "../lib/date.ts";
-import { locale, t } from "../lib/i18n.ts";
+import { language, locale, t } from "../lib/i18n.ts";
 import { queryKeys } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
 import { currentOsago } from "./DocumentsPolicy.ts";
@@ -26,7 +26,16 @@ function expiry(date: string | null | undefined, unavailable = false) {
   const day = date && isValidIsoDate(date) ? date : null;
   const remaining = day ? daysBetweenIsoDates(todayIso(), day) : null;
   const status: keyof typeof statuses | null = remaining === null ? null : remaining < 0 ? "expired" : remaining === 0 ? "today" : remaining <= 30 ? "soon" : null;
-  return { status, text: day ? t("Documents.until") + " " + dateFormat.format(new Date(day)) : unavailable ? t("Documents.noExpirySet") : t("Documents.setExpiry") };
+  return { status, remaining, text: day ? t("Documents.until") + " " + dateFormat.format(new Date(day)) : unavailable ? t("Documents.noExpirySet") : t("Documents.setExpiry") };
+}
+
+const relativeDays = new Intl.RelativeTimeFormat(language);
+
+function expiryHint(kind: DateKind, days: number | null) {
+  if (days === null) return null;
+  if (days < 0) return kind === "osago" ? t("Documents.policyExpired") : t("Documents.expired");
+  if (days === 0) return t("Documents.expiresToday");
+  return t("Documents.expires") + " " + relativeDays.format(days, "day");
 }
 
 function policyTitle(policy: InsurancePolicy) {
@@ -40,6 +49,7 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
   const hintId = id + "-hint";
   const errorId = id + "-error";
   const [value, setValue] = useState(date ?? "");
+  const { remaining, status } = expiry(value);
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: (next: string | null) => api.saveDocumentExpiry(kind, next),
@@ -63,15 +73,18 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
   const footer = canEdit && date && <button type="button" className="btn-ghost mobile-doc-clear" disabled={mutation.isPending} onClick={() => void save(null)}>{t("Documents.clearExpiry")}</button>;
   return <MobileSheet title={kinds[kind].title} className="mobile-documents-sheet" onClose={onClose} footer={footer || undefined} busy={mutation.isPending}
     submitAction={canEdit && <button type="submit" className="btn-primary" form={id} disabled={mutation.isPending}>{t("Documents.save")}</button>}>
-    {canEdit ? <form id={id} className="mobile-document-date" onSubmit={event => { event.preventDefault(); if (isValidIsoDate(value)) void save(value); }}>
-      <label htmlFor={id + "-expiry"}>{t("Documents.expiryDate")}</label>
-      <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value}
-        onChange={event => setValue(event.target.value)} disabled={mutation.isPending} required
-        aria-invalid={mutation.isError || undefined}
-        aria-describedby={mutation.isError ? hintId + " " + errorId : hintId} />
+    {canEdit ? <form id={id} className="mobile-document-date grid grid-cols-1 gap-[6px]" onSubmit={event => { event.preventDefault(); if (isValidIsoDate(value)) void save(value); }}>
+      <label htmlFor={id + "-expiry"}>
+        <span>{t("Documents.expiryDate")}</span>
+        <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value}
+          onChange={event => setValue(event.target.value)} disabled={mutation.isPending} required
+          aria-invalid={mutation.isError || undefined}
+          aria-describedby={id + "-remaining " + hintId + (mutation.isError ? " " + errorId : "")} />
+      </label>
+      <p id={id + "-remaining"} className="mobile-expiry-countdown" data-status={status} role="status">{expiryHint(kind, remaining)}</p>
       <p id={hintId}>{t("Documents.onlyTheExpiryDateIsSavedNoNumber")}</p>
       {mutation.isError && <p id={errorId} className="mobile-document-error" role="alert">{t("Documents.couldnTSaveExpiry")}</p>}
-    </form> : <p>{expiry(date, true).text}</p>}
+    </form> : <p>{expiry(date, true).text} {expiryHint(kind, remaining)}</p>}
   </MobileSheet>;
 }
 
@@ -89,9 +102,10 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   const osago = currentOsago(policies, todayIso());
   const dates = { osago: osago?.endDate || records?.osagoExpiry, license: records?.licenseExpiry };
   const canEdit = (kind: DateKind) => Boolean(records && isOnline && !readOnly && !isArchived && (kind === "license" || manageCar && !passportFailed && !passportPending));
-  const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status " + value}>{statuses[value]}</span>;
+  const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status flex-initial min-w-0 ms-auto text-content text-[length:var(--fs-11)] font-[number:var(--weight-semibold)] leading-[1.2] text-end whitespace-normal " + value}>{statuses[value]}</span>;
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
   const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? { kind: "inbox" } : kindPanel(request.kind, false);
+  const policyExpiry = panel?.kind === "policy" ? expiry(panel.policy.endDate, true) : null;
   const owner = selectedCar.accessRole === "owner";
   const inboundReview = useInboundDraftReview(carId, panel?.kind === "inbox" && isOnline && owner,
     owner && isOnline && manageCar && !isArchived);
@@ -145,11 +159,11 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   return <>
     <section className="auto-section mobile-documents" aria-labelledby="mobile-documents-title">
       <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "list" }); }}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
-      <div className="mobile-doc-cards">{(["osago", "license"] as const).map(kind => {
+      <div className="mobile-doc-cards grid grid-cols-2 gap-2">{(["osago", "license"] as const).map(kind => {
         const info = expiry(dates[kind], !canEdit(kind));
-        return <button className="mobile-doc-card" data-valid={!!dates[kind] && !info.status || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
-          <span className="mobile-doc-card-top"><span className={"op-ico tint-" + kinds[kind].tint}><Glyph name={kinds[kind].icon} /></span>{status(info.status)}<Glyph name={!dates[kind] && canEdit(kind) ? "plus" : "chevron-right"} className="sm mobile-doc-arrow" /></span>
-          <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date">{info.text}</span>
+        return <button className="mobile-doc-card grid content-start gap-1 min-w-0" data-valid={!!dates[kind] && !info.status || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
+          <span className="mobile-doc-card-top flex items-center gap-1 min-w-0"><span className={"op-ico tint-" + kinds[kind].tint}><Glyph name={kinds[kind].icon} /></span>{status(info.status)}<Glyph name={!dates[kind] && canEdit(kind) ? "plus" : "chevron-right"} className="sm mobile-doc-arrow" /></span>
+          <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date text-secondary text-[length:var(--fs-11)] leading-[1.25] wrap-anywhere tabular-nums">{info.text}</span>
         </button>;
       })}</div>
       <button className="auto-row" type="button" data-documents-inbox="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "inbox" }); }}>
@@ -185,11 +199,11 @@ export function Documents({ onNote, records, policies, documents, passportPendin
       </div>
     </MobileSheet>}
     {panel?.kind === "date" && <DateEditor key={panel.dateKind} kind={panel.dateKind} date={dates[panel.dateKind] ?? null} canEdit={canEdit(panel.dateKind)} onClose={closeDetail} />}
-    {panel?.kind === "policy" && <MobileSheet title={policyTitle(panel.policy)} sub={panel.policy.company} className="mobile-documents-sheet" onClose={closeDetail}
+    {panel?.kind === "policy" && policyExpiry && <MobileSheet title={policyTitle(panel.policy)} sub={panel.policy.company} className="mobile-documents-sheet" onClose={closeDetail}
       footer={<button type="button" className="btn-primary wide" onClick={passportAction}>{t("Documents.openVehicleCard")}</button>}>
       <div className="mobile-documents-list"><div className="r-list mobile-flat-list">
         {panel.policy.policyNumber && <div className="r-row"><div className="r-main"><div className="r-title">{t("Documents.policyNumber")}</div><div className="r-meta">{panel.policy.policyNumber}</div></div></div>}
-        <div className="r-row"><div className="r-main"><div className="r-title">{expiry(panel.policy.endDate, true).text}</div></div>{status(expiry(panel.policy.endDate).status)}</div>
+        <div className="r-row"><div className="r-main"><div className="r-title">{policyExpiry.text}</div>{policyExpiry.remaining !== null && policyExpiry.remaining > 0 && <div className="r-meta">{expiryHint("osago", policyExpiry.remaining)}</div>}</div>{status(policyExpiry.status)}</div>
         {panel.policy.notes && <p className="home-note-text">{panel.policy.notes}</p>}
       </div></div>
     </MobileSheet>}

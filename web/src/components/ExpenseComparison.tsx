@@ -5,7 +5,7 @@ import { getErrorMessage } from "../lib/api.ts";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
 import { formatSignedKopecks, formatSignedPercent, formatWrappableKopecks, ledgerLabel } from "../lib/money.ts";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { useCompareAnalyticsQuery } from "../lib/queries.ts";
 import { computePresetRanges, type ComparePreset } from "../lib/date-ranges.ts";
 
@@ -154,7 +154,7 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
         </label>
       </div>
       {preset === "custom" ? (
-        <div className="expenses-date-fields">
+        <div className="expenses-date-fields grid gap-2">
           {DATE_FIELDS.map(([key, label]) => (
             <label key={key} className="expenses-field">
               {label}
@@ -177,7 +177,7 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
       ) : query.data ? (
         <>
           {(query.isError || isOffline) && (
-            <div className="expenses-notice" role="status">
+            <div className="expenses-notice flex flex-wrap items-center" role="status">
               <p>{t("ExpenseComparison.showingSavedComparison")}</p>
               {query.isError && <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("ExpenseComparison.retry")}</button>}
             </div>

@@ -95,6 +95,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   const [discussed, setDiscussed] = useState<string[]>(local?.discussed ?? []);
   const [tenderMode, setTenderMode] = useState(false);
   const [tenderSeed, setTenderSeed] = useState<string>();
+  const [pdfCoverage, setPdfCoverage] = useState("");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -179,7 +180,10 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
     save.reset();
     setText(value);
     setAIDraft(undefined);
-    if (replace || !value.trim()) setSourceFile(null);
+    if (replace || !value.trim()) {
+      setSourceFile(null);
+      setPdfCoverage("");
+    }
     setSource("entered");
     setError("");
     setChecked(false);
@@ -275,7 +279,8 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
         setShowSummary(true);
         return;
       }
-      const invalid = await orderFileError(file);
+      let pages = 0;
+      const invalid = await orderFileError(file, count => { pages = count; });
       if (controller.signal.aborted) return;
       if (invalid) { setError(invalid); return; }
       const draft = await api.recognizeEstimate(file, controller.signal);
@@ -288,6 +293,20 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
       edit(next);
       setSourceFile(file);
       setSource("document");
+      const scanned = draft.scannedPages;
+      if (scanned) {
+        const range = scanned === 1 ? "1" : `1–${scanned}`;
+        const status = pages
+          ? t("Estimate.scannedPagesRangeOfPages", { range: range, pages: pages })
+          : t("Estimate.pdfPagesProcessedRange", { range: range });
+        setPdfCoverage(status + " " + (pages > scanned || !pages
+          ? t("Estimate.addMissingItemsInTheFieldBelow")
+          : t("Estimate.checkTheItemsAgainstTheOriginal")));
+      } else if (pages || file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+        setPdfCoverage(t("Estimate.pdfTextExtractedCheckTheItemsOnPages"));
+      } else {
+        setPdfCoverage("");
+      }
     } catch (reason) {
       if (!controller.signal.aborted) {
         setError(reason instanceof ApiError && (vision || reason.code.startsWith("estimate_")) ? reason.message : getErrorMessage(reason));
@@ -357,7 +376,9 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
             <button type="button" disabled={busy} onClick={() => input.current?.click()}>
               {uploading ? t("Estimate.extractingText") : text.trim() ? t("Estimate.addLinesFromFile") : t("Estimate.uploadAPhotoOrPDF")}
             </button>
-            <div className="own-note">{t("Estimate.upTo10MBWeReadTheFirst")}</div>
+            <div className="own-note" role="status" data-estimate-coverage="">
+              {pdfCoverage && sourceFile ? <><strong>{sourceFile.name}</strong><br />{pdfCoverage}</> : t("Estimate.upTo10MBWeReadTheFirst")}
+            </div>
             {manageCar && assistant.data?.visionAvailable && <details>
               <summary>{t("Estimate.readAnEstimatePhotoWithAI")}</summary>
               <p className="own-note">{t("Estimate.thePhotoWillBeSentToTheAI")}{assistant.data.provider}{t("Estimate.coverTheNameContactDetailsVINAndRegistration")}</p>
@@ -375,7 +396,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
         )}
         <label>{t("Estimate.estimateLines")}
           <textarea ref={textInput} rows={5} value={text} readOnly={busy} spellCheck={false}
-            placeholder={t("Estimate.pasteEstimateLinesOrEnterThemManually")}
+            placeholder={t("Estimate.oilChange1800Filter1400")}
             onChange={event => edit(event.target.value)} />
         </label>
         <span className="own-note">{ledgerLabel(t("Estimate.enterOneItemPerLineWithThePrice"))}</span>
@@ -624,7 +645,7 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, source, di
         {!review.rows.length && review.warning && <p className="own-error" role="status">{review.warning}</p>}
       </div>
       {findings.length > 0 && <section className="own-card own-stack" aria-label={t("EstimateReview.findings")}>
-        <ul className="estimate-findings">
+        <ul className="estimate-findings grid gap-2">
           {findings.map(({ kind, line, evidence, question }) => {
             const duplicateOf = kind === "duplicate" && line != null ? byLine.get(line)?.duplicateOf : undefined;
             return <li key={question}>

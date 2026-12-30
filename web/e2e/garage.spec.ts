@@ -25,7 +25,7 @@ function expenseComment(page: Page) {
 async function attachExpenseReceipt(page: Page, file: Parameters<ReturnType<Page["getByLabel"]>["setInputFiles"]>[0]) {
   await openReceiptDetails(page);
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("dialog", { name: "Новый расход" }).getByRole("button", { name: "Выбрать файл", exact: true }).click();
+  await page.getByRole("dialog", { name: "Новый расход" }).getByRole("button", { name: /^(Выбрать|Заменить) файл$/ }).click();
   await (await chooser).setFiles(file);
 }
 
@@ -86,7 +86,8 @@ test("выбранная обложка уступает место личном
 
 test("мобильная навигация и Telegram держат разделы и быстрый ввод внизу экрана", { tag: "@smoke" }, async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
+  await expect(page.getByText("Демогараж · учебные данные")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
   const tabs = page.getByRole("tablist", { name: "Разделы гаража" });
   const viewport = page.viewportSize()!;
@@ -98,21 +99,31 @@ test("мобильная навигация и Telegram держат разде�
       const tabBox = await tabs.boundingBox();
       const actionBox = await action.boundingBox();
       if (!tabBox || !actionBox) return Infinity;
-      return Math.abs(actionBox.y + actionBox.height / 2 - tabBox.y - tabBox.height / 2);
+      return Math.abs(actionBox.x + actionBox.width - tabBox.x - tabBox.width);
     }).toBeLessThan(2);
     const tabBox = (await tabs.boundingBox())!;
     const actionBox = (await action.boundingBox())!;
     const contentBox = (await page.getByRole("main").boundingBox())!;
     expect(tabBox.y).toBeGreaterThan(contentBox.y);
     expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(contentBox.y + contentBox.height);
+    expect(tabBox.y - actionBox.y - actionBox.height).toBeGreaterThanOrEqual(8);
     expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(viewport.height - safeBottom);
-    expect(actionBox.x).toBeGreaterThanOrEqual(tabBox.x + tabBox.width);
+    expect(actionBox.x).toBeGreaterThanOrEqual(tabBox.x);
     expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(viewport.width);
     expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(44);
   }
 
   await expect(tabs.getByRole("tab")).toHaveCount(5);
   const pencil = page.getByRole("button", { name: "Новая запись", exact: true });
+  if (await isMobileGarage(page)) {
+    const create = page.getByRole("button", { name: "Создать запись", exact: true });
+    await expect(create).toBeInViewport();
+    await expect(pencil).toHaveCount(0);
+    await page.getByRole("button", { name: "Помогите начать" }).click();
+    await expect(page.locator('[data-activation-goal="resale"]')).toBeVisible();
+    await page.getByRole("main").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(create).not.toBeInViewport();
+  }
   await expect(pencil).toBeInViewport();
   await pencil.press("Enter");
   const composer = page.getByRole("dialog", { name: "Новая запись" });
@@ -441,6 +452,11 @@ test("закрывает ТО с заказ-нарядом и повторяет
   );
 
   await page.goto(`/?car=${car.id}&tab=maintenance&item=${item.id}`);
+  const assignee = page.getByRole("combobox", { name: "Ответственный" });
+  await expect(assignee).toBeVisible();
+  const field = await assignee.boundingBox();
+  expect(field!.height).toBeGreaterThanOrEqual(44);
+  expect(field!.width).toBeCloseTo((await page.getByRole("combobox", { name: "Тип задачи" }).boundingBox())!.width, 0);
   await page.getByRole("button", { name: "Отметить выполненным" }).click();
   const dialog = page.getByRole("dialog", { name: "Отметить работу" });
   await dialog.getByLabel("Заказ-наряд", { exact: true }).setInputFiles({
@@ -543,7 +559,7 @@ test("показывает прогноз ТО только после двух 
     await expect(planned).toHaveCount(0);
     await expect(row.locator("time")).toHaveAttribute("datetime", dateAt(20));
     await row.click();
-    const detail = page.getByRole("dialog", { name: "Дело", exact: true });
+    const detail = page.getByRole("dialog", { name: "Задача", exact: true });
     await expect(detail.getByText(/По пробегу: примерно/)).toBeVisible();
   } finally {
     await page.request.delete(`${path}/maintenance/${item.id}`);
@@ -578,7 +594,7 @@ test("сводка использует стоимость прошлой раб
 
   try {
     await page.goto(`/?car=${car.id}&tab=maintenance&item=${item.id}`);
-    const dialog = page.getByRole("dialog", { name: "Дело", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Задача", exact: true });
     const estimate = dialog.getByLabel("Ожидаемая сумма, ₽");
     await expect(dialog.getByText(/В прошлый раз 6\s500,25\s₽/)).toBeVisible();
     await expect(estimate).toHaveValue("");
@@ -1003,7 +1019,7 @@ test("быстрые действия открывают нужную форму
   await page.getByRole("button", { name: "Предыдущий месяц" }).click();
   await expect(picker).toContainText("Февраль 2025");
   await overview.click();
-  await page.getByRole("button", { name: /^В день/ }).click();
+  await page.getByRole("button", { name: /^В среднем за день/ }).click();
   await expect(expenses).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".m-head .m-sub")).toHaveText("Март 2025");
   await expect(page.getByRole("tabpanel", { name: "Расходы" })).toContainText(/850\s₽/);

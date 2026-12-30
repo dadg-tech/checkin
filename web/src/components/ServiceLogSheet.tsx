@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useId, useLayoutEffect, useState } from "react";
 import type { ServiceLog } from "@shared/types";
@@ -9,8 +11,8 @@ import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { useDeleteServiceLogMutation } from "../lib/queries.ts";
 import { formatUsedSupplies, serviceDeletionMessage } from "../lib/supplies.ts";
 import { AttachmentSection } from "./AttachmentSection.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { PickupChecklistSheet } from "./ownership/PickupChecklistSheet.tsx";
 import { Warranties } from "./Warranties.tsx";
 
@@ -22,19 +24,19 @@ function ServiceNote({ text }: { text: string }) {
 
   return (
     <div className="form-cell form-cell-stacked service-log-note-block">
-      <div className="service-log-note-header">
+      <div className="service-log-note-header flex items-center justify-between gap-3 min-w-0">
         <label>{t("ServiceLogSheet.note")}</label>
         {collapsible ? (
           <button
             type="button"
-            className="service-log-note-toggle"
+            className="service-log-note-toggle inline-flex items-center gap-1 min-h-tap whitespace-nowrap"
             aria-expanded={expanded}
             aria-controls={bodyId}
             onClick={() => setExpanded((value) => !value)}
           >
             {expanded ? t("ServiceLogSheet.hide") : t("ServiceLogSheet.show")}
             <span className="service-log-note-toggle-icon" aria-hidden="true">
-              <ChevronRightIcon size={12} />
+              <Icon name="next" size={12} weight="bold" />
             </span>
           </button>
         ) : null}
@@ -91,7 +93,7 @@ export function ServiceLogSheet({
   }
 
   return (
-    <DraggableSheet
+    <Sheet
       open={log !== null}
       title={displayLog ? LOG_LABELS[displayLog.kind] : t("ServiceLogSheet.work")}
       onClose={onClose}
@@ -190,6 +192,6 @@ export function ServiceLogSheet({
           ) : null}
         </>
       ) : null}
-    </DraggableSheet>
+    </Sheet>
   );
 }

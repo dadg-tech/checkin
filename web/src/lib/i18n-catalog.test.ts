@@ -4,14 +4,16 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { translate } from "./i18n.ts";
+import { loadCatalog } from "./i18n.ts";
 import en from "./locales/en.json" with { type: "json" };
 import ru from "./locales/ru.json" with { type: "json" };
 
-test("each message resolves in both supported languages", () => {
+test("each message resolves in both supported languages", async () => {
   assert.deepEqual(Object.keys(en).sort(), Object.keys(ru).sort());
-  assert.equal(translate("en", "language.allowStorage"), "Allow site storage to switch languages.");
-  assert.ok(translate("ru", "language.allowStorage").includes("хранение"));
+  assert.deepEqual(await loadCatalog("en"), en);
+  assert.deepEqual(await loadCatalog("ru"), ru);
+  assert.equal(en["language.allowStorage"], "Allow site storage to switch languages.");
+  assert.ok(ru["language.allowStorage"].includes("хранение"));
   for (const lang of [en, ru]) assert.ok(Object.values(lang).every(value => value.length > 0));
 });
 

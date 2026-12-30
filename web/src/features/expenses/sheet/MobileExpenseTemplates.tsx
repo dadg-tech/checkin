@@ -16,6 +16,8 @@ export interface ExpenseTemplateValues {
   fuelPriceInput?: string;
 }
 
+const previewClass = "block text-secondary text-caption tabular-nums font-[number:var(--fw-medium)]";
+
 const standards: readonly (ExpenseTemplateValues & { name: string; amount: number; liters?: number })[] = [
   { category: "wash", name: t("MobileExpenseTemplates.carWash"), amount: 95_000, amountInput: "950", litersInput: "", comment: "" },
   { category: "parking", name: t("MobileExpenseTemplates.parking"), amount: 20_000, amountInput: "200", litersInput: "", comment: "" },
@@ -52,6 +54,19 @@ export function MobileExpenseTemplates({ currency, items, error, loading, retry,
   const opener = useRef<HTMLButtonElement | null>(null);
   const submitting = useRef(false);
   const busy = create.isPending || update.isPending || remove.isPending;
+  const keepAmount = values.amountInput.trim() !== "";
+
+  function categoryFirst<T extends { category: ExpenseCategory }>(templates: readonly T[]) {
+    return templates.toSorted((a, b) => Number(b.category === values.category) - Number(a.category === values.category));
+  }
+
+  function preview(amount: number | null, liters?: number | null) {
+    return <>
+      {liters != null && <span className={previewClass}>{formatLiters(liters)}</span>}
+      {!keepAmount && amount != null && <span className={previewClass}>{formatKopecks(amount, { currency })}</span>}
+      {(keepAmount || amount == null) && liters == null && <span className={previewClass}>{t("MobileExpenseTemplates.category")}</span>}
+    </>;
+  }
 
   function begin(event: MouseEvent<HTMLButtonElement>, template?: ExpenseTemplate) {
     if (busy || submitting.current || (!template && !validate())) return;
@@ -133,18 +148,19 @@ export function MobileExpenseTemplates({ currency, items, error, loading, retry,
   }
 
   return <>
-    <div className="record-templates" role="group" aria-label={t("MobileExpenseTemplates.standardTemplates")}>
-      {standards.map((template) => (
-        <button className="record-template-use" type="button" key={template.category} disabled={busy}
+    {keepAmount && <p className="record-template-feedback text-secondary text-caption">{t("MobileExpenseTemplates.yourEnteredAmountWillStayTheSame")}</p>}
+    <div className="record-templates grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-1.5" role="group" aria-label={t("MobileExpenseTemplates.standardTemplates")}>
+      {categoryFirst(standards).map((template) => (
+        <button className="record-template-use min-w-0 min-h-tap whitespace-normal wrap-anywhere" type="button" key={template.category} disabled={busy}
           onClick={() => apply(currency === "RUB" ? template : { ...template, amountInput: "", fuelPriceInput: undefined })}>
-          {template.name} <span>{template.liters ? formatLiters(template.liters) : currency === "RUB" ? formatKopecks(template.amount) : ""}</span>
+          {template.name}{preview(currency === "RUB" ? template.amount : null, template.liters)}
         </button>
       ))}
     </div>
     <button type="button" id="rec-template-new" className="record-template-link" ref={newButton} disabled={busy}
       onMouseDown={onValidateMouseDown} onClick={(event) => begin(event)}>{t("MobileExpenseTemplates.saveAsTemplate")}</button>
     {editor && (
-      <div className="record-template-editor">
+      <div className="record-template-editor grid gap-1.5 p-2 rounded-(--radius-sm) bg-(--surface-2)">
         <div className="field"><label htmlFor="rec-template-name">{t("MobileExpenseTemplates.templateName")}</label>
           <input className="input" id="rec-template-name" ref={nameInput} maxLength={60} value={name}
             placeholder={t("MobileExpenseTemplates.forExampleWinterCarWash")}
@@ -156,11 +172,11 @@ export function MobileExpenseTemplates({ currency, items, error, loading, retry,
               void save();
             }} />
         </div>
-        {editor.template && <label className="record-template-refresh"><input type="checkbox" checked={refresh}
+        {editor.template && <label className="record-template-refresh flex items-center min-h-tap gap-2 text-content text-caption"><input className="size-4.5 accent-(--accent)" type="checkbox" checked={refresh}
           disabled={busy || confirmDelete} onChange={(event) => setRefresh(event.target.checked)} />
           {t("MobileExpenseTemplates.useTheCurrentExpenseDetails")}</label>}
-        <p className="record-template-feedback" role="status">{feedback}</p>
-        <div className="record-template-actions">
+        <p className="record-template-feedback text-secondary text-caption" role="status">{feedback}</p>
+        <div className="record-template-actions flex flex-wrap gap-1">
           <button type="button" className="record-template-link" hidden={confirmDelete} disabled={busy}
             onMouseDown={!editor.template || refresh ? onValidateMouseDown : undefined} onClick={() => void save()}>{t("MobileExpenseTemplates.save")}</button>
           <button type="button" className="record-template-link" disabled={busy} onClick={() => {
@@ -172,13 +188,13 @@ export function MobileExpenseTemplates({ currency, items, error, loading, retry,
         </div>
       </div>
     )}
-    {items.length ? <section className="record-template-collection" aria-labelledby="rec-my-templates">
+    {items.length ? <section className="record-template-collection grid gap-1.5" aria-labelledby="rec-my-templates">
       <h3 className="field-label" id="rec-my-templates">{t("MobileExpenseTemplates.myTemplates")}</h3>
-      <div className="record-template-list">{items.map((template) => (
-        <div className="record-template-item" key={template.id}>
-          <button type="button" className="record-template-use" disabled={busy}
+      <div className="record-template-list grid gap-1.5">{categoryFirst(items).map((template) => (
+        <div className="record-template-item grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1" key={template.id}>
+          <button type="button" className="record-template-use min-w-0 min-h-tap whitespace-normal wrap-anywhere" disabled={busy}
             onClick={() => apply(draftFromTemplateRecord(template), template)}>
-            {template.name} <span>{template.liters ? formatLiters(template.liters) : template.amountKopecks != null ? formatKopecks(template.amountKopecks) : ""}</span>
+            {template.name}{preview(template.amountKopecks, template.liters)}
           </button>
           {template.canManage !== false && <button type="button" className="record-template-link" disabled={busy}
             aria-label={`${t("MobileExpenseTemplates.editTemplate")}: ${template.name}`}
@@ -186,9 +202,9 @@ export function MobileExpenseTemplates({ currency, items, error, loading, retry,
         </div>
       ))}</div>
     </section> : null}
-    {error && <p className="record-template-feedback">{t("TemplatesSheet.couldNotLoadTemplates")}{" "}
+    {error && <p className="record-template-feedback text-secondary text-caption">{t("TemplatesSheet.couldNotLoadTemplates")}{" "}
       <button type="button" className="record-template-link" onClick={retry}>{t("ExpenseSheet.retry")}</button>
     </p>}
-    <p className="record-template-feedback" role="status">{loading ? t("MobileExpenseTemplates.loadingTemplates") : status}</p>
+    <p className="record-template-feedback text-secondary text-caption" role="status">{loading ? t("MobileExpenseTemplates.loadingTemplates") : status}</p>
   </>;
 }

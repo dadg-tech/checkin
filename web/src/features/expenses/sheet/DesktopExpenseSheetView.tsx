@@ -2,9 +2,9 @@ import type { FormEvent, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseTemplate, FuelCompletion } from "@shared/types";
 import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
-import { DraggableSheet } from "../../../components/DraggableSheet.tsx";
+import { Sheet } from "../../../ui/Sheet.tsx";
 import { ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
 import { getCategoryMeta } from "../../../lib/categories.ts";
 import { formatDateRu, formatFullDateRu, formatMonthRu } from "../../../lib/date.ts";
@@ -129,7 +129,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
   const morePanelId = `${formId}-more`;
 
   return (
-    <DraggableSheet
+    <Sheet
       open={open}
       title={title}
       sharedOriginKey={sharedOriginKey}
@@ -180,7 +180,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
           <div ref={saveErrorRef} className="sheet-error-box" role="alert" tabIndex={-1}>
             <span>{errorText}</span>
             {canRetry && (
-              <button type="button" className="sheet-retry-btn" disabled={isBusy} onClick={onSubmitDraft}>
+              <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={isBusy} onClick={onSubmitDraft}>
                 {t("ExpenseSheet.retry")}
               </button>
             )}
@@ -208,12 +208,12 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
             </div>
           ) : (
             <div className="amount-field">
-              <label className="amount-hero" htmlFor={fieldIds.amount}>
+              <label className="amount-hero flex items-center gap-1.5" htmlFor={fieldIds.amount}>
                 <span>{t("ExpenseSheet.amount")}</span>
                 <span className="amount-hero-value">
                   {isAdd && <span className="amount-hero-sizing" aria-hidden="true">{amountInput || "0"}</span>}
                   {amountRecognized && (
-                    <span className="recognized-check" role="img" aria-label={t("ExpenseSheet.receiptTotal")}>
+                    <span className="recognized-check grid place-items-center" role="img" aria-label={t("ExpenseSheet.receiptTotal")}>
                       <Icon name="check" size={16} />
                     </span>
                   )}
@@ -262,9 +262,9 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
           )}
 
           {compact && (
-            <div className="compact-preset-head">
-              <span className="compact-category-pill">
-                <CategoryIcon category={draft.category} size={18} />
+            <div className="compact-preset-head flex items-center flex-wrap gap-2 min-w-0">
+              <span className="compact-category-pill inline-flex items-center gap-1.5 wrap-anywhere">
+                <Icon name={draft.category} size={18} />
                 {selectedCategory.label}
               </span>
               {!showDetails && draft.date !== today && (
@@ -272,7 +272,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
               )}
               <button
                 type="button"
-                className="compact-change-btn"
+                className="compact-change-btn inline-flex items-center justify-center min-h-tap"
                 onClick={() => {
                   setFullForm(true);
                   setErrorText(null);
@@ -323,7 +323,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
                 <span>{t("ExpenseSheet.restoreDraft")} {getCategoryMeta(paused.category).label}</span>
               </button>
               <button type="button" aria-label={t("ExpenseSheet.deleteDraft")} onClick={() => setPaused(null)}>
-                <Icon name="close" size={18} />
+                <Icon name="trash" size={18} />
               </button>
             </div>
           )}
@@ -337,7 +337,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
               onClick={() => setShowDetails((prev) => !prev)}
             >
               <span><Icon name="sliders" size={18} />{t("ExpenseSheet.more")}</span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           )}
 
@@ -376,7 +376,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
                 >
                   <span><Icon name="gauge" size={18} />{draft.category === "fuel" ? volume === "l" ? t("ExpenseSheet.litersMileageAndNote") : t("ExpenseSheet.gallonsMileageAndNote") : t("ExpenseSheet.mileageAndNote")}</span>
                   <span className="chevron">
-                    <ChevronRightIcon />
+                    <Icon name="next" size={12} weight="bold" />
                   </span>
                 </button>
               )}
@@ -400,7 +400,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
             matchesExpense(draft, sheetState.expense)
               ? <button type="button" className="disclosure-btn" onClick={() => onVisit(sheetState.expense)}>
                 <span><Icon name="checklist" size={18} />{t("ExpenseSheet.workOrderAndService")}</span>
-                <span className="chevron"><ChevronRightIcon /></span>
+                <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
               </button>
               : <p className="maintenance-note">{t("ExpenseSheet.saveChangesToOpenTheWorkOrder")}</p>
           )}
@@ -463,6 +463,6 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
         )}
 
       </form>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -13,7 +13,7 @@ func savedPlaceFixture(id, name string) domain.SavedPlace {
 	rate := int64(15000)
 	return domain.SavedPlace{
 		ID: id, Name: name, Category: domain.SavedPlaceCategoryParking,
-		Address: "Ленина, 1", Note: "у входа", Latitude: 55.75123, Longitude: 37.61857,
+		Address: "Ленина, 1", Note: "у входа", Latitude: new(55.75123), Longitude: new(37.61857),
 		Favorite: true, ExpenseIDs: []int64{11}, ServiceLogIDs: []int64{22},
 		Parking:   &domain.SavedPlaceParking{CityCode: "msk", ZoneCode: "1001", HourlyRateKopecks: &rate},
 		CreatedAt: 1000, UpdatedAt: 2000,
@@ -106,7 +106,7 @@ func TestSavedPlacesValidationRejectsInvalidPayloads(t *testing.T) {
 	}{
 		{"empty name", func() domain.SavedPlace { p := valid; p.Name = "  "; return p }()},
 		{"bad category", func() domain.SavedPlace { p := valid; p.Category = "other"; return p }()},
-		{"bad latitude", func() domain.SavedPlace { p := valid; p.Latitude = 91; return p }()},
+		{"bad latitude", func() domain.SavedPlace { p := valid; p.Latitude = new(91.0); return p }()},
 		{"parking on fuel", func() domain.SavedPlace { p := valid; p.Parking = &domain.SavedPlaceParking{}; return p }()},
 		{"duplicate id", func() domain.SavedPlace { p := valid; return p }()},
 	}
@@ -286,10 +286,10 @@ func TestSavedPlacesCrossPinLinkConflictAndResolution(t *testing.T) {
 	if _, err := car.SaveSavedPlaces(ctx, base, nil, false); err != nil {
 		t.Fatal(err)
 	}
-	for _, linked := range []domain.SavedPlace{
-		{ID: second.ID, Name: second.Name, Category: second.Category, ExpenseIDs: clientPin.ExpenseIDs},
-		{ID: second.ID, Name: second.Name, Category: second.Category, ServiceLogIDs: clientPin.ServiceLogIDs},
-	} {
+	expensePin, servicePin := second, second
+	expensePin.ExpenseIDs = clientPin.ExpenseIDs
+	servicePin.ServiceLogIDs = clientPin.ServiceLogIDs
+	for _, linked := range []domain.SavedPlace{expensePin, servicePin} {
 		_, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{serverPin, linked}, nil, false)
 		var validation *domain.ValidationError
 		if !errors.As(err, &validation) || validation.Field != "places" {

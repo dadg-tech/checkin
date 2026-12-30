@@ -1,3 +1,6 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
+import "../styles/templates.css";
 import { ledgerLabel } from "../lib/money.ts";
 import { ReadingInput } from "./ReadingInput.tsx";
 import { regional } from "../lib/regional.ts";
@@ -24,8 +27,8 @@ import {
   type TemplateDraft,
   type TemplateValidationResult,
 } from "../lib/templates.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
-import { CategoryIcon } from "./Icons.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { Icon } from "../ui/Icon.tsx";
 
 type ViewMode =
   | { kind: "list" }
@@ -231,7 +234,7 @@ export function TemplatesSheet({
         : t("TemplatesSheet.editTemplate");
 
   return (
-    <DraggableSheet
+    <Sheet
       open={open}
       title={title}
       formLayout
@@ -288,12 +291,12 @@ export function TemplatesSheet({
               </div>
             ) : templates.length > 0 ? (
               templates.map((template) => (
-                <div key={template.id} className="template-list-row" role="group" aria-label={template.name}>
-                  <div className="template-list-main">
+                <div key={template.id} className="template-list-row grid gap-1" role="group" aria-label={template.name}>
+                  <div className="template-list-main items-start">
                     <span
                       className={`row-glyph ${template.category === "fuel" ? "fuel" : ""}`}
                     >
-                      <CategoryIcon category={template.category} size={16} />
+                      <Icon name={template.category} size={16} />
                     </span>
                     <div className="template-list-text">
                       <div className="template-list-name">{template.name}</div>
@@ -306,7 +309,7 @@ export function TemplatesSheet({
                       ) : null}
                     </div>
                   </div>
-                  <div className="template-list-actions">
+                  <div className="template-list-actions flex flex-wrap gap-1">
                     <button
                       type="button"
                       className="maintenance-action primary"
@@ -340,14 +343,14 @@ export function TemplatesSheet({
           </div>
         </>
       ) : (
-        <form id={formId} className="template-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
+        <form id={formId} className="template-form grid gap-3" onSubmit={(e) => void handleSubmit(e)} noValidate>
           {formError && !formError.field ? (
             <div className="sheet-error-box" id={errorId} role="alert">
               <span>{formError.message}</span>
             </div>
           ) : null}
 
-          <div id="tpl-category" tabIndex={-1} className="cat-pills" role="group" aria-label={t("TemplatesSheet.templateCategory")}
+          <div id="tpl-category" tabIndex={-1} className="cat-pills grid grid-cols-3 gap-2" role="group" aria-label={t("TemplatesSheet.templateCategory")}
             {...invalidFieldProps("category")}>
             {CATEGORIES.map((category) => (
               <button
@@ -360,7 +363,7 @@ export function TemplatesSheet({
                   setFormError(null);
                 }}
               >
-                <CategoryIcon category={category.id} size={21} />{category.label}
+                <Icon name={category.id} size={21} />{category.label}
               </button>
             ))}
           </div>
@@ -552,6 +555,6 @@ export function TemplatesSheet({
           ) : null}
         </form>
       )}
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -1,6 +1,8 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { prefersReducedMotion } from "../lib/motion.ts";
-import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
-import { lazy, memo, Suspense, useCallback, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
+import { AnimatedMoney } from "../ui/Number.tsx";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Expense, ExpenseTemplate, MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -8,7 +10,7 @@ import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { resolveOnboardingRole, type OnboardingRole } from "../lib/onboarding.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
-import { todayIso } from "../lib/date.ts";
+import { currentMonthIso, formatDateRu, todayIso } from "../lib/date.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { useCarPassportQuery, useExpenseHistoryQuery, useMarketQuery, useMonthlyAnalyticsQuery, useOdometerQuery, useSummaryQuery, useTemplatesQuery } from "../lib/queries.ts";
 import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
@@ -39,24 +41,47 @@ const perDistance = t(regional.distance === "mi" ? "На милю" : "На ки�
 const perVolume = regional.volume === "l" ? t("Expenses.perLitre") : t("Expenses.perGallon");
 const loading = t("Expenses.loadingExpenses");
 
+function expenseMonths(months: string[], year: string) {
+  const names = new Intl.DateTimeFormat(locale, { month: "long" });
+  const label = (month: string) => names.format(new Date(month + "-01T12:00:00"));
+  const selected = months.filter(month => month.startsWith(year + "-")).sort();
+  const ranges: string[] = [];
+  for (let i = 0; i < selected.length; i++) {
+    const start = selected[i]!;
+    while (i + 1 < selected.length && Number(selected[i + 1]!.slice(5)) === Number(selected[i]!.slice(5)) + 1) i++;
+    ranges.push(start === selected[i] ? label(start) : label(start) + " – " + label(selected[i]!));
+  }
+  return ranges.join(", ");
+}
+
+const annualRow = "flex justify-between gap-3 py-2.5 [border-top:1px_solid_var(--line)]";
+const annualValue = "font-[number:var(--weight-semibold)] text-right wrap-anywhere max-w-[60%]";
+
 function AnnualSheet({ month, onClose }: { month: string; onClose: () => void }) {
   const { car } = useMobile();
   const { currency } = useCarScope();
   const query = useSummaryQuery(month, true, "year");
   const report = query.data;
   const km = report?.distanceKm;
-  const cost = report && km != null && km > 0 ? Math.round(report.totalKopecks * distanceFactor / km) : null;
+  const unitCost = report && km != null && km > 0 ? report.totalKopecks * distanceFactor / km : null;
+  const cost = unitCost == null ? null : Math.round(unitCost);
   const hasDistance = km != null && km > 0;
-  return <MobileSheet title={`${t("Expenses.annualReport")} ${month.slice(0, 4)}`} sub={displayCarName(car.name)} onClose={onClose}>
-    {report ? <div className="mobile-info">
-      <p>{hasDistance
-        ? t(regional.distance === "mi" ? "Стоимость мили рассчитана по расходам и пробегу за год." : "Стоимость километра рассчитана по расходам и пробегу за год.", "Cost per distance uses the recorded costs and mileage for the year.")
-        : t("Expenses.recordMileageToCalculateCostPerDistance")}</p>
-      <dl>
-        <div><dt>{t("Expenses.expenses")}</dt><dd>{formatKopecks(report.totalKopecks, { currency })}</dd></div>
-        <div><dt>{t("Expenses.distance")}</dt><dd>{hasDistance ? formatOdometerKm(km) : "—"}</dd></div>
-        <div><dt>{perDistance}</dt><dd>{cost != null ? formatKopecks(cost, { currency, alwaysShowKopecks: true }) : "—"}</dd></div>
+  // The odometer displays whole kilometres or tenths of a mile.
+  const exactDistance = hasDistance && Number.isInteger(km * (regional.distance === "mi" ? 10 : 1) / distanceFactor);
+  const year = month.slice(0, 4);
+  const period = report && expenseMonths(report.availableMonths, year);
+  return <MobileSheet title={`${t("Expenses.annualReport")} ${year}`} sub={displayCarName(car.name)} onClose={onClose}>
+    {report ? <div className="mobile-info text-label-copy leading-[1.45]">
+      <p className="annual-period">{period ? <>{t("Expenses.monthsWithExpenses")} · {period}</> : t("Expenses.noExpensesThisYear")}</p>
+      <dl className="mt-4">
+        <div className={annualRow}><dt className="text-secondary">{t("Expenses.expenses")}</dt><dd className={annualValue}>{formatKopecks(report.totalKopecks, { currency })}</dd></div>
+        {hasDistance && <div className={annualRow}><dt className="text-secondary">{t("Expenses.distance")}</dt><dd className={annualValue}>{formatOdometerKm(km)}</dd></div>}
+        {cost != null && <div className={annualRow}><dt className="text-secondary">{perDistance}</dt><dd className={annualValue}>{formatKopecks(cost, { currency, alwaysShowKopecks: true })}</dd></div>}
       </dl>
+      {hasDistance && cost != null ? <details className="annual-cost-details">
+        <summary>{t("Expenses.howTheCostIsCalculated")}</summary>
+        <p className="tnum">{formatKopecks(report.totalKopecks, { currency })} ÷ {formatOdometerKm(km)} {exactDistance && cost === unitCost ? "=" : "≈"} {formatKopecks(cost, { currency, alwaysShowKopecks: true })}</p>
+      </details> : <p>{t("Expenses.recordMileageToCalculateCostPerDistance")}</p>}
     </div> : query.isError || query.isPaused ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} /> : <p className="mobile-empty" role="status">{loading}</p>}
   </MobileSheet>;
 }
@@ -118,11 +143,11 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency,
   const range = max - min;
   const money = (value: number) => formatKopecks(value, { currency });
   return <>
-    {active && <div className="chart-readout" role="status" aria-atomic="true">
-      <span>{moneyMonth(active.month, "heading")}</span>
-      <strong>{money(active.totalKopecks)}</strong>
-      <button type="button" className="chart-open-month" onClick={() => onOpenMonth(active.month)}>
-        {t("Expenses.openMonth")}
+    {active && <div className="chart-readout mt-2" role="status" aria-atomic="true">
+      <button type="button" className="chart-open-month grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-tap max-w-full" aria-description={t("Expenses.openMonth")}
+        onClick={() => onOpenMonth(active.month)}>
+        <span><span>{moneyMonth(active.month, "heading")}</span><strong>{money(active.totalKopecks)}</strong></span>
+        <Glyph name="chevron-right" className="sm" />
       </button>
     </div>}
     <div className="chart-wrap" role="group" aria-label={t("Expenses.expensesOverSevenMonths")}>
@@ -203,16 +228,26 @@ function OwnershipCostSheet({ month, onClose }: { month: string; onClose: () => 
 
 function AnalyticsTools({ onClose, onOpenOwnershipCost, month }: { onClose: () => void; onOpenOwnershipCost: () => void; month: string }) {
   const { forms, openBank, openCsvImport } = useMobile();
-  const actions = [
-    { title: t("ExpensesTab.ownershipCost"), icon: "chart", run: onOpenOwnershipCost },
-    { title: t("Service.serviceForecast"), icon: "calendar", run: () => forms.openMaintenanceSheet({ kind: "ownership", section: "forecast" }) },
-    { title: t("Expenses.bankStatementReconciliation"), icon: "receipt", run: openBank },
-    { title: t("Expenses.importSpreadsheet"), icon: "upload", run: openCsvImport },
+  const forecast = useSummaryQuery(currentMonthIso()).data?.forecast;
+  const forecastPeriod = forecast
+    ? `${formatDateRu(forecast.asOf)} — ${formatDateRu(forecast.until, Number(forecast.asOf.slice(0, 4)))}`
+    : `3 ${t("Forecast.mo")}`;
+  const files = [
+    { title: t("Expenses.bankStatementReconciliation"), icon: "receipt", run: openBank, hint: t("Expenses.compareTheBankStatementWithYourJournalTo") },
+    { title: t("Expenses.importSpreadsheet"), icon: "upload", run: openCsvImport, hint: t("Expenses.addSpreadsheetEntriesToTheJournal") },
   ];
-  return <MobileSheet title={t("Expenses.analyticsAndStatements")} sub={moneyMonth(month)} onClose={onClose}>
-    <div className="car-actions">
-      {actions.map(({ title, icon, run }) => run && <button className="auto-row" type="button" key={title} onClick={() => { onClose(); run(); }}>
-        <Glyph name={icon} /><span>{title}</span><Glyph name="chevron-right" className="sm" />
+  return <MobileSheet title={t("Expenses.analyticsAndStatements")} onClose={onClose}>
+    <div className="car-actions money-analysis">
+      <h3>{t("Expenses.reports")}</h3>
+      <button className="auto-row" type="button" onClick={() => { onClose(); onOpenOwnershipCost(); }}>
+        <Glyph name="chart" /><span>{t("ExpensesTab.ownershipCost")}<small>{moneyMonth(month, "heading")}</small></span><Glyph name="chevron-right" className="sm" />
+      </button>
+      <button className="auto-row" type="button" onClick={() => { onClose(); forms.openMaintenanceSheet({ kind: "ownership", section: "forecast", forecast }); }}>
+        <Glyph name="calendar" /><span>{t("Service.serviceForecast")}<small>{forecastPeriod}</small></span><Glyph name="chevron-right" className="sm" />
+      </button>
+      {(openBank || openCsvImport) && <h3>{t("Expenses.files")}</h3>}
+      {files.map(({ title, icon, run, hint }) => run && <button className="auto-row" type="button" key={title} onClick={() => { onClose(); run(); }}>
+        <Glyph name={icon} /><span>{title}<small>{hint}</small></span><Glyph name="chevron-right" className="sm" />
       </button>)}
     </div>
   </MobileSheet>;
@@ -281,6 +316,32 @@ type OverviewProps = Pick<MobileWorkspace,
   onOpenMaintenanceItem: (id: number) => void;
   onAddExpense?: () => void;
 };
+
+// Avoid competing with the tab transition for layout and the first queries.
+function ReportSection({ children }: { children: ReactNode }) {
+  const section = useRef<HTMLElement>(null);
+  const [ready, setReady] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (ready) return;
+    let active = true;
+    const frame = requestAnimationFrame(() => {
+      const page = section.current?.closest(".m-view");
+      const animations = page?.getAnimations().filter(a => a.playState === "running" &&
+        a.effect?.getComputedTiming().iterations === 1) ?? [];
+      void Promise.allSettled(animations.map(a => a.finished)).then(() => {
+        if (active) setReady(true);
+      });
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [ready]);
+  const pending = <p role="status">{loading}</p>;
+  return <section ref={section} className="auto-section mobile-monthly-report">
+    <Suspense fallback={pending}>{ready ? children : pending}</Suspense>
+  </section>;
+}
 
 // Keep the report mounted without redrawing it when a sheet opens over it.
 const ExpenseOverview = memo(function ExpenseOverview({
@@ -368,7 +429,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
   </select>;
   return <>
     <MobileHead title={t("Expenses.expenses")} sub={compact && picker
-      ? <span className="month-picker-label">{picker}<Glyph name="chevron-down" className="sm" /></span>
+      ? <span className="month-picker-label"><span aria-hidden="true">{moneyMonth(month, "heading")}</span>{picker}<Glyph name="chevron-down" className="sm" /></span>
       : moneyMonth(month, "heading")}
       onSwipe={compact ? changePeriod : undefined} />
     <div className="money-overview">
@@ -380,15 +441,15 @@ const ExpenseOverview = memo(function ExpenseOverview({
             : emptyState === "error" ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />
             : emptyState === "loading" ? <p className="mobile-empty" role="status">{loading}</p>
             : emptyState === null && summary ? <div className="mobile-month-total">
-              <strong><AnimatedNumber value={total} format={money} /></strong>
+              <strong><AnimatedMoney kopecks={total} currency={currency} /></strong>
               {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
-            </div> : <div className="mobile-empty money-empty-card" data-empty-state={emptyState ?? undefined}>
+            </div> : <div className="mobile-empty money-empty-card grid gap-2 justify-items-start text-start" data-empty-state={emptyState ?? undefined}>
               <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
               {emptyState === "readonly" ? (
                 <>
                   <p role="status">{isArchived ? t("Expenses.archivedEmptyHint") : t("Expenses.readOnlyEmptyHint")}</p>
                   {latestMonth && (
-                    <div className="money-empty-actions">
+                    <div className="money-empty-actions flex flex-wrap gap-2">
                       <button type="button" className="btn-ghost" onClick={() => setMonth(latestMonth)}>
                         {t("Expenses.openLatestMonth", { month: moneyMonth(latestMonth, "heading") })}
                       </button>
@@ -399,16 +460,16 @@ const ExpenseOverview = memo(function ExpenseOverview({
                 <>
                   <p>{emptyState === "empty_month" ? t("Expenses.emptyMonthHint") : t("Expenses.firstRunHint")}</p>
                   {emptyState === "empty_month" && latestMonth && (
-                    <div className="money-empty-actions">
+                    <div className="money-empty-actions flex flex-wrap gap-2">
                       <button type="button" className="btn-ghost" onClick={() => setMonth(latestMonth)}>
                         {t("Expenses.openLatestMonth", { month: moneyMonth(latestMonth, "heading") })}
                       </button>
                     </div>
                   )}
                   {emptyActions.canUseTemplates && (
-                    <div className="money-empty-templates" role="group" aria-label={t("Expenses.quickTemplates")}>
+                    <div className="money-empty-templates flex flex-wrap gap-2" role="group" aria-label={t("Expenses.quickTemplates")}>
                       {quickTemplates.map(item => (
-                        <button key={item.id} type="button" className="money-empty-chip"
+                        <button key={item.id} type="button" className="money-empty-chip inline-flex items-center gap-1.5 max-w-full min-h-tap wrap-anywhere"
                           onClick={() => item.template ? openExpenseTemplate(item.template) : openExpenseCategory(item.category)}>
                           <Glyph name={moneyCategories[item.category].glyph} className="sm" />
                           <span>{item.label}</span>
@@ -417,7 +478,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
                     </div>
                   )}
                   {(emptyActions.canUseReceipt || emptyActions.canImportBank || emptyActions.canImportCsv || emptyActions.canUploadWorkOrder) && (
-                    <div className="money-empty-actions">
+                    <div className="money-empty-actions flex flex-wrap gap-2">
                       {emptyActions.canUseReceipt && openReceipt && (
                         <button type="button" className="btn-ghost" onClick={openReceipt}>{t("Expenses.receiptPhoto")}</button>
                       )}
@@ -432,7 +493,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
                       )}
                     </div>
                   )}
-                  {!isOnline && <p className="money-empty-offline" role="status">{t("Expenses.offlineActionsHint")}</p>}
+                  {!isOnline && <p className="money-empty-offline text-caption text-secondary" role="status">{t("Expenses.offlineActionsHint")}</p>}
                 </>
               )}
             </div>}
@@ -480,7 +541,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
             <Glyph name="chevron-right" className="sm" />
           </button>;
         })}</div>
-        {(distanceCost != null || liters > 0) && <dl className="mobile-metrics">
+        {(distanceCost != null || liters > 0) && <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto">
           <div><dt>{perDistance}</dt><dd>{distanceCost != null ? money(distanceCost, true) : "—"}</dd></div>
           <div><dt>{t("Expenses.fuelAdded")}</dt><dd>{liters > 0 ? formatLiters(liters) : "—"}</dd></div>
           <div><dt>{perVolume}</dt><dd>{volumeCost != null ? money(volumeCost, true) : "—"}</dd></div>
@@ -496,12 +557,10 @@ const ExpenseOverview = memo(function ExpenseOverview({
           : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
           : <p className="mobile-empty" role="status">{loading}</p>}
       </section>}
-      <section className="auto-section mobile-monthly-report">
-        <Suspense fallback={<p role="status">{loading}</p>}>
-          <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact
-            onOpenExpense={onOpenExpense} onOpenMaintenanceItem={onOpenMaintenanceItem} />
-        </Suspense>
-      </section>
+      <ReportSection>
+        <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact
+          onOpenExpense={onOpenExpense} onOpenMaintenanceItem={onOpenMaintenanceItem} />
+      </ReportSection>
       <button type="button" className="auto-row money-tools" aria-haspopup="dialog" onClick={() => setTools("analytics")}><Glyph name="chart" /><span>{t("Expenses.analyticsAndStatements")}</span><Glyph name="chevron-right" className="sm" /></button>
     </div>
     {tools === "analytics" && <AnalyticsTools month={month} onClose={() => setTools(null)} onOpenOwnershipCost={() => setTools("ownership")} />}

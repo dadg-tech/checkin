@@ -1,5 +1,5 @@
 import { t } from '../lib/i18n.ts';
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { driveInPrice, SubscribeLink } from "./TelegramLink.tsx";
 
 export function AccessRequiredNotice({ canSubscribe, onCheck }: { canSubscribe?: boolean; onCheck?: () => void }) {

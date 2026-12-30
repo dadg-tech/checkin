@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRightIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { getErrorMessage } from "../../../lib/api.ts";
 import { useCarScope } from "../../../lib/car-scope.ts";
 import { formatMonthRu, shiftMonth } from "../../../lib/date.ts";
@@ -30,17 +30,17 @@ export function OverviewMonth({ month, summary, error, isOffline, onOpenExpenses
 
   return (
     <section className="section-block overview-month" aria-labelledby="overview-month-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 id="overview-month-heading" className="section-title">{t("App.expenses")}</h2>
       </div>
       {amount !== null && (
         <button type="button" className="overview-row overview-month-amount" onClick={onOpenExpenses}
           aria-label={`${t("CarHeroCard.monthlyExpenses")}, ${monthLabel}: ${amount}. ${t("App.analytics")}`}>
-          <span className="overview-row-copy">
+          <span className="overview-row-copy grid gap-1 min-w-0 wrap-anywhere">
             <span className="overview-caption">{monthLabel}</span>
             <strong className="tnum">{amount}</strong>
           </span>
-          <ChevronRightIcon size={16} />
+          <Icon name="next" size={16} weight="bold" />
         </button>
       )}
       {!error && !isOffline && amount !== null && previousTotal !== null && (
@@ -49,7 +49,7 @@ export function OverviewMonth({ month, summary, error, isOffline, onOpenExpenses
         })}</p>
       )}
       {Boolean(error) || (isOffline && !summary) ? (
-        <div className="overview-state" role="status">
+        <div className="overview-state grid justify-items-start gap-1 p-2" role="status">
           <p>{isOffline ? t("OverviewTab.recordsUnavailableOffline") : t("OverviewTab.couldNotLoadTransactions")}</p>
           <p className="overview-caption">{isOffline ? t("OverviewTab.yourRecordsWillAppearWhenYouReconnect") : getErrorMessage(error)}</p>
           <button type="button" className="section-action" onClick={isOffline ? onRetry : () => {
@@ -57,9 +57,9 @@ export function OverviewMonth({ month, summary, error, isOffline, onOpenExpenses
           }}>{t("OverviewTab.retry")}</button>
         </div>
       ) : !summary ? (
-        <p className="overview-state overview-caption" role="status">{t("OverviewTab.loadingTransactions")}</p>
+        <p className="overview-state overview-caption grid justify-items-start gap-1 p-2" role="status">{t("OverviewTab.loadingTransactions")}</p>
       ) : amount === null ? (
-        <div className="overview-state">
+        <div className="overview-state grid justify-items-start gap-1 p-2">
           <p>{t("OverviewTab.noRecordsThisMonth")}</p>
           <button type="button" className="section-action" onClick={onOpenJournal}>{t("OverviewTab.allTransactions")}</button>
         </div>

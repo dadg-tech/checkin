@@ -7,6 +7,7 @@ import {
   computeFlipTransform,
   consumeAnchor,
   morphFromRect,
+  setMorphAnimator,
   type RectSnapshot,
 } from "./sharedElement.ts";
 import { flyTokensToTargets } from "./fieldLift.ts";
@@ -314,6 +315,9 @@ test("morphFromRect under reduced motion fades opacity for 180ms without spatial
     await handle.finished;
     assert.deepEqual(fake.style, { transform: "", opacity: "", borderRadius: "" });
     assert.equal(fake.created[0]?.cancelCount(), 1);
+    fake.style.transform = "translateY(12px)";
+    handle.cancel();
+    assert.equal(fake.style.transform, "translateY(12px)");
   } finally {
     restore();
   }
@@ -540,3 +544,40 @@ test("flyTokensToTargets under reduced motion skips chips and only pulses destin
     timers.restore();
   }
 });
+
+for (const cancel of [true, false]) {
+  test(`Motion morph restores the clipping region on ${cancel ? "interruption" : "completion"}`, async () => {
+    const restore = installGlobals({
+      window: { matchMedia: () => ({ matches: false }) },
+      getComputedStyle: () => ({ borderRadius: "16px" }),
+    });
+    const fake = fakeTarget({ left: 60, top: 40, width: 50, height: 100 });
+    fake.style.transformOrigin = "center";
+    fake.style.clipPath = "inset(2px)";
+    let stops = 0;
+    setMorphAnimator((target, frames, options) => {
+      assert.equal(target, fake.target);
+      assert.equal(options?.duration, .28);
+      assert.deepEqual(frames.clipPath, ["inset(0 0 75px 0)", "inset(0)"]);
+      fake.style.clipPath = "inset(0)";
+      return {
+        finished: cancel ? new Promise(() => {}) : Promise.resolve(),
+        cancel: () => { stops++; },
+      };
+    });
+    try {
+      const handle = morphFromRect(fake.target, snapshot(), { revealHeight: 25 });
+      if (cancel) handle.cancel();
+      await handle.finished;
+      handle.cancel();
+      assert.equal(stops, 1);
+      assert.equal(fake.style.transformOrigin, "center");
+      assert.equal(fake.style.clipPath, "inset(2px)");
+      assert.equal(fake.style.transform, "");
+      assert.equal(fake.animateCalls.length, 0);
+    } finally {
+      setMorphAnimator(undefined);
+      restore();
+    }
+  });
+}

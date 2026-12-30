@@ -233,3 +233,15 @@ test("directions include the saved coordinates", () => {
   assert.match(links.yandex, /rtext=~55\.75,37\.61/);
   assert.match(links.twoGis, /2gis\.ru\/geo\/37\.61,55\.75/);
 });
+
+test("an address may replace both coordinates, never just one", () => {
+  const addressOnly = createSavedPlace({ name: "Garage", category: "service", address: "Main St", latitude: null, longitude: null });
+  assert.deepEqual(parseSavedPlaces([addressOnly]), [addressOnly]);
+  assert.equal(parseSavedPlaces([{ ...addressOnly, address: " " }]), null);
+  assert.equal(parseSavedPlaces([{ ...addressOnly, latitude: 42 }]), null);
+  assert.equal(parseSavedPlaces([{ ...addressOnly, longitude: 12 }]), null);
+  assert.equal(sameSavedPlaceCoordinates(addressOnly, { latitude: 0, longitude: 0 }), false);
+  const mapped = updateSavedPlace(addressOnly, { ...addressOnly, latitude: 0, longitude: 0 });
+  assert.ok(sameSavedPlaceCoordinates(mapped, { latitude: 0, longitude: 0 }));
+  assert.deepEqual(parseSavedPlaces([addressOnly, mapped]), [addressOnly, mapped]);
+});

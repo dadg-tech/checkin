@@ -6,15 +6,15 @@ export function maintenanceAssigneeLabel(item: MaintenanceItem) {
   return item.assignedUserName?.trim() || t("MaintenanceAssigneeField.member", { id: item.assignedUserId });
 }
 
-export function MaintenanceAssigneeField({ value, assignees, disabled, onChange }: {
+export function MaintenanceAssigneeField({ id, value, assignees, disabled, onChange }: {
+  id?: string;
   value: number | null;
   assignees: RecordAuthor[];
   disabled: boolean;
   onChange: (id: number | null) => void;
 }) {
-  return <label className="form-group">
-    {t("MaintenanceAssigneeField.assignee")}
-    <select className="input" value={value ?? ""} disabled={disabled}
+  return (
+    <select id={id} className="input" value={value ?? ""} disabled={disabled}
       onChange={event => onChange(event.target.value === "" ? null : Number(event.target.value))}>
       <option value="">{t("MaintenanceAssigneeField.unassigned")}</option>
       {value != null && !assignees.some(person => person.id === value) && (
@@ -26,5 +26,5 @@ export function MaintenanceAssigneeField({ value, assignees, disabled, onChange 
         </option>
       ))}
     </select>
-  </label>;
+  );
 }

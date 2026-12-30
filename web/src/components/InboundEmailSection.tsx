@@ -15,7 +15,7 @@ import {
   useDismissInboundEmailDraftMutation,
   useInboundEmailQuery,
 } from "../lib/queries.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
 const receiptDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
@@ -144,7 +144,7 @@ export function InboundEmailSection(props: Props) {
           if (next && isOnline) void statusQuery.refetch();
         }}>
         {t("InboundEmailSection.electronicReceiptsByEmail")}
-        <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
         {expanded && (
@@ -167,11 +167,11 @@ export function InboundEmailSection(props: Props) {
                 {confirm === "rotate" ? (
                   <div className="mcp-confirm">
                     <p>{t("InboundEmailSection.generateANewAddressTheOldAddressWill")}</p>
-                    <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
+                    <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending} onClick={() => {
                       setConfirm(null);
                       clearFeedback();
                     }}>{t("InboundEmailSection.cancel")}</button>
-                    <button type="button" className="odo-save-btn" disabled={pending || !isOnline}
+                    <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending || !isOnline}
                       onClick={() => void createAddress(true)}>
                       {busy === "rotate" ? t("InboundEmailSection.refreshing") : t("InboundEmailSection.confirmUpdate")}
                     </button>
@@ -179,7 +179,7 @@ export function InboundEmailSection(props: Props) {
                 ) : confirm === "delete" ? (
                   <div className="mcp-confirm">
                     <p>{t("InboundEmailSection.disableTheAddressMessagesSentToItWill")}</p>
-                    <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
+                    <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending} onClick={() => {
                       setConfirm(null);
                       clearFeedback();
                     }}>{t("InboundEmailSection.cancel")}</button>
@@ -210,7 +210,7 @@ export function InboundEmailSection(props: Props) {
                 {props.readOnly ? (
                   <p>{t("InboundEmailSection.youCanEnableOrUpdateTheAddressOnce")}</p>
                 ) : (
-                  <button type="button" className="odo-save-btn" disabled={pending || !isOnline}
+                  <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending || !isOnline}
                     onClick={() => void createAddress(false)}>
                     {busy === "create" ? t("InboundEmailSection.enabling") : t("InboundEmailSection.enableAddress")}
                   </button>
@@ -237,7 +237,7 @@ export function InboundEmailSection(props: Props) {
                         {draft.sourceLabel && <p>{receiptSources[draft.sourceLabel] ?? draft.sourceLabel}</p>}
                       </div>
                       <div className="inbound-draft-actions">
-                        <button type="button" className="odo-save-btn"
+                        <button type="button" className="odo-save-btn min-h-tap shrink-0"
                           disabled={pending || !isOnline || props.readOnly}
                           onClick={() => void confirmDraft(draft)}>
                           {busy === `save-${draft.id}` ? t("InboundEmailSection.saving") : t("InboundEmailSection.save")}

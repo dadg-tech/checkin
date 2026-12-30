@@ -158,7 +158,12 @@ export function buildServicePlanSubmission(
   }
 
   if (input.period === "once") {
-    body.unscheduled = true;
+    if (input.dueDate) {
+      if (!isValidIsoDate(input.dueDate)) return { ok: false, error: t("empty-states.checkTheDate") };
+      body.dueDate = input.dueDate;
+    } else {
+      body.unscheduled = true;
+    }
   }
 
   return { ok: true, body };

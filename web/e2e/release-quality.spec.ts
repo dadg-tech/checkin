@@ -5,7 +5,7 @@ test("mobile garage accessibility, initial payload and foreign expense", async (
   await page.route("https://telegram.org/**", route => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 718801 } })).toBeOK();
   await page.goto("/");
-  const add = page.getByRole("button", { name: "Новая запись", exact: true });
+  const add = page.getByRole("button", { name: "Создать запись", exact: true });
   await expect(add).toBeVisible();
   const scriptBytes = await page.evaluate(() => performance.getEntriesByType("resource")
     .map(entry => entry as PerformanceResourceTiming)
@@ -34,15 +34,15 @@ for (const theme of ["light", "dark"]) {
     const { car } = await getActiveCar(page.request);
     await page.goto("/");
     const profile = await openProfile(page, "mcp");
-    const toggle = profile.getByRole("button", { name: "Вебхуки" });
+    const toggle = profile.getByRole("button", { name: "Отправка событий в приложения" });
     await toggle.click();
-    const panel = profile.getByRole("region", { name: "Вебхуки" });
+    const panel = profile.getByRole("region", { name: "Отправка событий в приложения" });
     const url = "https://example.org/" + "endpoint".repeat(12);
     await panel.getByLabel("HTTPS-адрес").fill(url);
     await panel.getByRole("combobox").selectOption(String(car.id));
     await expect(panel.getByRole("checkbox")).toHaveCount(5);
     await panel.getByRole("checkbox", { name: /expense.created/ }).check();
-    const create = panel.getByRole("button", { name: "Создать вебхук" });
+    const create = panel.getByRole("button", { name: "Подключить приложение" });
     await create.click();
     await expect(panel.getByRole("alert")).toContainText("WEBHOOK_SECRET_KEY");
 
@@ -92,6 +92,6 @@ for (const theme of ["light", "dark"]) {
     expect(deleted).toBe(false);
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await panel.getByRole("button", { name: "Подтвердить удаление" }).click();
-    await expect(panel.getByText("Вебхуков пока нет.")).toBeVisible();
+    await expect(panel.getByText("Нет подключённых приложений.")).toBeVisible();
   });
 }

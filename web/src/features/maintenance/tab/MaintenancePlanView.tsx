@@ -10,7 +10,7 @@ import {
   saveOilEngineHoursConfig,
   type OilEngineHoursConfig,
 } from "../../../lib/oil-engine-hours.ts";
-import { BellIcon, ChevronRightIcon, DocumentIcon, Icon, WrenchIcon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { MaintenanceItemRow, MaintenanceOdometer, MaintenanceStatusPill } from "../../../components/MaintenanceRows.tsx";
 import { MaintenanceQuickSetupCard, ProgressiveVinCard } from "../../../components/ProgressiveOnboarding.tsx";
 import { OilEngineHoursCard } from "../../../components/OilEngineHoursCard.tsx";
@@ -80,17 +80,17 @@ export function MaintenancePlanView({
       <div className="maintenance-grid">
         <div className="maintenance-col">
           <section className="section-block" aria-labelledby="maintenance-priority-heading">
-            <div className="section-head">
+            <div className="section-head flex items-center justify-between gap-2 flex-wrap">
               <h2 className="section-title" id="maintenance-priority-heading">{t("MaintenanceTab.upcomingAndOverdue")}</h2>
             </div>
             {highIssueCount > 0 && (
               <div className="ios-group">
                 <button type="button" className="ios-row maintenance-row-main maintenance-priority-issue" onClick={onShowIssues}>
                   <span className="row-glyph"><Icon name="alert" /></span>
-                  <span className="maintenance-row-text">
+                  <span className="maintenance-row-text grid gap-1 min-w-0">
                     <span className="maintenance-row-title">{t("MaintenanceTab.urgentIssues", { count: highIssueCount })}</span>
                   </span>
-                  <span className="chevron"><ChevronRightIcon /></span>
+                  <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
                 </button>
               </div>
             )}
@@ -103,7 +103,7 @@ export function MaintenancePlanView({
               const first = group[0];
               if (!first) return null;
               return (
-                <div key={first.status} className="maintenance-deadlines">
+                <div key={first.status} className="maintenance-deadlines grid gap-2 min-w-0">
                   <h3 className="maintenance-deadline tnum">
                     <MaintenanceStatusPill status={first.status} count={group.length} />
                   </h3>
@@ -171,8 +171,8 @@ export function MaintenancePlanView({
             if (!writable && !entries.length && !showHint) return null;
             return (
               <section key={kind} className="section-block" aria-labelledby={`maintenance-${kind}-heading`}>
-                <div className="section-head">
-                  <h2 className="section-title" id={`maintenance-${kind}-heading`}>{kind === "service" ? <WrenchIcon size={21} /> : <DocumentIcon size={21} />}{title}</h2>
+                <div className="section-head flex items-center justify-between gap-2 flex-wrap">
+                  <h2 className="section-title" id={`maintenance-${kind}-heading`}>{kind === "service" ? <Icon name="service" size={21} /> : <Icon name="document" size={21} />}{title}</h2>
                   {writable && <button type="button" className="section-action" aria-label={t("MaintenanceTab.addTitle", { title: title })} disabled={isOffline} onClick={() => onAddItem(kind)}>{t("MaintenanceTab.add")}</button>}
                 </div>
                 {(entries.length > 0 || showHint) && (
@@ -227,8 +227,8 @@ export function MaintenancePlanView({
           )}
           {reminders ? (
             <section className="section-block" aria-labelledby="maintenance-reminders-heading">
-              <div className="section-head">
-                <h2 className="section-title" id="maintenance-reminders-heading"><BellIcon size={21} />{t("MaintenanceTab.telegramReminders")}</h2>
+              <div className="section-head flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="section-title" id="maintenance-reminders-heading"><Icon name="bell" size={21} />{t("MaintenanceTab.telegramReminders")}</h2>
               </div>
               <div className="ios-group">
                 <QueryContent query={reminders} isOffline={isOffline}>
@@ -236,7 +236,7 @@ export function MaintenancePlanView({
                     <>
                       <div className="maintenance-reminder">
                         <div className="maintenance-detail">
-                          <span className="row-glyph"><BellIcon /></span>
+                          <span className="row-glyph"><Icon name="bell" size={18} /></span>
                           <strong>{reminders.data.botConfigured ? t("MaintenanceTab.botConfigured") : t("MaintenanceTab.botNotConfigured")}</strong>
                         </div>
                         {!dueSoon && !overdue ? (
@@ -259,7 +259,7 @@ export function MaintenancePlanView({
                         const item = items.find((entry) => entry.id === delivery.maintenanceItemId);
                         const content = (
                           <>
-                            <span className="maintenance-row-text">
+                            <span className="maintenance-row-text grid gap-1 min-w-0">
                               <span className="maintenance-row-title">{delivery.maintenanceTitle}</span>
                               <span className="maintenance-meta">{t("MaintenanceTab.sent")} {formatDateRu(delivery.sentAt.slice(0, 10), referenceYear)}</span>
                             </span>

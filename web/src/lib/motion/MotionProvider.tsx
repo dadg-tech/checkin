@@ -1,3 +1,5 @@
+import { setMorphAnimator } from "./sharedElement.ts";
+import { useMediaQuery } from "usehooks-ts";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 type Features = typeof import("./features.tsx");
@@ -17,21 +19,25 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 
 export function useWorkspaceMotion() {
   const setFeatures = useContext(SetRuntime);
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   useEffect(() => {
-    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    if (reduced) {
+      setFeatures(null);
+      return;
+    }
     let active = true;
-    function update() {
-      if (media.matches) setFeatures(null);
-      else void import("./features.tsx").then(module => {
-        if (active && !media.matches) setFeatures(module);
+    function load() {
+      void import("./features.tsx").then(module => {
+        if (!active) return;
+        setMorphAnimator(module.animateElement);
+        setFeatures(module);
       }, () => {});
     }
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(update); });
-    media.addEventListener("change", update);
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(load); });
     return () => {
       active = false;
+      setMorphAnimator(undefined);
       cancelAnimationFrame(frame);
-      media.removeEventListener("change", update);
     };
-  }, [setFeatures]);
+  }, [setFeatures, reduced]);
 }

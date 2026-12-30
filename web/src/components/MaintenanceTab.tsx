@@ -1,3 +1,4 @@
+import "./MaintenanceTab.css";
 import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
 import { useEffect, useRef } from "react";
 import { useGarageAccess } from "../lib/garage-access.tsx";

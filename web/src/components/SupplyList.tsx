@@ -23,7 +23,7 @@ export function SupplyList({ isOffline, onAddSupply, embedded = false }: SupplyL
 
   const content = (
     <>
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id={embedded ? undefined : "supplies-heading"}>
           {t("MaintenanceTab.supplies")}
           {embedded && <span className="supply-in-stock">{t("MaintenanceTab.inStock")}</span>}
@@ -34,7 +34,7 @@ export function SupplyList({ isOffline, onAddSupply, embedded = false }: SupplyL
         {supplies.data !== undefined ? (
           items.length ? items.map((supply) => (
             <div key={supply.id} className="ios-row static">
-              <span className="maintenance-row-text">
+              <span className="maintenance-row-text grid gap-1 min-w-0">
                 <span className="maintenance-row-title">{supply.name}</span>
                 <span className="maintenance-meta">
                   {SUPPLY_LOCATIONS[supply.location]} {t("MaintenanceTab.purchased")} {formatDateRu(supply.purchaseDate, referenceYear)}
@@ -59,6 +59,6 @@ export function SupplyList({ isOffline, onAddSupply, embedded = false }: SupplyL
     </>
   );
 
-  if (embedded) return <div className="supply-list-embedded">{content}</div>;
+  if (embedded) return <div className="supply-list-embedded flex flex-col gap-2">{content}</div>;
   return <section className="section-block" aria-labelledby="supplies-heading">{content}</section>;
 }

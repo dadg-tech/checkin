@@ -6,7 +6,9 @@ import {
   type VehicleHeroEvent, type VehicleHeroHealth, type VehicleHeroReadModel,
 } from "../../../lib/vehicle-hub.ts";
 import { ZoneSymbol } from "../../../components/bmw/ZoneSymbol.tsx";
-import { ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
+
+const healthPrompt = "hero-health-prompt flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2";
 
 export const factorSeverityLabels: Record<CarIssue["severity"], string> = {
   low: t("CarHeroCard.low"),
@@ -35,25 +37,25 @@ export function HeroHub({
   onOpenCheatSheet?: () => void;
 }) {
   return (
-    <div className="hero-hub">
-          <div className="hero-health" data-kind={health.kind} data-tone={health.kind === "score" ? health.tone : undefined}>
+    <div className="hero-hub col-span-full mt-2 grid min-w-0 gap-3 px-4 py-3">
+          <div className="hero-health grid min-w-0 gap-2" data-kind={health.kind} data-tone={health.kind === "score" ? health.tone : undefined}>
             {health.kind === "score" && (
               <>
-                <button type="button" className="hero-health-row" aria-expanded={healthExpanded}
+                <button type="button" className="hero-health-row flex min-h-tap min-w-0 items-center gap-3 text-left" aria-expanded={healthExpanded}
                   onClick={onToggleHealth}>
-                  <span className="hero-health-kicker">
+                  <span className="hero-health-kicker flex min-w-0 flex-1 flex-wrap items-center gap-[6px] wrap-anywhere">
                     {t("CarHeroCard.healthScore")}
-                    <span className="hero-health-pill">{healthToneLabels[health.tone]}</span>
+                    <span className="hero-health-pill inline-flex items-center rounded-control px-2 py-[2px]">{healthToneLabels[health.tone]}</span>
                   </span>
-                  <span className="hero-readiness-grade" data-grade={grade} role="img" aria-label={t("CarHeroCard.gradeGrade", { grade: grade })}>{grade}</span>
-                  <strong className="hero-health-score tnum">{health.score}<span>/100</span></strong>
-                  <ChevronRightIcon size={14} />
+                  <span className="hero-readiness-grade grid min-h-[23px] min-w-[26px] flex-none place-items-center rounded-control italic" data-grade={grade} role="img" aria-label={t("CarHeroCard.gradeGrade", { grade: grade })}>{grade}</span>
+                  <strong className="hero-health-score tnum flex-none">{health.score}<span className="ml-[2px] text-secondary">/100</span></strong>
+                  <Icon name="next" size={14} weight="bold" />
                 </button>
                 {healthExpanded && (
-                  <div className="hero-health-factors">
-                    <p className="hero-health-meta tnum">{t("CarHeroCard.serviceTasks")} {health.planned} {t("CarHeroCard.openIssues")} {health.open}</p>
+                  <div className="hero-health-factors grid min-w-0 gap-0">
+                    <p className="hero-health-meta tnum m-0 pt-2 wrap-anywhere">{t("CarHeroCard.serviceTasks")} {health.planned} {t("CarHeroCard.openIssues")} {health.open}</p>
                     {health.factors.length === 0 ? (
-                      <p className="hero-health-meta">{t("CarHeroCard.noIssuesInYourRecords")}</p>
+                      <p className="hero-health-meta m-0 pt-2 wrap-anywhere">{t("CarHeroCard.noIssuesInYourRecords")}</p>
                     ) : health.factors.map((factor) => {
                       const isIssue = factor.kind === "issue";
                       const record = isIssue ? factor.issue : factor.item;
@@ -61,20 +63,20 @@ export function HeroHub({
                         <button
                           key={factor.kind + record.id}
                           type="button"
-                          className="hero-health-factor"
+                          className="hero-health-factor flex min-h-tap w-full min-w-0 items-center gap-2 text-left"
                           onClick={() => {
                             if (factor.kind === "issue") onOpenIssue?.(factor.issue);
                             else onOpenMaintenanceItem?.(factor.item);
                           }}
                         >
-                          <span>
+                          <span className="grid min-w-0 flex-1 gap-[2px] wrap-anywhere">
                             {record.title}
                             <small>{factor.kind === "issue"
                               ? t("CarHeroCard.issueValuePriority", { value: factorSeverityLabels[factor.issue.severity] })
                               : factor.item.status === "overdue" ? t("CarHeroCard.serviceOverdue") : t("CarHeroCard.serviceSoon")}</small>
                           </span>
-                          <strong className="tnum">−{factor.points}</strong>
-                          <ChevronRightIcon size={12} />
+                          <strong className="tnum flex-none">−{factor.points}</strong>
+                          <Icon name="next" size={12} weight="bold" />
                         </button>
                       );
                     })}
@@ -83,8 +85,8 @@ export function HeroHub({
               </>
             )}
             {health.kind === "stale_odometer" && (
-              <div className="hero-health-prompt">
-                <span>
+              <div className={healthPrompt}>
+                <span className="grid min-w-0 flex-[1_1_180px] gap-[2px] wrap-anywhere">
                   <strong>{t("CarHeroCard.healthScoreUnavailable")}</strong>
                   <small>
                     {t("CarHeroCard.updateTheOdometerTheLastReadingIsOver")}
@@ -92,20 +94,20 @@ export function HeroHub({
                     {health.ageDays !== null ? t("CarHeroCard.agedaysDAgo", { ageDays: health.ageDays }) : ""}.
                   </small>
                 </span>
-                <button type="button" className="hero-health-action" onClick={onOpenOdometer}>{t("CarHeroCard.updateMileage")}</button>
+                <button type="button" className="hero-health-action min-h-tap max-w-full flex-none wrap-anywhere" onClick={onOpenOdometer}>{t("CarHeroCard.updateMileage")}</button>
               </div>
             )}
             {health.kind === "missing_schedule" && (
-              <div className="hero-health-prompt">
-                <span>
+              <div className={healthPrompt}>
+                <span className="grid min-w-0 flex-[1_1_180px] gap-[2px] wrap-anywhere">
                   <strong>{t("CarHeroCard.healthScoreUnavailable")}</strong>
                   <small>{t("CarHeroCard.startYourServicePlanByAddingATask")}{health.open > 0 ? t("CarHeroCard.openIssuesOpen", { open: health.open }) : ""}.</small>
                 </span>
               </div>
             )}
             {health.kind === "no_data" && (
-              <div className="hero-health-prompt">
-                <span>
+              <div className={healthPrompt}>
+                <span className="grid min-w-0 flex-[1_1_180px] gap-[2px] wrap-anywhere">
                   <strong>{t("CarHeroCard.healthScore")}</strong>
                   <small>{t("CarHeroCard.noServicePlanOrIssueDataYet")}</small>
                 </span>
@@ -115,53 +117,53 @@ export function HeroHub({
           {nextEvent && (
             <button
               type="button"
-              className="hero-next"
+              className="hero-next flex min-h-tap w-full min-w-0 items-center gap-2 px-3 py-2 text-left"
               data-event={nextEvent.kind}
               data-status={nextEvent.kind === "maintenance" ? nextEvent.item.status : nextEvent.issue.severity}
               onClick={() => onOpenNextEvent(nextEvent)}
             >
-              <span>
+              <span className="grid min-w-0 flex-1 gap-[2px] wrap-anywhere">
                 <small>{nextEventMeta(nextEvent)}</small>
                 <strong>{nextEvent.kind === "issue" ? nextEvent.issue.title : nextEvent.item.title}</strong>
               </span>
-              <ChevronRightIcon size={14} />
+              <Icon name="next" size={14} weight="bold" />
             </button>
           )}
-          <div className="hero-subsystems" role="group" aria-label={t("CarHeroCard.carParts")}>
+          <div className="hero-subsystems grid min-w-0 grid-cols-4 gap-1" role="group" aria-label={t("CarHeroCard.carParts")}>
             {heroModel.subsystems.items.map((item) => (
               <button
                 key={item.zone}
                 type="button"
-                className="hero-subsystem"
+                className="hero-subsystem relative grid min-h-[62px] min-w-0 content-start justify-items-center gap-1 px-1 pt-2 pb-[6px] text-center"
                 data-status={item.status}
                 aria-label={`${item.label}: ${subsystemStatusLabels[item.status]}`}
                 onClick={() => onOpenSubsystem(item.zone)}
               >
-                <span className="hero-subsystem-icon"><ZoneSymbol zone={item.zone} /></span>
-                <span className="hero-subsystem-label">{item.label}</span>
-                <span className="hero-subsystem-dot" data-status={item.status} aria-hidden="true" />
+                <span className="hero-subsystem-icon grid place-items-center text-secondary"><ZoneSymbol zone={item.zone} /></span>
+                <span className="hero-subsystem-label min-w-0 max-w-full wrap-anywhere">{item.label}</span>
+                <span className="hero-subsystem-dot absolute top-[5px] right-[5px] box-border size-2 rounded-full" data-status={item.status} aria-hidden="true" />
               </button>
             ))}
           </div>
-          <div className="hero-hub-foot">
-            <p className="hero-disclaimer">{heroModel.disclaimer}</p>
+          <div className="hero-hub-foot flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="hero-disclaimer m-0 min-w-0 flex-[1_1_180px] wrap-anywhere">{heroModel.disclaimer}</p>
             {(onOpenServiceBook || onOpenCheatSheet) && (
-              <div className="hero-hub-links">
+              <div className="hero-hub-links inline-flex max-w-full flex-initial flex-wrap items-center gap-x-3 gap-y-1">
                 {onOpenServiceBook && (
-                  <button type="button" className="hero-passport-link"
+                  <button type="button" className="hero-passport-link inline-flex min-h-tap flex-none items-center gap-[5px]"
                     aria-label={t("CarHeroCard.openVehicleDetails")}
                     onClick={(event) => onOpenServiceBook(event.currentTarget)}>
                     <Icon name="document" size={16} />
                     <span>{t("CarHeroCard.vehicleDetails")}</span>
-                    <ChevronRightIcon size={12} />
+                    <Icon name="next" size={12} weight="bold" />
                   </button>
                 )}
                 {onOpenCheatSheet && (
-                  <button type="button" className="hero-passport-link hero-cheat-link"
+                  <button type="button" className="hero-passport-link hero-cheat-link inline-flex min-h-tap flex-none items-center gap-[5px]"
                     aria-haspopup="dialog" onClick={onOpenCheatSheet}>
                     <Icon name="bookmark" size={16} />
                     <span>{t("CarHeroCard.quickFacts")}</span>
-                    <ChevronRightIcon size={12} />
+                    <Icon name="next" size={12} weight="bold" />
                   </button>
                 )}
               </div>

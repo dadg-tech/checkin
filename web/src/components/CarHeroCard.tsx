@@ -20,7 +20,7 @@ import { transitionGarage } from "./bmw/garage-transition.ts";
 import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { GarageMapLoading } from "./bmw/GarageMapLoading.tsx";
 import { CarCover } from "./CarCover.tsx";
-import { CameraIcon, CarIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { StudioCar, type DriveProgress } from "../features/garage/hero/StudioStage.tsx";
 import { HeroMetricsBar } from "../features/garage/hero/HeroMetricsBar.tsx";
 import { HeroHub, factorSeverityLabels } from "../features/garage/hero/HeroHub.tsx";
@@ -236,7 +236,7 @@ export function CarHeroCard({
   return (
     <section
       ref={cardRef}
-      className="car-hero"
+      className="car-hero grid grid-cols-1 items-center text-content"
       aria-label={t("CarHeroCard.carCard")}
       data-garage-mode={view}
       data-cover-transition={customCover ? "crossfade" : "morph"}
@@ -254,43 +254,44 @@ export function CarHeroCard({
         }
       }}
     >
-      <div className="hero-top" data-vehicle-header={onBack ? "" : undefined}>
+      <div className="hero-top flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1" data-vehicle-header={onBack ? "" : undefined}>
         {onBack && <button type="button" className="hero-back" aria-label={t("ui.back")} onClick={onBack}>
           <Icon name="previous" size={22} />
         </button>}
-        <div className="hero-identity">
+        <div className="hero-identity min-w-0 max-w-full flex-auto wrap-anywhere">
           <Heading className="car-name">
-            <button type="button" onClick={carAction} aria-haspopup={home ? undefined : "dialog"}>
-              <span>{displayCarName(car.name)}</span><ChevronRightIcon size={14} />
+            <button className="flex min-h-tap max-w-full items-center gap-3 text-left wrap-anywhere" type="button" onClick={carAction} aria-haspopup={home ? undefined : "dialog"}>
+              <span>{displayCarName(car.name)}</span><Icon name="next" size={14} weight="bold" />
             </button>
           </Heading>
           {car.accessRole === "editor" ? (
-            <div className="car-sub-line">{t("CarHeroCard.family")}{car.ownerDisplayName ? ` · ${car.ownerDisplayName}` : ""}</div>
+            <div className="car-sub-line wrap-anywhere text-secondary leading-[1.35]">{t("CarHeroCard.family")}{car.ownerDisplayName ? ` · ${car.ownerDisplayName}` : ""}</div>
           ) : null}
-          {(details || studioPending) && <div className="car-sub-line">{details}</div>}
+          {(details || studioPending) && <div className="car-sub-line wrap-anywhere text-secondary leading-[1.35]">{details}</div>}
         </div>
-        <button type="button" className="hero-odometer tnum" onClick={openOdometer}
+        <button type="button" className="hero-odometer tnum ml-auto flex min-h-tap max-w-full flex-none flex-col justify-center whitespace-nowrap" onClick={openOdometer}
           aria-label={`${hasReading ? t("CarHeroCard.mileage") + " " + odometer : odometerLabel}${measured ? t("CarHeroCard.measured") + " " + measured : ""}${stale ? " " + t("CarHeroCard.outdated") : ""}. ${odometerAction}`}>
-          <span><Icon name="gauge" size={18} />{odometerLabel}</span>
-          {stale && <small>{days} {t("CarHeroCard.daysAgo")}</small>}
+          <span className="flex items-center gap-[7px]"><Icon name="gauge" size={18} />{odometerLabel}</span>
+          {stale && <small className="tnum block text-right">{days} {t("CarHeroCard.daysAgo")}</small>}
         </button>
-        {onSetup && <button type="button" className="hero-setup" onClick={onSetup}>{t("CarHeroCard.setUpCar")} <Icon name="next" size={14} /></button>}
+        {onSetup && <button type="button" className="hero-setup ml-auto flex min-h-tap max-w-full items-center gap-[5px] wrap-anywhere" onClick={onSetup}>{t("CarHeroCard.setUpCar")} <Icon name="next" size={14} /></button>}
       </div>
       {studioPending && !home && <div className="garage-modes" aria-hidden="true" />}
       {service && !home && (
         <div className="garage-modes" role="group" aria-label={t("CarHeroCard.carView")} data-mode={activeMode}
           data-pending={pendingMode !== null || undefined}>
           <div
-            className="garage-modes-inner"
+            className="garage-modes-inner relative grid rounded-[inherit]"
             style={{ "--mode-index": activePillIndex, "--mode-count": displayModes.length } as CSSProperties}
           >
-            <span className="garage-mode-pill" aria-hidden="true" />
+            <span className="garage-mode-pill pointer-events-none absolute inset-y-0 left-0 z-0 rounded-[inherit]" aria-hidden="true" />
             {displayModes.map((entry) => {
               const active = entry.id === activeMode || (activeMode === "list" && entry.id === "diagram");
               const mapEntry = entry.id === "diagram";
               return (
                 <button
                   key={entry.id}
+                  className="relative z-1 min-h-tap"
                   type="button"
                   ref={mapEntry ? mapButton : undefined}
                   aria-pressed={active}
@@ -299,7 +300,7 @@ export function CarHeroCard({
                   onTouchStart={() => prewarmGarageMode(entry.id)}
                   onClick={() => switchMode(entry.id)}
                 >
-                  <span className="garage-mode-label">{entry.label}</span>
+                  <span className="garage-mode-label relative z-1 inline-block">{entry.label}</span>
                 </button>
               );
             })}
@@ -324,7 +325,7 @@ export function CarHeroCard({
         </Suspense>
       ) : (
         <>
-          <div className="hero-cover garage-stage">
+          <div className="hero-cover garage-stage relative isolate min-w-0">
             {studioPending ? (
               <div className="hero-studio" aria-hidden="true"><div className="hero-stage" /></div>
             ) : studio ? (
@@ -358,13 +359,13 @@ export function CarHeroCard({
             ) : canChooseBody ? (
               <button type="button" className="car-cover-chip" aria-label={t("CarHeroCard.chooseBody")}
                 aria-haspopup="dialog" title={t("CarHeroCard.chooseBody")} onClick={() => onOpenCarSheet("cover")}>
-                <CarIcon size={20} />
+                <Icon name="car" size={20} />
               </button>
             ) : null}
             {canManage && (
               <button type="button" className="hero-camera" aria-haspopup="dialog" aria-label={photoAction}
                 title={photoAction} onClick={() => onOpenCarSheet("photo")}>
-                <CameraIcon size={20} />
+                <Icon name="camera" size={20} />
               </button>
             )}
           </div>

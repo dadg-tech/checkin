@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n.ts";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useId, useCallback, useMemo, useRef, useState } from "react";
 import type {
   ForecastEntry,
   ForecastResult,
@@ -24,10 +24,12 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import { calculateTransportTax, parseHorsepower, type TransportTaxResult } from "../lib/transport-tax.ts";
 import { RepairVsSellCard } from "./RepairVsSellCard.tsx";
-import { TcoSimulatorPanel } from "./TcoSimulatorPanel.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import type { TcoSimulatorPanelProps } from "./TcoSimulatorPanel.tsx";
 import { currentCurrency } from "../lib/money.ts";
 import { TransportTaxCard } from "./TransportTaxCard.tsx";
 import "./OwnershipCostView.css";
+import "./TcoSimulatorPanel.css";
 
 const RESERVE_MONTHS = [3, 6, 12] as const;
 
@@ -69,14 +71,14 @@ function RealizedSurface({
 
   return (
     <section className="cost-surface cost-surface-realized" aria-labelledby="cost-realized-heading">
-      <header className="cost-surface-head">
-        <div className="cost-surface-title-group">
+      <header className="cost-surface-head flex flex-wrap items-start justify-between gap-2 min-w-0">
+        <div className="cost-surface-title-group min-w-0">
           <p className="cost-surface-kicker">{t("OwnershipCostView.tcoActualCosts")}</p>
           <h4 id="cost-realized-heading" className="cost-surface-title">{t("OwnershipCostView.actualCostOfOwnership")}</h4>
         </div>
         <span className="cost-surface-tag">{t("OwnershipCostView.actual")}</span>
       </header>
-      <div className="cost-realized-layout">
+      <div className="cost-realized-layout grid grid-cols-1 gap-4 min-w-0">
         <div className="cost-realized-summary">
           <p className="expenses-metric-total" aria-live="polite" data-long={total.length > 13 || undefined}>{total}</p>
           <p className="expenses-meta expenses-tracking-note">
@@ -213,7 +215,7 @@ function ReserveEntry({
 }) {
   const content = (
     <>
-      <span className="cost-reserve-entry-main">
+      <span className="cost-reserve-entry-main grid min-w-0 wrap-anywhere">
         <span className="cost-reserve-entry-title">{entry.title}</span>
         <span className="expenses-meta">
           {entry.reason === "overdue" ? t("OwnershipCostView.overdue") : formatDateRu(entry.date)}
@@ -221,7 +223,7 @@ function ReserveEntry({
           {entry.source === "history" && t("OwnershipCostView.previousServiceCost")}
         </span>
       </span>
-      <span className="cost-reserve-entry-amount">
+      <span className="cost-reserve-entry-amount min-w-0 wrap-anywhere">
         {entry.amountKopecks != null ? money(entry.amountKopecks) : t("OwnershipCostView.noPrice")}
       </span>
     </>
@@ -268,16 +270,16 @@ function ReserveSurface({
 
   return (
     <section className="cost-surface cost-surface-reserve" aria-labelledby="cost-reserve-heading" id="cost-reserve">
-      <header className="cost-surface-head">
-        <div className="cost-surface-title-group">
+      <header className="cost-surface-head flex flex-wrap items-start justify-between gap-2 min-w-0">
+        <div className="cost-surface-title-group min-w-0">
           <p className="cost-surface-kicker">{t("OwnershipCostView.lcca3612Months")}</p>
           <h4 id="cost-reserve-heading" className="cost-surface-title">{t("OwnershipCostView.plannedServiceReserve")}</h4>
         </div>
         <span className="cost-surface-tag">{t("OwnershipCostView.forecast")}</span>
       </header>
       <p className="cost-reserve-badge">{t("OwnershipCostView.forecastReserveExcludedFromActualTCO")}</p>
-      <div className="cost-reserve-controls">
-        <div role="group" aria-label={t("OwnershipCostView.serviceReservePeriod")} className="cost-reserve-switch">
+      <div className="cost-reserve-controls flex flex-wrap items-center gap-2 min-w-0">
+        <div role="group" aria-label={t("OwnershipCostView.serviceReservePeriod")} className="cost-reserve-switch inline-flex min-w-0">
           {RESERVE_MONTHS.map(option => (
             <button
               key={option}
@@ -292,7 +294,7 @@ function ReserveSurface({
       </div>
       {reserve.hasData ? (
         <>
-          <dl className="cost-reserve-metrics">
+          <dl className="cost-reserve-metrics grid grid-cols-2 gap-2 min-w-0">
             <div>
               <dt>{t("OwnershipCostView.perMonth")}</dt>
               <dd>{money(reserve.monthlyReserveKopecks)}{t("OwnershipCostView.mo2")}</dd>
@@ -306,10 +308,10 @@ function ReserveSurface({
             {t("OwnershipCostView.serviceAndDocuments")} {formatDateRu(today, year)} — {formatDateRu(reserve.until, year)}
           </p>
           {reserve.groups.length > 0 ? (
-            <ol className="cost-reserve-groups">
+            <ol className="cost-reserve-groups grid gap-3 min-w-0">
               {reserve.groups.map(group => (
-                <li key={group.month} className="cost-reserve-month">
-                  <div className="cost-reserve-month-head">
+                <li key={group.month} className="cost-reserve-month grid gap-2 min-w-0">
+                  <div className="cost-reserve-month-head flex flex-wrap items-baseline justify-between min-w-0">
                     <strong>{formatMonthRu(group.month)}</strong>
                     <strong>{group.pricedCount > 0 ? money(group.totalKopecks) : t("OwnershipCostView.noPrice")}</strong>
                   </div>
@@ -318,7 +320,7 @@ function ReserveSurface({
                       <span style={{ inlineSize: `${Math.max(4, group.totalKopecks / maxGroupTotal * 100)}%` }} />
                     </div>
                   )}
-                  <ul className="cost-reserve-entries">
+                  <ul className="cost-reserve-entries grid gap-1 min-w-0">
                     {group.entries.map(entry => (
                       <li key={`${entry.itemId}/${entry.date}`}>
                         <ReserveEntry
@@ -336,7 +338,7 @@ function ReserveSurface({
             <p className="expenses-meta">{t("OwnershipCostView.noScheduledExpensesForThisPeriod")}</p>
           )}
           {hasGaps && (
-            <div className="cost-reserve-gaps">
+            <div className="cost-reserve-gaps grid gap-1">
               {reserve.unknownCount > 0 && (
                 <p className="cost-reserve-gap">{t("OwnershipCostView.itemsWithoutPricesExcluded")}{reserve.unknownCount}).</p>
               )}
@@ -474,7 +476,7 @@ function UnifiedCostScreen({
         marketStale={Boolean(watch?.stale)}
         advisoryAvailable={advisoryEnabled && aiStatus.data?.ownerDraftsAvailable === true}
       />}
-      <TcoSimulatorPanel
+      <SimulatorDisclosure
         cost={cost}
         plannedServiceKopecks={plannedServiceCost(twelveMonthReserve, items)}
         fuelStats={fuelStats}
@@ -496,5 +498,31 @@ export function OwnershipCostView(props: OwnershipCostViewProps) {
       includeMarket={includeMarket}
       onIncludeMarketChange={setIncludeMarket}
     />
+  );
+}
+
+const TcoSimulator = lazy(() => import("./TcoSimulatorPanel.tsx").then(module => ({ default: module.TcoSimulatorPanel })));
+
+function SimulatorDisclosure(props: TcoSimulatorPanelProps) {
+  const headingId = useId();
+  const [opened, setOpened] = useState(false);
+  return (
+    <section className="cost-surface cost-surface-simulator" aria-labelledby={headingId}>
+      <details className="tco-simulator-details grid gap-0 min-w-0" onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
+        <summary className="tco-simulator-summary flex items-center justify-between gap-3 min-w-0">
+          <span className="tco-simulator-summary-text grid min-w-0">
+            <span className="cost-surface-kicker">{t("TcoSimulatorPanel.whatIfOwnershipScenario")}</span>
+            <span id={headingId} className="cost-surface-title">{t("TcoSimulatorPanel.ownershipCostSimulator")}</span>
+            <span className="expenses-meta">
+              {t("TcoSimulatorPanel.adjustMileageFuelPricesAndDurationWithoutChanging")}
+            </span>
+          </span>
+          <span className="tco-simulator-chevron" aria-hidden="true"><Icon name="next" size={15} /></span>
+        </summary>
+        {opened && <Suspense fallback={<div aria-busy="true" className="min-h-tap" />}>
+          <TcoSimulator {...props} />
+        </Suspense>}
+      </details>
+    </section>
   );
 }

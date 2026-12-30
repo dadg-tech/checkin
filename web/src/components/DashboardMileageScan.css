@@ -1,0 +1,20 @@
+@reference "../styles/utilities.css";
+
+.mileage-scan, .mileage-scan > div {
+  @apply flex flex-wrap items-center gap-2 min-w-0;
+}
+.mileage-scan button {
+  @apply inline-flex items-center justify-center gap-2 min-h-tap;
+  padding: var(--space-2) var(--space-3);
+  @apply frame-reset rounded-ui-sm surface-group text-content;
+  font: var(--fw-medium) var(--fs-15)/1.3 var(--font);
+}
+.mileage-scan button > svg { @apply flex-none; }
+.mileage-scan button:enabled:is(:hover, :active) { background: var(--selection-track); }
+.mileage-scan p { @apply m-0 text-caption; }
+.car-settings .mileage-scan { padding: 0 var(--space-4) var(--space-2); }
+.car-settings .odo-inline-row { @apply px-4; }
+.car-settings .car-odometer-heading { @apply flex-wrap; }
+[data-platform] .mileage-scan img {
+  @apply block max-w-full max-h-[160px] object-contain;
+}

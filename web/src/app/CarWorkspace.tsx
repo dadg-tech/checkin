@@ -266,13 +266,13 @@ export function CarWorkspace({
       {serviceBookOpen && <WorkspaceServiceBook compact={platform === "mobile"} isOffline={!isOnline}
         inMiniApp={inMiniApp} archived={isArchived} origin={sheets.serviceBookOrigin} onBack={sheets.handleCloseServiceBook} />}
       <MotionProvider>
-        <div className="app-stage" hidden={serviceBookOpen} style={serviceBookOpen ? { display: "none" } : undefined}>
+        <div className="app-stage flex justify-center" hidden={serviceBookOpen} style={serviceBookOpen ? { display: "none" } : undefined}>
           <SheetHost.Provider value={sheetHost}>
             <WorkspaceSheetNotice feedback={feedback} sheetOpen={anySheetOpen}>
               <WorkspaceProvider session={workspaceSession} navigation={workspaceNavigation} features={workspaceFeatures}>
-                <div className="app-viewport" ref={setViewport} data-recess={anySheetOpen} data-platform={platform}
+                <div className="app-viewport relative flex flex-col" ref={setViewport} data-recess={anySheetOpen} data-platform={platform}
                   data-layout={platform === "mobile" ? "compact" : "wide"} data-route={navigation.showTools ? "tools" : navigation.routeName}>
-                  <div className="app-canvas" data-has-offline={hasConnectionIssue} inert={anySheetOpen}>
+                  <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline={hasConnectionIssue} inert={anySheetOpen}>
                     <OfflineQueueBanner isOnline={isOnline} connectionIssue={hasConnectionIssue}
                       onOpenQueue={sheets.handleOpenQueue} onRetry={onRetryConnection} />
                     {!isArchived && <AccessBanner />}
@@ -282,7 +282,7 @@ export function CarWorkspace({
                       installed={installState.kind === "installed"} />
                     {hasWorkspace ? (
                       <Suspense fallback={loadingShell}>
-                        <MobileShell sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
+                        <MobileShell installState={installState} sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
                           cars={cars} carDirection={carDirection} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
                           focusAfterSelection={focusAfterSelection} onOpenPortfolio={activeCars.length > 1 ? onOpenPortfolio : undefined}
                           onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tools={tools} toolsHaveHeader={journal.showHistory || !!vehicleBack}
@@ -304,8 +304,8 @@ export function CarWorkspace({
                     garage={{
                       sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,
                       handleOnboardingAction: actions.handleOnboardingAction, goalActivation, selectedCar, multipleCars: activeCars.length > 1,
-                      isOnline, allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
-                      themePref, installState, onChangeTheme,
+                      isOnline, prepareEntry: primaryTab === "expenses", allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
+                      themePref, onChangeTheme,
                     }} />
                 </div>
               </WorkspaceProvider>

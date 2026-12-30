@@ -189,7 +189,7 @@ test("режим просмотра сохраняет все машины и э
   await page.getByRole("button", { name: /^Пробег/ }).click();
   const readings = page.getByRole("dialog", { name: "Автомобиль" });
   await expect(readings.getByLabel("Текущий пробег в километрах")).toBeDisabled();
-  await readings.getByRole("button", { name: "Готово" }).click();
+  await readings.getByRole("button", { name: page.viewportSize()!.width < 768 ? "Закрыть без сохранения" : "Готово" }).click();
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.getByRole("button", { name: /^Мои авто/ }).click();
   const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
@@ -202,6 +202,8 @@ test("режим просмотра сохраняет все машины и э
   await expect(secondCar.getByRole("button", { name: "Архивировать «Второй автомобиль»" })).toHaveCount(0);
   const invite = await openProfile(page, "invite");
   await expect(invite.getByText(/Приглашения в приложение недоступны/)).toBeVisible();
+  await expect(invite.getByRole("button", { name: /^Отправить ссылку/ })).toBeVisible();
+  await expect(invite.getByLabel("Роль по приглашению")).toHaveCount(0);
   await expect(invite.getByRole("region", { name: "Пригласить друга" })).toHaveCount(0);
   await closeProfile(page);
   await page.getByRole("button", { name: "Профиль и настройки", exact: true }).click();

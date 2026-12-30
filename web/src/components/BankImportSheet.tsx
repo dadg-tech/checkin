@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -15,7 +17,7 @@ import { formatKopecks } from "../lib/money.ts";
 import { useAssistantStatusQuery, useBankHistoryQuery, useBankImportMutation, useUndoBankImportMutation, type BankImportRequest } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { BankReviewList } from "./BankReviewList.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import "./BankImportSheet.css";
 
 interface Props {
@@ -48,7 +50,7 @@ function UndoImport({ batch, onUndo, skipped }: { batch: BankBatch; onUndo: () =
         {markOnly ? <p>{t("BankImportSheet.markAsUnreconciledAllEntriesWillRemainIn")}</p> : (
           <p>{t("BankImportSheet.undoImport")}{batch.reconciledMonth && t("BankImportSheet.andMarkAsUnreconciled")}{t("BankImportSheet.thisRemovesNewExpensesAndLinksExistingEntries")}</p>
         )}
-        <div className="bank-actions">
+        <div className="bank-actions flex items-center justify-between gap-2.5">
           <button className="sheet-nav-btn" onClick={() => setConfirm(false)}>{t("BankImportSheet.keep")}</button>
           <button className="sheet-nav-btn bank-danger" onClick={onUndo}>{markOnly ? t("BankImportSheet.removeMark") : t("BankImportSheet.undoImport")}</button>
         </div>
@@ -63,10 +65,10 @@ export default function BankImportSheet(props: Props) {
   const { currency } = useCarScope();
   if (currency === "RUB") return <RubleBankImportSheet {...props} />;
   return (
-    <DraggableSheet open onClose={props.onClose} title={t("BankImportSheet.bankStatement")}
+    <Sheet open onClose={props.onClose} title={t("BankImportSheet.bankStatement")}
       leftAction={<button className="sheet-nav-btn left" onClick={props.onClose}>{t("BankImportSheet.close")}</button>}>
       <p role="status">{t("BankImportSheet.bankStatementsAndNotificationsCanOnlyBeImported")}</p>
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -219,7 +221,7 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
     : reconcile ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.selectPurchases");
 
   return (
-    <DraggableSheet open formLayout focusOnOpen dismissDisabled={busy} onClose={back}
+    <Sheet open formLayout focusOnOpen dismissDisabled={busy} onClose={back}
       title={review ? t("BankImportSheet.reconciliation") : done ? t("BankImportSheet.done") : initialMonth ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.bankStatement")}
       leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={back}>{review ? t("BankImportSheet.back") : t("BankImportSheet.close")}</button>}
       bottomAction={<>
@@ -227,7 +229,7 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
         {loading ? <div role="status">{t("BankImportSheet.readingTransactionsAndCheckingYourLog")}</div>
           : done ? <button className="sheet-primary-btn" disabled={busy} onClick={onClose}>{t("BankImportSheet.backToExpenses")}</button>
           : review ? <>
-            {selection.items.length > 0 && <small className="bank-tally" aria-live="polite">
+            {selection.items.length > 0 && <small className="bank-tally mb-2 text-center" aria-live="polite">
               {selection.items.length > selection.linked && t("BankImportSheet.newExpensesValue", { value: selection.items.length - selection.linked })}
               {selection.linked > 0 && t("BankImportSheet.linkToLogLinked", { linked: selection.linked })}
             </small>}
@@ -236,14 +238,14 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
             </button>
           </> : <button className="sheet-primary-btn" disabled={busy} onClick={() => picker.current?.click()}>{t("BankImportSheet.chooseStatement")}</button>}
       </>}>
-      <fieldset className="bank-form" disabled={busy || loading || !!retry} key={review ? "review" : done ? "done" : "start"}>
-        <strong className="bank-car">{carName}{initialMonth && !review && !done && " · " + formatMonthRu(initialMonth)}</strong>
+      <fieldset className="bank-form grid grid-cols-1 min-w-0 gap-3.5 m-0 p-0 border-0 text-content wrap-anywhere" disabled={busy || loading || !!retry} key={review ? "review" : done ? "done" : "start"}>
+        <strong className="bank-car text-center">{carName}{initialMonth && !review && !done && " · " + formatMonthRu(initialMonth)}</strong>
         {undo.isSuccess ? <p role="status">{undo.variables.imported || undo.variables.linked
           ? t("BankImportSheet.importUndoneYourLogHasBeenUpdated") : t("BankImportSheet.monthMarkedAsUnreconciledEntriesUnchanged")}</p>
           : result ? (batch ? null : <p role="status">{t("BankImportSheet.allSelectedTransactionsAreAlreadyInYourLog")}</p>)
           : review ? (
             <>
-              <div className="bank-period">
+              <div className="bank-period flex items-center justify-between gap-2.5">
                 <strong>{bankNames[review.bank]}</strong>
                 {review.months.length > 1 ? (
                   <select aria-label={t("BankImportSheet.importPeriod")} value={month} onChange={(e) => {
@@ -302,7 +304,7 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
                 <div><strong>{t("BankImportSheet.yandexPay")}</strong><small>{t("BankImportSheet.contractStatement")}</small><b>PDF</b></div>
               </div>
               <small>{t("BankImportSheet.downloadAFullMonthSStatementAsA")}</small>
-              {!initialMonth && <div className="bank-card bank-notice-input">
+              {!initialMonth && <div className="bank-card bank-notice-input grid justify-items-start gap-2">
                 <label htmlFor="bank-notice">{t("BankImportSheet.purchaseNotification")}</label>
                 <textarea id="bank-notice" ref={noticeInput} rows={3} maxLength={1024} autoComplete="off" spellCheck={false} />
                 <button type="button" className="sheet-nav-btn" onClick={() => {
@@ -323,6 +325,6 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
           }} />
         )}
       </fieldset>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -10,7 +10,7 @@ import type { RedactionGuarantee } from "../lib/resale-passport.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { FriendInvitePrompt } from "./FriendInvitePrompt.tsx";
 import { HistorySelection } from "./HistorySelection.tsx";
-import { Icon, UploadIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
 import { CopyField } from "./TokenControls.tsx";
 import { LazyPanel } from "./ChunkBoundary.tsx";
@@ -124,15 +124,15 @@ export function ServiceBookLinks({
   }
 
   const privacyBlock = (
-    <div className="service-book-privacy">
-      <div className="service-book-privacy-head">
+    <div className="service-book-privacy grid gap-2 mb-3 p-3 bg-group min-w-0">
+      <div className="service-book-privacy-head flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
         <h3 className="service-book-privacy-title">{t("ServiceBookLinks.serverSidePrivacy")}</h3>
-        <span className="service-book-privacy-tag">/v/#token</span>
+        <span className="service-book-privacy-tag text-secondary">/v/#token</span>
       </div>
       <p className="service-book-screen-note">
         {t("ServiceBookLinks.theServerRemovesPrivateDataBeforeSendingThe")}
       </p>
-      <ul className="service-book-privacy-list">
+      <ul className="service-book-privacy-list grid grid-cols-1 gap-[6px] min-w-0">
         {redactionGuarantees.map((item) => (
           <li key={item.id} data-guarantee={item.id}>
             <strong>{item.title}</strong>
@@ -140,7 +140,7 @@ export function ServiceBookLinks({
           </li>
         ))}
       </ul>
-      <p className="service-book-privacy-vin">
+      <p className="service-book-privacy-vin text-secondary wrap-anywhere">
         {t("ServiceBookLinks.vinOnThePublicPage")}{" "}
         {maskedVin ? <span className="tnum">{maskedVin}</span> : t("ServiceBookLinks.missingOrIncomplete")}
       </p>
@@ -152,7 +152,7 @@ export function ServiceBookLinks({
       <>
         {privacyBlock}
         {links.isError ? (
-          <div role="alert" className="service-book-toolbar-row">
+          <div role="alert" className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
             <p className="service-book-screen-note">{t("ServiceBookLinks.couldNotCheckLinks")}{getErrorMessage(links.error)}</p>
             <button type="button" className="service-book-btn" disabled={disabled} onClick={() => void links.refetch()}>
               {t("ServiceBookLinks.checkAgain")}
@@ -168,10 +168,10 @@ export function ServiceBookLinks({
       {privacyBlock}
       {(manageCar || shareActive) && (
         <>
-          <div className="service-book-publish">
+          <div className="service-book-publish flex-wrap">
             {manageCar && (
               <>
-                <label className="service-book-toolbar-row">
+                <label className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
                   <input type="checkbox" checked={hideAmounts} disabled={disabled}
                     onChange={event => setHideAmounts(event.currentTarget.checked)} />
                   {t("ServiceBookLinks.hidePrices")}
@@ -183,7 +183,7 @@ export function ServiceBookLinks({
                   </a>}
                 <button type="button" className="service-book-btn primary" disabled={disabled}
                   onClick={() => changeLink("share")}>
-                  <UploadIcon size={20} />
+                  <Icon name="upload" size={20} />
                   {shareActive && !canReuseDossier ? t("ServiceBookLinks.replaceDossierLink") : t("ServiceBookLinks.shareDossierLink")}
                 </button>
               </>
@@ -193,7 +193,7 @@ export function ServiceBookLinks({
             </p>
           </div>
           {shareActive && (
-            <div className="service-book-link">
+            <div className="service-book-link grid gap-2 min-w-0">
               {dossier ? (
                 <>
                   <CopyField label={t("ServiceBookLinks.dossierLink")} value={window.location.origin + dossier.path} onFeedback={setDossierFeedback} />
@@ -205,7 +205,7 @@ export function ServiceBookLinks({
               ) : (
                 <p className="service-book-screen-note">{t("ServiceBookLinks.theLinkIsActiveCreatingANewLink")}</p>
               )}
-              <div className="service-book-toolbar-row">
+              <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
                 {dossier && <a className="service-book-btn" href={dossier.path} target="_blank" rel="noopener noreferrer">{t("ServiceBookLinks.openDossier")}</a>}
                 <button type="button" className="inline-danger-btn" disabled={disabled} onClick={() => changeLink("unshare")}>
                   {t("ServiceBookLinks.revokeLink")}
@@ -222,13 +222,13 @@ export function ServiceBookLinks({
 
       {(manageCar || transferActive) && (
         <div className="service-book-transfer">
-          <button type="button" className="service-book-disclosure" aria-expanded={transferOpen}
+          <button type="button" className="service-book-disclosure flex justify-between items-center min-h-tap" aria-expanded={transferOpen}
             onClick={() => setTransferOpen(!transferOpen)}>
             {t(transferActive ? "ServiceBookLinks.transferAwaitingConfirmation" : "ServiceBookLinks.transferHistoryToTheBuyer")}
             <Icon name="next" size={16} />
           </button>
           {transferOpen && (
-            <div className="service-book-link">
+            <div className="service-book-link grid gap-2 min-w-0">
               <p className="service-book-screen-note">
                 {t(links.data.transferLegacy ? "ServiceBookLinks.sendTheLinkOnlyToTheBuyerThe" : "HistorySelection.linkHelp")}
               </p>

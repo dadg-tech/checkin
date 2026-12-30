@@ -5,7 +5,7 @@ import { formatOdometerKm, formatWrappableKopecks } from "../../../lib/money.ts"
 import { getErrorMessage } from "../../../lib/api.ts";
 import type { OwnershipAction } from "../../../components/ownership/OwnershipEntry.tsx";
 import { ExpenseRow } from "../../../components/ExpenseRow.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
+import { Icon } from "../../../ui/Icon.tsx";
 import { SupplyList } from "../../../components/SupplyList.tsx";
 
 const TireSets = lazy(() => import("../../../components/TireSets.tsx").then((m) => ({ default: m.TireSets })));
@@ -21,7 +21,7 @@ export function TripEntryButton({ trip, onOpenTrips }: { trip: Trip; onOpenTrips
         <small className="tnum">{t("OverviewTab.onTheRoad")} · {formatOdometerKm(trip.distanceKm)} · {spent}</small>
         {budget && <small className="tnum">{t("TripsSheet.budget")} · {budget}</small>}
       </span>
-      <ChevronRightIcon size={16} />
+      <Icon name="next" size={16} weight="bold" />
     </button>
   );
 }
@@ -38,7 +38,7 @@ export function RecentTransactionsSection({ recent, referenceYear, isLoading, li
 }) {
   return (
     <section className="section-block recent-ops" aria-labelledby="recent-ops-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 id="recent-ops-heading" className="section-title">{t("OverviewTab.recentTransactions")}</h2>
         <button type="button" className="section-action" onClick={onOpenJournal}>{t("OverviewTab.allTransactions")}</button>
       </div>
@@ -89,17 +89,17 @@ export function VehicleInfoSection({
 }) {
   return (
     <section className="section-block" aria-labelledby="car-info-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id="car-info-heading">{t("CarTab.vehicleSection")}</h2>
       </div>
       <div className="ios-group">
         <button type="button" className="ios-row maintenance-row-main" onClick={onOpenHistory}>
           <span className="row-glyph"><Icon name="history" size={21} /></span>
-          <span className="maintenance-row-text">
+          <span className="maintenance-row-text grid gap-1 min-w-0">
             <span className="maintenance-row-title">{t("OverviewTab.vehicleHistory")}</span>
             <span className="maintenance-meta">{t("OverviewTab.mileageServiceAndExpensesByYear")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
         <button
           type="button"
@@ -108,11 +108,11 @@ export function VehicleInfoSection({
           onClick={(event) => onOpenServiceBook(event.currentTarget)}
         >
           <span className="row-glyph"><Icon name="document" size={21} /></span>
-          <span className="maintenance-row-text">
+          <span className="maintenance-row-text grid gap-1 min-w-0">
             <span className="maintenance-row-title">{t("OverviewTab.vehicleDetailsAndSale")}</span>
             <span className="maintenance-meta">{t("OverviewTab.vehicleDetailsAndServiceBook")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
         {bmwVisuals && (
           <button
@@ -122,11 +122,11 @@ export function VehicleInfoSection({
             onClick={() => onOpenGuide()}
           >
             <span className="row-glyph"><Icon name="bookmark" size={21} /></span>
-            <span className="maintenance-row-text">
+            <span className="maintenance-row-text grid gap-1 min-w-0">
               <span className="maintenance-row-title">{t("OverviewTab.bmwGuide")}</span>
               <span className="maintenance-meta">{t("OverviewTab.componentsAndCommonIssues")}</span>
             </span>
-            <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
           </button>
         )}
         {!hasTrip && (
@@ -137,18 +137,18 @@ export function VehicleInfoSection({
             onClick={onOpenTrips}
           >
             <span className="row-glyph"><Icon name="route" size={21} /></span>
-            <span className="maintenance-row-text">
+            <span className="maintenance-row-text grid gap-1 min-w-0">
               <span className="maintenance-row-title">{t("OverviewTab.tripMode")}</span>
               <span className="maintenance-meta">{t("OverviewTab.mileageAndTripExpenses")}</span>
             </span>
-            <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
           </button>
         )}
         {onOpenParking && (
           <button type="button" className="ios-row maintenance-row-main" aria-haspopup="dialog" onClick={onOpenParking}>
-            <span className="row-glyph"><CategoryIcon category="parking" size={21} /></span>
-            <span className="maintenance-row-text"><span className="maintenance-row-title">{t("OverviewTab.parking")}</span></span>
-            <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            <span className="row-glyph"><Icon name="parking" size={21} /></span>
+            <span className="maintenance-row-text grid gap-1 min-w-0"><span className="maintenance-row-title">{t("OverviewTab.parking")}</span></span>
+            <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
           </button>
         )}
         <button
@@ -158,11 +158,11 @@ export function VehicleInfoSection({
           onClick={() => onOwnership({ kind: "ownership", section: "retrofits" })}
         >
           <span className="row-glyph"><Icon name="checklist" size={21} /></span>
-          <span className="maintenance-row-text">
+          <span className="maintenance-row-text grid gap-1 min-w-0">
             <span className="maintenance-row-title">{t("OwnershipEntry.retrofitProjects")}</span>
             <span className="maintenance-meta">{t("CarTab.retrofitsHint")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
       </div>
     </section>
@@ -180,7 +180,7 @@ export function SuppliesSection({
 }) {
   return (
     <section className="section-block car-details" aria-labelledby="car-details-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id="car-details-heading">{t("CarTab.partsAndSupplies")}</h2>
       </div>
       <div className="ios-group">
@@ -191,11 +191,11 @@ export function SuppliesSection({
           onClick={() => onOwnership({ kind: "ownership", section: "parts" })}
         >
           <span className="row-glyph"><Icon name="layers" size={21} /></span>
-          <span className="maintenance-row-text">
+          <span className="maintenance-row-text grid gap-1 min-w-0">
             <span className="maintenance-row-title">{t("OwnershipEntry.partsAndPartNumbers")}</span>
             <span className="maintenance-meta">{t("CarTab.partsCatalogHint")}</span>
           </span>
-          <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          <span className="chevron" aria-hidden="true"><Icon name="next" size={16} weight="bold" /></span>
         </button>
       </div>
       <SupplyList embedded isOffline={isOffline} onAddSupply={onAddSupply} />
@@ -222,7 +222,7 @@ export function TiresDeferredSection({ car, isOffline }: { car: CarResponse; isO
   const placeholder = (
     <section className="section-block deferred-section" aria-labelledby={headingId} aria-busy="true" style={{ minHeight: 230 }}>
       <h2 className="section-title" id={headingId}>{t("OverviewTab.seasonalTires")}</h2>
-      <div className="deferred-content" aria-hidden="true"><span /><span /><span /></div>
+      <div className="deferred-content flex flex-col gap-4" aria-hidden="true"><span /><span /><span /></div>
     </section>
   );
   return (

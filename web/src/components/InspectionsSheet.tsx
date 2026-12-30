@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,8 +21,8 @@ import {
   useTiresQuery,
 } from "../lib/queries.ts";
 import { currentSeason, seasonalPresets, seasons, tirePreparation, type Season } from "../lib/seasonal-preparation.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import "./InspectionsSheet.css";
 
@@ -59,13 +61,13 @@ export function InspectionsSheet({ onClose, onSaved, draft }: SheetProps & { dra
     return <TemplateEditor draft={view.draft} onClose={toList} onStart={start} />;
   }
   return (
-    <DraggableSheet open formLayout focusOnOpen title={t("InspectionsSheet.inspections")} onClose={onClose}
+    <Sheet open formLayout focusOnOpen title={t("InspectionsSheet.inspections")} onClose={onClose}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("InspectionsSheet.close")}</button>}
       rightAction={<button className="sheet-nav-btn right" type="button" onClick={() => edit({ name: "", items: [] })}>{t("InspectionsSheet.new")}</button>}>
       <SeasonalPreparation season={season} onSelect={setSeason} onEdit={edit} onStart={start} />
       <InspectionTemplates onEdit={edit} onStart={start} />
       <InspectionHistory />
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -100,7 +102,7 @@ function SeasonalPreparation({ season, onSelect, onEdit, onStart }: TemplateActi
   return (
     <section className="section-block" aria-label={t("InspectionsSheet.seasonalPreparation")}>
       <h3 className="section-title inspection-heading">{t("InspectionsSheet.seasonalPreparation")}</h3>
-      <div className="inspection-seasons" role="group" aria-label={t("InspectionsSheet.season")}>
+      <div className="inspection-seasons grid gap-1" role="group" aria-label={t("InspectionsSheet.season")}>
         {seasons.map((option) => (
           <button type="button" className={season === option ? "maintenance-action primary" : "maintenance-action"}
             aria-pressed={season === option} key={option} onClick={() => onSelect(option)}>
@@ -112,7 +114,7 @@ function SeasonalPreparation({ season, onSelect, onEdit, onStart }: TemplateActi
         <button type="button" className="ios-row maintenance-row-main"
           disabled={!templates.data || !manageCar || !car.data || !!car.data.archivedAt}
           onClick={() => saved ? onStart(saved) : onEdit(preset)}>
-          <span className="maintenance-row-text">
+          <span className="maintenance-row-text grid gap-1 min-w-0">
             <span className="maintenance-row-title">{preset.name}</span>
             <span className="maintenance-meta">
               {itemCount((saved ?? preset).items.length)} · {saved ? t("InspectionsSheet.yourTemplate") : t("InspectionsSheet.editable")}
@@ -148,7 +150,7 @@ function InspectionTemplates({ onEdit, onStart }: TemplateActions) {
               <div key={template.id} className="maintenance-row inspection-row">
                 <button className="ios-row maintenance-row-main" type="button"
                   aria-label={t("InspectionsSheet.startInspectionName", { name: template.name })} onClick={() => onStart(template)}>
-                  <span className="maintenance-row-text">
+                  <span className="maintenance-row-text grid gap-1 min-w-0">
                     <span className="maintenance-row-title">{template.name}</span>
                     <span className="maintenance-meta">{itemCount(template.items.length)}</span>
                   </span>
@@ -172,7 +174,7 @@ function InspectionTemplates({ onEdit, onStart }: TemplateActions) {
                 aria-label={preset.name} onClick={() => onEdit(preset)}>
                 <span className="maintenance-row-title">{preset.name}</span>
                 <span className="maintenance-meta">{itemCount(preset.items.length)}</span>
-                <span className="chevron"><ChevronRightIcon /></span>
+                <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
               </button>
             ))}
           </div>
@@ -255,10 +257,10 @@ function RunInspection({ template, onClose, onSaved }: SheetProps & { template: 
   }
 
   return (
-    <DraggableSheet open formLayout focusOnOpen title={t("InspectionsSheet.inspection")} onClose={onClose} dismissDisabled={create.isPending}
+    <Sheet open formLayout focusOnOpen title={t("InspectionsSheet.inspection")} onClose={onClose} dismissDisabled={create.isPending}
       leftAction={<button className="sheet-nav-btn left" type="button" disabled={create.isPending} onClick={onClose}>{t("InspectionsSheet.back")}</button>}
       bottomAction={
-        <div className="inspection-footer">
+        <div className="inspection-footer grid gap-2">
           <div className="maintenance-detail maintenance-meta tnum" role="status">
             <span>{t("InspectionsSheet.checked")} {checked} {t("InspectionsSheet.of")} {items.length}</span>
             <span>{t("InspectionsSheet.failed")} {failedIndexes.length}</span>
@@ -288,7 +290,7 @@ function RunInspection({ template, onClose, onSaved }: SheetProps & { template: 
           </div>
         ))}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -314,17 +316,17 @@ function InspectionResult({ entry }: { entry: Inspection }) {
     <div className="maintenance-row">
       <button type="button" className="ios-row maintenance-row-main inspection-result"
         aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        <span className="maintenance-row-text">
+        <span className="maintenance-row-text grid gap-1 min-w-0">
           <span className="maintenance-row-title">{entry.name}</span>
           <span className="maintenance-meta">
             {formatDateRu(entry.date, 0)}
             {entry.odometerKm !== null && ` · ${formatOdometerKm(entry.odometerKm)}`}
           </span>
         </span>
-        <span className="maintenance-badge" data-level={failed ? "overdue" : "ok"}>
+        <span className="maintenance-badge inline-flex items-center wrap-anywhere" data-level={failed ? "overdue" : "ok"}>
           {failed ? t("InspectionsSheet.failedFailed", { failed: failed }) : t("InspectionsSheet.allPassed")}
         </span>
-        <span className="chevron"><ChevronRightIcon /></span>
+        <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {expanded && (
         <ul className="inspection-results">

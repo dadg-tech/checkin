@@ -174,8 +174,9 @@ test("прерванный расход с заметкой требует пр�
   const inbox = reopened.getByRole("region", { name: "Входящие документы" });
   await expect(inbox).toContainText("Проверьте журнал");
   await expect(inbox).not.toContainText("Все документы проверены");
+  await expect(inbox).not.toContainText("Документов пока нет.");
   await inbox.getByRole("button", { name: "Убрать" }).click();
-  await expect(inbox).toContainText("Все документы проверены");
+  await expect(inbox).toContainText("Документов пока нет.");
 });
 
 test("после потери ответа простая запись уходит в очередь и повторяется с тем же ключом", async ({ page }) => {
@@ -308,8 +309,8 @@ for (const transition of ["выходе", "смене аккаунта"] as cons
         await otherTab.evaluate(() => sessionStorage.setItem("checkin:pending-transfer", "a".repeat(43)));
         const profile = await openProfile(page);
         await profile.getByRole("button", { name: "Выйти", exact: true }).click();
-        await expect(page.getByRole("button", { name: "Локальный вход (dev)" })).toBeVisible();
-        await expect(otherTab.getByRole("button", { name: "Локальный вход (dev)" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
+        await expect(otherTab.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
         expect(await otherTab.evaluate(() => sessionStorage.getItem("checkin:pending-transfer"))).toBeNull();
       } finally {
         await otherTab.close();
@@ -374,6 +375,6 @@ test("выход в другой вкладке во время загрузки
   } finally {
     release();
   }
-  await expect(page.getByRole("button", { name: "Локальный вход (dev)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
   expect(reads).toEqual([]);
 });

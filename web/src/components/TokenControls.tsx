@@ -53,7 +53,7 @@ export function CopyField({
         {label}
         {multiline || value.includes("\n") ? <textarea {...field} rows={4} /> : <input {...field} />}
       </label>
-      <button type="button" className="odo-save-btn" aria-label={copyLabel ?? `${t("TokenControls.copy")}: ${label}`} onClick={() => void copy()}>
+      <button type="button" className="odo-save-btn min-h-tap shrink-0" aria-label={copyLabel ?? `${t("TokenControls.copy")}: ${label}`} onClick={() => void copy()}>
         {copyLabel ?? t("TokenControls.copy")}
       </button>
     </div>
@@ -102,7 +102,7 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
       {list && "error" in list ? (
         <div className="sheet-error-box" role="alert">
           <span>{list.error}</span>
-          <button type="button" className="sheet-retry-btn" disabled={!isOnline} onClick={onRetry}>
+          <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={!isOnline} onClick={onRetry}>
             {t("TokenControls.retry")}
           </button>
         </div>
@@ -139,7 +139,7 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
                   <button
                     ref={cancelRef}
                     type="button"
-                    className="odo-save-btn"
+                    className="odo-save-btn min-h-tap shrink-0"
                     disabled={pending}
                     onClick={() => {
                       onConfirmCancel();

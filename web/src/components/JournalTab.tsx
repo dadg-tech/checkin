@@ -1,3 +1,4 @@
+import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
 import { t } from "../lib/i18n.ts";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
 import type { SummarySnapshot } from "../lib/queries.ts";
@@ -16,7 +17,7 @@ import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import type { OnboardingRole } from "../lib/onboarding.ts";
 import { useSearchQuery } from "../lib/queries.ts";
 import { ExpenseRow, ServiceLogRow } from "./ExpenseRow.tsx";
-import { CategoryIcon, Icon, SearchIcon, TelegramIcon } from "./Icons.tsx";
+import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { MonthPicker } from "./MonthPicker.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./JournalTab.css";
@@ -107,7 +108,7 @@ function groupJournalEntriesByDate(
     }));
 }
 
-function LocalExpenseRow({ operation, referenceYear }: { operation: OfflineOperation; referenceYear: number }) {
+function LocalExpenseRow({ operation, referenceYear, measurement }: { operation: OfflineOperation; referenceYear: number; measurement?: RowMeasurement }) {
   if (operation.payload.kind !== "fuel" && operation.payload.kind !== "expense") return null;
   const body = operation.payload.body;
   const status = operation.state.status === "failed" ? "failed" : "pending";
@@ -118,16 +119,17 @@ function LocalExpenseRow({ operation, referenceYear }: { operation: OfflineOpera
   ].filter(Boolean).join(" · ");
   return (
     <div
+      {...measurement}
       className="ios-row operation-row offline-local-row"
       data-status={status}
       role="group"
       aria-label={`${t("JournalTab.localEntry")} ${getCategoryMeta(body.category).label}${body.comment ? `, ${body.comment}` : ""}`}
     >
-      <span className="row-left">
+      <span className="row-left flex items-center min-w-0">
         <span className="row-glyph" data-category={body.category}>
-          <CategoryIcon category={body.category} size={20} />
+          <Icon name={body.category} size={20} />
         </span>
-        <span className="row-text">
+        <span className="row-text min-w-0 wrap-anywhere">
           <span className="row-title">{getCategoryMeta(body.category).label}</span>
           <span className="row-sub">
             <span className="offline-queue-status" data-status={status}>
@@ -142,7 +144,7 @@ function LocalExpenseRow({ operation, referenceYear }: { operation: OfflineOpera
           )}
         </span>
       </span>
-      <span className="row-right">
+      <span className="row-right flex items-center gap-2">
         <span className="row-amount tnum">{formatKopecks(body.amountKopecks)}</span>
       </span>
     </div>
@@ -162,13 +164,13 @@ const JournalDays = memo(function JournalDays({
 }) {
   const today = todayIso();
   const yesterday = yesterdayIso();
-  return groupedDays.map((group) => (
-    <section
-      key={group.date}
+  return <VirtualRows items={groupedDays} threshold={12} itemKey={group => group.date} estimate={group => 48 + group.entries.length * 78}>
+    {(group, section) => <section
+      {...section}
       className="section-block"
       aria-labelledby={`journal-date-${group.date}`}
     >
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 id={`journal-date-${group.date}`} className="journal-date-heading">
           <time dateTime={group.date}>
             {group.date === today && t("JournalTab.today")}
@@ -180,30 +182,31 @@ const JournalDays = memo(function JournalDays({
         </h2>
       </div>
       <div className="ios-group">
-        {group.entries.map((entry) =>
+        <VirtualRows items={group.entries} itemKey={entry => `${entry.kind}-${entry.id}`} estimate={() => 78}>
+          {(entry, row) =>
           entry.kind === "expense" ? (
             <ExpenseOperationRow
-              key={`expense-${entry.id}`}
+              measurement={row}
               expense={entry.expense}
               referenceYear={referenceYear}
               groupedByDate
               onSelect={onEditExpense}
             />
           ) : entry.kind === "localExpense" ? (
-            <LocalExpenseRow key={`local-${entry.operation.seq}`} operation={entry.operation} referenceYear={referenceYear} />
+            <LocalExpenseRow measurement={row} operation={entry.operation} referenceYear={referenceYear} />
           ) : (
             <ServiceLogRow
-              key={`log-${entry.id}`}
+              measurement={row}
               log={entry.log}
               referenceYear={referenceYear}
               groupedByDate
               onSelect={onOpenServiceLog}
             />
-          ),
-        )}
+          )}
+        </VirtualRows>
       </div>
-    </section>
-  ));
+    </section>}
+  </VirtualRows>;
 });
 
 export function JournalTab({
@@ -337,10 +340,10 @@ export function JournalTab({
 
   return (
     <div className="journal-layout">
-      <div className="journal-controls">
-        <div className="journal-search-row">
-          <div className="search-bar-wrap">
-            <SearchIcon size={18} />
+      <div className="journal-controls gap-2">
+        <div className="journal-search-row grid gap-2">
+          <div className="search-bar-wrap flex items-center gap-2">
+            <Icon name="search" size={18} />
             <label htmlFor="journal-search" className="sr-only">
               {t("JournalTab.searchExpensesAndRepairs")}
             </label>
@@ -349,7 +352,7 @@ export function JournalTab({
               ref={search}
               enterKeyHint="search"
               type="search"
-              className="search-bar-input"
+              className="search-bar-input min-w-0 min-h-tap"
               placeholder={t("JournalTab.expensesAndRepairs")}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -357,7 +360,7 @@ export function JournalTab({
             {searchInput ? (
               <button
                 type="button"
-                className="search-clear-btn"
+                className="search-clear-btn grid place-items-center"
                 aria-label={t("JournalTab.clearSearch")}
                 onClick={clearSearch}
               >
@@ -365,7 +368,7 @@ export function JournalTab({
               </button>
             ) : null}
           </div>
-          <button type="button" className="journal-history-open" aria-label={t("JournalTab.vehicleHistory")}
+          <button type="button" className="journal-history-open flex items-center justify-center gap-2" aria-label={t("JournalTab.vehicleHistory")}
             title={t("JournalTab.vehicleHistory")} onClick={onOpenHistory}>
             <Icon name="history" size={21} />
             <span>{t("JournalTab.history")}</span>
@@ -373,7 +376,7 @@ export function JournalTab({
         </div>
 
         {compact && !isSearching && picker}
-        <label className="journal-filter">
+        <label className="journal-filter flex flex-wrap items-center">
           <span>{t("JournalTab.filterByCategory")}</span>
           <select value={activeFilter} onChange={(event) => {
             const option = FILTERS.find(({ id }) => id === event.target.value);
@@ -388,7 +391,7 @@ export function JournalTab({
         {isSearching ? (
           <>
             {searchUnavailable && (
-              <div className="journal-notice" role="status">
+              <div className="journal-notice flex flex-wrap items-center wrap-anywhere" role="status">
                 <div>
                   <strong>{isOffline || searchQuery.isPaused ? t("JournalTab.searchUnavailableOffline") : t("JournalTab.searchFailed")}</strong>
                   <p>{searchHasData ? t("JournalTab.showingSavedSearch") : isOffline || searchQuery.isPaused
@@ -403,11 +406,11 @@ export function JournalTab({
               </div>
             )}
             {searchUnavailable && !searchHasData ? null : !ready || searchQuery.isLoading ? (
-              <div className="search-summary-row" role="status">{t("JournalTab.searchingAllDates")}</div>
+              <div className="search-summary-row flex flex-wrap items-center gap-2" role="status">{t("JournalTab.searchingAllDates")}</div>
             ) : !foundExpenses.length && !foundLogs.length ? (
               <div className="ios-group">
                 <div className="empty-state">
-                  <SearchIcon size={28} />
+                  <Icon name="search" size={28} />
                   <div className="empty-state-title" role="status">{t("JournalTab.noEntriesFound")}</div>
                   <div className="empty-state-sub">
                     {activeFilter === "all"
@@ -426,7 +429,7 @@ export function JournalTab({
               </div>
             ) : (
               <>
-                <div className="search-summary-row" role="status">
+                <div className="search-summary-row flex flex-wrap items-center gap-2" role="status">
                   <span className="summary-caption">
                     {t("JournalTab.found")} {resultCount} {t("JournalTab.acrossAllDates")}
                   </span>
@@ -439,35 +442,39 @@ export function JournalTab({
                 </div>
                 {foundExpenses.length > 0 && (
                   <section className="section-block" aria-labelledby="search-expenses-heading">
-                    <div className="section-head">
+                    <div className="section-head flex items-center justify-between gap-2 flex-wrap">
                       <h2 id="search-expenses-heading" className="section-title">{t("JournalTab.expenses3")}</h2>
                     </div>
                     <div className="ios-group">
-                      {foundExpenses.map((expense) => (
+                      <VirtualRows items={foundExpenses} itemKey={item => item.id} estimate={() => 78}>
+                        {(expense, row) => (
                         <ExpenseOperationRow
-                          key={expense.id}
+                          measurement={row}
                           expense={expense}
                           referenceYear={referenceYear}
                           onSelect={onEditExpense}
                         />
-                      ))}
+                        )}
+                      </VirtualRows>
                     </div>
                   </section>
                 )}
                 {foundLogs.length > 0 && (
                   <section className="section-block" aria-labelledby="search-repairs-heading">
-                    <div className="section-head">
+                    <div className="section-head flex items-center justify-between gap-2 flex-wrap">
                       <h2 id="search-repairs-heading" className="section-title">{t("JournalTab.repairsAndService3")}</h2>
                     </div>
                     <div className="ios-group">
-                      {foundLogs.map((log) => (
+                      <VirtualRows items={foundLogs} itemKey={item => item.id} estimate={() => 78}>
+                        {(log, row) => (
                         <ServiceLogRow
-                          key={log.id}
+                          measurement={row}
                           log={log}
                           referenceYear={referenceYear}
                           onSelect={onOpenServiceLog}
                         />
-                      ))}
+                        )}
+                      </VirtualRows>
                     </div>
                   </section>
                 )}
@@ -481,7 +488,7 @@ export function JournalTab({
             </div> : picker}
 
             {loadError ? (
-              <div className="journal-notice" role="status">
+              <div className="journal-notice flex flex-wrap items-center wrap-anywhere" role="status">
                 <div>
                   <strong>{isOffline
                     ? t("JournalTab.unavailableOffline", { entries: unavailable })
@@ -494,7 +501,7 @@ export function JournalTab({
                 </div>
                 <button type="button" className="empty-cta" onClick={onRetry}>{t("JournalTab.retry")}</button>
               </div>
-            ) : isOffline ? <p className="journal-notice" role="status">{t("JournalTab.showingSavedEntries")}</p> : null}
+            ) : isOffline ? <p className="journal-notice flex flex-wrap items-center wrap-anywhere" role="status">{t("JournalTab.showingSavedEntries")}</p> : null}
 
             {groupedDays.length > 0 ? (
               <JournalDays
@@ -558,7 +565,7 @@ export function JournalTab({
                             onAddExpense={onAddExpense}
                           />
                           {botUrl && (
-                            <TelegramLink href={botUrl} className="onboarding-bot-link">
+                            <TelegramLink href={botUrl} className="onboarding-bot-link inline-flex items-center gap-2 min-h-tap">
                               <TelegramIcon />
                               <span>{t("JournalTab.sendReceiptToTheTelegramBot")}</span>
                               <Icon name="next" size={14} />

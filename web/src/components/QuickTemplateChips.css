@@ -1,100 +1,68 @@
-.quick-template-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
+@reference "../styles/utilities.css";
 
 .quick-template-chips {
-  display: flex;
   flex: 1 1 auto;
-  gap: 6px;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+  @apply overflow-x-auto overscroll-x-contain;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding: 2px;
+  @apply scrollbar-none p-[2px];
 }
 
 .quick-template-chips::-webkit-scrollbar {
-  display: none;
+  @apply hidden;
 }
 
 .quick-template-chip {
   --icon-accent: var(--cat-color, var(--ink-1));
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
+  @apply appearance-none;
   flex: 0 0 auto;
-  gap: 6px;
-  min-height: var(--tap-size);
-  max-width: 100%;
+  @apply max-w-full;
   padding: 6px 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  background: var(--glass-bg);
+  @apply frame-glass rounded-control surface-glass;
   box-shadow: var(--glass-specular), var(--glass-ring);
-  color: var(--ink-1);
+  @apply text-content;
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   letter-spacing: -.012em;
-  white-space: nowrap;
-  cursor: pointer;
-  scroll-snap-align: start;
+  @apply cursor-pointer snap-start;
   transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-state) var(--ease-out);
 }
 
 .quick-template-chip-icon {
-  display: inline-flex;
-  flex-shrink: 0;
   color: var(--cat-color, var(--ink-1));
 }
 
 .quick-template-chip-name {
-  min-width: 0;
-  max-width: 9rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  @apply min-w-0 max-w-[9rem] overflow-hidden text-ellipsis;
 }
 
 .quick-template-chip-amount {
-  color: var(--ink-2);
-  font-weight: var(--weight-medium);
+  @apply text-secondary weight-medium;
 }
 
 .quick-template-chip[data-pending="true"],
 .quick-template-chip:disabled {
-  cursor: default;
+  @apply cursor-default;
 }
 
 .quick-template-chip[data-pending="true"] {
-  opacity: .55;
+  @apply opacity-55;
 }
 
 .quick-template-manage {
-  appearance: none;
-  display: inline-grid;
-  place-items: center;
+  @apply appearance-none;
   flex: 0 0 auto;
-  width: var(--tap-size);
-  height: var(--tap-size);
-  padding: 0;
-  border: 1px solid var(--glass-border);
-  border-radius: 50%;
-  background: var(--glass-bg);
+  @apply size-tap p-0 frame-glass rounded-circle surface-glass;
   box-shadow: var(--glass-specular), var(--glass-ring);
-  color: var(--ink-2);
-  cursor: pointer;
+  @apply text-secondary cursor-pointer;
   transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-state) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .quick-template-chip:hover,
   .quick-template-manage:hover {
-    background: var(--glass-bg);
+    @apply surface-glass;
   }
 }
 

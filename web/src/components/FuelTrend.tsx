@@ -1,14 +1,16 @@
 import { consumptionValue, volumeFactor } from "../lib/regional.ts";
 import { t } from "../lib/i18n.ts";
-import { useId, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useId, useRef, useState, type ReactNode } from "react";
 import type { Expense, FuelCompletion, FuelHistoryResponse } from "@shared/types";
-import { CategoryIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { FuelStationsPanel } from "./FuelStationsPanel.tsx";
 import { formatDateRangeRu, formatDateRu, formatFullDateRu, formatMonthRu } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { fuelAlerts } from "../lib/fuel-alerts.ts";
 import { formatConsumption, formatEconomy, volumeUnit, formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
 import { useFuelHistoryQuery } from "../lib/queries.ts";
+
+const FuelLine = lazy(() => import("./TrendPlot.tsx").then(module => ({ default: module.FuelLine })));
 
 interface Point {
   expenseId: number;
@@ -39,6 +41,7 @@ function FuelSeries({ title, points, format, empty, year, children }: {
   children?: ReactNode;
 }) {
   const headingId = useId();
+  const [inspected, inspect] = useState<number>();
   const readings = points.filter((point): point is Point & { value: number } => point.value !== null);
   const latest = readings.at(-1);
   if (!latest) {
@@ -60,48 +63,58 @@ function FuelSeries({ title, points, format, empty, year, children }: {
     min = Math.min(min, value);
     max = Math.max(max, value);
   }
-  let line = "";
-  let marks = "";
-  let continued = false;
-  for (const { date, value } of points) {
-    if (value === null) {
-      continued = false;
-      continue;
-    }
-    const x = span === 0 ? 500 : 8 + 984 * (Date.parse(date) - start) / span;
-    const y = min === max ? 56 : 8 + 96 * (max - value) / (max - min);
-    const xy = x.toFixed(2) + " " + y.toFixed(2);
-    line += (continued ? "L" : "M") + xy;
-    marks += "M" + xy + "h.01";
-    continued = true;
-  }
+  const selected = readings.find(point => point.expenseId === inspected) ?? latest;
+  const selectedIndex = readings.indexOf(selected);
+  const scrub = (x: number, bounds: DOMRect) => {
+    const fraction = Math.max(0, Math.min(1, (x - bounds.left - 8) / Math.max(1, bounds.width - 16)));
+    const time = start + span * fraction;
+    const closest = span ? readings.reduce((best, point) =>
+      Math.abs(Date.parse(point.date) - time) < Math.abs(Date.parse(best.date) - time) ? point : best)
+      : readings[Math.round(fraction * (readings.length - 1))]!;
+    inspect(closest.expenseId);
+  };
 
   return (
     <section aria-labelledby={headingId}>
       <h4 id={headingId}>{title}</h4>
       <p className="fuel-trend-reading tnum">
-        <strong>{format(latest.value)}</strong>
-        {latest.startDate
-          ? <span className="expenses-meta">{t("FuelTrend.calculatedFor")} {formatDateRangeRu(latest.startDate, latest.date, year)}</span>
-          : <time className="expenses-meta" dateTime={latest.date}>{formatDateRu(latest.date, year)}</time>}
+        <strong>{format(selected.value)}</strong>
+        {selected.startDate
+          ? <span className="expenses-meta">{t("FuelTrend.calculatedFor")} {formatDateRangeRu(selected.startDate, selected.date, year)}</span>
+          : <time className="expenses-meta" dateTime={selected.date}>{formatDateRu(selected.date, year)}</time>}
       </p>
       {readings.length > 1 ? (
-        <div className="fuel-trend-plot">
+        <div className="fuel-trend-plot grid items-stretch">
           <div className="fuel-trend-axis expenses-meta tnum" aria-hidden="true">
             {max !== min ? <span>{format(max)}</span> : null}
             <span>{format(min)}</span>
           </div>
-          <svg
-            role="img"
+          <div className="fuel-trend-scrub" role="slider" tabIndex={0}
             aria-label={title + t("FuelTrend.chart")}
             aria-description={`${t("FuelTrend.minimum")} ${format(min)}, ${t("FuelTrend.maximum")} ${format(max)}. ${t("FuelTrend.allReadingsAreListedBelowTheChart")}`}
-            viewBox="0 0 1000 112"
-            preserveAspectRatio="none"
-          >
-            <path className="fuel-trend-grid" d={min === max ? "M0 56H1000" : "M0 8H1000M0 56H1000M0 104H1000"} vectorEffect="non-scaling-stroke" />
-            <path className="fuel-trend-line" d={line} vectorEffect="non-scaling-stroke" />
-            <path className="fuel-trend-points" d={marks} vectorEffect="non-scaling-stroke" />
-          </svg>
+            aria-valuemin={1} aria-valuemax={readings.length} aria-valuenow={selectedIndex + 1}
+            aria-valuetext={`${formatFullDateRu(selected.date)}, ${format(selected.value)}`}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              scrub(event.clientX, event.currentTarget.getBoundingClientRect());
+            }}
+            onPointerMove={event => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event.clientX, event.currentTarget.getBoundingClientRect());
+            }}
+            onKeyDown={event => {
+              const next = event.key === "ArrowRight" || event.key === "ArrowUp" ? selectedIndex + 1
+                : event.key === "ArrowLeft" || event.key === "ArrowDown" ? selectedIndex - 1
+                : event.key === "Home" ? 0 : event.key === "End" ? readings.length - 1 : null;
+              if (next === null) return;
+              event.preventDefault();
+              if (readings[next]) inspect(readings[next].expenseId);
+            }}>
+            <Suspense fallback={null}>
+              <FuelLine points={points.slice(points.indexOf(first), points.lastIndexOf(latest) + 1)}
+                min={min} max={max} selected={selected.expenseId} />
+            </Suspense>
+          </div>
           {span > 0 ? (
             <div className="fuel-trend-dates expenses-meta">
               <time dateTime={first.date}>{formatDateRu(first.date, year)}</time>
@@ -143,8 +156,8 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
   const advice = history.data?.guidance && guidance[history.data.guidance];
   return (
     <section className="expenses-panel" aria-labelledby="fuel-trend-heading">
-      <div className="fuel-trend-header">
-        <h3 ref={heading} tabIndex={-1} id="fuel-trend-heading" className="section-title"><CategoryIcon category="fuel" size={20} />{t("FuelTrend.fuelTrends")}</h3>
+      <div className="fuel-trend-header justify-between">
+        <h3 ref={heading} tabIndex={-1} id="fuel-trend-heading" className="section-title"><Icon name="fuel" size={20} />{t("FuelTrend.fuelTrends")}</h3>
         <p className="expenses-meta">{t("FuelTrend.12MonthsIncluding")} {formatMonthRu(month).toLowerCase()}</p>
       </div>
       {history.data && !history.isError ? (
@@ -173,7 +186,7 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
             )}
             {advice && <p className="expenses-status">{advice}</p>}
             {completion && canChangeRecord(completion.createdBy) && (
-              <div className="fuel-completion">
+              <div className="fuel-completion grid gap-2">
                 <strong className="tnum">
                   <span>{t("FuelTrend.fillUp")} <time dateTime={completion.date}>{formatFullDateRu(completion.date, year)}</time></span>
                   <span>{formatWrappableKopecks(completion.amountKopecks)}</span>

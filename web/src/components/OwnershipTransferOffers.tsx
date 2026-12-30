@@ -7,7 +7,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { ownershipTransferFragment } from "../lib/history-transfer-location.ts";
 import { t } from "../lib/i18n.ts";
 import { defaultTransferScope, transferExpiry, transferScopeFields, transferScopeLabels, transferScopeText } from "../lib/ownership-transfer.ts";
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
 const statusLabels = {
@@ -23,7 +23,7 @@ export function OwnershipTransferOffers({ archived, isOffline }: { archived: boo
   const panelId = useId();
   return (
     <div className="service-book-transfer">
-      <button type="button" className="service-book-disclosure" aria-expanded={open} aria-controls={panelId}
+      <button type="button" className="service-book-disclosure flex justify-between items-center min-h-tap" aria-expanded={open} aria-controls={panelId}
         onClick={() => setOpen(!open)}>
         {t(archived ? "OwnershipTransfer.offers" : "OwnershipTransfer.title")}
         <Icon name="next" size={16} />
@@ -141,14 +141,14 @@ function OffersPanel({ archived, isOffline }: { archived: boolean; isOffline: bo
   function offerRow(offer: TransferOffer) {
     return (
       <li key={offer.id}>
-        <div className="service-book-toolbar-row">
+        <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
           <strong>{t(archived && offer.status === "active" ? "OwnershipTransfer.archived" : statusLabels[offer.status])}</strong>
           <span>{t("OwnershipTransfer.created", { date: formatTokenDate(offer.createdAt) })}</span>
         </div>
         <p>{transferScopeText(offer)}</p>
         <time dateTime={offer.expiresAt}>{transferExpiry(offer.expiresAt)}</time>
         {offer.status === "active" && (
-          <div className="service-book-toolbar-row">
+          <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
             {confirmId === offer.id ? (
               <>
                 <p>{t("OwnershipTransfer.revokePrompt")}</p>
@@ -168,12 +168,12 @@ function OffersPanel({ archived, isOffline }: { archived: boolean; isOffline: bo
   }
 
   return (
-    <div className="service-book-link">
+    <div className="service-book-link grid gap-2 min-w-0">
       {isOffline && <p role="status">{t("OwnershipTransfer.offline")}</p>}
       {canCreate ? (
         <>
           <p className="service-book-screen-note">{t("OwnershipTransfer.sellerHelp")}</p>
-          <fieldset className="transfer-scope" disabled={disabled}>
+          <fieldset className="transfer-scope min-w-0 grid gap-1" disabled={disabled}>
             <legend>{t("OwnershipTransfer.chooseScope")}</legend>
             {transferScopeFields.map(field => (
               <label key={field}>
@@ -202,7 +202,7 @@ function OffersPanel({ archived, isOffline }: { archived: boolean; isOffline: bo
         ? t("OwnershipTransfer.unavailable") : getErrorMessage(actionError)}</p>}
       <h3 className="service-book-privacy-title">{t("OwnershipTransfer.offers")}</h3>
       {offers.isError && (
-        <div className="service-book-toolbar-row">
+        <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
           <p role="alert">{t("OwnershipTransfer.listError")}</p>
           <button type="button" className="service-book-btn" disabled={isOffline || offers.isFetching}
             onClick={() => void offers.refetch()}>{t("TokenControls.retry")}</button>

@@ -11,7 +11,7 @@ import {
   computeOilEngineHours,
   type OilEngineHoursConfig,
 } from "../lib/oil-engine-hours.ts";
-import { ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./OilEngineHoursCard.css";
 
 const SPEED_PRESET_LABELS: Record<number, string> = {
@@ -78,30 +78,30 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
     <div className="ios-group oil-hours-card">
       <button
         type="button"
-        className="oil-hours-toggle"
+        className="oil-hours-toggle flex items-center gap-3 min-h-tap"
         aria-expanded={expanded}
         aria-controls={expanded ? editorId : undefined}
         onClick={() => setExpanded((value) => !value)}
       >
         <span className="row-glyph"><Icon name="gauge" size={22} /></span>
-        <span className="maintenance-row-text">
+        <span className="maintenance-row-text grid gap-1 min-w-0">
           <span className="maintenance-row-title">{t("OilEngineHoursCard.oilServiceHours")}</span>
           <span className="maintenance-meta tnum">
             {t("OilEngineHoursCard.tripComputer")} {formatKmNumber(config.avgSpeedKmh)} {regional.distance === "mi" ? t("OilEngineHoursCard.mphLimit") : t("OilEngineHoursCard.kmHLimit")} {config.targetHours} {t("OilEngineHoursCard.h")}
           </span>
         </span>
-        <span className="oil-hours-chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        <span className="oil-hours-chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
       </button>
       {expanded ? (
-        <div className="oil-hours-editor" id={editorId}>
-          <div className="oil-hours-field">
+        <div className="oil-hours-editor grid gap-3" id={editorId}>
+          <div className="oil-hours-field grid gap-2 min-w-0">
             <span className="oil-hours-field-label">{t("OilEngineHoursCard.averageSpeedFromTripComputer")}</span>
-            <div className="oil-hours-presets" role="group" aria-label={t("OilEngineHoursCard.averageSpeedPresets")}>
+            <div className="oil-hours-presets flex flex-wrap gap-1.5" role="group" aria-label={t("OilEngineHoursCard.averageSpeedPresets")}>
               {SPEED_PRESETS.map((value) => (
                 <button
                   key={value}
                   type="button"
-                  className="oil-hours-pill"
+                  className="oil-hours-pill min-h-tap wrap-anywhere"
                   aria-pressed={config.avgSpeedKmh === value}
                   onClick={() => applyPreset({ avgSpeedKmh: value })}
                 >
@@ -109,9 +109,9 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
                 </button>
               ))}
             </div>
-            <label className="oil-hours-input-row">
+            <label className="oil-hours-input-row flex items-center justify-between gap-2 min-w-0">
               <span>{t("OilEngineHoursCard.averageSpeed")}</span>
-              <span className="oil-hours-input-wrap">
+              <span className="oil-hours-input-wrap inline-flex items-center gap-1.5 min-w-0">
                 <ReadingInput unit={regional.distance}
                   type="text"
                   value={speedDraft}
@@ -124,14 +124,14 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
               </span>
             </label>
           </div>
-          <div className="oil-hours-field">
+          <div className="oil-hours-field grid gap-2 min-w-0">
             <span className="oil-hours-field-label">{t("OilEngineHoursCard.oilChangeInterval")}</span>
-            <div className="oil-hours-presets" role="group" aria-label={t("OilEngineHoursCard.engineHoursPresets")}>
+            <div className="oil-hours-presets flex flex-wrap gap-1.5" role="group" aria-label={t("OilEngineHoursCard.engineHoursPresets")}>
               {TARGET_PRESETS.map((value) => (
                 <button
                   key={value}
                   type="button"
-                  className="oil-hours-pill"
+                  className="oil-hours-pill min-h-tap wrap-anywhere"
                   aria-pressed={config.targetHours === value}
                   onClick={() => applyPreset({ targetHours: value })}
                 >
@@ -139,9 +139,9 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
                 </button>
               ))}
             </div>
-            <label className="oil-hours-input-row">
+            <label className="oil-hours-input-row flex items-center justify-between gap-2 min-w-0">
               <span>{t("OilEngineHoursCard.engineHoursLimit")}</span>
-              <span className="oil-hours-input-wrap">
+              <span className="oil-hours-input-wrap inline-flex items-center gap-1.5 min-w-0">
                 <input
                   type="number"
                   inputMode="numeric"
@@ -188,9 +188,9 @@ export function OilDualProgressBars({
   const kmLevel = item.status ?? progress.status;
 
   return (
-    <span className="oil-dual-progress">
-      <span className="oil-dual-row">
-        <span className="oil-dual-head">
+    <span className="oil-dual-progress grid gap-2">
+      <span className="oil-dual-row grid min-w-0">
+        <span className="oil-dual-head flex flex-wrap justify-between">
           <span className="oil-dual-label">{t("OilEngineHoursCard.mileage")}</span>
           <span className="oil-dual-value tnum">
             {formatKmNumber(progress.kmDriven)} / {formatKmNumber(item.intervalKm)} {regional.distance === "mi" ? t("OilEngineHoursCard.mi") : t("OilEngineHoursCard.km")}
@@ -200,8 +200,8 @@ export function OilDualProgressBars({
           <span style={{ width: `${kmPercent}%` }} />
         </span>
       </span>
-      <span className="oil-dual-row">
-        <span className="oil-dual-head">
+      <span className="oil-dual-row grid min-w-0">
+        <span className="oil-dual-head flex flex-wrap justify-between">
           <span className="oil-dual-label">{t("OilEngineHoursCard.engineHours")}</span>
           <span className="oil-dual-value tnum">
             ~{progress.engineHours} / {progress.targetHours} {t("OilEngineHoursCard.hAt")} {formatKmNumber(progress.avgSpeedKmh)} {regional.distance === "mi" ? t("OilEngineHoursCard.mph") : t("OilEngineHoursCard.kmH")}

@@ -1,5 +1,1185 @@
-@import "./hero/stage.css";
-@import "./hero/hub.css";
-@import "./hero/quick-actions.css";
-@import "./hero/responsive.css";
-@import "./hero/home.css";
+@reference "./utilities.css";
+
+/* stage */
+.vehicle-panel {
+  @apply col-span-full;
+  container-type: inline-size;
+  @apply min-w-0;
+}
+
+.car-name {
+  font-size: clamp(1.375rem, 6.8cqi, var(--text-heading));
+  letter-spacing: var(--tracking-title);
+  @apply weight-bold;
+  line-height: var(--leading-tight);
+  @apply m-0;
+}
+
+.hero-top button, .hero-studio button, .hero-cover > .hero-camera, .hero-stats button, .garage-modes button {
+  @apply appearance-none surface-none p-0 frame-none text-inherit;
+  font: inherit;
+  @apply cursor-pointer;
+}
+
+.hero-top :is(.car-name button, .hero-odometer),
+.hero-stats button,
+.hero-health-row {
+  @apply surface-glass frame-glass;
+  box-shadow: var(--glass-specular), var(--glass-ring);
+}
+
+.hero-top :is(.car-name button, .hero-odometer) {
+  padding-inline: clamp(10px, 3cqi, 16px);
+  @apply rounded-control;
+}
+
+.car-name button {
+  letter-spacing: inherit;
+}
+
+.car-name svg {
+  @apply shrink-0;
+  transform: rotate(90deg);
+  @apply text-secondary;
+}
+
+.hero-top button:focus-visible,
+.hero-studio button:focus-visible,
+.hero-cover > .hero-camera:focus-visible,
+.hero-cover button.car-cover-chip:focus-visible,
+.hero-stats button:focus-visible,
+.garage-modes button:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+.car-sub-line {
+  @apply text-ui-label;
+  margin: 3px 0 4px 10px;
+}
+
+.hero-top .hero-setup, .hero-top .hero-odometer {
+  font-size: clamp(var(--text-label), 4cqi, var(--text-body));
+  @apply weight-medium;
+  letter-spacing: -.025em;
+}
+
+.hero-odometer svg { @apply text-secondary; }
+.hero-odometer small {
+  @apply text-ui-caption text-warning;
+}
+
+.hero-top .hero-setup {
+  @apply text-content weight-semibold;
+}
+
+/* On first use, give the two actions their own row with opposite edges. */
+.hero-top:has(.hero-setup) .hero-identity { @apply basis-full; }
+.hero-top:has(.hero-setup) .hero-odometer { @apply ml-0; }
+.hero-top:has(.hero-setup) :is(.hero-odometer, .hero-setup) {
+  font-size: clamp(var(--text-meta), 4cqi, var(--text-label));
+}
+
+.garage-modes {
+  width: min(100%, 360px);
+  margin: var(--space-1) auto 0;
+  @apply p-[3px] rounded-control surface-glass;
+  border: 0.75px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
+  backdrop-filter: var(--glass-blur);
+}
+
+.garage-modes-inner {
+  grid-template-columns: repeat(var(--mode-count, 3), minmax(0, 1fr));
+}
+
+/* Reserve the default studio header while the initial passport is in flight. */
+.car-sub-line:empty { @apply min-h-lh; }
+.garage-modes:empty { @apply min-h-tap surface-clear border-transparent elevation-flat; }
+
+.garage-modes button {
+  /* Only animate the label so the button edge stays under the pointer. */
+  @apply scale-none px-2;
+  border-radius: inherit;
+  font-size: min(var(--text-label), 5.8cqi);
+  letter-spacing: -.015em;
+  @apply weight-medium text-secondary;
+  outline-offset: -3px;
+}
+
+.garage-mode-pill {
+  width: calc(100% / var(--mode-count, 3));
+  @apply surface-glass frame-glass elevation-low;
+  transform: translate3d(calc(var(--mode-index, 0) * 100%), 0, 0);
+}
+
+.garage-modes button[aria-pressed="true"] {
+  @apply text-content weight-semibold;
+}
+
+.garage-modes[data-mode="xray"] .garage-mode-pill {
+  background: linear-gradient(160deg, var(--accent-glow), var(--accent-glow)), var(--glass-bg);
+  @apply border-muted;
+  box-shadow: var(--glass-specular), 0 0 16px var(--accent-glow);
+}
+
+.car-hero > :is(.service-map, .garage-loading) {
+  @apply col-span-full mt-4;
+}
+
+[data-layout="compact"] .hero-top {
+  @apply items-center flex-nowrap;
+}
+[data-layout="compact"] .hero-top[data-vehicle-header] {
+  @apply sticky top-0;
+  z-index: 4;
+  @apply surface-canvas;
+}
+[data-layout="compact"] .hero-top[data-vehicle-header]::before {
+  content: "";
+  @apply absolute;
+  inset: auto 0 100%;
+  height: max(14px, var(--safe-top));
+  background: inherit;
+}
+[data-layout="compact"] .hero-top .hero-back {
+  @apply grid place-items-center flex-none size-tap;
+  margin-inline-start: -12px;
+  @apply text-action;
+}
+[data-layout="compact"] .hero-top :is(.car-name button, .hero-odometer) {
+  @apply p-0 frame-reset surface-none elevation-flat;
+}
+[data-layout="compact"] .hero-top .car-name { @apply text-body-copy system-weight-semibold; }
+[data-layout="compact"] .car-name button { @apply gap-2; }
+[data-layout="compact"] .car-name button span { @apply overflow-hidden text-ellipsis whitespace-nowrap; }
+[data-layout="compact"] .car-name svg { @apply text-action; }
+[data-layout="compact"] .car-sub-line { margin: -4px 0 4px; @apply text-caption; }
+[data-layout="compact"] .hero-top .hero-odometer {
+  @apply max-w-[45%] text-caption system-weight-medium text-action whitespace-normal;
+}
+[data-layout="compact"] .hero-odometer span { @apply gap-1; }
+[data-layout="compact"] .hero-odometer svg { @apply text-inherit flex-none w-[16px]; }
+[data-layout="compact"] .garage-modes {
+  padding: 0 var(--space-1);
+  @apply frame-reset rounded-ui-sm;
+  background: var(--selection-track);
+  @apply elevation-flat;
+  backdrop-filter: none;
+}
+[data-layout="compact"] .garage-modes button { font-size: min(var(--fs-13), 5.3cqi); @apply system-weight-medium; }
+[data-layout="compact"] .garage-modes button[aria-pressed="true"] { @apply text-action system-weight-semibold; }
+[data-layout="compact"] .garage-modes .garage-mode-pill {
+  inset: 4px auto 4px 0;
+  @apply frame-reset;
+  border-radius: var(--selection-radius);
+  background: var(--selection-fill);
+  @apply elevation-control;
+}
+[data-layout="compact"] .car-hero > :is(.service-map, .garage-loading) { @apply mt-1; }
+
+.garage-loading > .garage-stage {
+  min-height: min(105cqi, 420px);
+  @apply grid place-content-center text-ui-label text-secondary;
+}
+
+.hero-cover {
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.car-hero .garage-stage { touch-action: pan-y pinch-zoom; }
+
+.hero-cover > .car-cover { @apply rounded-card; }
+.hero-cover .car-cover .car-hero-img { @apply mask-none; }
+.hero-cover .car-cover[data-state="loading"]::after { content: none; }
+
+/* Keep the same frame through loading and both network fallbacks. */
+.hero-cover > .car-cover[data-state="empty"] {
+  background: transparent url("../assets/garage-veiled.webp") center 80% / contain no-repeat;
+  background-image: image-set(
+    url("../assets/garage-veiled.avif") type("image/avif"),
+    url("../assets/garage-veiled.webp") type("image/webp")
+  );
+}
+
+.hero-cover .car-cover-glyph,
+.hero-cover > .car-cover[data-state="empty"] ~ span.car-cover-chip { @apply hidden; }
+.hero-cover .car-cover[data-state="empty"] .car-cover-open:focus-visible { @apply outline-content; }
+
+/* Leave room above the roof for the photo controls. */
+.hero-studio {
+  @apply relative pt-6;
+}
+
+.hero-cover > .hero-studio {
+  --studio-led: var(--ink-3);
+  @apply relative isolate overflow-clip;
+  border-radius: inherit;
+  background: var(--studio-floor);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.hero-cover > .hero-studio::before {
+  content: "";
+  @apply absolute;
+  z-index: -1;
+  inset: 12px 24% auto;
+  @apply h-[3px] rounded-control;
+  background: repeating-linear-gradient(90deg, var(--studio-led) 0 30%, transparent 30% 35%);
+  filter: drop-shadow(0 2px 6px var(--ink-3));
+  @apply pointer-events-none;
+}
+
+.hero-cover > .hero-studio::after {
+  content: "";
+  @apply absolute;
+  z-index: -1;
+  inset: auto 6% 4% 6%;
+  @apply h-[20%];
+  background: radial-gradient(ellipse at 50% 55%, var(--studio-led), transparent 68%);
+  @apply opacity-24 pointer-events-none;
+}
+
+.hero-stage {
+  @apply block w-full relative;
+  aspect-ratio: 1220 / 555;
+  @apply rounded-field;
+}
+
+.hero-cover .hero-stage {
+  touch-action: pan-y pinch-zoom;
+  outline-offset: -3px;
+}
+
+.hero-studio[data-zoom="true"] .studio-camera-rig {
+  transform: scale(1.28);
+}
+
+.hero-studio .studio-hotspot {
+  transform: translate(-50%, -50%);
+}
+
+.studio-hotspot[data-pin="service"] { @apply left-[27%] top-[42%]; }
+.studio-hotspot[data-pin="odometer"] { @apply left-[50%] top-[72%]; }
+
+.studio-hotspot::after {
+  content: "";
+  @apply size-[13px];
+  border: 1px solid var(--n-0);
+  @apply rounded-circle;
+  background: radial-gradient(circle, var(--n-0) 0 19%, var(--n-1000-a80) 30%, var(--n-1000-a60));
+  box-shadow: 0 0 0 4px var(--accent-glow), var(--elev-2), inset 0 1px 2px var(--glass-hi);
+}
+
+.studio-hotspot:is(:hover, [aria-expanded="true"])::after {
+  box-shadow: 0 0 0 5px var(--ink-3), 0 0 14px var(--ink-3);
+}
+
+.studio-popover {
+  width: min(calc(100% - 16px), max(54%, 184px), 235px);
+  padding: 4px 10px 9px;
+  @apply text-content;
+  background: linear-gradient(150deg, var(--line-strong), transparent 65%),
+    color-mix(in srgb, var(--glass-bg) 80%, var(--ink-1) 8%);
+  @apply frame-glass;
+  box-shadow: var(--glass-specular), var(--elev-2);
+  backdrop-filter: blur(18px) saturate(150%);
+  @apply text-ui-caption;
+}
+
+.studio-popover-heading > button {
+  margin: -4px -6px -4px 0;
+}
+
+.studio-popover p {
+  max-height: 5.5em;
+  @apply overflow-auto m-0;
+}
+
+.studio-popover small {
+  @apply block mt-[3px] text-secondary;
+  font-size: inherit;
+}
+
+.hero-studio .hero-motion, .studio-frame {
+  @apply block absolute inset-0;
+  user-select: none;
+  @apply pointer-events-none;
+}
+
+.studio-floor, .studio-lights, .hero-studio .studio-frame .car-hero-img {
+  @apply absolute inset-0 size-full;
+}
+
+.studio-floor { @apply overflow-visible; }
+
+.hero-studio[data-lit="false"] .studio-lights { opacity: 0; }
+
+.studio-lights--custom { @apply mix-blend-screen; }
+
+.studio-lights-editor .studio-lights-preview { @apply pt-0; }
+
+.studio-lights-stage {
+  @apply rounded-card;
+  background: radial-gradient(110% 85% at 50% 18%, var(--line-strong), var(--n-1000-a92));
+}
+
+.studio-lights-stage .studio-frame {
+  @apply overflow-hidden;
+  border-radius: inherit;
+}
+
+.studio-lights-handles {
+  @apply inset-0;
+  z-index: 1;
+}
+
+.studio-light-handle {
+  @apply size-tap;
+  transform: translate(-50%, -50%);
+  @apply p-0 frame-none rounded-circle surface-none;
+  color: var(--n-0);
+  @apply cursor-grab pointer-events-auto touch-none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.studio-light-handle::before {
+  content: "";
+  @apply size-[18px] rounded-circle;
+  border: 1.5px solid var(--n-0-a88);
+  box-shadow: 0 0 0 1px var(--n-1000-a50), 0 0 10px var(--n-0-a45);
+}
+
+.studio-light-handle::after {
+  content: "";
+  @apply absolute size-[5px] rounded-circle;
+  background: var(--n-0);
+  box-shadow: 0 0 0 1px var(--n-1000-a55);
+}
+
+.studio-light-handle:active { @apply cursor-grabbing; }
+.studio-light-handle:focus-visible {
+  outline: 2px solid var(--n-0);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 4px var(--n-1000-a60);
+}
+
+.studio-lights-hint {
+  @apply text-ui-meta text-secondary;
+}
+
+.studio-lights-actions {
+  @apply ml-auto;
+}
+
+.studio-lights-actions button {
+  @apply appearance-none min-h-tap;
+  padding: 0 var(--space-3);
+  @apply frame-strong rounded-control surface-glass text-content;
+  font: inherit;
+  font-size: var(--text-label);
+  @apply cursor-pointer;
+}
+
+.studio-lights-actions button:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+.studio-lights-actions button:disabled {
+  @apply opacity-50 cursor-default;
+}
+
+.studio-lights-toggle[aria-pressed="true"] {
+  @apply text-content;
+  border-color: color-mix(in srgb, var(--ink-1) 45%, var(--line-strong));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-lights-actions button:not(:disabled):hover { @apply surface-raised; }
+}
+
+.hero-cover > .hero-camera, .hero-studio .hero-light, .hero-cover button.car-cover-chip {
+  @apply absolute top-2 size-tap grid place-items-center;
+  color: var(--n-0);
+  @apply rounded-field;
+  background: color-mix(in srgb, var(--n-900) 72%, transparent);
+}
+
+.hero-cover > .hero-camera { @apply right-2; }
+.hero-cover button.car-cover-chip { @apply left-2; }
+.hero-cover:has(> :where(.hero-studio, .car-cover[data-state="empty"])) > button:is(.hero-camera, .car-cover-chip),
+.hero-studio .hero-light {
+  @apply top-0 right-0 text-secondary surface-clear outline-content;
+}
+
+.hero-studio .hero-light { @apply left-0 right-auto; }
+.hero-cover:has(> :where(.hero-studio, .car-cover[data-state="empty"])) button.car-cover-chip {
+  @apply left-auto right-tap;
+}
+
+.hero-studio .hero-light[aria-pressed="true"] { @apply text-content; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .hero-top :is(.car-name button, .hero-odometer),
+  .garage-modes,
+  .studio-lights-actions button {
+    @apply surface-base border-divider-strong;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .garage-mode-pill {
+    @apply surface-group border-divider-strong;
+  }
+
+  .studio-popover {
+    @apply surface-panel border-divider-strong;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* hub */
+.hero-summary {
+  @apply min-w-0 grid gap-3;
+}
+
+.hero-hub {
+  background: var(--glass-bg), var(--surface-1);
+  @apply frame-glass rounded-panel;
+  box-shadow: var(--glass-specular), var(--elev-1);
+}
+
+.hero-hub button {
+  @apply appearance-none cursor-pointer;
+}
+
+.hero-hub button:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+.hero-health-row {
+  padding: 6px var(--space-3);
+  @apply rounded-ui-md text-content;
+  font: inherit;
+}
+
+.hero-health-kicker {
+  @apply text-ui-meta weight-semibold text-secondary;
+}
+
+.hero-health-pill {
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  background: var(--success-soft);
+  @apply text-success text-ui-caption weight-semibold;
+}
+
+.hero-health[data-tone="warn"] .hero-health-pill {
+  background: var(--warning-soft);
+  @apply text-warning;
+}
+
+.hero-health[data-tone="bad"] .hero-health-pill {
+  background: var(--danger-soft);
+  @apply text-danger;
+}
+
+.hero-health-score {
+  font-size: clamp(1.125rem, 5cqi, var(--text-title));
+  @apply weight-bold;
+  letter-spacing: var(--tracking-title);
+  line-height: 1.1;
+}
+
+.hero-readiness-grade {
+  @apply frame-outline text-content surface-group elevation-low text-ui-label weight-bold;
+  line-height: 1;
+}
+
+.hero-readiness-grade[data-grade="S"] {
+  @apply text-success;
+  background: var(--success-soft);
+}
+
+.hero-health-score span {
+  @apply text-ui-caption weight-medium;
+}
+
+.hero-health-row svg {
+  @apply flex-none text-muted;
+}
+
+.hero-health-row[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.hero-health-factors {
+  border-top: 1px solid var(--line-strong);
+}
+
+.hero-health-meta {
+  @apply text-ui-caption text-secondary;
+  line-height: 1.35;
+}
+
+.hero-health-factor {
+  padding: 6px 0;
+  border: none;
+  border-bottom: 1px solid var(--line-strong);
+  @apply surface-none text-content;
+  font: inherit;
+}
+
+.hero-health-factor:last-child { border-bottom: none; }
+
+.hero-health-factor > span {
+  @apply text-ui-meta weight-semibold;
+}
+
+.hero-health-factor small {
+  @apply text-ui-caption system-weight-medium text-secondary;
+}
+
+.hero-health-factor strong {
+  @apply text-ui-meta text-warning;
+}
+
+.hero-health-factor > svg {
+  @apply flex-none text-muted;
+}
+
+.hero-health-prompt strong {
+  @apply text-ui-label weight-semibold;
+}
+
+.hero-health-prompt small {
+  @apply text-ui-caption;
+  line-height: 1.35;
+  @apply text-secondary;
+}
+
+.hero-health-action {
+  padding: 0 14px;
+  @apply frame-none rounded-panel surface-accent text-on-action;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+}
+
+.hero-next {
+  @apply frame-none rounded-ui-md surface-raised text-content;
+  font: inherit;
+}
+
+.hero-next small {
+  @apply text-ui-caption system-weight-semibold text-secondary;
+}
+
+.hero-next[data-status="high"] small,
+.hero-next[data-status="overdue"] small { @apply text-danger; }
+.hero-next[data-status="medium"] small,
+.hero-next[data-status="due_soon"] small { @apply text-warning; }
+
+.hero-next strong {
+  @apply text-ui-label weight-semibold;
+}
+
+.hero-next > svg {
+  @apply flex-none text-muted;
+}
+
+.hero-subsystem {
+  border: 1px solid transparent;
+  @apply rounded-ui-sm surface-raised text-content;
+  font: inherit;
+}
+
+.hero-subsystem[data-status="no_data"] {
+  border: 1px dashed var(--line-strong);
+}
+
+.hero-subsystem-icon svg { @apply block size-[20px]; }
+
+.hero-subsystem[data-status="urgent"] .hero-subsystem-icon { @apply text-danger; }
+.hero-subsystem[data-status="soon"] .hero-subsystem-icon { @apply text-warning; }
+.hero-subsystem[data-status="no_data"] .hero-subsystem-icon { @apply text-muted opacity-60; }
+
+.hero-subsystem-label {
+  font-size: clamp(9.5px, 2.8cqi, var(--text-caption));
+  line-height: 1.15;
+  @apply weight-medium text-secondary;
+}
+
+@container (width <= 390px) {
+  .hero-hub { @apply px-2; }
+  .hero-subsystem { @apply min-h-[54px]; padding: 6px 2px; @apply gap-[3px]; }
+  .hero-subsystem-icon svg { @apply size-[18px]; }
+}
+
+.hero-subsystem[data-status="urgent"] .hero-subsystem-label { @apply text-content; }
+
+.hero-subsystem-dot[data-status="no_data"] {
+  @apply surface-clear;
+  border: 1.5px dashed var(--ink-3);
+}
+
+.hero-subsystem-dot[data-status="ok"] {
+  background: var(--success);
+  @apply frame-none;
+}
+
+.hero-subsystem-dot[data-status="soon"] {
+  background: var(--warning);
+  @apply frame-none;
+}
+
+.hero-subsystem-dot[data-status="urgent"] {
+  background: var(--danger);
+  @apply frame-none;
+}
+
+.hero-disclaimer {
+  @apply text-ui-caption;
+  line-height: 1.35;
+  @apply text-secondary;
+}
+
+.hero-passport-link {
+  padding: 0 var(--space-1);
+  @apply frame-none rounded-ui-xs surface-none text-content;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+}
+
+.hero-passport-link svg { @apply flex-none; }
+.hero-passport-link svg:first-child { @apply text-secondary; }
+.hero-passport-link svg:last-child { @apply text-content; }
+
+.hero-stats {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+.hero-stats button {
+  @apply p-3;
+}
+
+.hero-stats button > span {
+  font-size: clamp(var(--text-caption), 3.8cqi, var(--text-label));
+  @apply text-secondary weight-medium;
+  line-height: 1.3;
+}
+
+.hero-stats button > span svg { @apply flex-none text-content; }
+
+.hero-stats button > span.hero-fuel-note {
+  @apply text-ui-caption text-muted;
+}
+
+.hero-stats button > span.hero-fuel-note[data-anomaly="true"] {
+  @apply text-warning-strong;
+}
+
+.hero-stats strong {
+  @apply max-w-full;
+  font-size: clamp(var(--text-heading), 9.4cqi, 2.5rem);
+  @apply weight-bold;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-stats button + button strong {
+  font-size: clamp(var(--text-body), 5cqi, var(--text-title));
+  @apply weight-semibold;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+}
+
+.hero-stats strong small { font-size: .8em; @apply weight-medium; }
+.hero-stats strong.compact-value { font-size: min(var(--text-heading), 8.5cqi); }
+
+.hero-pace {
+  width: min(100%, 14rem);
+  letter-spacing: -.015em;
+  @apply text-secondary text-ui-caption;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-pace[data-over="true"] .hero-pace-track > :first-child { background: var(--danger); }
+.hero-pace[data-over="true"] .hero-pace-track + span { @apply text-danger; }
+
+.hero-pace-marker, .hero-pace-key::before {
+  @apply w-[2px] h-[10px];
+  background: var(--ink-1);
+  @apply rounded-control;
+}
+
+.hero-pace-marker {
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px var(--surface-1);
+}
+
+.hero-pace-key::before { content: ""; }
+
+.hero-norm-breakdown {
+  flex: 0 0 100%;
+  @apply text-ui-caption;
+  line-height: 1.3;
+}
+
+.hero-norm-breakdown > span { @apply wrap-anywhere; }
+
+/* Give long totals the whole line before the thousands groups wrap. */
+@container (width < 26rem) {
+  .hero-stats:has(.compact-value) button { @apply col-span-full; }
+  .hero-stats:has(.compact-value) button + button {
+    @apply flex-row flex-wrap items-center justify-between;
+  }
+}
+
+@container (width < 22rem) {
+  .hero-stats button { @apply p-2; }
+  .hero-stats strong { font-size: clamp(1.125rem, 7cqi, var(--text-heading)); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-health-row:hover,
+  .hero-next:hover,
+  .hero-subsystem:hover {
+    @apply border-divider-strong surface-group;
+  }
+  .hero-health-factor:hover,
+  .hero-passport-link:hover {
+    @apply surface-group rounded-ui-xs;
+  }
+  .hero-health-action:hover { background: var(--action-hover); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .hero-hub {
+    @apply surface-base border-divider-strong;
+  }
+  .hero-stats button,
+  .hero-health-row {
+    @apply surface-base border-divider-strong;
+  }
+}
+
+/* quick actions */
+.quick-actions {
+  --icon-accent: var(--ink-1);
+  container-type: inline-size;
+}
+
+.quick-actions button {
+  @apply min-w-0 min-h-tap;
+  font: inherit;
+  font-size: clamp(var(--text-caption), 3.3cqi, var(--text-label));
+  line-height: 1.2;
+  @apply wrap-anywhere;
+  font-weight: var(--weight-medium);
+  letter-spacing: -.012em;
+  @apply cursor-pointer;
+  padding: 10px 2px 9px;
+  @apply surface-clear text-content frame-none;
+  border-radius: calc(var(--radius-group) - 4px);
+  @apply flex flex-col items-center gap-[5px];
+}
+
+@container (width < 19rem) {
+  .quick-actions button {
+    @apply px-0;
+  }
+}
+
+.quick-chip-tray button {
+  border: 1px solid transparent;
+  @apply rounded-control;
+  font: inherit;
+  font-size: var(--text-caption);
+  @apply cursor-pointer;
+}
+
+.quick-edit-btn {
+  @apply appearance-none p-0 frame-reset surface-clear text-muted cursor-pointer;
+}
+
+.quick-edit-btn[aria-expanded="true"] {
+  @apply surface-tinted text-content;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quick-edit-btn:hover {
+    @apply surface-group text-content;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quick-edit-btn {
+    transition: scale var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
+  }
+
+  .quick-edit-btn:active {
+    scale: .94;
+    @apply opacity-72;
+  }
+}
+
+.quick-chip-tray:not([hidden]) { @apply flex; }
+
+.quick-chip-tray {
+  @apply frame-glass surface-glass elevation-glass;
+  backdrop-filter: blur(16px) saturate(145%);
+}
+
+.quick-chip-tray p {
+  @apply basis-full m-0 text-secondary text-ui-caption;
+}
+
+.quick-chip-tray button {
+  @apply min-h-tap px-2;
+  border-color: var(--glass-border);
+  @apply surface-raised text-secondary;
+}
+
+.quick-chip-tray button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--ink-1) 50%, var(--glass-border));
+  background: color-mix(in srgb, var(--ink-1) 16%, var(--glass-fill));
+  @apply text-content;
+}
+
+.quick-chip-tray button[aria-disabled="true"] {
+  @apply opacity-55 cursor-default;
+}
+
+.quick-actions button:focus-visible,
+.quick-edit-btn:focus-visible,
+.quick-chip-tray button:focus-visible,
+.guide-entry:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quick-chip-tray button:not([aria-disabled="true"]):hover {
+    @apply surface-group text-content;
+  }
+}
+
+.quick-action-orb {
+  width: clamp(44px, 16cqi, 58px);
+  @apply text-content;
+  background: linear-gradient(155deg, var(--glass-hi), transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 21%, transparent), transparent),
+    var(--glass-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--glass-border));
+  box-shadow: var(--glass-specular), 0 7px 15px -8px var(--accent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .quick-chip-tray {
+    @apply surface-panel border-divider-strong;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .quick-action-orb {
+    @apply surface-group border-divider-strong;
+  }
+}
+
+.quick-actions svg {
+  @apply size-[22px];
+  stroke-width: var(--icon-stroke);
+  @apply text-inherit;
+}
+
+.guide-entry {
+  @apply flex items-center gap-3 w-full min-h-tap;
+  padding: var(--space-3) var(--space-4);
+  @apply rounded-ui-md;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -.015em;
+  @apply text-left frame-reset surface-clear text-content cursor-pointer;
+  outline-offset: -3px;
+}
+
+.guide-entry span { @apply flex-1 min-w-0 wrap-anywhere; }
+.guide-entry small { @apply block text-ui-meta mt-[2px] system-weight-medium text-secondary; }
+.guide-entry svg:first-child { flex: 0 0 32px; @apply text-secondary; }
+.guide-entry svg:last-child { @apply text-muted; }
+.guide-entry:active { @apply surface-raised; }
+.trip-entry[data-active="true"] svg:first-child { @apply text-success; background: var(--success-soft); }
+.trip-entry[data-active="true"] small { @apply text-success weight-semibold; }
+
+@container (min-width: 660px) {
+  .car-hero {
+    grid-template-columns: var(--overview-columns, minmax(0, 1.12fr) minmax(0, 1fr));
+    gap: var(--space-3) var(--overview-gap, var(--space-5));
+  }
+  .garage-modes { margin: 0 0 0 auto; }
+  .hero-top { @apply justify-start; gap: var(--space-1) var(--space-4); }
+  .hero-top .hero-odometer { @apply m-0 text-secondary; }
+  .car-hero:not(:has(.garage-modes)) .hero-top { @apply col-span-full; }
+  .hero-cover { @apply m-0; }
+  .hero-studio { @apply pt-3; }
+  .hero-summary { @apply gap-6; }
+}
+
+/* responsive */
+@media (max-width: 374px) and (max-height: 700px) {
+  .hero-cover { margin-block: var(--space-1) var(--space-2); }
+  .hero-summary { @apply gap-2; }
+  .quick-actions button { @apply py-2; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-studio .hero-light:where([aria-pressed="false"]):hover,
+  .hero-cover:has(> :where(.hero-studio, .car-cover[data-state="empty"])) > button:hover,
+  .hero-stats button:hover > span, .hero-top button:hover, .garage-modes button:hover { @apply text-content; }
+  .quick-actions button:hover, .guide-entry:hover { @apply surface-raised; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-top button, .hero-light, .guide-entry {
+    transition: scale var(--duration-state) var(--ease-out), background-color var(--duration-press) var(--ease-out);
+  }
+  .quick-actions button { transition: background-color var(--duration-press) var(--ease-out); }
+  .hero-health-row svg { transition: transform var(--duration-state) var(--ease-out); }
+  .quick-action-orb { transition: transform var(--duration-tab) var(--ease-spring); }
+  .quick-actions button:active { @apply scale-none; }
+  .quick-actions button:active .quick-action-orb { transform: scale(.95); }
+  .studio-camera-rig { transition: transform 360ms var(--ease-spring); }
+  .hero-top button:active, .hero-light:active, .guide-entry:active { scale: .975; }
+  .garage-mode-pill { transition: transform 240ms cubic-bezier(0.22, 1.12, 0.36, 1); }
+  .studio-lights { transition: opacity var(--duration-state) ease; }
+  .hero-studio-scene:has(.hero-stage:active) { transform: scale(.98); }
+  .hero-studio-scene { transition: transform var(--duration-tab) var(--ease-out); }
+
+  @supports (animation-timeline: scroll()) and (animation-range: 0px 280px) {
+    .hero-studio .hero-motion {
+      animation: studio-roll linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0px 280px;
+    }
+  }
+}
+
+@keyframes studio-roll {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-9%, 5%, 0) scale(.78); }
+}
+
+@media (min-width: 768px) {
+  .overview-grid { overflow-anchor: none; }
+
+  .car-hero[data-garage-shell] {
+    --garage-stage-h: 384px;
+    --garage-switch-h: 48px;
+    --garage-xray-controls-h: 104px;
+    --garage-body-h: calc(var(--garage-stage-h) + var(--garage-switch-h) + var(--space-2));
+    grid-template-columns: var(--overview-columns, minmax(0, 1.12fr) minmax(0, 1fr));
+    gap: var(--space-3) var(--overview-gap, var(--space-5));
+  }
+
+  .car-hero[data-garage-shell] > :is(.service-map, .garage-loading) { @apply mt-0; }
+
+  .car-hero[data-garage-shell] > .hero-cover {
+    margin: calc(var(--garage-switch-h) + var(--space-2)) 0 0;
+    @apply self-center;
+  }
+
+  .car-hero[data-garage-shell] > .hero-summary {
+    align-self: start;
+    @apply content-center;
+  }
+
+  .car-hero .garage-loading {
+    @apply grid;
+    grid-template-columns: var(--overview-columns, minmax(0, 1.12fr) minmax(0, 1fr));
+    column-gap: var(--overview-gap, var(--space-5));
+    align-items: start;
+  }
+
+  .car-hero .garage-loading > .garage-stage {
+    margin-top: calc(var(--garage-switch-h) + var(--space-2));
+    min-height: var(--garage-stage-h);
+  }
+
+  .car-hero[data-garage-shell] .garage-panel { min-height: var(--garage-body-h); }
+}
+
+.car-hero .hero-cover { @apply rounded-card; }
+.car-hero .garage-panel { @apply rounded-panel; }
+
+html[data-garage-vt] { view-transition-name: none; }
+html[data-garage-vt] .car-hero .garage-stage { view-transition-name: garage-stage; }
+html[data-garage-vt] .car-hero .garage-panel { view-transition-name: garage-panel; }
+/* Keep the mobile details inside the scroll clip throughout a mode switch. */
+html[data-garage-vt] [data-layout="compact"] .car-hero .garage-panel { view-transition-name: none; }
+html[data-garage-vt]::view-transition { @apply pointer-events-none; }
+
+html[data-garage-vt]::view-transition-group(garage-stage),
+html[data-garage-vt]::view-transition-group(garage-panel) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out);
+  @apply overflow-clip rounded-panel;
+}
+
+html[data-garage-vt]::view-transition-old(garage-stage),
+html[data-garage-vt]::view-transition-new(garage-stage),
+html[data-garage-vt]::view-transition-old(garage-panel),
+html[data-garage-vt]::view-transition-new(garage-panel) {
+  @apply size-full object-contain;
+  object-position: top center;
+  @apply mix-blend-normal;
+}
+
+html[data-garage-vt]::view-transition-old(garage-stage),
+html[data-garage-vt]::view-transition-old(garage-panel) {
+  animation: garage-out 145ms var(--ease-out) both;
+}
+
+html[data-garage-vt]::view-transition-new(garage-stage),
+html[data-garage-vt]::view-transition-new(garage-panel) {
+  animation: garage-in 240ms var(--ease-out) both;
+}
+
+@keyframes garage-out {
+  to { opacity: 0; transform: translate3d(calc(var(--garage-travel) * -.5), 0, 0); }
+}
+
+@keyframes garage-in {
+  from { opacity: 0; transform: translate3d(var(--garage-travel), 0, 0); }
+}
+
+html:is([data-garage-vt="reduced"], [data-garage-vt="crossfade"])::view-transition-group(garage-stage),
+html:is([data-garage-vt="reduced"], [data-garage-vt="crossfade"])::view-transition-group(garage-panel) { @apply animate-none; }
+
+html[data-garage-vt="reduced"]::view-transition-old(garage-stage),
+html[data-garage-vt="reduced"]::view-transition-old(garage-panel) { animation: garage-fade-out 120ms ease both; }
+
+html[data-garage-vt="reduced"]::view-transition-new(garage-stage),
+html[data-garage-vt="reduced"]::view-transition-new(garage-panel) { animation: garage-fade-in 120ms ease both; }
+
+@keyframes garage-fade-out { to { opacity: 0; } }
+@keyframes garage-fade-in { from { opacity: 0; } }
+
+.car-hero[data-garage-fade="out"] :is(.garage-stage, .garage-panel) {
+  animation: garage-out 80ms var(--ease-out) both;
+}
+
+.car-hero[data-garage-fade="in"] :is(.garage-stage, .garage-panel) {
+  animation: garage-in 240ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .car-hero[data-garage-fade="out"] :is(.garage-stage, .garage-panel) {
+    animation: garage-fade-out 45ms ease both;
+  }
+
+  .car-hero[data-garage-fade="in"] :is(.garage-stage, .garage-panel) {
+    animation: garage-fade-in 75ms ease both;
+  }
+}
+
+.parking-entry svg:first-child { color: var(--cat-parking); }
+.parking-entry[data-tone="warning"] { background: var(--warning-soft); }
+.parking-entry[data-tone="warning"] small:last-child { @apply text-warning weight-semibold; }
+.parking-entry[data-tone="expired"] { background: var(--danger-soft); }
+.parking-entry[data-tone="expired"] small { @apply text-danger weight-semibold; }
+
+/* home */
+/* Home keeps a calmer single-column rhythm below the compact hero. */
+.overview-grid.overview-home {
+  @apply flex flex-col gap-4;
+}
+
+.car-hero[data-home] .hero-stats button {
+  @apply surface-raised border-transparent elevation-flat;
+}
+
+.hero-stats button.hero-home-stat {
+  padding: var(--space-2) var(--space-3);
+  @apply surface-raised;
+  border: 1px solid transparent;
+  @apply elevation-flat text-content wrap-normal;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-label {
+  @apply text-ui-caption weight-medium;
+  line-height: 1.2;
+  @apply text-secondary;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line {
+  @apply text-ui-label;
+  font-weight: inherit;
+  line-height: 1.2;
+  @apply text-secondary;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line strong {
+  @apply flex-none min-w-0;
+  font-size: clamp(var(--text-title), 5.4cqi, var(--text-heading));
+  @apply weight-bold;
+  letter-spacing: var(--tracking-title);
+  line-height: 1.15;
+  @apply text-content whitespace-nowrap wrap-normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line strong.compact-value {
+  flex: 0 1 auto;
+  font-size: clamp(var(--text-body), 4.8cqi, var(--text-title));
+  @apply whitespace-normal wrap-anywhere;
+}
+
+.hero-stats button.hero-home-stat > svg {
+  @apply flex-none text-muted;
+}
+
+.car-details {
+  @apply flex flex-col gap-3;
+}
+
+.supply-list-embedded .section-head {
+  @apply px-1;
+}
+
+.supply-in-stock {
+  @apply ml-2 text-ui-caption weight-medium text-secondary;
+}
+
+.hero-stats button.hero-home-stat:focus-visible {
+  outline: 2px solid transparent;
+  @apply elevation-focus;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-stats button.hero-home-stat:hover {
+    @apply border-divider-strong;
+  }
+}
+
+.car-tab .maintenance-row-main .row-glyph {
+  @apply text-content surface-tinted;
+}
+
+@media (min-width: 768px) {
+  .overview-grid.overview-home {
+    @apply gap-5;
+  }
+
+  .overview-grid.overview-home > .vehicle-panel,
+  .overview-grid.overview-home > .overview-col {
+    @apply w-full max-w-full;
+  }
+}

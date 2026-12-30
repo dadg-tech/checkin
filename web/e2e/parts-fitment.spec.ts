@@ -129,7 +129,7 @@ test("подбор с нуля и повтор после потери отве�
   await openCarTab(page);
   await page.getByRole("button", { name: "Детали и артикулы" }).click();
   const dialog = page.getByRole("dialog", { name: "Детали и артикулы" });
-  await dialog.getByRole("button", { name: "Новая позиция" }).click();
+  await dialog.getByRole("button", { name: "Запланировать покупку" }).click();
   await dialog.getByRole("combobox", { name: "Узел", exact: true }).selectOption("front");
   await dialog.getByLabel("Деталь и положение").fill("Рычаг");
   await dialog.getByRole("combobox", { name: "Сторона" }).selectOption("right");

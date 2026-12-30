@@ -1,63 +1,75 @@
-[data-platform="mobile"][data-route="assistant"] .mobile-scroll { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
-[data-platform="mobile"][data-route="assistant"] .m-view { flex: 1; min-height: 0; gap: 9px; margin-inline: -16px; padding-inline: 16px; }
-[data-platform] .ask-head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 0; }
-[data-platform] .ask-head button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
-[data-platform] .ask-head .avatar { justify-self: start; background: var(--accent-soft); color: var(--ink-1); border: 0; border-radius: 50%; font-size: var(--fs-15); box-shadow: none; }
-[data-platform] .ask-head h1 { font-size: var(--fs-17); line-height: 1.25; letter-spacing: -.025em; font-weight: var(--weight-bold); }
+@reference "../../styles/utilities.css";
+
+@keyframes mobile-typing { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
+[data-platform] .chat-scroll { flex: 1; @apply min-h-0 overflow-y-auto flex; flex-direction: column; @apply gap-[10px]; padding: 8px 4px 12px; @apply scroll-smooth; }
+[data-platform] .bubble { @apply max-w-[78%]; padding: 10px 13px; @apply rounded-ui-md text-caption; line-height: 1.42; @apply weight-medium relative; }
+[data-platform] .bubble.bot { @apply self-start surface-base; border: 1px solid var(--line); border-bottom-left-radius: 6px; @apply text-content; }
+[data-platform] .bubble.user { @apply self-end surface-accent text-on-action; border-bottom-right-radius: 6px; border: 1px solid var(--n-0-a8); }
+[data-platform] .bubble .who { @apply block text-size-11 weight-bold; letter-spacing: .08em; @apply uppercase text-content mb-[3px]; }
+[data-platform] .chat-scroll { @apply mt-[6px] pr-[4px]; }
+[data-platform] .bubble-chips { @apply flex flex-wrap gap-[5px] mt-[8px]; }
+[data-platform] .bubble-chip { @apply h-[26px]; padding: 0 9px; @apply rounded-control inline-flex items-center gap-[4px]; background: var(--glass-fill); @apply frame-outline text-content text-size-11 weight-bold whitespace-nowrap; transition: transform .2s var(--spring), scale var(--duration-press) var(--ease-out); }
+@media (hover: hover) { [data-platform] .bubble-chip:hover { transform: translateY(-1px); @apply surface-raised; } }
+[data-platform] .bubble-chip .ic { @apply size-[12px]; }
+[data-platform] .typing-dots { @apply inline-flex gap-[4px] items-center h-[18px]; }
+[data-platform] .typing-dots i { @apply size-[5px] rounded-circle; background: var(--ink-3); animation: mobile-typing 1.1s infinite ease-in-out; }
+[data-platform] .typing-dots i:nth-child(2) { animation-delay: .15s; }
+[data-platform] .typing-dots i:nth-child(3) { animation-delay: .3s; }
+[data-platform] .chat-form { @apply flex-none flex items-center gap-[6px] h-[48px]; padding: 0 5px 0 16px; @apply rounded-control; background: var(--glass-fill); @apply frame-glass; box-shadow: var(--elev-2), inset 0 1px 0 var(--glass-hi); }
+[data-platform] .chat-form input { @apply flex-1 min-w-0 h-full frame-reset; outline: none; @apply surface-clear text-caption weight-medium text-content; }
+[data-platform] .chat-form input::placeholder { @apply text-muted; }
+[data-platform] .chat-form input:focus, [data-platform] .chat-form input:focus-visible { outline: none; @apply elevation-flat; }
+[data-platform] .send-btn { @apply size-[36px] flex-none rounded-circle grid place-items-center surface-accent text-on-action elevation-panel; transition: scale .25s var(--spring); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { [data-platform] .send-btn:enabled:hover { scale: 1.06; } }
+[data-platform] .send-btn:enabled:active { scale: .95; }
+
+[data-platform="mobile"][data-route="assistant"] .mobile-scroll { @apply overflow-hidden flex flex-col pb-0; }
+[data-platform="mobile"][data-route="assistant"] .m-view { @apply flex-1 min-h-0 gap-[9px]; margin-inline: -16px; padding-inline: 16px; }
+[data-platform] .ask-head { @apply flex-none grid; grid-template-columns: 1fr auto 1fr; @apply items-center m-0; }
+[data-platform] .ask-head button { @apply inline-flex items-center justify-center min-w-[44px] min-h-[44px]; }
+[data-platform] .ask-head .avatar { justify-self: start; @apply surface-tinted text-content frame-reset rounded-circle text-label-copy elevation-flat; }
+[data-platform] .ask-head h1 { @apply text-body-copy; line-height: 1.25; letter-spacing: -.025em; @apply weight-bold; }
 [data-layout="compact"] .ask-head { grid-template-columns: 88px minmax(0, 1fr) 88px; }
-[data-layout="compact"] .ask-head h1 { text-align: center; }
-[data-platform] .ask-head h1 button { gap: 4px; max-width: 100%; }
-[data-platform] .ask-head h1 button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-[data-platform] .ask-head h1 .ic { width: 16px; height: 16px; transform: rotate(90deg); stroke-width: 2.6; }
-[data-platform] .ask-head > div { display: flex; justify-content: flex-end; }
-[data-platform] .ask-head .ic { width: 24px; height: 24px; stroke-width: 2; }
-[data-platform] .ask-conversation { flex: 1; min-height: 0; position: relative; display: flex; }
-[data-platform] .ask-conversation .chat-scroll { margin: 0; padding: 6px 0 12px; gap: 15px; scroll-behavior: auto; scrollbar-width: none; overscroll-behavior: contain; }
-[data-platform] .ask-mark { position: absolute; inset: 0; margin: auto; width: 92px; height: 92px; color: var(--brand); opacity: .38; stroke-width: 1.6; pointer-events: none; }
-[data-platform] .ask-conversation:has(.bubble) .ask-mark, [data-platform] .ask-conversation:has(.bubble) + .ask-ideas { display: none; }
-[data-platform] .ask-conversation .bubble { flex: none; overflow-wrap: anywhere; white-space: pre-wrap; font-size: var(--fs-15); line-height: 1.48; font-weight: 400; }
-[data-platform] .ask-conversation .bubble.user { padding: 10px 15px; max-width: 86%; color: var(--ink-1); background: var(--brand-soft); border: 0; border-radius: var(--radius-lg); }
-[data-platform] .ask-conversation .bubble.bot { max-width: 100%; padding: 2px 3px; border: none; background: none; }
-[data-platform] .ask-conversation .who { display: none; }
-[data-platform] .ask-conversation .bubble-chip { max-width: 100%; height: auto; padding: 8px 12px; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-13); background: var(--surface-1); }
-@media (hover: hover) { [data-platform] .ask-conversation .bubble-chip:hover { background: var(--surface-3); } }
+[data-layout="compact"] .ask-head h1 { @apply text-center; }
+[data-platform] .ask-head h1 button { @apply gap-[4px] max-w-full; }
+[data-platform] .ask-head h1 button span { @apply overflow-hidden whitespace-nowrap text-ellipsis; }
+[data-platform] .ask-head h1 .ic { @apply size-[16px]; transform: rotate(90deg); stroke-width: 2.6; }
+[data-platform] .ask-head > div { @apply flex justify-end; }
+[data-platform] .ask-head .ic { @apply size-[24px] stroke-2; }
+[data-platform] .ask-conversation { @apply flex-1 min-h-0 relative flex; }
+[data-platform] .ask-conversation .chat-scroll { @apply m-0; padding: 6px 0 12px; @apply gap-[15px] scroll-auto scrollbar-none overscroll-contain; }
+[data-platform] .ask-mark { @apply absolute inset-0 m-auto size-[92px] text-action opacity-38; stroke-width: 1.6; @apply pointer-events-none; }
+[data-platform] .ask-conversation:has(.bubble) .ask-mark, [data-platform] .ask-conversation:has(.bubble) + .ask-ideas { @apply hidden; }
+[data-platform] .ask-conversation .bubble { @apply flex-none wrap-anywhere whitespace-pre-wrap text-label-copy; line-height: 1.48; font-weight: 400; }
+[data-platform] .ask-conversation .bubble.user { padding: 10px 15px; @apply max-w-[86%] text-content; background: var(--brand-soft); @apply frame-reset rounded-ui-lg; }
+[data-platform] .ask-conversation .bubble.bot { @apply max-w-full; padding: 2px 3px; @apply frame-none surface-none; }
+[data-platform] .ask-conversation .who { @apply hidden; }
+[data-platform] .ask-conversation .bubble-chip { @apply max-w-full h-auto; padding: 8px 12px; @apply whitespace-normal wrap-anywhere text-caption surface-base; }
+@media (hover: hover) { [data-platform] .ask-conversation .bubble-chip:hover { @apply surface-raised; } }
 [data-layout="compact"] .ask-ideas {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  @apply grid grid-cols-2;
   container: suggestions / inline-size;
-  grid-auto-rows: max-content;
-  gap: var(--space-2);
-  max-height: 42%;
-  overflow-y: auto;
-  padding: var(--space-1);
+  @apply auto-rows-max gap-2 max-h-[42%] overflow-y-auto p-1;
 }
 [data-layout="compact"] .ask-ideas button {
-  display: grid;
-  justify-items: start;
+  @apply grid justify-items-start;
   align-content: start;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
-  padding: var(--space-3);
-  border-radius: var(--r-card);
-  background: var(--surface-2);
-  font-weight: var(--fw-medium);
-  font-size: var(--fs-13);
+  @apply gap-2 min-h-tap p-3 rounded-mobile-card surface-group system-weight-medium text-caption;
   line-height: var(--leading-body);
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 @container suggestions (width < 14rem) {
-  [data-layout="compact"] .ask-ideas button { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; }
+  [data-layout="compact"] .ask-ideas button { @apply col-span-full; grid-template-columns: auto 1fr; @apply items-center; }
 }
-[data-platform] .ask-ideas .ic { color: var(--brand); }
+[data-platform] .ask-ideas .ic { @apply text-action; }
 [data-platform] .ask-ideas button:first-child .ic { color: var(--cat-service); }
 [data-platform] .ask-ideas button:nth-child(3) .ic { color: var(--cat-wash); }
-[data-platform] .ask-ideas button:active { opacity: .7; }
-:root[data-keyboard-open="true"] [data-layout="compact"] .m-view:has(#chat-input:focus) .ask-ideas { display: none; }
+[data-platform] .ask-ideas button:active { @apply opacity-70; }
+:root[data-keyboard-open="true"] [data-layout="compact"] .m-view:has(#chat-input:focus) .ask-ideas { @apply hidden; }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .ask-mark { animation: spark-in .48s var(--ease-spring) backwards; }
   [data-platform] .ask-mark .ic-glint {
-    transform-box: fill-box;
-    transform-origin: center;
+    @apply transform-fill origin-center;
     animation: glint .5s var(--ease-spring) .2s backwards;
   }
   @keyframes spark-in { from { opacity: 0; transform: rotate(-12deg) scale(.78); } }
@@ -67,45 +79,40 @@
   [data-platform] .ask-ideas button:nth-child(4) { animation-delay: 120ms; }
   @keyframes prompt-in { from { transform: translateY(8px); opacity: 0; } }
 }
-[data-platform] .ask-form { display: flex; flex: none; gap: 8px; align-items: flex-end; min-height: 50px; margin-bottom: 3px; }
-[data-platform] .ask-form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface-1); }
-[data-platform] .ask-form [data-chat-add] { height: 50px; }
-[data-platform] .ask-form [data-chat-add] { width: 50px; height: 50px; }
-[data-platform] .ask-form [data-chat-add] .ic { width: 29px; height: 29px; }
-[data-platform] .ask-field { flex: 1; display: flex; min-width: 0; min-height: 50px; align-items: flex-end; padding: 0 2px 0 var(--space-4); }
-[data-platform] .ask-field:focus-within { border-color: var(--brand); }
-[data-platform] .ask-field textarea { flex: 1; min-width: 0; min-height: 24px; max-height: 120px; padding: 13px 0; resize: none; overflow-y: auto; background: transparent; font: inherit; font-size: max(16px, var(--fs-15)); line-height: 1.35; border: 0; color: var(--ink-1); }
-.app-viewport[data-platform] .screen .ask-field textarea:focus { outline: none; box-shadow: none; }
-.app-viewport[data-layout="wide"] .screen .ask-field:has(textarea:focus-visible) { box-shadow: var(--focus-ring); }
-[data-layout="compact"] .ask-field textarea:placeholder-shown { text-overflow: ellipsis; }
-[data-platform] .ask-field textarea::placeholder { color: var(--ink-2); }
-[data-platform] .ask-field button { color: var(--on-accent); background: var(--brand); box-shadow: none; }
-[data-platform] .ask-field .ic { width: 22px; height: 22px; stroke-width: 2; }
-[data-platform] .ask-field textarea:placeholder-shown ~ .send-btn, [data-platform] .ask-field textarea:not(:placeholder-shown) ~ [data-chat-voice] { display: none; }
-[data-platform] .ask-current { color: var(--ink-2); overflow-wrap: anywhere; padding-block: 10px; font-size: var(--fs-15); }
+[data-platform] .ask-form { @apply flex flex-none gap-[8px] items-end min-h-[50px] mb-[3px]; }
+[data-platform] .ask-form button { @apply flex-none grid place-items-center size-[44px] rounded-circle; }
+[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { @apply frame-strong rounded-control surface-base; }
+[data-platform] .ask-form [data-chat-add] { @apply h-[50px]; }
+[data-platform] .ask-form [data-chat-add] { @apply size-[50px]; }
+[data-platform] .ask-form [data-chat-add] .ic { @apply size-[29px]; }
+[data-platform] .ask-field { @apply flex-1 flex min-w-0 min-h-[50px] items-end; padding: 0 2px 0 var(--space-4); }
+[data-platform] .ask-field:focus-within { @apply border-action; }
+[data-platform] .ask-field textarea { @apply flex-1 min-w-0 min-h-[24px] max-h-[120px]; padding: 13px 0; @apply resize-none overflow-y-auto surface-clear; font: inherit; font-size: max(16px, var(--fs-15)); line-height: 1.35; @apply frame-reset text-content; }
+.app-viewport[data-platform] .screen .ask-field textarea:focus { outline: none; @apply elevation-flat; }
+.app-viewport[data-layout="wide"] .screen .ask-field:has(textarea:focus-visible) { @apply elevation-focus; }
+[data-layout="compact"] .ask-field textarea:placeholder-shown { @apply text-ellipsis; }
+[data-platform] .ask-field textarea::placeholder { @apply text-secondary; }
+[data-platform] .ask-field button { @apply text-on-action surface-action elevation-flat; }
+[data-platform] .ask-field .ic { @apply size-[22px] stroke-2; }
+[data-platform] .ask-field textarea:placeholder-shown ~ .send-btn, [data-platform] .ask-field textarea:not(:placeholder-shown) ~ [data-chat-voice] { @apply hidden; }
+[data-platform] .ask-current { @apply grid gap-1 text-content wrap-anywhere; padding-block: 10px; @apply text-label-copy; }
+[data-platform] .ask-current small { @apply text-secondary text-caption; }
 [data-layout="compact"] .ask-form {
   min-height: var(--dock-compose-size);
-  height: auto;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface-1);
+  @apply h-auto gap-[2px] p-[3px] frame-strong rounded-control surface-base;
 }
-[data-layout="compact"] .ask-form:focus-within { border-color: var(--brand); }
-.app-viewport[data-layout="compact"] .screen .ask-form:has(textarea:focus-visible) { box-shadow: var(--focus-ring); }
+[data-layout="compact"] .ask-form:has(textarea:focus) { @apply border-action; box-shadow: 0 0 0 1px var(--brand); }
+.app-viewport[data-layout="compact"] .screen .ask-form .ask-field textarea:focus-visible { @apply elevation-flat; }
 [data-layout="compact"] .ask-form :is([data-chat-add], .ask-field) {
-  border: 0;
-  background: transparent;
-  padding: 0;
+  @apply frame-reset surface-clear p-0;
 }
-[data-layout="compact"] .ask-field textarea { padding: 10px 0; }
-[data-layout="compact"] .ask-form [data-chat-add] { height: auto; }
-[data-layout="compact"] .ask-form [data-chat-add] { width: 44px; color: var(--ink-1); }
-[data-layout="compact"] .ask-form [data-chat-add] .ic { width: 24px; height: 24px; }
+[data-layout="compact"] .ask-field { @apply min-h-tap; }
+[data-layout="compact"] .ask-field textarea { padding: 11px 0; }
+[data-layout="compact"] .ask-form [data-chat-add] { @apply h-tap; }
+[data-layout="compact"] .ask-form [data-chat-add] { @apply w-[44px] text-content; }
+[data-layout="compact"] .ask-form [data-chat-add] .ic { @apply size-[24px]; }
 @media (max-width: 355px) {
-  [data-platform] .ask-head h1 { font-size: var(--fs-15); }
-  [data-platform] .ask-ideas button { min-height: 46px; font-size: var(--fs-13); }
+  [data-platform] .ask-head h1 { @apply text-label-copy; }
+  [data-platform] .ask-ideas button { @apply min-h-[46px] text-caption; }
 }
-@media (max-height: 480px) { [data-layout="compact"] .ask-ideas { display: none; } [data-platform] .ask-mark { max-height: 65%; } }
+@media (max-height: 480px) { [data-layout="compact"] .ask-ideas { @apply hidden; } [data-platform] .ask-mark { @apply max-h-[65%]; } }

@@ -1,3 +1,5 @@
+import "../../styles/records.css";
+import "../../styles/secondary.css";
 import { language, t } from "../../lib/i18n.ts";
 import { useOptionalWorkspaceSession } from "../../lib/workspace-session.ts";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -7,8 +9,8 @@ import {
   applies, guideReference, matches, suggestBMW,
   variantDetails, variantId, variants, variantText, type Issue, type Variant,
 } from "../../lib/bmw-guide.ts";
-import { DraggableSheet } from "../DraggableSheet.tsx";
-import { ChevronRightIcon, Icon, SearchIcon } from "../Icons.tsx";
+import { Sheet } from "../../ui/Sheet.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import { ZoneSymbol } from "./ZoneSymbol.tsx";
 import "./BMWGuide.css";
 
@@ -38,9 +40,9 @@ function Entry({ label, title, children, icon }: {
       <summary>
         {icon && <ZoneSymbol zone={icon} />}
         <span><small>{label}</small><strong>{title}</strong></span>
-        <ChevronRightIcon size={14} />
+        <Icon name="next" size={14} weight="bold" />
       </summary>
-      <div className="bmw-copy">{children}</div>
+      <div className="bmw-copy grid gap-2">{children}</div>
     </details>
   );
 }
@@ -56,13 +58,13 @@ function ModelCard({ row }: { row: Variant }) {
         <span>{t("BMWGuide.drivetrain")}<b>{drive || "—"}</b></span>
       </div>
       <details>
-        <summary>{t("BMWGuide.specificationsAndSources")}<ChevronRightIcon /></summary>
-        <div className="bmw-copy">
+        <summary>{t("BMWGuide.specificationsAndSources")}<Icon name="next" size={12} weight="bold" /></summary>
+        <div className="bmw-copy grid gap-2">
           <p>{gen.body}{t("BMWGuide.generationYears")}{gen.from}{gen.to ? "–" + gen.to : t("BMWGuide.onward")}.</p>
           <p>{join(market, gearbox ? t("BMWGuide.gearboxOptions") + gearbox : t("BMWGuide.gearboxUnspecified"))}</p>
           {specification && <p>{specification}</p>}
           <small>{t("BMWGuide.exampleConfigurationCheckTheMarketProductionMonthAnd")}</small>
-          <div className="bmw-sources">
+          <div className="bmw-sources flex flex-wrap">
             <Link href={gen.url}>{t("BMWGuide.chassis")}</Link><Link href={row.url}>{t("BMWGuide.variant")}</Link>
             {row.gearboxUrl && <Link href={row.gearboxUrl}>{t("BMWGuide.specification")}</Link>}
           </div>
@@ -153,7 +155,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
   );
 
   return (
-    <DraggableSheet open formLayout focusOnOpen title={t("BMWGuide.guide")} onClose={onClose}
+    <Sheet open formLayout focusOnOpen title={t("BMWGuide.guide")} onClose={onClose}
       rightAction={<button className="sheet-nav-btn" type="button" onClick={onClose}>{t("BMWGuide.close")}</button>}
       leftAction={row ? <button className="sheet-nav-btn" type="button" onClick={() => select(null)}>{t("BMWGuide.allBMWs")}</button>
         : hint.selected && <button className="sheet-nav-btn" type="button" onClick={() => select(hint.selected!)}>{t("BMWGuide.myBMW")}</button>}
@@ -172,26 +174,26 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
               {Array.from({ length: (generation.to ?? 2026) - Math.max(generation.from, 2006) + 1 },
                 (_, i) => <option key={i}>{(generation.to ?? 2026) - i}</option>)}
             </select>
-          ) : <span className="bmw-total">{byChassis.size}{t("BMWGuide.chassisCodes")}</span>}
+          ) : <span className="bmw-total whitespace-nowrap">{byChassis.size}{t("BMWGuide.chassisCodes")}</span>}
         </header>
-        <div className="bmw-tabs" role="group" aria-label={t("BMWGuide.guideSection")}>
+        <div className="bmw-tabs relative grid" role="group" aria-label={t("BMWGuide.guideSection")}>
           {(Object.keys(pages) as Page[]).map(id => (
             <button type="button" key={id} aria-pressed={page === id}
               onClick={() => switchPage(id, id === "models" && row ? row.chassis : "")}>{pages[id]}</button>
           ))}
         </div>
-        <div className="bmw-search">
-          <SearchIcon size={19} />
+        <div className="bmw-search flex items-center">
+          <Icon name="search" size={18} />
           <input type="search" aria-label={t("BMWGuide.searchTheGuide")} autoComplete="off" spellCheck={false}
             value={query} placeholder={page === "models" ? t("BMWGuide.chassisModelOrEngine") : page === "issues" ? t("BMWGuide.symptomOrSystem") : t("BMWGuide.componentOrCode")}
             onChange={e => { setSearch(e.target.value); setLimit(24); }} />
           {query && <button aria-label={t("BMWGuide.clearSearch")} type="button" onClick={() => setSearch("")}><Icon name="close" size={16} /></button>}
         </div>
-        {page === "models" && !query && <div className="bmw-chips">
+        {page === "models" && !query && <div className="bmw-chips flex flex-wrap gap-1.5">
           {examples.map(code => <button key={code} type="button" onClick={() => setSearch(code)}>{code}</button>)}
         </div>}
         {page === "units" && row && !query && <ModelCard key={variantId(row)} row={row} />}
-        {page === "units" && !compact && <div className="bmw-chips">
+        {page === "units" && !compact && <div className="bmw-chips flex flex-wrap gap-1.5">
           {(["engine", "transmission"] as const).map(key => (
             <button key={key} type="button" aria-pressed={unit === key} onClick={() => setUnit(unit === key ? undefined : key)}>
               {key === "engine" ? t("BMWGuide.engines") : t("BMWGuide.transmission")}
@@ -220,7 +222,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
               <b>{v.chassis}</b>
               <span><strong>{v.model} · {v.engine}</strong>
                 <small>{gen.body} · {gen.from}{gen.to ? "–" + gen.to : "+"}</small></span>
-              <ChevronRightIcon size={14} />
+              <Icon name="next" size={14} weight="bold" />
             </button>;
           })}
           {motors.map(e => <Entry key={e.code} icon="engine" title={join(e.code, details?.volume ?? (!row && e.volume !== "—" ? e.volume : undefined))}
@@ -236,7 +238,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
           {problems.map(i => <Problem key={i.id} item={i} selected={picked.includes(i)}
             toggle={onInspect ? () => setPicked(list => list.includes(i) ? list.filter(p => p !== i) : [...list, i]) : undefined} />)}
         </div>
-        {!count && <div className="bmw-empty">
+        {!count && <div className="bmw-empty grid gap-1.5">
           <strong>{query ? t("BMWGuide.noMatches") : t("BMWGuide.noArticlesForThisVersionYet")}</strong>
           <button type="button" onClick={resetResults}>
             {query || unit ? t("BMWGuide.resetFilters") : t("BMWGuide.showAllBMWs")}
@@ -244,6 +246,6 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
         </div>}
         {modelList.length > limit && <button className="bmw-more" type="button" onClick={() => setLimit(limit + 40)}>{t("BMWGuide.showMore")}</button>}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

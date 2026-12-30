@@ -1,4 +1,4 @@
-import { Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { language, switchLanguage } from "../lib/i18n.ts";
 
 export function LanguageSwitch({ className, compact = false }: { className: string; compact?: boolean }) {

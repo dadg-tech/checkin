@@ -34,6 +34,8 @@ test("дневник из Telegram, запись звука и автономн�
   await expect(save).toBeDisabled();
   await sheet.getByLabel("Что происходит и когда").fill(note);
   const picker = sheet.getByLabel("Фото, аудио или видео");
+  await expect(picker).toHaveAccessibleName("Фото, аудио или видео до 10 МБ · необязательно");
+  await expect(sheet).not.toContainText("Фото или запись необязательны.");
   // WebKit uses Option+Tab to include non-text controls in keyboard navigation.
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   await expect(picker).toBeFocused();

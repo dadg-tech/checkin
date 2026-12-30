@@ -109,6 +109,16 @@ test("empty query returns only quick actions and never record results", () => {
   assert.equal(model.flat.length, 2);
 });
 
+test("recent actions lead the empty search once and unavailable commands stay hidden", () => {
+  const recentActionIds = ["deleted", "parking", "parking"];
+  const empty = buildCommandSearchModel({ ...input, query: "  ", recentActionIds });
+  assert.deepEqual(empty.sections.map(section => section.id), ["recent", "actions"]);
+  assert.deepEqual(empty.flat.map(item => item.id), ["action:parking", "action:oil"]);
+  const typed = buildCommandSearchModel({ ...input, query: "oil", recentActionIds });
+  assert.equal(typed.sections[0]?.id, "actions");
+  assert.equal(typed.flat[0]?.id, "action:oil");
+});
+
 test("short queries stay local and below the server and collection thresholds", () => {
   assert.equal(shouldRunServerSearch("a", true), false);
   assert.equal(shouldRunServerSearch("ab", true), true);

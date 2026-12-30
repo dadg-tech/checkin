@@ -52,6 +52,115 @@ Use the same harness for both builds. The Expenses tab has its own 350 ms sample
 
 Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
+## Phase 4 Tailwind verification
+
+All 125 source stylesheets from `cbe00b5a` were migrated. Twenty-four partials moved into their owning stylesheets. The tree now has 102 Tailwind inputs including the new shared utilities. Vite emits 74 CSS assets, as before. The standalone widget compiles its own stylesheet.
+
+| Minified CSS | Before migration | After migration |
+| --- | ---: | ---: |
+| App shell | 38,778 B | 39,189 B |
+| Initial browser garage | 205,897 B | 210,886 B |
+| All emitted stylesheets | 702,744 B | 723,499 B |
+
+The bundle gate passed. Tailwind emits additional fallback rules for mixed colors. Sharing neutral alpha values, status colors and category tints reduced total CSS from about 730.5 kB in the intermediate build to 723.5 kB.
+
+The timing gate **failed**. The table compares the same phase 4 baseline (`7fb140f3`) with the final migration build. Each mode used eight cold / repeat pairs. Times are p75 milliseconds. Slow intervals count frames over 25 ms during the Expenses transition.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 650.0 / 280.1 → 596.4 / 271.0 | 85.6 / 86.2 → 59.2 / 62.4 | 1 / 0 → 1 / 2 |
+| PWA | 668.3 / 168.2 → 594.4 / 164.7 | 85.1 / 59.5 → 63.4 / 46.9 | 2 / 0 → 6 / 0 |
+| Mini App | 775.1 / 320.7 → 657.4 / 320.5 | 88.0 / 79.0 → 59.8 / 59.3 | 0 / 1 → 0 / 4 |
+
+The first migration run also missed the cold PWA amount target (60.9 ms) and the repeat Mini App garage target (376 ms). The second run passed all garage budgets. Cold PWA amount entry and slow intervals still block phase completion. The measurements do not isolate the cause of the frame delays.
+
+## Phase 4 follow-up
+
+Compared with `7fb140f3`, the garage loads the active page separately from the shell. Only wide layouts request the sidebar. The Expenses tab prepares the editor for synchronous focus on iOS. On a fresh compact entry the amount field paints first and the date and category controls follow during the entrance transition. Automatic Telegram login defers the sign-in form for up to 200 ms while the session resolves.
+
+The unchanged performance gate passed. Each build ran eight cold / repeat pairs per mode on the Chromium harness described above. Times are p75 milliseconds. Slow intervals count frames over 25 ms when switching to Expenses.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 650.0 / 280.1 → 582.5 / 249.8 | 85.6 / 86.2 → 51.0 / 54.3 | 1 / 0 → 1 / 0 |
+| PWA | 668.3 / 168.2 → 593.6 / 152.0 | 85.1 / 59.5 → 55.6 / 43.1 | 2 / 0 → 0 / 0 |
+| Mini App | 775.1 / 320.7 → 644.2 / 290.9 | 88.0 / 79.0 → 51.6 / 54.5 | 0 / 1 → 0 / 0 |
+
+Moving static layout rules to Tailwind introduced additional slow frames during repeat tab switches in an intermediate build. The monthly report now waits for the entrance animation to settle before mounting. Reduced motion bypasses the wait. The table reports the full series after that change.
+
+Minified CSS sizes before compression
+
+| Scope | Before | After |
+| --- | ---: | ---: |
+| App shell | 241,361 B | 38,778 B |
+| Initial browser garage | 320,738 B | 205,897 B |
+| All emitted stylesheets | 794,749 B | 702,744 B |
+
+The garage count sums the unique CSS assets requested before the first tab interaction (request start before `ready + 450 ms`). All eight cold browser samples on each build gave the same totals. The shell budget is enforced by `npm run check:bundle` at strictly below 40,000 bytes. It excludes the theme, shared styles, and page chunks. The project still uses CSS for responsive rules, component states, animation, and layouts alongside Tailwind utilities.
+
+## Phase 4 initial verification
+
+Each cell compares phase 3 (`f83d9e82`) → phase 4, cold / repeat, with eight pairs per mode and build. Garage and amount field show p75 milliseconds. Slow intervals count frames over 25 ms during the Expenses tab transition.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 677.8 / 293.2 → 650.0 / 280.1 | 85.5 / 91.9 → 85.6 / 86.2 | 1 / 0 → 1 / 0 |
+| PWA | 649.8 / 173.9 → 668.3 / 168.2 | 88.6 / 67.6 → 85.1 / 59.5 | 2 / 0 → 2 / 0 |
+| Mini App | 806.8 / 337.6 → 775.1 / 320.7 | 90.2 / 86.8 → 88.0 / 79.0 | 3 / 0 → 0 / 1 |
+
+The performance gate failed. All six amount field timings exceeded budget. Repeat browser startup missed by 0.1 ms and cold Mini App startup by 35.1 ms. One repeat Mini App transition exceeded 25 ms. Cold PWA startup slowed by 18.5 ms but stayed within budget.
+
+The active core catalog shrank from 456,440 to 400,747 bytes in Russian and from 320,162 to 280,033 in English. Twelve feature catalogs now load separately per language, up from five. The passport, warranty panel and cost simulator load on demand.
+
+Minified App CSS dropped from 289,361 to 241,361 bytes (38.58 kB gzip). The target of 40 kB before compression remains open. All emitted CSS together dropped from 828,847 to 794,749 bytes. The source tree still contains 127 stylesheets, including shared tokens and component styles.
+
+## Phase 2 verification
+
+The primary dock and rail now use Base UI tabs. Sheet state stays outside the memoized tab list. The layout module loads separately for shared Motion indicators. The production gzip sizes are 1,106 bytes for the entry, 10,948 for SessionGate and 122,765 for App.
+
+Each cell compares phase 1 (`fb221b99`) → phase 2, with cold / repeat results per build. Each series used eight pairs per mode. The first two columns report p75 milliseconds. The last counts Expenses tab frame intervals over 25 ms.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 648.0 / 278.1 → 669.6 / 284.0 | 86.7 / 83.3 → 84.0 / 88.6 | 5 / 0 → 3 / 0 |
+| PWA | 644.6 / 164.9 → 657.3 / 179.0 | 82.6 / 60.5 → 89.6 / 64.7 | 2 / 0 → 1 / 0 |
+| Mini App | 794.1 / 315.7 → 817.0 / 327.7 | 83.1 / 80.3 → 90.0 / 85.6 | 2 / 0 → 1 / 0 |
+
+The tab frame check passed in all six scenarios. The performance gate still fails. Amount entry exceeded budget across both builds in every scenario. Cold Mini App readiness exceeded 740 ms on both builds. Repeat browser readiness went from 278.1 to 284 ms against a 280 ms target. Keep the existing budgets for subsequent work.
+
+## Phase 0 verification
+
+The production build after the glass control changes passed all three gzip budgets. The entry uses 1,108 bytes, SessionGate 10,937 and App 126,707. WebKit and Chromium requested a single AVIF for the test BMW. The active catalog stayed available on the first offline reload for both languages.
+
+Compared with the pre-migration build, the two initial catalogs previously used 845,172 uncompressed bytes in total. The Russian core and its import facade use 456,492 bytes, saving 388,680 bytes. The English pair uses 320,214 bytes. Including the rest of the migrated frontend, cold browser JavaScript under `/assets/` at p75 fell from 1,799,999 to 1,708,637 uncompressed bytes (548.2 to 523.4 kB compressed). The net reduction of 91,362 bytes falls short of the projected 370–496 kB for the entire startup payload.
+
+The same harness ran eight cold and repeat pairs for each mode. The table shows p75 in milliseconds and total slow Expenses tab intervals, in cold / repeat order.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 643.5 / 274.1 | 87.1 / 89.7 | 3 / 1 |
+| PWA | 648.9 / 168.5 | 86.2 / 63.9 | 5 / 0 |
+| Mini App | 772.9 / 319.7 | 83.0 / 84.4 | 0 / 0 |
+
+The performance gate still fails for amount entry in every scenario, Mini App cold readiness and slow tab intervals on both browser launches and cold PWA launch. The measurements below describe the earlier migration build.
+
+## React UI migration
+
+Each row compares the local production build immediately before the headless migration with the migrated build. Both include the earlier mobile UI changes. The harness collected eight cold and warm pairs per mode at 390 × 844 with 3× CPU throttling. Some local tests overlapped with sampling, so use these numbers as a diagnostic comparison. The acceptance thresholds above remain unchanged.
+
+| Mode | Launch | Ready p75, ms | Amount p75, ms | Confirmation p75, ms | Journal p75, ms | Slow tab intervals |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Browser | cold | 655.2 → 666.2 | 63.3 → 93.8 | 27.6 → 58.7 | 401.9 → 420.6 | 1 → 5 |
+| Browser | warm | 282.3 → 281.3 | 62.1 → 94.4 | 27.1 → 65.5 | 402.5 → 420.6 | 0 → 1 |
+| PWA | cold | 594.6 → 649 | 65.1 → 92.8 | 26.2 → 56.2 | 398.3 → 416 | 0 → 4 |
+| PWA | warm | 160.1 → 174.9 | 48 → 64.7 | 22 → 55 | 388.1 → 401.8 | 0 → 0 |
+| Mini App | cold | 821.6 → 787 | 63.1 → 90.3 | 27 → 58 | 400 → 418 | 0 → 1 |
+| Mini App | warm | 328.8 → 341.8 | 63.4 → 92 | 26.7 → 58.3 | 400.7 → 425.5 | 0 → 4 |
+
+The cold browser fetched 548.2 → 523.2 kB of compressed JavaScript and 67.0 → 61.7 kB of compressed CSS before readiness. The three gzip budgets passed at 1,106 bytes for the entry, 10,935 for SessionGate and 126,621 for App. The main App stylesheet fell from 348,597 to 290,443 uncompressed bytes. The 40 kB target remains open.
+
+The performance gate failed. In particular, opening the amount field exceeded its budget. The active language loads before translated module constants are evaluated. The core includes 6,465 messages per language and another 525 load with optional screens. The app now prepares Sonner while the sheet is open so the first saved expense can display confirmation without waiting for the initial notification import.
+
 ## Monochrome workspace
 
 Each cell shows `dev` at `1a7127d` → Phase 6 at `96328dc` → optimized build. Each build ran eight cold and repeat pairs per mode on an Apple M4 Pro running macOS 27.3 with the same harness, 3× CPU throttle and proxy settings. Journal time starts when the save response ends. Slow intervals are totals across eight Expenses tab switches per row.

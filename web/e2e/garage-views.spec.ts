@@ -27,7 +27,7 @@ test("в пустом гараже доступна карта до настро
   await page.reload();
   await openCarTab(page);
   await (await passport).finished();
-  await expect(modes.getByRole("button")).toHaveText(["Обзор", "Узлы"]);
+  await expect(modes.getByRole("button")).toHaveText(["Обзор", "Карта"]);
   await expect(modes.getByRole("button", { name: "Рентген" })).toHaveCount(0);
 });
 

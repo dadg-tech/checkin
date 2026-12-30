@@ -7,7 +7,7 @@ const policy = "А".repeat(120);
 test("паспорт сохраняет VIN и расходники, копирует значения и удаляет строки", async ({ browserName, page, context, isMobile }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
   await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
 
   const dialog = await openCarSettings(page);
@@ -18,7 +18,11 @@ test("паспорт сохраняет VIN и расходники, копир�
   const empty = passport.getByText("Паспорт пока пуст.");
 
   await expect(empty).toBeVisible();
-  await edit.click();
+  await expect(dialog.getByRole("region", { name: "Приложение" })).toHaveCount(0);
+  await passport.getByRole("button", { name: "Заполнить паспорт" }).click();
+  await expect(dialog.getByLabel("Госномер", { exact: true })).toHaveCount(1);
+  const plate = "А123ВС77";
+  await passport.getByLabel("Госномер", { exact: true }).fill(plate);
   const vinInput = passport.getByLabel("VIN", { exact: true });
   await vinInput.fill("12345");
   await add.click();
@@ -34,6 +38,8 @@ test("паспорт сохраняет VIN и расходники, копир�
   await vinInput.fill(vin.toLowerCase());
   await save.click();
   await expect(passport.getByText(vin, { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Госномер", { exact: true })).toHaveValue(plate);
+  await expect(passport.getByText(plate, { exact: true })).toBeVisible();
   await expect(passport.getByText(policy, { exact: true })).toBeVisible();
   await expect.poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 

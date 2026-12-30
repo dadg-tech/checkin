@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ToastState } from "../components/ToastPill.tsx";
+import type { ToastState } from "../ui/Toast.tsx";
 import { t } from "../lib/i18n.ts";
 import { channelError, connectPushDevice, pushOfferEvent, useNotificationChannels, usePushDevice } from "../lib/notification-channels.ts";
 import { detectWebPushSupport } from "../lib/web-push.ts";

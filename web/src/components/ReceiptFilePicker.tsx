@@ -6,7 +6,7 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { useAssistantStatusQuery } from "../lib/queries.ts";
 import { isValidIsoDate } from "../lib/date.ts";
 import { openTelegramQrScanner } from "../lib/telegram.ts";
-import { Icon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
 
 const QrScannerPanel = lazy(() => import("../features/expenses/sheet/QrScannerPanel.tsx").then(m => ({ default: m.QrScannerPanel })));
@@ -224,17 +224,17 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
   return { file, status, selectionError, clear, select, scanQr, qrFallback, submitQrFallback, cancelQrFallback, restore, refine, aiAvailable, aiProvider: aiStatus.data?.provider };
 }
 
-async function inspectDocument(file: File) {
+async function inspectDocument(file: File, onPages?: (count: number) => void) {
   if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name) && await file.slice(0, 5).text() !== "%PDF-") return "other";
   const { inspectReceiptPdf } = await import("../lib/bank-pdf.ts");
-  return inspectReceiptPdf(new Uint8Array(await file.arrayBuffer()));
+  return inspectReceiptPdf(new Uint8Array(await file.arrayBuffer()), onPages);
 }
 
-export async function orderFileError(file: File) {
+export async function orderFileError(file: File, onPages?: (count: number) => void) {
   const invalid = attachmentError(file);
   if (invalid) return invalid;
   try {
-    return await inspectDocument(file) === "statement" ? statementMessage : "";
+    return await inspectDocument(file, onPages) === "statement" ? statementMessage : "";
   } catch {
     return t("ReceiptFilePicker.couldNotCheckTheFileChooseItAgain");
   }
@@ -325,13 +325,14 @@ export function ReceiptFilePicker({
       {mobileRecord ? <>
         <div className="field-label">{t("ReceiptFilePicker.receiptOrFile")}</div>
         <MobileExpenseReceiptActions disabled={disabled} onSelect={onSelect} onScanQr={onScanQr}
+          replace={!!receipt.file || receipt.status.kind === "unverified"}
           scanDisabled={receipt.status.kind === "reading"} />
-        <div className="record-receipt-selection">
-          <span id="rec-receipt-name" role="status">{receipt.file?.name ?? (receipt.status.kind === "unverified" ? receipt.status.localFile.name : "")}</span>
+        <div className="record-receipt-selection flex items-center justify-between gap-2.5 scroll-my-3">
+          <span id="rec-receipt-name" className="min-w-0 wrap-anywhere text-caption text-secondary" role="status">{receipt.file?.name ?? (receipt.status.kind === "unverified" ? receipt.status.localFile.name : "")}</span>
           <button type="button" id="rec-receipt-remove" hidden={!receipt.file && receipt.status.kind !== "unverified"}
             disabled={disabled} onClick={receipt.clear}>{t("ReceiptFilePicker.remove")}</button>
         </div>
-      </> : <div className="car-photo-actions">
+      </> : <div className="car-photo-actions flex items-center justify-between gap-2">
         {onScanQr ? (
           <button
             type="button"
@@ -344,7 +345,7 @@ export function ReceiptFilePicker({
           </button>
         ) : null}
         <label className="upload-label-btn btn-control">
-          <PaperclipIcon size={15} />
+          <Icon name="clip" size={15} />
           <span>{receipt.file ? t("ReceiptFilePicker.replaceFile") : label}</span>
           <input
             type="file"
@@ -374,7 +375,7 @@ export function ReceiptFilePicker({
         {receiptStatusText(receipt.status, reviewCategory)}
       </div>
       {receipt.status.kind === "unverified" && (
-        <div className="car-photo-actions">
+        <div className="car-photo-actions flex items-center justify-between gap-2">
           <button type="button" className="upload-label-btn btn-control" disabled={disabled} onClick={receipt.status.confirm}>
             {t("ReceiptFilePicker.sendReceipt")}
           </button>
@@ -410,7 +411,7 @@ function ReceiptPreviewThumb({ file, reading }: { file: File; reading: boolean }
     return () => URL.revokeObjectURL(next);
   }, [file]);
   return (
-    <div className="receipt-preview-thumb" data-receipt-source="" data-reading={reading ? "true" : undefined}>
+    <div className="receipt-preview-thumb relative flex-none self-start" data-receipt-source="" data-reading={reading ? "true" : undefined}>
       {src ? <img src={src} alt="" /> : null}
     </div>
   );
@@ -432,7 +433,7 @@ function ReceiptAIConsent({ text, provider, disabled, onSend }: {
       {t("ReceiptFilePicker.checkTheTextBeforeSendingItToAI")}{provider ? ` (${provider})` : ""}{t("ReceiptFilePicker.removeNamesAddressesAndPaymentDetails")}
       <textarea value={excerpt} onChange={(event) => setExcerpt(event.currentTarget.value)} rows={5} />
     </label>
-    <div className="car-photo-actions">
+    <div className="car-photo-actions flex items-center justify-between gap-2">
       <button type="button" className="upload-label-btn btn-control"
         disabled={disabled || !excerpt.trim() || Array.from(excerpt.trim()).length > 6000}
         onClick={() => onSend(excerpt)}>{t("ReceiptFilePicker.sendTextToAI")}</button>

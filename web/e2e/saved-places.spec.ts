@@ -31,7 +31,14 @@ async function addPlace(page: Page, name: string, latitude: string, longitude: s
   const editor = page.getByRole("dialog", { name: "Новое место" });
   await expect(editor).toBeVisible();
   await editor.getByLabel("Название").fill(name);
-  if (category) await editor.getByRole("group", { name: "Категория" }).getByRole("button", { name: category, exact: true }).click();
+  if (category) {
+    const categories = editor.getByRole("group", { name: "Категория" });
+    const choice = categories.getByRole("button", { name: category, exact: true });
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await expect(categories.getByRole("button", { pressed: true })).toHaveCount(1);
+  }
+  await editor.locator("summary", { hasText: "Указать на карте" }).click();
   await editor.getByLabel("Широта").fill(latitude);
   await editor.getByLabel("Долгота").fill(longitude);
   await editor.getByRole("button", { name: "Сохранить место" }).click();
@@ -139,13 +146,16 @@ test("сохранённое место работает без геолокац
   await editor.getByLabel("Адрес").fill("Ленина, 1");
   await editor.getByLabel("В избранном").check();
   expect(tileRequests).toEqual([]);
+  await editor.locator("summary", { hasText: "Указать на карте" }).click();
   await editor.getByRole("button", { name: "Геоточка" }).click();
   await expect(editor.getByRole("alert")).toContainText("Разрешите доступ к геопозиции");
   await editor.getByLabel("Широта").fill("55,75123");
   await editor.getByLabel("Долгота").fill("37,61857");
+  await expect(editor.locator(".saved-map-controls")).toHaveCount(0);
   const beforeEditorMap = tileRequests.length;
   await editor.getByRole("button", { name: "Показать карту" }).click();
   await expect.poll(() => tileRequests.length).toBeGreaterThan(beforeEditorMap);
+  await expect(editor.locator(".saved-map-controls")).toBeVisible();
   await editor.getByRole("button", { name: "Сохранить место" }).click();
 
   const detail = page.getByRole("dialog", { name: "Лукойл на Ленина" });
@@ -311,11 +321,17 @@ test("тайлы карты запрашиваются только после �
   await section.locator(".auto-section-title").getByRole("button", { name: "Добавить место" }).click();
   const editor = page.getByRole("dialog", { name: "Новое место" });
   await expect(editor).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Отмена" })).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "Закрыть" })).toBeVisible();
   expect(tileRequests.length).toBe(afterReload);
+  await editor.locator("summary", { hasText: "Указать на карте" }).click();
   await expect(editor.locator('img[src*="tile.openstreetmap.org"]')).toHaveCount(0);
   await editor.getByRole("button", { name: "Показать карту" }).click();
   await expect.poll(() => tileRequests.length).toBeGreaterThan(afterReload);
   await editor.getByLabel("Название").fill("Ручная точка");
+  await editor.getByRole("button", { name: "Сохранить место" }).click();
+  await expect(editor.getByLabel("Адрес")).toBeFocused();
+  await expect(editor.locator(".saved-place-address [role=alert]")).toHaveText("Введите адрес или отметьте место на карте");
   await editor.getByLabel("Широта").fill("55.76");
   await editor.getByLabel("Долгота").fill("37.62");
   await editor.getByRole("button", { name: "Сохранить место" }).click();
@@ -348,7 +364,7 @@ test("метки переживают выход и вход, но не видн
 
   const profile = await openProfile(page);
   await profile.getByRole("button", { name: "Выйти", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Локальный вход (dev)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Открыть демогараж" })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), firstKey)).toBeNull();
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
@@ -439,6 +455,7 @@ test("a rejected place enqueue preserves the earlier offline edit and lets the e
   await section.locator(".auto-section-title").getByRole("button", { name: "Добавить место" }).click();
   const editor = page.getByRole("dialog", { name: "Новое место" });
   await editor.getByLabel("Название").fill("Вторая метка");
+  await editor.locator("summary", { hasText: "Указать на карте" }).click();
   await editor.getByLabel("Широта").fill("55.77");
   await editor.getByLabel("Долгота").fill("37.63");
   const submit = editor.getByRole("button", { name: "Сохранить место" });
@@ -549,7 +566,7 @@ test("координаты активной парковки сохраняют�
   await page.locator('[data-action="parking"]').click();
   const startParking = page.getByRole("dialog", { name: "Парковка" });
   await expect(startParking).toBeVisible();
-  await startParking.locator("summary", { hasText: "Дополнительные настройки парковки" }).click();
+  await startParking.locator("summary", { hasText: "Фото, координаты и тариф" }).click();
   const savedGroup = startParking.getByRole("group", { name: "Взять сохранённую парковку" });
   await savedGroup.getByRole("button", { name: "P2 у входа" }).click();
   await expect(startParking.getByLabel("Где машина?")).toHaveValue("P2 у входа");
@@ -764,4 +781,39 @@ test("последовательные офлайн-добавление и уд
     await upload.unroute().catch(() => undefined);
     await deviceB.context.close();
   }
+});
+
+test("an address-only place persists without requesting tiles or routing to a placeholder", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const tiles: string[] = [];
+  await page.route("https://tile.openstreetmap.org/**", route => {
+    tiles.push(route.request().url());
+    return route.abort();
+  });
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 745998000 + page.viewportSize()!.width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await page.goto("/");
+  await openRoad(page);
+  const section = page.locator(".road-places");
+  await expect(section.locator(".saved-places-filters")).toHaveCount(0);
+  await section.getByRole("button", { name: "Добавить место" }).click();
+  const editor = page.getByRole("dialog", { name: "Новое место" });
+  await expect(editor.getByLabel("Широта")).toBeHidden();
+  await editor.getByLabel("Название").fill("Сервис у парка");
+  await editor.getByLabel("Адрес").fill("Лесная, 5");
+  await editor.getByRole("button", { name: "Сохранить место" }).click();
+  const detail = page.getByRole("dialog", { name: "Сервис у парка" });
+  await expect(detail).toContainText("Лесная, 5");
+  await expect(detail.getByRole("link")).toHaveCount(0);
+  await expect.poll(async () => {
+    const response = await page.request.get(`${path}/saved-places`);
+    return (await response.json() as SavedPlacesResponse).places[0];
+  }).toMatchObject({ address: "Лесная, 5", latitude: null, longitude: null });
+  await page.reload();
+  await openRoad(page);
+  await expect(section.locator(".saved-places-filters")).toBeVisible();
+  await expect(section.locator(".saved-place-open")).toHaveCount(1);
+  await expect(section.locator(".saved-place-open")).toContainText("Лесная, 5");
+  await expect(section.locator(".saved-places-map")).toHaveCount(0);
+  expect(tiles).toEqual([]);
 });

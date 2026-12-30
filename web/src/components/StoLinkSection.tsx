@@ -15,7 +15,7 @@ import { carOptions, queryKeys, usePartsPlanQuery, useRetrofitProjectsQuery, use
 import { findRecurrences } from "../lib/recurrence.ts";
 import { retrofitStatuses } from "../lib/retrofits.ts";
 import { shareLink } from "../lib/share-link.ts";
-import { UploadIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
 type Selection = {
@@ -50,13 +50,13 @@ function CheckGroup<T>({
   onToggle: (id: T) => void;
 }) {
   return (
-    <fieldset className="sto-link-group">
+    <fieldset className="sto-link-group grid gap-1 min-w-0">
       <legend>{title}</legend>
       <p className="service-book-screen-note">{hint}</p>
       {options.length ? (
-        <div className="sto-link-options">
+        <div className="sto-link-options grid gap-1">
           {options.map(option => (
-            <label className="sto-link-option" key={String(option.id)}>
+            <label className="sto-link-option flex items-start gap-2.5 min-w-0" key={String(option.id)}>
               <input type="checkbox" checked={option.checked} onChange={() => onToggle(option.id)} />
               <span>
                 <strong>{option.title}</strong>
@@ -101,7 +101,7 @@ function StoLinkBuilder({
   const failed = queries.filter(query => query.isError);
   if (failed.length) {
     return (
-      <div className="sto-link-builder" role="alert">
+      <div className="sto-link-builder grid gap-3 min-w-0" role="alert">
         <p>{t("StoLinkSection.couldNotLoadRecordsForTheSelection")}{getErrorMessage(failed[0]!.error)}</p>
         <button type="button" className="service-book-btn" onClick={() => failed.forEach(query => void query.refetch())}>
           {t("StoLinkSection.retry")}
@@ -129,7 +129,7 @@ function StoLinkBuilder({
   const logs = map.data.logs.filter(log => log.kind !== "document");
 
   return (
-    <div className="sto-link-builder">
+    <div className="sto-link-builder grid gap-3 min-w-0">
       <p className="service-book-screen-note">
         {t("StoLinkSection.theMechanicWillSeeTheVehicleNameVersion")}
         {active && t("StoLinkSection.theNewLinkWillReplaceTheActiveOne")}
@@ -193,7 +193,7 @@ function StoLinkBuilder({
         }))}
         onToggle={id => toggle("partIds", id)}
       />
-      <div className="sto-link-expiry">
+      <div className="sto-link-expiry flex flex-wrap">
         <label>
           {t("StoLinkSection.expiresAfter")}
           <select value={expiresInDays} onChange={event => {
@@ -210,10 +210,10 @@ function StoLinkBuilder({
         <p className="service-book-screen-note">{t("StoLinkSection.theLinkAndMediaWillStopWorkingAfter")}</p>
       </div>
       {create.isError && <p className="service-book-screen-note" role="alert">{getErrorMessage(create.error)}</p>}
-      <div className="service-book-toolbar-row">
+      <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
         <button type="button" className="service-book-btn primary" disabled={!total || create.isPending || busy}
           onClick={() => create.mutate()}>
-          <UploadIcon size={18} />
+          <Icon name="upload" size={18} />
           {create.isPending ? t("StoLinkSection.creatingLink") : active ? t("StoLinkSection.replaceMechanicLink") : t("StoLinkSection.createMechanicLink")}
         </button>
         <button type="button" className="service-book-btn" disabled={create.isPending || busy} onClick={onCancel}>{t("StoLinkSection.cancel")}</button>
@@ -318,7 +318,7 @@ export function StoLinkSection({ inMiniApp, isOffline }: { inMiniApp: boolean; i
   const expiresAt = state.data?.expiresAt;
   if (editor) {
     return !readOnly && !isOffline
-      ? <div className="sto-link-section"><MasterBriefAction includeParts={false} /></div>
+      ? <div className="sto-link-section grid gap-2 min-w-0"><MasterBriefAction includeParts={false} /></div>
       : null;
   }
   if (!state.data && !state.isError) return <p role="status" className="service-book-screen-note">{t("StoLinkSection.checkingMechanicLink")}</p>;
@@ -336,9 +336,9 @@ export function StoLinkSection({ inMiniApp, isOffline }: { inMiniApp: boolean; i
   }
 
   return (
-    <div className="sto-link-section">
-      <div className="service-book-toolbar-row">
-        <div className="sto-link-heading">
+    <div className="sto-link-section grid gap-2 min-w-0">
+      <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+        <div className="sto-link-heading grid gap-1 min-w-0">
           <h3>{t("StoLinkSection.mechanicLink")}</h3>
           <p className="service-book-screen-note">
             {t("StoLinkSection.shareSelectedSymptomsAndTheirPhotosAndVideos")}
@@ -369,7 +369,7 @@ export function StoLinkSection({ inMiniApp, isOffline }: { inMiniApp: boolean; i
       )}
 
       {active && !builderOpen && (
-        <div className="service-book-link">
+        <div className="service-book-link grid gap-2 min-w-0">
           {createdPath ? (
             <CopyField label={t("StoLinkSection.mechanicLink")} value={window.location.origin + createdPath} onFeedback={setFeedback} />
           ) : (
@@ -377,7 +377,7 @@ export function StoLinkSection({ inMiniApp, isOffline }: { inMiniApp: boolean; i
               {t("StoLinkSection.theLinkIsActive")}{expiresAt ? t("StoLinkSection.untilFormatTokenDate", { formatTokenDate: formatTokenDate(expiresAt) }) : ""}{t("StoLinkSection.creatingANewLinkDisablesTheCurrentOne")}
             </p>
           )}
-          <div className="service-book-toolbar-row">
+          <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
             {createdPath && <a className="service-book-btn" href={createdPath} target="_blank" rel="noopener noreferrer">{t("StoLinkSection.openSelection")}</a>}
             <button type="button" className="inline-danger-btn" disabled={isOffline || revoke.isPending}
               onClick={() => revoke.mutate()}>

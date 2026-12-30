@@ -50,8 +50,21 @@ test("assistant starters use live spending and mileage before filling fallbacks"
   });
   assert.deepEqual(starters.map(item => item.id), ["monthly", "mileage", "maintenance", "yearly"]);
   assert.match(starters[0]!.label, /1[\s\u00a0]234/);
-  assert.equal(starters[0]!.prompt, "Расходы за месяц");
+  assert.match(starters[0]!.label, /за декабрь\?$/);
+  assert.equal(starters[0]!.prompt, starters[0]!.label);
   assert.equal(starters[1]!.prompt, "Какой пробег?");
+});
+
+test("contextual service and monthly questions replace their generic fallbacks", () => {
+  const starters = buildAssistantStarters({
+    today,
+    tasks: [{ id: 6, title: "Замена масла", kind: "service", status: "due_soon", dueDate: "2026-12-16" }],
+    summary: { entryCount: 2, totalKopecks: 123_400 },
+    mileage: { odometerKm: 84_312, updatedAt: "2026-12-10" },
+  });
+  assert.deepEqual(starters.map(item => item.id), ["task:6", "monthly", "mileage", "yearly"]);
+  assert.match(starters[0]!.label, /Замена масла/);
+  assert.match(starters[1]!.label, /1\s234/);
 });
 
 test("assistant starters ignore empty mileage and non-expiring warranties", () => {
@@ -61,7 +74,8 @@ test("assistant starters ignore empty mileage and non-expiring warranties", () =
     warranties: [{ id: "w", title: "Далёкая", expired: false, dueSoon: false, endDate: "2028-06-01" }],
     mileage: { odometerKm: 0, updatedAt: null },
   });
-  assert.deepEqual(starters.map(item => item.id), ["task:4", "maintenance", "monthly", "mileage"]);
+  assert.deepEqual(starters.map(item => item.id), ["task:4", "monthly", "mileage", "yearly"]);
   assert.match(starters[0]!.label, /Проверить отопитель/);
+  assert.equal(starters[0]!.label, starters[0]!.prompt);
   assert.match(starters[0]!.prompt, /Когда следующее ТО/);
 });

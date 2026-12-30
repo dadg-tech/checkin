@@ -1,35 +1,28 @@
-.road-overview, .road-primary {
-  display: contents;
-}
+@reference "../styles/utilities.css";
 
 [data-layout="wide"] .view .road-overview {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   align-items: start;
-  gap: 18px;
+  @apply gap-[18px];
 }
 
 [data-layout="wide"] .view .road-primary {
-  display: grid;
-  min-width: 0;
-  gap: 16px;
+  @apply grid min-w-0 gap-[16px];
 }
 
 [data-layout="wide"] .view .road-overview :is(.road-history, .road-expenses, .mobile-trip-current:has(> h2)) {
-  min-width: 0;
+  @apply min-w-0;
   padding: clamp(16px, 2vw, 24px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
+  @apply frame-outline rounded-ui-md surface-base;
 }
 
 [data-layout="wide"] .view .road-overview .mobile-trip-current:has(> .road-new) {
-  padding: 0;
+  @apply p-0;
 }
 
 [data-layout="wide"] .view .road-overview .road-new {
-  min-height: 145px;
-  justify-content: center;
+  @apply min-h-[145px] justify-center;
 }
 
 [data-layout="wide"] .view .road-overview .mobile-trip-current h2 {
@@ -37,44 +30,36 @@
 }
 
 [data-layout="wide"] .view .road-overview .mobile-trip-budget progress {
-  height: 8px;
+  @apply h-[8px];
 }
 
 [data-layout="wide"] .view .road-overview .mobile-metrics {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
-  margin-top: 16px;
+  @apply mt-[16px];
 }
 
 [data-layout="wide"] .view .road-overview .mobile-metrics dd {
-  font-size: var(--fs-20);
-  overflow-wrap: anywhere;
+  @apply text-title wrap-anywhere;
 }
 
 [data-platform] .road-parking-action .road-time {
-  flex: none;
-  margin-inline-start: auto;
-  font-size: var(--fs-17);
-  color: var(--ink-1);
-  white-space: nowrap;
+  @apply flex-none ms-auto text-body-copy text-content whitespace-nowrap;
 }
 
-[data-platform] .road-parking-action .road-time[data-urgent] { color: var(--warning); }
+[data-platform] .road-parking-action .road-time[data-urgent] { @apply text-warning; }
 
 @media (max-width: 380px) {
-  [data-platform] .road-parking-action { flex-wrap: wrap; row-gap: 2px; }
-  [data-platform] .road-parking-action .road-time { margin-inline-start: 29px; font-size: var(--fs-15); }
+  [data-platform] .road-parking-action { @apply flex-wrap gap-y-[2px]; }
+  [data-platform] .road-parking-action .road-time { margin-inline-start: 29px; @apply text-label-copy; }
 }
 
 [data-layout="wide"] .view .road-parking-action .road-time {
-  flex: none;
-  max-width: 36%;
-  font-size: var(--fs-15);
-  color: var(--ink-1);
+  @apply flex-none max-w-[36%] text-label-copy text-content;
 }
 
 [data-layout="wide"] .view .road-parking-action .road-time[data-urgent] {
-  color: var(--ink-1);
+  @apply text-content;
 }
 
 [data-layout="wide"] .view .road-history .r-row {
@@ -82,16 +67,16 @@
 }
 
 [data-layout="wide"] .view .road-history .r-val {
-  max-width: none;
+  @apply max-w-none;
 }
 
 @media (hover: hover) {
   [data-layout="wide"] .view .road-overview button:is(.road-new, .road-parking-action):hover:not(:disabled) {
-    border-color: var(--ink-1);
+    @apply border-content;
   }
 
   [data-layout="wide"] .view .road-overview :is(.r-row, .op-row):hover {
-    background: var(--surface-3);
+    @apply surface-raised;
   }
 }
 
@@ -100,28 +85,18 @@
 }
 
 [data-layout="wide"] .road-trip-form-sheet #trip-form {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  @apply grid-cols-2;
 }
 
 [data-layout="wide"] .road-trip-form-sheet #trip-form > :is(label:first-child, :not(label)) {
-  grid-column: 1 / -1;
+  @apply col-span-full;
 }
 
 [data-layout="wide"] .road-trip-form-sheet .trip-form :is(.btn-primary, .btn-ghost) {
-  width: auto;
+  @apply w-auto;
   justify-self: start;
 }
 
-[data-platform] .road-trip-detail-sheet .mobile-metrics {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-1);
-  overflow-wrap: anywhere;
-}
-
 [data-layout="wide"] .road-trip-detail-sheet .mobile-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 14px;
+  @apply grid grid-cols-2 p-[14px];
 }

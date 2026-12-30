@@ -1,4 +1,5 @@
-import { Icon } from "./Icons.tsx";
+import { positionPopup } from "../lib/positionPopup.ts";
+import { Icon } from "../ui/Icon.tsx";
 import {
   useEffect,
   useId,
@@ -54,9 +55,6 @@ export function SelectField<T extends string>({
   const listboxId = useId();
   const triggerEl = useRef<HTMLButtonElement | null>(null);
   const listEl = useRef<HTMLUListElement | null>(null);
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
-  const repositionRef = useRef<(() => void) | null>(null);
   const suppressClick = useRef(false);
   const typeaheadBuffer = useRef("");
   const typeaheadTime = useRef(0);
@@ -87,83 +85,8 @@ export function SelectField<T extends string>({
     }
     if (!list.matches(":popover-open")) list.showPopover();
 
-    let naturalHeight = 0;
-    let measuredWidth = -1;
-    let measuredOptions: readonly SelectOption<T>[] | null = null;
-    let measuredLength = -1;
-    let frame = 0;
-
-    const position = () => {
-      const rect = trigger.getBoundingClientRect();
-      const viewport = window.visualViewport;
-      const viewLeft = viewport?.offsetLeft ?? 0;
-      const viewTop = viewport?.offsetTop ?? 0;
-      const viewWidth = viewport?.width ?? document.documentElement.clientWidth;
-      const viewHeight = viewport?.height ?? window.innerHeight;
-      const viewRight = viewLeft + viewWidth;
-      const viewBottom = viewTop + viewHeight;
-      const margin = 8;
-      const gap = 6;
-      const width = Math.min(rect.width, Math.max(0, viewWidth - margin * 2));
-      const left = Math.min(Math.max(rect.left, viewLeft + margin), Math.max(viewLeft + margin, viewRight - margin - width));
-      list.style.width = `${width}px`;
-      list.style.left = `${left}px`;
-      const currentOptions = optionsRef.current;
-      if (measuredWidth !== width || measuredOptions !== currentOptions || measuredLength !== currentOptions.length) {
-        list.style.maxHeight = "none";
-        naturalHeight = list.scrollHeight;
-        measuredWidth = width;
-        measuredOptions = currentOptions;
-        measuredLength = currentOptions.length;
-      }
-      const below = viewBottom - rect.bottom - gap - margin;
-      const above = rect.top - gap - margin - viewTop;
-      const placeAbove = below < naturalHeight && above > below;
-      const maxHeight = Math.max(0, placeAbove ? above : below);
-      list.style.maxHeight = `${maxHeight}px`;
-      const height = Math.min(naturalHeight, maxHeight);
-      const top = placeAbove
-        ? Math.max(viewTop + margin, rect.top - gap - height)
-        : Math.min(rect.bottom + gap, viewBottom - margin - height);
-      list.style.top = `${Math.max(viewTop + margin, top)}px`;
-      list.dataset.placement = placeAbove ? "above" : "below";
-    };
-
-    repositionRef.current = () => {
-      const currentOptions = optionsRef.current;
-      if (measuredOptions === currentOptions && measuredLength === currentOptions.length) return;
-      position();
-    };
-    position();
-    const schedulePosition = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        position();
-      });
-    };
-    const handleScroll = (event: Event) => {
-      if (event.target === list) return;
-      schedulePosition();
-    };
-    window.addEventListener("resize", schedulePosition);
-    window.addEventListener("scroll", handleScroll, true);
-    window.visualViewport?.addEventListener("resize", schedulePosition);
-    window.visualViewport?.addEventListener("scroll", schedulePosition);
-    return () => {
-      repositionRef.current = null;
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("resize", schedulePosition);
-      window.removeEventListener("scroll", handleScroll, true);
-      window.visualViewport?.removeEventListener("resize", schedulePosition);
-      window.visualViewport?.removeEventListener("scroll", schedulePosition);
-    };
+    return positionPopup(trigger, list, { kind: "select" });
   }, [open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    repositionRef.current?.();
-  }, [open, options, options.length]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -289,7 +212,7 @@ export function SelectField<T extends string>({
         id={id}
         type="button"
         role="combobox"
-        className="select-trigger"
+        className="select-trigger flex items-center justify-between gap-2 min-w-0 min-h-tap"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
@@ -322,7 +245,7 @@ export function SelectField<T extends string>({
             key={option.value}
             id={`${listboxId}-option-${index}`}
             role="option"
-            className="select-option"
+            className="select-option flex items-center min-h-tap wrap-anywhere"
             aria-selected={option.value === value}
             data-active={open && index === active ? "true" : undefined}
             onPointerDown={(event) => event.preventDefault()}

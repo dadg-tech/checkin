@@ -67,7 +67,7 @@ export function HistorySelection({ report, disabled, onCreate }: {
     {review ? <>
       <p>{t("HistorySelection.recipient")} <strong>{recipientId}</strong></p>
       <ul>{chosen.map(({ key, record }) => <li key={key}><HistoryRecordLabel record={record} /></li>)}</ul>
-      <div className="service-book-toolbar-row">
+      <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
         <button type="button" className="service-book-btn" disabled={disabled || !ready}
           onClick={() => onCreate({
             recipientId,
@@ -77,7 +77,7 @@ export function HistorySelection({ report, disabled, onCreate }: {
         <button type="button" className="service-book-btn" disabled={disabled} onClick={() => setReview(false)}>{t("HistorySelection.edit")}</button>
       </div>
     </> : <>
-      <label className="service-book-toolbar-row">
+      <label className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
         {t("HistorySelection.recipient")}{" "}
         <input type="text" inputMode="numeric" value={recipient} disabled={disabled}
           onChange={event => setRecipient(event.currentTarget.value.trim())} />

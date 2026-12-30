@@ -1,3 +1,5 @@
+@reference "../styles/utilities.css";
+
 .repair-sell-card {
   --repair-accent: var(--ink-1);
   --repair-soft: var(--accent-soft);
@@ -20,107 +22,83 @@
 }
 
 .repair-sell-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  min-width: 0;
+  @apply grid grid-cols-2 gap-2 m-0 min-w-0;
 }
 
 .repair-sell-metrics > div {
-  min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-specular);
+  @apply min-w-0 p-3 frame-outline rounded-field surface-glass elevation-glass;
 }
 
 .repair-sell-metrics dt {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
 .repair-sell-metrics dd {
   margin: var(--space-1) 0 0;
-  color: var(--ink-1);
+  @apply text-content;
   font-size: clamp(var(--text-row), 4.5cqi, var(--text-title));
-  font-weight: var(--weight-semibold);
+  @apply weight-semibold;
   line-height: 1.2;
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .repair-sell-verdict {
-  margin: 0;
-  min-width: 0;
+  @apply m-0 min-w-0;
 }
 
 .repair-sell-badge {
-  display: inline-block;
-  max-width: 100%;
+  @apply inline-block max-w-full;
   padding: 5px 10px;
   border: 1px solid color-mix(in srgb, var(--repair-accent) 28%, var(--line));
-  border-radius: var(--radius-pill);
+  @apply rounded-control;
   background: var(--repair-soft);
   color: color-mix(in srgb, var(--repair-accent) 72%, var(--ink-1));
-  font-size: var(--text-meta);
-  font-weight: var(--weight-semibold);
+  @apply text-ui-meta weight-semibold;
   line-height: 1.35;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .repair-sell-share-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
+  @apply flex flex-wrap items-baseline justify-between;
   gap: var(--space-1) var(--space-2);
-  min-width: 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply min-w-0 text-secondary text-ui-meta;
 }
 
 .repair-sell-share-row strong {
-  color: var(--ink-1);
-  font-size: var(--text-row);
-  font-weight: var(--weight-semibold);
+  @apply text-content text-ui-row weight-semibold;
 }
 
 .repair-sell-bar {
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  overflow: hidden;
+  @apply h-[8px] rounded-control surface-group overflow-hidden;
 }
 
 .repair-sell-bar > span {
-  display: block;
-  height: 100%;
+  @apply block h-full;
   border-radius: inherit;
   background: var(--repair-accent);
 }
 
 .repair-sell-detail {
-  margin: 0;
+  @apply m-0;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .repair-sell-qualification {
-  margin: 0;
+  @apply m-0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--line));
-  border-radius: var(--radius-small);
+  @apply rounded-field;
   background: color-mix(in srgb, var(--warning) 8%, transparent);
-  color: var(--ink-2);
+  @apply text-secondary;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .repair-sell-status {
-  margin-top: 0;
+  @apply mt-0;
 }
 
 @container expenses-dashboard (width < 22rem) {

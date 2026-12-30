@@ -31,7 +31,7 @@ export function MarketPrices({ car, isOffline, query }: {
 
   return (
     <section className="section-block market" aria-labelledby="market-heading">
-      <div className="section-head">
+      <div className="section-head flex items-center justify-between gap-2 flex-wrap">
         <h2 className="section-title" id="market-heading">{t("MarketPrices.listingPrices")}</h2>
         {query.data && manageCar && !car.archivedAt && (
           <button ref={editButton} type="button" className="section-action" disabled={isOffline} onClick={() => setEditing(true)}>
@@ -106,7 +106,7 @@ function MarketChart({ months }: { months: MarketPoint[] }) {
   const gaps = plot.some((point, index) => index > 0 && !point.connected);
   return (
     <div className="market-chart">
-      <div className="market-plot">
+      <div className="market-plot grid gap-x-2">
         <svg viewBox="0 0 300 84" role="img" aria-label={`${t("MarketPrices.averageMonthlyPrices2")}. ${start} – ${end}.`}>
           <path d="M4 6H296 M4 42H296 M4 78H296" stroke="var(--line-strong)" strokeDasharray="3 4" />
           <path d={plot.map(({ x, y, connected }) => `${connected ? "L" : "M"}${x} ${y}`).join(" ")}
@@ -116,12 +116,12 @@ function MarketChart({ months }: { months: MarketPoint[] }) {
           ))}
         </svg>
         {high !== low && (
-          <div className="market-scale">
+          <div className="market-scale flex flex-col justify-between">
             <span>{formatKopecks(high)}</span>
             <span>{formatKopecks(low)}</span>
           </div>
         )}
-        <div className="market-dates"><span>{start}</span><span>{end}</span></div>
+        <div className="market-dates flex justify-between gap-2"><span>{start}</span><span>{end}</span></div>
       </div>
       {gaps && <p>{t("MarketPrices.missingMonthsHaveNoData")}</p>}
     </div>

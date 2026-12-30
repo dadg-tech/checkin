@@ -1,6 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
-import { createPortal } from "react-dom";
+import { Dialog } from "../ui/Dialog.tsx";
 import type { Attachment } from "@shared/types";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { formatDateRu } from "../lib/date.ts";
@@ -15,7 +15,7 @@ import { formatFileSizeRu } from "../lib/file-size.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
 import { BeforeAfterSlider } from "./BeforeAfterSlider.tsx";
-import { DocumentIcon, PaperclipIcon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import "./AttachmentSection.css";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -35,7 +35,6 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const failed = failedUrl === attachment.fileUrl;
   const closeButton = useRef<HTMLButtonElement>(null);
-  const downloadLink = useRef<HTMLAnchorElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const historyToken = useRef<number | null>(null);
@@ -101,47 +100,23 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
 
   useEffect(() => syncTelegramBackButton(true, dismiss, 1), [dismiss]);
 
-  useLayoutEffect(() => {
-    const opener = document.activeElement;
-    const close = closeButton.current;
-    const download = downloadLink.current;
-    close?.focus({ preventScroll: true });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        dismiss();
-      } else if (event.key === "Tab") {
-        event.preventDefault();
-        event.stopPropagation();
-        (document.activeElement === close ? download : close)?.focus({ preventScroll: true });
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, [dismiss]);
-
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="att-lightbox" role="dialog" aria-modal="true" aria-label={attachment.originalName} onClick={dismiss}>
-      <div className="att-lightbox-bar" onClick={(event) => event.stopPropagation()}>
-        <span className="att-lightbox-title">{attachment.originalName}</span>
-        <a ref={downloadLink} href={attachment.fileUrl + "?download=1"} className="att-lightbox-action" download>
+  return (
+    <Dialog className="att-lightbox flex flex-col items-center justify-center gap-3" aria-label={attachment.originalName} initialFocus={closeButton}
+      onDismiss={dismiss} onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
+      <div className="att-lightbox-bar flex items-center justify-between gap-3">
+        <span className="att-lightbox-title min-w-0 whitespace-nowrap">{attachment.originalName}</span>
+        <a href={attachment.fileUrl + "?download=1"} tabIndex={0} className="att-lightbox-action min-h-tap shrink-0" download>
           {t("AttachmentSection.downloadOriginal")}
         </a>
-        <button type="button" ref={closeButton} className="att-lightbox-action" onClick={dismiss}>{t("AttachmentSection.close")}</button>
+        <button type="button" ref={closeButton} className="att-lightbox-action min-h-tap shrink-0" onClick={dismiss}>{t("AttachmentSection.close")}</button>
       </div>
       {failed ? (
         <p className="att-lightbox-status" role="status">{t("AttachmentSection.previewUnavailable")}</p>
       ) : (
         <img src={attachment.fileUrl} alt={attachment.originalName} className="att-lightbox-img"
-          onClick={(event) => event.stopPropagation()} onError={() => setFailedUrl(attachment.fileUrl)} />
+          onError={() => setFailedUrl(attachment.fileUrl)} />
       )}
-    </div>,
-    document.body,
+    </Dialog>
   );
 }
 
@@ -214,11 +189,11 @@ export function AttachmentSection({
       {canEdit && mobileRecord && <MobileExpenseReceiptActions onSelect={(file) => void addAttachment(file)} disabled={upload.isPending} />}
       <div className="form-group">
         {items.length > 0 ? (
-          <div className="att-list">
+          <div className="att-list flex flex-col">
             {items.map((att) => {
               const isImage = att.contentType.startsWith("image/");
               return (
-                <div key={att.id} className="att-item">
+                <div key={att.id} className="att-item flex items-center flex-wrap gap-2 relative">
                   {isImage ? (
                     <button
                       type="button"
@@ -235,15 +210,15 @@ export function AttachmentSection({
                       className="att-thumb-btn att-doc-tile"
                       aria-label={t("AttachmentSection.downloadOriginalName", { originalName: att.originalName })}
                     >
-                      <DocumentIcon size={20} />
+                      <Icon name="document" size={20} />
                       <span>PDF</span>
                     </a>
                   )}
-                  <div className="att-info">
+                  <div className="att-info flex flex-col">
                     {isImage ? (
                       <button
                         type="button"
-                        className="att-name-btn"
+                        className="att-name-btn min-h-tap whitespace-nowrap"
                         onClick={() => setPreview(att)}
                       >
                         {att.originalName}
@@ -252,7 +227,7 @@ export function AttachmentSection({
                       <a
                         href={att.fileUrl}
                         download
-                        className="att-name-btn"
+                        className="att-name-btn min-h-tap whitespace-nowrap"
                       >
                         {att.originalName}
                       </a>
@@ -260,7 +235,7 @@ export function AttachmentSection({
                     <span className="att-meta tnum">{formatFileSizeRu(att.sizeBytes)}</span>
                   </div>
                   {!canEdit ? null : confirmDeleteId === att.id ? (
-                    <div className="att-confirm-actions">
+                    <div className="att-confirm-actions flex-wrap inline-flex items-center gap-2">
                       <button
                         type="button"
                         className="att-text-btn"
@@ -297,7 +272,7 @@ export function AttachmentSection({
         ) : query.isError ? (
           <div className="sheet-error-box" role="alert">
             {t("AttachmentSection.couldNotLoadAttachments")}
-            <button type="button" className="sheet-retry-btn" disabled={query.isFetching}
+            <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={query.isFetching}
               onClick={() => void query.refetch()}>{t("AttachmentSection.retry")}</button>
           </div>
         ) : null}
@@ -312,9 +287,9 @@ export function AttachmentSection({
             dateLabel={comparison?.date ? formatDateRu(comparison.date, 0) : undefined} />}
         </>}
         {canEdit && !mobileRecord && <>
-          <div className="car-photo-actions">
+          <div className="car-photo-actions flex items-center justify-between gap-2">
             <label className="upload-label-btn btn-control">
-              <PaperclipIcon size={15} />
+              <Icon name="clip" size={15} />
               <span>{upload.isPending ? t("AttachmentSection.uploading") : t("AttachmentSection.attachAReceiptOrPDF")}</span>
               <input
                 type="file"

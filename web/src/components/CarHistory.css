@@ -1,7 +1,7 @@
+@reference "../styles/utilities.css";
+
 .car-history {
-  display: grid;
-  gap: var(--space-4);
-  overflow-wrap: anywhere;
+  @apply grid gap-4 wrap-anywhere;
 }
 
 .history-heading,
@@ -9,51 +9,35 @@
 .history-vehicle,
 .history-totals,
 .history-values {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  @apply flex items-center justify-between flex-wrap gap-2;
 }
 
 .history-heading h2 {
-  flex: 1;
-  text-align: center;
+  @apply flex-1 text-center;
 }
 
 .car-history select {
-  max-width: 100%;
-  min-height: var(--tap-size);
+  @apply max-w-full min-h-tap;
   padding: 0 var(--space-2);
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply surface-base frame-outline rounded-input weight-semibold cursor-pointer;
 }
 
 .history-layout {
-  display: grid;
   align-items: start;
-  gap: var(--space-4);
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .history-panel {
-  background: var(--surface-1);
-  box-shadow: var(--elev-1);
+  @apply surface-base elevation-low;
   container-type: inline-size;
 }
 
 .history-vehicle {
   padding: var(--space-4) var(--space-5) 0;
-  flex-wrap: nowrap;
-  min-height: 84px;
+  @apply flex-nowrap min-h-[84px];
 }
 
 .history-vehicle h3 {
-  margin: 0;
-  font-size: var(--text-title);
+  @apply m-0 text-ui-title;
   letter-spacing: var(--tracking-title);
 }
 
@@ -61,160 +45,126 @@
 .history-chart-caption,
 .history-meta,
 .history-values {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
+  @apply text-secondary text-ui-meta;
 }
 
-.history-vehicle > img,
+.history-vehicle > picture > img,
 .history-vehicle .car-cover {
-  width: 43%;
-  height: auto;
-  flex: none;
-  border-radius: var(--radius-small);
+  @apply w-[43%] h-auto flex-none rounded-field;
 }
 
-.history-vehicle > svg { flex: none; color: var(--ink-1); }
+.history-vehicle > svg { @apply flex-none text-content; }
 
 .history-totals {
   margin: var(--space-3) var(--space-5) var(--space-1);
   border-top: 1px solid var(--line-strong);
-  padding-top: var(--space-3);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
+  @apply pt-3 text-ui-label weight-medium;
 }
 
 .history-totals strong {
-  font-size: var(--text-title);
+  @apply text-ui-title;
   letter-spacing: var(--tracking-title);
 }
 
 .history-months {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  @apply grid grid-cols-12;
   padding: var(--space-1) var(--space-3);
 }
 
 .history-months button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  @apply flex flex-col items-center;
   justify-content: end;
-  gap: var(--space-2);
+  @apply gap-2;
   padding: 0 0 var(--space-1);
-  min-height: 88px;
-  color: var(--ink-1);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-small);
-  cursor: pointer;
+  @apply min-h-[88px] text-content surface-clear frame-reset rounded-field cursor-pointer;
   font: inherit;
   font-weight: var(--weight-semibold);
   font-size: var(--text-caption);
-  overflow-wrap: normal;
+  @apply wrap-normal;
 }
 
 .history-bar {
-  display: block;
+  @apply block;
   background: currentColor;
   border-radius: 5px 5px 2px 2px;
   width: min(60%, 26px);
-  min-height: 6px;
+  @apply min-h-[6px];
 }
 
 .history-months button:disabled {
-  color: var(--ink-3);
-  cursor: default;
+  @apply text-muted cursor-default;
 }
 
 .history-months :disabled .history-bar {
-  min-height: 3px;
+  @apply min-h-[3px];
   background: var(--line-strong);
 }
 
-.history-months button:enabled:hover { background: var(--accent-soft); }
+.history-months button:enabled:hover { @apply surface-tinted; }
 .history-months button:focus-visible { outline-offset: -2px; }
 .history-months button[aria-pressed="true"]:enabled {
-  background: var(--accent);
-  color: var(--on-accent);
+  @apply surface-accent text-on-action;
 }
 
 .history-chart-caption {
-  min-height: var(--tap-size);
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding-inline: var(--space-2);
+  @apply text-center px-2;
 }
 
 @container (max-width: 22rem) {
-  .history-months { padding-inline: var(--space-1); }
-  .history-months button span span { display: none; }
+  .history-months { @apply px-1; }
+  .history-months button span span { @apply hidden; }
 }
-
-.history-timeline { min-width: 0; }
-.history-options { margin-top: var(--space-2); }
-.history-group { margin-top: var(--space-5); }
+.history-options { @apply mt-2; }
+.history-group { @apply mt-5; }
+.history-group[data-index] { @apply mt-0 pt-5; }
+.history-entry:not([data-index]):nth-child(n+9) { content-visibility: auto; contain-intrinsic-block-size: auto 100px; }
 
 .history-group h3 {
-  font-size: var(--text-body);
+  @apply text-ui-body;
   letter-spacing: -.015em;
   margin: 0 var(--space-1) var(--space-2);
 }
 
 .history-group ol {
-  margin: 0;
-  padding: 0;
+  @apply m-0 p-0;
   list-style: none;
-  background: var(--surface-1);
-  border-radius: var(--card-radius);
-  border: 1px solid var(--line);
-  overflow: hidden;
-  box-shadow: var(--elev-1);
+  @apply surface-base rounded-panel frame-outline overflow-hidden elevation-low;
 }
 
 .history-entry {
   --marker: 38px;
   --gutter: var(--space-4);
   --inset: calc(var(--gutter) + var(--marker) + var(--space-3));
-  position: relative;
+  @apply relative;
 }
 
 .history-entry:not(:last-child)::before {
   content: "";
-  position: absolute;
+  @apply absolute;
   left: calc(var(--gutter) + var(--marker) / 2 - 1px);
-  width: 2px;
+  @apply w-[2px];
   top: calc(var(--gutter) + var(--marker) + 4px);
   height: calc(100% - var(--marker) - 8px);
   background: var(--line-strong);
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 
 .history-row {
-  display: flex;
   align-items: start;
-  text-align: left;
-  gap: var(--space-3);
+  @apply text-left;
   padding: var(--gutter);
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: inherit;
+  @apply w-full frame-none surface-clear text-inherit;
   font: inherit;
-  overflow-wrap: anywhere;
 }
 
-button.history-row { cursor: pointer; }
-button.history-row:hover { background: var(--surface-3); }
+button.history-row { @apply cursor-pointer; }
+button.history-row:hover { @apply surface-raised; }
 button.history-row:focus-visible { outline-offset: -3px; }
 
 .history-marker {
-  display: grid;
-  place-items: center;
-  flex: none;
   width: var(--marker);
   height: var(--marker);
-  border-radius: 50%;
+  @apply rounded-circle;
   color: var(--cat-color, var(--ink-1));
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
@@ -222,81 +172,73 @@ button.history-row:focus-visible { outline-offset: -3px; }
 [data-kind="issue"] .history-marker { color: var(--cat-service); }
 [data-kind="inspection"] .history-marker { color: var(--cat-wash); }
 
-.history-copy { flex: 1; min-width: 0; }
-.history-copy strong { display: block; margin-top: 2px; font-size: var(--text-body); }
-.history-meta { display: block; }
-.history-meta svg { vertical-align: middle; margin-left: var(--space-1); }
-.history-values { justify-content: start; gap: var(--space-3); }
-.history-values:not(:empty) { margin-top: var(--space-1); }
-.history-values b { font-size: var(--text-row); color: var(--ink-1); }
-.history-row > svg { align-self: center; flex: none; color: var(--ink-3); }
+.history-copy { @apply flex-1 min-w-0; }
+.history-copy strong { @apply block mt-[2px] text-ui-body; }
+.history-meta svg { @apply align-middle ml-1; }
+.history-values { justify-content: start; @apply gap-3; }
+.history-values:not(:empty) { @apply mt-1; }
+.history-values b { @apply text-ui-row text-content; }
+.history-row > svg { @apply self-center flex-none text-muted; }
 .history-row[aria-expanded="false"] > svg { transform: rotate(90deg); }
 .history-row[aria-expanded="true"] > svg { transform: rotate(-90deg); }
 
 .history-visit,
 .history-inspection {
-  display: grid;
+  @apply grid;
   margin: 0 var(--gutter) var(--space-2) var(--inset);
-  padding: 0;
+  @apply p-0;
 }
 
 .history-visit button,
 .history-inspection li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  @apply flex items-center justify-between gap-2;
   padding: var(--space-2) 0;
-  background: transparent;
-  text-align: left;
+  @apply surface-clear text-left;
   font: inherit;
   font-size: var(--text-label);
   border: none;
   border-top: 1px solid var(--line-strong);
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 
 .history-visit button {
-  min-height: var(--tap-size);
-  color: var(--ink-1);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
+  @apply min-h-tap text-content weight-semibold cursor-pointer;
 }
 
-.history-visit svg, .history-inspection b { flex: none; }
-.history-inspection b { color: var(--success); }
-.history-inspection b[data-failed="true"] { color: var(--danger); }
+.history-visit svg, .history-inspection b { @apply flex-none; }
+.history-inspection b { @apply text-success; }
+.history-inspection b[data-failed="true"] { @apply text-danger; }
 
 @media (max-width: 767px) {
-  .car-history { gap: var(--space-2); }
+  .car-history { @apply gap-2; }
   .history-heading h2 { font-size: clamp(1rem, 5vw, var(--text-title)); }
-  .history-heading .section-action { width: var(--tap-size); }
-  .history-heading .section-action span { display: none; }
-  .history-layout { gap: var(--space-3); }
-  .history-vehicle { padding: var(--space-3) var(--space-4) 0; min-height: 0; }
-  .history-vehicle h3 { font-size: var(--text-body); }
-  .history-vehicle > img, .history-vehicle .car-cover { max-width: 132px; }
-  .history-totals { margin: var(--space-2) var(--space-4) 0; padding-top: var(--space-2); }
-  .history-totals strong { font-size: var(--text-body); }
-  .history-months button { min-height: 76px; gap: var(--space-1); }
-  .history-chart-caption { min-height: 0; }
-  .history-chart-caption:not(:has(button)) { padding-bottom: var(--space-3); }
-  .history-group { margin-top: var(--space-3); }
-  .history-options .section-action { font-size: var(--text-meta); gap: var(--space-1); }
+  .history-heading .section-action { @apply w-tap; }
+  .history-heading .section-action span { @apply hidden; }
+  .history-layout { @apply gap-3; }
+  .history-vehicle { padding: var(--space-3) var(--space-4) 0; @apply min-h-0; }
+  .history-vehicle h3 { @apply text-ui-body; }
+  .history-vehicle > picture > img, .history-vehicle .car-cover { @apply max-w-[132px]; }
+  .history-totals { margin: var(--space-2) var(--space-4) 0; @apply pt-2; }
+  .history-totals strong { @apply text-ui-body; }
+  .history-months button { @apply min-h-[76px] gap-1; }
+  .history-chart-caption { @apply min-h-0; }
+  .history-chart-caption:not(:has(button)) { @apply pb-3; }
+  .history-group { @apply mt-3; }
+  .history-options .section-action { @apply text-ui-meta gap-1; }
   .history-entry { --gutter: var(--space-3); }
 }
 
 @media (min-width: 960px) {
   .history-layout {
     grid-template-columns: minmax(310px, 2fr) minmax(0, 3fr);
-    gap: var(--space-6);
+    @apply gap-6;
   }
-  .history-vehicle { flex-direction: column; padding-top: var(--space-6); text-align: center; }
-  .history-vehicle > img, .history-vehicle .car-cover { width: 90%; }
-  .history-vehicle > svg { margin-block: var(--space-3); }
-  .history-months button { min-height: 106px; }
+  .history-vehicle { @apply flex-col pt-6 text-center; }
+  .history-vehicle > picture > img, .history-vehicle .car-cover { @apply w-[90%]; }
+  .history-vehicle > svg { @apply my-3; }
+  .history-months button { @apply min-h-[106px]; }
 }
 
 @media (min-width: 960px) and (min-height: 640px) {
-  .history-panel { position: sticky; top: var(--space-4); }
+  .history-panel { @apply sticky top-4; }
 }

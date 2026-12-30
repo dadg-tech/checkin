@@ -129,7 +129,7 @@ export async function isMobileGarage(page: Page) {
   return await viewport.getAttribute("data-platform") === "mobile";
 }
 
-type Section = "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
+type Section = "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
 
 async function openMobileMore(page: Page) {
   if (await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) await page.keyboard.press("Escape");
@@ -145,7 +145,7 @@ export async function openProfile(page: Page, section: Section = "security") {
     await page.getByRole("button", { name: /^(Семья|Family)/ }).click();
   } else if (section === "garage") {
     await page.getByRole("button", { name: /^(Мои авто|My cars)/ }).click();
-    await page.getByRole("button", { name: /^(Управление гаражом|Manage garage)/ }).click();
+    await page.getByRole("button", { name: /^(Добавление и архив машин|Add and archive cars)/ }).click();
   } else {
     await page.locator(".more-grid").getByRole("button", { name: /^(Настройки|Settings)/ }).click();
     await page.locator('button[data-report="' + section + '"]').click();
@@ -167,7 +167,7 @@ export async function closeProfile(page: Page) {
 export async function openCarSettings(page: Page) {
   await openMobileMore(page);
   await page.getByRole("button", { name: /^(Мои авто|My cars)/ }).click();
-  await page.getByRole("button", { name: /^(Настройки гаража|Garage settings)$/ }).click();
+  await page.getByRole("button", { name: /^(Данные автомобиля|Car details)$/ }).click();
   const dialog = page.getByRole("dialog", { name: /^(Автомобиль|Car)$/ });
   await expect(dialog).toBeVisible();
   return dialog;

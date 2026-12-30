@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { useId, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -13,9 +15,9 @@ import { distanceLabel, formatLiters, formatOdometerKm, formatWrappableKopecks a
 import { useSaveTripMutation, useTripExpensesQuery, useTripsQuery } from "../lib/queries.ts";
 import { distanceFactor } from "../lib/regional.ts";
 import { tripFormSchema } from "../lib/trips.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { ExpenseRow } from "./ExpenseRow.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 import { TripSplitSheet } from "./TripSplitSheet.tsx";
@@ -47,12 +49,12 @@ function TripHistory({ items, onSelect }: { items: Trip[]; onSelect: (id: number
         <div className="form-group">
           {items.map((trip) => (
             <button key={trip.id} type="button" className="ios-row plain-sep trip-history-row" onClick={() => onSelect(trip.id)}>
-              <span className="maintenance-row-text">
+              <span className="maintenance-row-text grid gap-1 min-w-0">
                 <span className="maintenance-row-title">{trip.name}</span>
                 <span className="maintenance-meta">{tripDates(trip)} · {formatOdometerKm(trip.distanceKm)}</span>
               </span>
               <span className="row-amount tnum">{money(trip.totalKopecks)}</span>
-              <span className="chevron"><ChevronRightIcon /></span>
+              <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           ))}
         </div>
@@ -111,22 +113,22 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
   return (
     <>
       <section className="form-group trip-summary tnum" aria-labelledby="trip-summary-heading">
-        <div className="trip-title">
+        <div className="trip-title flex gap-3 items-start wrap-anywhere">
           <Icon name="route" size={24} />
           <div>
-            {!trip.endDate && <span className="trip-active-status">{t("TripsSheet.activeTrip")}</span>}
+            {!trip.endDate && <span className="trip-active-status block">{t("TripsSheet.activeTrip")}</span>}
             <h3 id="trip-summary-heading">{trip.name}</h3>
             <span className="maintenance-meta">{tripDates(trip)}</span>
             <RecordByline author={trip.createdBy} />
           </div>
         </div>
         <div>
-          <div className="trip-caption">{t("TripsSheet.spent")}</div>
-          <strong className="trip-total">{money(trip.totalKopecks)}</strong>
+          <div className="trip-caption text-secondary">{t("TripsSheet.spent")}</div>
+          <strong className="trip-total block wrap-anywhere">{money(trip.totalKopecks)}</strong>
           {budget !== null && remaining !== null ? (
             <div className="trip-budget" data-over={remaining < 0}>
               <progress aria-label={t("TripsSheet.budgetSpent")} value={Math.min(Math.max(trip.totalKopecks, 0), budget)} max={budget} />
-              <dl className="trip-metrics">
+              <dl className="trip-metrics grid grid-cols-2 gap-2">
                 <div><dt>{t("TripsSheet.budget")}</dt><dd>{money(budget)}</dd></div>
                 <div><dt>{remaining < 0 ? t("TripsSheet.overBudget") : t("TripsSheet.remaining")}{" "}</dt><dd>{money(Math.abs(remaining))}</dd></div>
               </dl>
@@ -134,22 +136,22 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
           ) : <p className="maintenance-meta">{t("TripsSheet.noBudget")}</p>}
         </div>
         <div className="trip-distance">
-          <div className="trip-line">
+          <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
             <span>{t("TripsSheet.distanceTraveled")}</span>
             <strong>{formatOdometerKm(trip.distanceKm)}</strong>
           </div>
-          <dl className="trip-metrics">
+          <dl className="trip-metrics grid grid-cols-2 gap-2">
             <div><dt>{t("TripsSheet.start")}</dt><dd>{formatOdometerKm(trip.startOdometerKm)}</dd></div>
             <div><dt>{trip.endDate ? t("TripsSheet.finish") : t("TripsSheet.now")}</dt><dd>{formatOdometerKm(lastKm)}</dd></div>
           </dl>
         </div>
         {(trip.costPerKmKopecks !== null || trip.fuelCount > 0) && (
-          <div className="trip-stats">
+          <div className="trip-stats grid gap-2">
             {trip.costPerKmKopecks !== null && (
-              <div className="trip-line"><span>{distanceLabel(t("TripsSheet.costPerKm"))}</span><strong>{money(Math.round(trip.costPerKmKopecks * distanceFactor))}</strong></div>
+              <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0"><span>{distanceLabel(t("TripsSheet.costPerKm"))}</span><strong>{money(Math.round(trip.costPerKmKopecks * distanceFactor))}</strong></div>
             )}
             {trip.fuelCount > 0 && (
-              <div className="trip-line">
+              <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
                 <span>{t("TripsSheet.fillUpsOnTrip")} {trip.fuelCount}</span>
                 <strong>{trip.totalLiters > 0 ? formatLiters(trip.totalLiters) : t("TripsSheet.volumeUnknown")}</strong>
               </div>
@@ -158,7 +160,7 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
         )}
       </section>
       <section className="section-block">
-        <div className="section-head">
+        <div className="section-head flex items-center justify-between gap-2 flex-wrap">
           <h3 className="section-title">{t("TripsSheet.expenses")}{trip.entryCount > 0 ? ` · ${trip.entryCount}` : ""}</h3>
           {trip.entryCount > 0 && <button type="button" className="section-action" aria-controls={expenseGroup}
             aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}>
@@ -170,8 +172,8 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
             <ul className="form-group trip-categories" aria-label={t("TripsSheet.expensesByCategory")}>
               {trip.byCategory.map((row) => (
                 <li key={row.category} className="ios-row static operation-row" data-category={row.category}>
-                  <span className="row-left">
-                    <span className="row-glyph"><CategoryIcon category={row.category} size={19} /></span>
+                  <span className="row-left flex items-center min-w-0">
+                    <span className="row-glyph"><Icon name={row.category} size={19} /></span>
                     <span>{getCategoryMeta(row.category).label} <span className="maintenance-meta">× {row.count}</span></span>
                   </span>
                   <strong className="row-amount tnum">{money(row.totalKopecks)}</strong>
@@ -185,7 +187,7 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
         <div className="form-group">
           <button className="ios-row trip-split-link" type="button" onClick={onSplit}>
             <span className="maintenance-row-title">{t("TripsSheet.sharedExpensesAndTransfers")}</span>
-            <span className="chevron"><ChevronRightIcon /></span>
+            <span className="chevron"><Icon name="next" size={12} weight="bold" /></span>
           </button>
         </div>
       </section>
@@ -235,7 +237,7 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
       : { body: { ...body, utcOffsetMinutes }, idempotencyKey });
   });
   return (
-    <DraggableSheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finishTrip") : t("TripsSheet.startTrip")} onClose={onBack}
+    <Sheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finishTrip") : t("TripsSheet.startTrip")} onClose={onBack}
       dismissDisabled={save.isPending}
       leftAction={<button type="button" className="sheet-nav-btn left" disabled={save.isPending} onClick={onBack}>{t("TripsSheet.back")}</button>}
       bottomAction={
@@ -253,7 +255,7 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
           void send({ body: retryStart, idempotencyKey });
         } else void submit(event);
       }} noValidate aria-busy={save.isPending}>
-        <div className="trip-title">
+        <div className="trip-title flex gap-3 items-start wrap-anywhere">
           <Icon name="route" size={24} />
           <div>
             <h3>{finishing?.name ?? displayCarName(car.name)}</h3>
@@ -271,14 +273,14 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
             inputMode="decimal" placeholder={t("TripsSheet.optional")} error={errors.budget?.message} />}
         </fieldset>
         {finishing && (
-          <div className="trip-line tnum" role="status">
+          <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0 tnum" role="status">
             <span>{t("TripsSheet.thisTrip")}</span>
             <strong>{finishKm !== null && finishKm >= currentKm ? formatOdometerKm(finishKm - finishing.startOdometerKm) : "—"}</strong>
           </div>
         )}
         <p className="maintenance-meta">{t("TripsSheet.theNewReadingWillBeSavedToThe")}</p>
       </form>
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -311,13 +313,13 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
 
   const trip = selected ?? active;
   return (
-    <DraggableSheet key={selected?.id ?? (active ? "active" : "list")} open formLayout focusOnOpen focusableBody
+    <Sheet key={selected?.id ?? (active ? "active" : "list")} open formLayout focusOnOpen focusableBody
       title={selected ? t("TripsSheet.summary") : active ? t("TripsSheet.onTheRoad") : t("TripsSheet.trips")}
       onClose={selected ? back : onClose}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("TripsSheet.close")}</button>}
       rightAction={selected && <button className="sheet-nav-btn right" type="button" onClick={back}>{t("TripsSheet.backToList")}</button>}
       bottomAction={active && !selected && writable && (
-        <div className="trip-actions">
+        <div className="trip-actions flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
           <button type="button" className="sheet-primary-btn" disabled={disabled} onClick={onAddExpense}>{t("TripsSheet.addExpense")}</button>
           {canFinish && <button type="button" className="maintenance-action" disabled={disabled}
             onClick={() => setView({ kind: "finish", id: active.id })}>{t("TripsSheet.finishTrip")}</button>}
@@ -335,7 +337,7 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
         {!writable && <p className="maintenance-meta">{t("TripsSheet.tripsAreReadOnly")}</p>}
         {trips.data && !trip && (
           <section className="trip-intro section-block">
-            <div className="trip-title">
+            <div className="trip-title flex gap-3 items-start wrap-anywhere">
               <Icon name="route" size={24} />
               <div>
                 <h3>{displayCarName(car.name)}</h3>
@@ -348,6 +350,6 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
         )}
         {trips.data && !selected && <TripHistory items={trips.data.items.filter((item) => item.endDate)} onSelect={select} />}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

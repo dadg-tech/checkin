@@ -96,7 +96,7 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
       <p className="own-note">{displayCarName(car.name)} · {zoneNames[position.zone]}</p>
       <h3>{partPositionLabel(position)}</h3>
     </header>
-    <div className="part-fields">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
       <label>{t("PartFitment.partNumber")}
         <input type="search" maxLength={80} value={sku} placeholder={t("PartFitment.allPartNumbers")} disabled={busy}
           onChange={event => { setSku(event.target.value); setUrl(""); }} />
@@ -111,7 +111,7 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
       if (candidate.sku && !inPlan(candidate) && !hasConflict(candidate) && !busy) onSave(candidate);
     }}>
       <h3>{t("PartFitment.addManually")}</h3>
-      <p className="part-code">{candidate.sku ? [candidate.manufacturer, candidate.sku].filter(Boolean).join(" · ") : t("PartFitment.enterAPartNumberAbove")}</p>
+      <p className="whitespace-pre-wrap">{candidate.sku ? [candidate.manufacturer, candidate.sku].filter(Boolean).join(" · ") : t("PartFitment.enterAPartNumberAbove")}</p>
       <label>{t("PartFitment.productLink")}
         <input type="url" maxLength={2048} value={url} placeholder={t("PartFitment.optional")} disabled={busy}
           onChange={event => setUrl(event.target.value)} />
@@ -153,7 +153,7 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
         {!catalog && <p className="own-note">{t("PartFitment.sourceDisconnected")}</p>}
         {response && !items.length && <p className="own-note">{response.error ? t("PartFitment.noData") : t("PartFitment.noMatches")}</p>}
         {items.map((row, i) => <article key={i} className="own-card own-stack">
-          <strong className="part-code">{row.manufacturer} · {row.sku}</strong>
+          <strong className="whitespace-pre-wrap">{row.manufacturer} · {row.sku}</strong>
           <CatalogEvidence row={row} />
           <div className="own-actions">
             {row.status !== "conflict" && saveButton({ ...row, purchaseUrl: "" })}

@@ -1,7 +1,11 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type SubmitEvent, type ReactNode } from "react";
 import { t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
+import { AlertDialog } from "../ui/AlertDialog.tsx";
 import { MobileSheet } from "./ui.tsx";
+
+export const serviceField = "mobile-service-field grid min-w-0 gap-1 text-caption text-secondary font-[number:var(--weight-semibold)]";
+export const serviceHint = "mobile-service-hint text-secondary text-caption leading-[1.4] wrap-anywhere";
 
 export function ServiceForm({ title, sub, onClose, onSubmit, submitLabel, busy, disabled, dirty, children }: {
   title: string;
@@ -15,32 +19,23 @@ export function ServiceForm({ title, sub, onClose, onSubmit, submitLabel, busy, 
   children: ReactNode;
 }) {
   const formId = useId();
-  const confirmId = useId();
-  const confirmation = useRef<HTMLDialogElement>(null);
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
-    if (confirming) return syncTelegramBackButton(true, () => confirmation.current?.close(), 2);
+    if (confirming) return syncTelegramBackButton(true, () => setConfirming(false), 2);
   }, [confirming]);
 
   function requestClose() {
     if (busy) return;
     if (!dirty) onClose();
-    else if (!confirmation.current?.open) {
-      confirmation.current?.showModal();
-      setConfirming(true);
-    }
+    else setConfirming(true);
   }
 
   return <MobileSheet title={title} sub={sub} onClose={requestClose} busy={busy} className="mobile-service-sheet"
     submitAction={<button className="btn-primary" type="submit" form={formId} disabled={busy || disabled}>
       {busy ? t("ServiceForm.saving") : submitLabel}
     </button>}>
-    <form className="mobile-service-form" id={formId} autoComplete="off" aria-busy={busy} onSubmit={onSubmit}>{children}</form>
-    <dialog ref={confirmation} className="record-discard" aria-labelledby={confirmId}
-      onClose={() => setConfirming(false)}>
-      <h2 id={confirmId}>{t("ServiceForm.closeWithoutSaving")}</h2>
-      <button type="button" onClick={() => confirmation.current?.close()}>{t("ServiceForm.keepEditing")}</button>
-      <button type="button" data-discard onClick={onClose}>{t("ServiceForm.discard")}</button>
-    </dialog>
+    <form className="mobile-service-form grid grid-cols-1 gap-2.5" id={formId} autoComplete="off" aria-busy={busy} onSubmit={onSubmit}>{children}</form>
+    {confirming && <AlertDialog title={t("ServiceForm.closeWithoutSaving")} cancelLabel={t("ServiceForm.keepEditing")}
+      confirmLabel={t("ServiceForm.discard")} onCancel={() => setConfirming(false)} onConfirm={onClose} />}
   </MobileSheet>;
 }
