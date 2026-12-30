@@ -147,7 +147,6 @@
   @apply text-secondary text-size-11 weight-semibold;
 }
 [data-layout="wide"] .money-day-group + .money-day-group .money-day { @apply mt-[14px]; }
-[data-platform] .money-day-group .tint-tires { @apply text-secondary; }
 [data-platform] .money-items {
   margin-block: 12px;
   @apply p-0;
@@ -605,6 +604,7 @@
   line-height: 1.25;
   @apply text-start;
 }
+[data-platform] .money-empty-chip .ic { color: var(--cat-color); }
 [data-platform] .money-empty-chip:active { @apply surface-raised; }
 
 @media (hover: hover) and (pointer: fine) {

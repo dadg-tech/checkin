@@ -34,30 +34,30 @@ function Breakdown({ categories, bars = false }: { categories: CategorySummary[]
   if (!sum) return null;
   const slices = positive.map(({ category, totalKopecks }) => {
     const share = totalKopecks / sum;
-    return { category, totalKopecks, share, label: moneyCategories[category].label, percent: `${Math.round(share * 100)}%` };
+    const { color, glyph, label } = moneyCategories[category];
+    return { category, totalKopecks, share, color, glyph, label, percent: `${Math.round(share * 100)}%` };
   });
   const description = t("Expenses.spendingBreakdown") + ". " + slices.map(({ label, percent }) => `${label} ${percent}`).join(", ");
   if (bars) return <svg className="spend-plot spend-bars" viewBox={`0 0 300 ${slices.length * 44}`} role="img" aria-label={description}>
-    {slices.map(({ category, totalKopecks, label, percent }, index) => <g key={category} transform={`translate(0 ${index * 44})`}>
+    {slices.map(({ category, totalKopecks, color, label, percent }, index) => <g key={category} transform={`translate(0 ${index * 44})`}>
       <text x="0" y="16">{label}</text>
       <text textAnchor="end" x="300" y="16">{percent}</text>
-      <rect y="23" width={300 * totalKopecks / positive[0]!.totalKopecks} height="10" rx="5" fill={`var(--plot-${category})`} />
+      <rect y="23" width={300 * totalKopecks / positive[0]!.totalKopecks} height="10" rx="5" fill={color} />
     </g>)}
   </svg>;
   let offset = 0;
   return <svg className="spend-plot" viewBox="0 0 300 224" role="img" aria-label={description}>
-    {slices.map(({ category, share, percent }) => {
+    {slices.map(({ category, share, color, glyph, percent }) => {
       const start = offset;
       offset += share;
       const angle = (start + share / 2) * 2 * Math.PI - Math.PI / 2;
-      const color = `var(--plot-${category})`;
       return <g key={category}>
         <circle cx="150" cy="112" r="72" pathLength="1" fill="none" stroke={color} strokeWidth="30"
               transform="rotate(-90 150 112)" strokeLinecap={share > .08 ? "round" : "butt"}
               strokeDasharray={slices.length === 1 ? undefined : (share - Math.min(share * .25, .006) - (share > .08 ? .066 : 0)) + " 1"}
               strokeDashoffset={-start - Math.min(share * .125, .003) - (share > .08 ? .033 : 0)} />
         {share >= .06 && <g transform={`translate(${142 + 72 * Math.cos(angle)} ${104 + 72 * Math.sin(angle)})`} color="var(--on-accent)">
-          <Glyph name={moneyCategories[category].glyph} className="spend-symbol" />
+          <Glyph name={glyph} className="spend-symbol" />
         </g>}
         {share >= .06 && <text textAnchor="middle" x={150 + 112 * Math.cos(angle)}
           y={116 + 104 * Math.sin(angle)}>{percent}</text>}
@@ -180,11 +180,12 @@ export function ExpenseSummary({ month, today, currency, categories, timeline, m
       <Breakdown categories={active ? [active] : sorted} bars={bars} />
       <div className="spend-legend">{sorted.map(bucket => {
         const meta = moneyCategories[bucket.category];
-        if (sorted.length === 1) return <div key={bucket.category}><span style={{ background: `var(--plot-${bucket.category})` }} />{meta.label}</div>;
+        const swatch = <span style={{ background: meta.color }} />;
+        if (sorted.length === 1) return <div key={bucket.category}>{swatch}{meta.label}</div>;
         return <button key={bucket.category} type="button" aria-pressed={active?.category === bucket.category}
           ref={active?.category === bucket.category ? activeCategory : undefined}
           onClick={() => setFilter(active?.category === bucket.category ? undefined : bucket.category)}>
-          <span style={{ background: `var(--plot-${bucket.category})` }} />{meta.label} <b>{money(bucket.totalKopecks)}</b>
+          {swatch}{meta.label} <b>{money(bucket.totalKopecks)}</b>
         </button>;
       })}</div>
     </>}

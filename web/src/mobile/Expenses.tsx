@@ -599,7 +599,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
                   {emptyActions.canUseTemplates && (
                     <div className="money-empty-templates flex flex-wrap gap-2" role="group" aria-label={t("Expenses.quickTemplates")}>
                       {quickTemplates.map(item => (
-                        <button key={item.id} type="button" className="money-empty-chip inline-flex items-center gap-1.5 max-w-full min-h-tap wrap-anywhere"
+                        <button key={item.id} type="button" data-category={item.category} className="money-empty-chip inline-flex items-center gap-1.5 max-w-full min-h-tap wrap-anywhere"
                           onClick={() => item.template ? openExpenseTemplate(item.template) : openExpenseCategory(item.category)}>
                           <Glyph name={moneyCategories[item.category].glyph} className="sm" />
                           <span>{item.label}</span>
@@ -652,7 +652,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
         </div>}
         <div className="mobile-category-list" key={carId + ":" + month}>{categories.map(bucket => {
           const category = moneyCategories[bucket.category];
-          return <button type="button" key={bucket.category} data-route="journal" data-category={category.key} data-route-opener={`category-${category.key}`} onClick={() => openJournal(bucket.category)}>
+          return <button type="button" key={bucket.category} data-route="journal" data-category={bucket.category} data-route-opener={`category-${category.key}`} onClick={() => openJournal(bucket.category)}>
             <Glyph name={category.glyph} />
             <span>{category.label}</span>
             <b>{money(bucket.totalKopecks)}</b>

@@ -77,7 +77,7 @@ export function RoadTripExpenses({ tripId, empty, onExpense, returnFocus }: {
           isMoneyRefund(expense) && t("ExpenseRow.refund")].filter(Boolean).join(" · ");
         return <button key={expense.id} ref={returnFocus === expense.id ? focusRef : undefined} type="button" className="op-row"
           data-op={expense.id} aria-haspopup="dialog" onClick={() => onExpense(expense)}>
-          <span className={`op-ico tint-${category.key}`}><Glyph name={category.glyph} /></span>
+          <span className={`op-ico tint-${category.key}`} style={{ color: category.color }}><Glyph name={category.glyph} /></span>
           <div className="op-main"><div className="op-title">{expense.comment.trim() || category.label}</div><div className="op-meta">{meta}</div></div>
           <span className="op-amt">{money(signedMoneyAmount(expense), { currency: expense.ledgerCurrency })}</span>
         </button>;

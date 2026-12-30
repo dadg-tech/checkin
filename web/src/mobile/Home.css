@@ -363,7 +363,9 @@
   color: var(--brand);
 }
 [data-platform] .home-quick-carousel .home-quick-circle[data-icon="camera"] { color: var(--document-shield); }
-[data-platform] .home-quick-carousel .home-quick-circle:is([data-icon="drop"], [data-icon="compose"]) { color: var(--document-license); }
+[data-platform] .home-quick-carousel .home-quick-circle[data-icon="drop"] { color: var(--cat-wash); }
+[data-platform] .home-quick-carousel .home-quick-circle[data-icon="fuel"] { color: var(--cat-fuel); }
+[data-platform] .home-quick-carousel .home-quick-circle[data-icon="compose"] { color: var(--document-license); }
 [data-platform] .home-quick-carousel .home-quick-circle[data-icon="parking"] { color: var(--cat-parking); }
 [data-platform] .home-quick-carousel .home-quick-circle > .ic {
   color: currentColor;

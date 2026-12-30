@@ -287,6 +287,43 @@ test("аналитика показывает динамику, сравнива
   }
 });
 
+test("insurance keeps its category color across the garage, spending charts and operations in both themes", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await page.addInitScript(() => localStorage.setItem("checkin_theme_pref", "system"));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 779674000 + width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  for (const data of [
+    { category: "wash", amountKopecks: 20000, date: "2026-12-10" },
+    { category: "insurance", amountKopecks: 60000, date: "2026-12-11", comment: "Policy" },
+  ]) await expect(await page.request.post(path + "/expenses", { data })).toBeOK();
+  await page.goto("/");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    const insurance = await page.locator('.home-month-bar[data-category="insurance"]').evaluate(el => getComputedStyle(el).color);
+    await expect(page.locator(".home-month-latest-ico")).toHaveCSS("color", insurance);
+    await page.locator("#tab-expenses").click();
+    if (width < 768) {
+      await expect(page.locator(".spend-day button").filter({ hasText: "Policy" }).locator("span").first()).toHaveCSS("color", insurance);
+      await page.getByRole("button", { name: "Аналитика расходов" }).click();
+      await expect(page.locator(".spend-legend button span").first()).toHaveCSS("background-color", insurance);
+      await expect(page.locator(".spend-plot circle").first()).toHaveCSS("stroke", insurance);
+      await page.getByRole("button", { name: "Столбцы" }).click();
+      await expect(page.locator(".spend-plot rect").first()).toHaveCSS("fill", insurance);
+    } else {
+      const category = page.locator('.mobile-category-list [data-category="insurance"]');
+      await expect(category.locator(".ic").first()).toHaveCSS("color", insurance);
+      await expect(page.locator(".mobile-expenses-categories .stackbar i").first()).toHaveCSS("background-color", insurance);
+      await category.click();
+      await expect(page.locator(".journal-item .op-ico").first()).toHaveCSS("color", insurance);
+    }
+    await page.locator("#tab-overview").click();
+  }
+});
+
 test("mobile expense breakdown filters totals and days and opens the matching record", async ({ page }) => {
   const width = page.viewportSize()!.width;
   test.skip(width >= 768, "Compact expenses only");

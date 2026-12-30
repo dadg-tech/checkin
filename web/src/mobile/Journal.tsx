@@ -130,7 +130,7 @@ function JournalOperation({ measurement, entry, today, currency, work, fresh, re
         else onSelect(event.currentTarget);
       }}>
       {selectionMode && selectable && <span className="journal-check grid place-items-center flex-none size-[22px] rounded-full" data-checked={selected || undefined} aria-hidden="true"><Glyph name="check" className="sm" /></span>}
-      <span className={`op-ico tint-${category.key}`} style={platform === "mobile" ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
+      <span className={`op-ico tint-${category.key}`} style={{ color: category.color }}><Glyph name={category.glyph} /></span>
       <div className="op-main">
         <div className="op-title">{work || category.label}</div>
         {platform !== "mobile" && <span className="sr-only">{moneyDay(entry.date, today, entry.datePrecision)}</span>}
@@ -151,16 +151,16 @@ function JournalOperation({ measurement, entry, today, currency, work, fresh, re
   </div>;
 }
 
-function JournalServiceLog({ measurement, log, workshops, compact, selectionMode, onOpen }: {
+function JournalServiceLog({ measurement, log, workshops, selectionMode, onOpen }: {
   measurement?: RowMeasurement;
-  log: ServiceLog; workshops: string[] | undefined; compact: boolean; selectionMode: boolean; onOpen: (opener: HTMLButtonElement) => void;
+  log: ServiceLog; workshops: string[] | undefined; selectionMode: boolean; onOpen: (opener: HTMLButtonElement) => void;
 }) {
   const category = moneyCategories.service;
   const meta = [LOG_LABELS[log.kind], ...(workshops ?? [])].filter(Boolean).join(" · ");
   return <div {...measurement} className="journal-item" data-selection-mode={selectionMode || undefined} data-selectable={selectionMode ? "false" : undefined}>
     <button type="button" className="op-row" aria-haspopup={selectionMode ? undefined : "dialog"} disabled={selectionMode}
       onClick={event => onOpen(event.currentTarget)}>
-      <span className={`op-ico tint-${category.key}`} style={compact ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
+      <span className={`op-ico tint-${category.key}`} style={{ color: category.color }}><Glyph name={category.glyph} /></span>
       <div className="op-main">
         <div className="op-title">{log.title}</div>
         <div className="op-meta">{meta}</div>
@@ -707,7 +707,7 @@ export default function Journal() {
             <div className="money-day-operations">
               <VirtualRows items={entries} itemKey={entry => "doneDate" in entry ? `service:${entry.id}` : entry.id} estimate={() => compact ? 68 : 52}>
               {(entry, row) =>
-              "doneDate" in entry ? <JournalServiceLog measurement={row} log={entry} workshops={workshopNames.get(entry.id)} compact={compact}
+              "doneDate" in entry ? <JournalServiceLog measurement={row} log={entry} workshops={workshopNames.get(entry.id)}
                 selectionMode={selectionMode}
                 onOpen={opener => {
                   setRevealed(null);
@@ -764,7 +764,7 @@ export default function Journal() {
         </div>
       </div> : <div className="car-actions batch-category-list">
         {allCategories.filter(key => selectedEntries.some(entry => entry.category !== key)).map(key => <button key={key} type="button" className="auto-row" disabled={batchBusy} onClick={() => void applyBatchCategory(key)}>
-          <span className={`op-ico tint-${moneyCategories[key].key}`}><Glyph name={moneyCategories[key].glyph} /></span>
+          <span className={`op-ico tint-${moneyCategories[key].key}`} style={{ color: moneyCategories[key].color }}><Glyph name={moneyCategories[key].glyph} /></span>
           <span>{moneyCategories[key].label}</span>
         </button>)}
       </div>}
