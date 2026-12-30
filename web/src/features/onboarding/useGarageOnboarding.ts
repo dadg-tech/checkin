@@ -69,7 +69,6 @@ export function useGarageOnboarding({
     (summarySnapshot &&
       (summarySnapshot.entryCount > 0 ||
         summarySnapshot.availableMonths.length > 0 ||
-        summarySnapshot.trackingStartedOn !== null ||
         (summarySnapshot.recentExpenses?.length ?? 0) > 0)) ||
     hasJournalEntries,
   );
