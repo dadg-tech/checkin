@@ -25,7 +25,7 @@ const searchSectionLabels: Record<SearchSectionId, string> = {
 };
 
 export default function CommandSearch({ close }: { close: () => void }) {
-  const { platform, navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived,
+  const { platform, navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, canAddExpense, isArchived,
     sheets, forms, openServiceBook, openEstimate, openBank, isOnline, car, maintenance, expenses } = useMobile();
   const compact = platform === "mobile";
   const { currency, userId, carId } = useCarScope();
@@ -47,6 +47,8 @@ export default function CommandSearch({ close }: { close: () => void }) {
     })),
     ...(!readOnly ? [
       { id: "new-record", name: t("WorkspaceChrome.newRecord"), icon: "compose", run: () => openComposer() },
+    ] : []),
+    ...(canAddExpense ? [
       { id: "new-expense", name: t("WorkspaceChrome.newExpense"), icon: "plus", run: () => openExpense() },
     ] : []),
     { id: "journal", name: t("WorkspaceChrome.operationsJournal"), icon: "receipt", run: () => openJournal() },

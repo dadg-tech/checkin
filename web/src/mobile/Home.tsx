@@ -121,7 +121,7 @@ function observeFirstRecord(button: HTMLButtonElement | null) {
 
 export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelectCar: (id: number, focusSwitcher?: boolean, direction?: -1 | 1) => void }) {
   const mobile = useMobile();
-  const { car, journal, maintenance, forms, sheets, isArchived, isOnline, readOnly } = mobile;
+  const { car, journal, maintenance, forms, sheets, isArchived, isOnline, readOnly, canAddExpense } = mobile;
   const { api, carId, currency, userId } = useCarScope();
   const { operations } = useOfflineQueue();
   const activeCars = cars.filter(option => !option.archivedAt && !option.onboardingPending);
@@ -185,7 +185,9 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
   const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
   const canWrite = !readOnly && !isArchived;
+  const fuelOnly = readOnly && canAddExpense;
   const access = isArchived ? t("Home.archivedVehicleReadOnly")
+    : fuelOnly ? [t("FamilyAccessSection.roleFuelOnly"), car.ownerDisplayName].filter(Boolean).join(" · ")
     : readOnly ? t("Home.readOnly") : car.accessRole === "editor"
       ? [t("Home.familyAccess"), car.ownerDisplayName].filter(Boolean).join(" · ") : null;
   const setup = canWrite && isOnline ? mobile.openSetup : undefined;
@@ -335,7 +337,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         </button>}
     </section> : homeState.empty === "first_readonly" ? <section className="auto-start home-first home-readonly-empty" role="status">
       <h2>{t("Home.noRecordsReadOnly")}</h2>
-      <p>{isArchived ? t("Home.archivedEmptyHint") : t("Home.readOnlyEmptyHint")}</p>
+      <p>{isArchived ? t("Home.archivedEmptyHint") : fuelOnly ? t("Home.fuelOnlyEmptyHint") : t("Home.readOnlyEmptyHint")}</p>
     </section> : <>
       {setup && <button className="auto-row home-setup" type="button" onClick={setup}><Glyph name="check" /><span>{t("Home.finishSetup")}</span><Glyph name="chevron-right" className="sm" /></button>}
       {showGoal && <section className="auto-start home-first home-goal-standalone">

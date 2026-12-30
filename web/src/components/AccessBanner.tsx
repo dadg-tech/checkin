@@ -3,7 +3,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { driveInPrice, SubscribeLink } from "./TelegramLink.tsx";
 
 export function AccessBanner() {
-  const { readOnly, editor, canSubscribe, onRefresh, refreshing, refreshMessage, onDismissCheckoutError } = useGarageAccess();
+  const { readOnly, fuelOnly, editor, canSubscribe, onRefresh, refreshing, refreshMessage, onDismissCheckoutError } = useGarageAccess();
   if (onDismissCheckoutError) return (
     <section className="access-banner flex flex-col gap-2 shrink-0" role="alert">
       <p>{t("AccessBanner.subscriptionsAreTemporarilyUnavailableIfYouVeAlready")}</p>
@@ -12,7 +12,7 @@ export function AccessBanner() {
       </div>
     </section>
   );
-  if (!readOnly) return null;
+  if (!readOnly || fuelOnly) return null;
   return (
     <section className="access-banner flex flex-col gap-2 shrink-0" role="status">
       <p>

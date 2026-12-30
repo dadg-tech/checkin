@@ -14,6 +14,7 @@ interface LaunchLinkEffectOptions {
   isArchived: boolean;
   manageCar: boolean;
   readOnly: boolean;
+  canAddExpense: boolean;
   handleTabChange: (nextTab: TabId, reset?: boolean) => void;
   setLinkedItemId: (id: number | null) => void;
   setMaintenanceSheet: (state: MaintenanceSheetState | null) => void;
@@ -35,6 +36,7 @@ export function useLaunchLinkEffect({
   isArchived,
   manageCar,
   readOnly,
+  canAddExpense,
   handleTabChange,
   setLinkedItemId,
   setMaintenanceSheet,
@@ -113,17 +115,17 @@ export function useLaunchLinkEffect({
         setOnboarding("tour");
         break;
       case "fuel":
-        if (!readOnly && !isArchived) openComposer("fuel");
+        if (canAddExpense && !isArchived) openComposer("fuel");
         break;
       case "expense":
-        if (!readOnly && !isArchived) openComposer("expense");
+        if (canAddExpense && !isArchived) openComposer("expense");
         break;
       case "mileage":
         if (!readOnly && !isArchived) openComposer("odometer");
         break;
     }
   }, [
-    launchLink, handleTabChange, openCarSheet, openComposer, isArchived, manageCar, readOnly,
+    launchLink, handleTabChange, openCarSheet, openComposer, isArchived, manageCar, readOnly, canAddExpense,
     selectedCar.onboardingPending, selectedCar.currency,
     setLinkedItemId, setMaintenanceSheet, setAutoOpenMaintenancePlan, setMonth,
     setBankSession, setLinkedExpenseId, setOnboarding, setParkingOpen, setPendingScrollTires,

@@ -147,8 +147,8 @@ export function ExpenseSheet({
   const isAdd = sheetState?.mode === "add";
   const isEdit = sheetState?.mode === "edit";
   const completion = sheetState?.mode === "edit" && sheetState.fuelMonth ? sheetState.expense : null;
-  const { canChangeRecord, readOnly } = useGarageAccess();
-  const lockedRecord = readOnly || (sheetState?.mode === "edit" && !canChangeRecord(sheetState.expense.createdBy));
+  const { canAddExpense, canChangeExpense, fuelOnly, readOnly } = useGarageAccess();
+  const lockedRecord = sheetState?.mode === "edit" ? !canChangeExpense(sheetState.expense) : !canAddExpense;
   const mobile = useOptionalWorkspaceSession();
   const mobileEntry = !!mobile && open && !lockedRecord && !completion;
   const formId = mobileEntry ? "record-form" : desktopFormId;
@@ -947,7 +947,10 @@ export function ExpenseSheet({
   const fresh = sheetState?.mode === "add" && !sheetState.resume && !sheetState.repeat && !activeTemplate;
   const dirty = sheetState?.mode === "add" && Boolean(pendingFile || receipt.status.kind !== "idle" ||
     draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)));
-  const canResume = fresh && paused && !paused.resume?.stored && !dirty;
+  // A draft can predate the switch to the fuel-only role.
+  const canSaveCategory = (category: ExpenseCategory) => !fuelOnly || category === "fuel";
+  const draftOffers = local.offers.filter(offer => canSaveCategory(offer.fields.category));
+  const canResume = fresh && paused && canSaveCategory(paused.category) && !paused.resume?.stored && !dirty;
 
   const canScanQr = sheetState?.mode === "add";
   const captureExpanded = Boolean(templateKey || pendingFile || receipt.selectionError || receipt.status.kind !== "idle");
@@ -1117,7 +1120,7 @@ export function ExpenseSheet({
         trips={trips}
         tripOptions={tripOptions}
         templates={templates}
-        localOffers={local.offers}
+        localOffers={draftOffers}
         localFailed={local.failed}
         onDiscardTemplateSession={(id) => {
           if (local.session.current?.templateId === id) local.session.current.setTemplateId(null);
@@ -1247,7 +1250,7 @@ export function ExpenseSheet({
     </Suspense>
   );
 
-  const capturePanel = isAdd ? (
+  const capturePanel = isAdd && !fuelOnly ? (
     <div className="expense-capture items-stretch" data-expanded={captureExpanded || undefined}>
       {currency === "RUB" && <ReceiptFilePicker
         label={t("ExpenseSheet.receiptOrEstimate")}
@@ -1263,7 +1266,7 @@ export function ExpenseSheet({
     </div>
   ) : null;
 
-  const categoryPills = !completion && !compact && (
+  const categoryPills = !completion && !compact && (!fuelOnly || lockedRecord) && (
     <div className="cat-pills grid grid-cols-3 gap-2" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
       {CATEGORIES.map((category) => (
         <button
@@ -1350,7 +1353,7 @@ export function ExpenseSheet({
       dateField={dateField}
       exchangeField={exchangeField}
       commentField={commentField}
-      localOffers={local.offers}
+      localOffers={draftOffers}
       localFailed={local.failed}
       onCancelStoredDraft={(draftId) => {
         carApi.recordRetentionEvent({ event: "expense_cancelled", draftId });

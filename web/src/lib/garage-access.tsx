@@ -1,6 +1,6 @@
 import { displayCarName } from "./car-name.ts";
 import { createContext, useCallback, useContext, type ReactNode } from "react";
-import type { CarOption, MaintenanceItem, RecordAuthor, SessionAccess } from "@shared/types";
+import type { CarOption, ExpenseCategory, MaintenanceItem, RecordAuthor, SessionAccess } from "@shared/types";
 import { canCompleteTask } from "./maintenance-permissions.ts";
 
 export function accountReadOnly(access?: SessionAccess) {
@@ -9,6 +9,8 @@ export function accountReadOnly(access?: SessionAccess) {
 
 interface GarageAccessValue {
   readOnly: boolean;
+  /** Read-only access except for the member's own fuel expenses. */
+  fuelOnly: boolean;
   canWriteSavedPlaces: boolean;
   manageCar: boolean;
   editor: boolean;
@@ -23,6 +25,7 @@ interface GarageAccessValue {
 
 const GarageAccessContext = createContext<GarageAccessValue>({
   readOnly: false,
+  fuelOnly: false,
   canWriteSavedPlaces: true,
   manageCar: true,
   editor: false,
@@ -40,7 +43,7 @@ export function GarageAccessProvider({ value, children }: { value: GarageAccessV
 export function useGarageAccess() {
   const value = useContext(GarageAccessContext);
   const canAssignMaintenance = !value.readOnly && (value.manageCar || value.editor);
-  const { readOnly, editor, userId } = value;
+  const { readOnly, fuelOnly, editor, userId } = value;
   const canCompleteMaintenance = useCallback(
     (item: MaintenanceItem) => canCompleteTask({ canAssignMaintenance, editor, userId }, item),
     [canAssignMaintenance, editor, userId],
@@ -53,17 +56,25 @@ export function useGarageAccess() {
     },
     [readOnly, editor, userId],
   );
+  const canChangeExpense = useCallback(
+    (expense: { category: ExpenseCategory; createdBy?: RecordAuthor | null }) =>
+      canChangeRecord(expense.createdBy) ||
+      (fuelOnly && expense.category === "fuel" && expense.createdBy?.id === userId),
+    [canChangeRecord, fuelOnly, userId],
+  );
   return {
     ...value,
+    canAddExpense: !readOnly || fuelOnly,
+    canChangeExpense,
     canAssignMaintenance,
     canCompleteMaintenance,
     canChangeRecord,
   };
 }
 
-export function carAccessState(car: CarOption | undefined, accountReadOnly: boolean): Pick<GarageAccessValue, "readOnly" | "manageCar" | "editor" | "canWriteSavedPlaces"> {
+export function carAccessState(car: CarOption | undefined, accountReadOnly: boolean): Pick<GarageAccessValue, "readOnly" | "fuelOnly" | "manageCar" | "editor" | "canWriteSavedPlaces"> {
   if (!car) {
-    return { readOnly: accountReadOnly, manageCar: !accountReadOnly, editor: false, canWriteSavedPlaces: false };
+    return { readOnly: accountReadOnly, fuelOnly: false, manageCar: !accountReadOnly, editor: false, canWriteSavedPlaces: false };
   }
   const owner = car.accessRole === "owner";
   const editor = car.accessRole === "editor";
@@ -71,9 +82,10 @@ export function carAccessState(car: CarOption | undefined, accountReadOnly: bool
   const viewer = car.accessRole === "viewer";
   // Family permissions depend on the owner of the selected car.
   const carWritable = !viewer && car.archivedAt === null && car.writesAllowed !== false;
-  const recordsWritable = carWritable && (editor || ((owner || fuelOnly) && !accountReadOnly));
+  const recordsWritable = carWritable && (editor || (owner && !accountReadOnly));
   return {
     readOnly: !recordsWritable,
+    fuelOnly: fuelOnly && carWritable && !accountReadOnly,
     manageCar: owner && recordsWritable,
     editor,
     canWriteSavedPlaces: carWritable && (editor || fuelOnly || (owner && !accountReadOnly)),

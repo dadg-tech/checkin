@@ -82,7 +82,7 @@ export function CarWorkspace({
   renderProfile, canInvite, installState, selectedCar, activeCars, launchLink, showLinkError, focusAfterSelection,
   carDirection, onSelectCar, onOpenPortfolio, tab, setTab, profileRef, sessionDrafts,
 }: CarWorkspaceProps) {
-  const { readOnly, manageCar } = useGarageAccess();
+  const { readOnly, fuelOnly, canAddExpense, manageCar } = useGarageAccess();
   const { api: carApi } = useCarScope();
   const journal = useExpenseJournal(tab, isOnline);
   const { isJournalTabOpen, setLinkedExpenseId } = journal;
@@ -105,14 +105,17 @@ export function CarWorkspace({
   // The record form opens synchronously with its draft, before the input receives focus.
   const anySheetOpen = openSheetCount > 0 || sheets.expenseSheet !== null;
   const { serviceBookOpen, handleOpenServiceBook, setLinkedItemId, setOnboarding, rememberSheetOpener } = sheets;
+  const expenseForms = useExpenseForms(sheets, journal, sessionDrafts);
+  const { showToast, feedback, handleOpenAddExpense, handleSelectTemplate } = expenseForms;
   const openComposer = useCallback((next: ComposeSource = "text", kind: ComposeKind | null = null) => {
+    if (fuelOnly) handleOpenAddExpense("fuel");
     if (readOnly) return;
     rememberSheetOpener();
     flushSync(() => {
       setComposeKind(kind);
       setSource(next);
     });
-  }, [readOnly, rememberSheetOpener]);
+  }, [readOnly, fuelOnly, handleOpenAddExpense, rememberSheetOpener]);
   const closeComposer = useCallback(() => {
     setSource(null);
     setComposeKind(null);
@@ -138,14 +141,12 @@ export function CarWorkspace({
   const openBank = imports.allowed && (selectedCar.currency ?? "RUB") === "RUB" ? handleOpenBank : undefined;
 
   useLaunchLinkEffect({
-    carApi, launchLink, selectedCar, isArchived, manageCar, readOnly, handleTabChange, setLinkedItemId,
+    carApi, launchLink, selectedCar, isArchived, manageCar, readOnly, canAddExpense, handleTabChange, setLinkedItemId,
     setMaintenanceSheet: maintenance.setMaintenanceSheet, setAutoOpenMaintenancePlan,
     setMonth: journal.setMonth, setBankSession: sheets.setBankSession, setLinkedExpenseId, setOnboarding,
     openCarSheet, openComposer: kind => openComposer("text", kind), setParkingOpen, setPendingScrollTires,
   });
 
-  const expenseForms = useExpenseForms(sheets, journal, sessionDrafts);
-  const { showToast, feedback, handleOpenAddExpense, handleSelectTemplate } = expenseForms;
   const notify = useCallback((message: string) => showToast({ message }), [showToast]);
   const maintenanceForms = useMaintenanceForms({ sheets, maintenance, isOnline, showToast, setLinkedExpenseId });
   const actions = useOnboardingActions({
@@ -203,10 +204,10 @@ export function CarWorkspace({
   }, []);
 
   const workspaceSession: WorkspaceSession | null = useMemo(() => car ? {
-    platform, car, selectedCar, user, isOnline, inMiniApp, readOnly, manageCar, isArchived,
+    platform, car, selectedCar, user, isOnline, inMiniApp, readOnly, canAddExpense, manageCar, isArchived,
     themePref, onChangeTheme, openComposer,
   } : null, [
-    car, platform, selectedCar, user, isOnline, inMiniApp, readOnly, manageCar, isArchived,
+    car, platform, selectedCar, user, isOnline, inMiniApp, readOnly, canAddExpense, manageCar, isArchived,
     themePref, onChangeTheme, openComposer,
   ]);
 
@@ -255,7 +256,7 @@ export function CarWorkspace({
   const vehicleBack = platform === "mobile" && primaryTab === "overview" && navigation.vehicleFirst ? back : undefined;
   const tools = car && navigation.showTools ? (
     <WorkspaceToolsPanel tab={tab} primaryTab={primaryTab} car={car} selectedCar={selectedCar} user={user} botUsername={botUsername}
-      isOnline={isOnline} isArchived={isArchived} readOnly={readOnly} manageCar={manageCar} vehicleBack={vehicleBack}
+      isOnline={isOnline} isArchived={isArchived} readOnly={readOnly} canAddExpense={canAddExpense} manageCar={manageCar} vehicleBack={vehicleBack}
       onOpenBank={openBank} onOpenSetup={openSetup} onOpenParking={openParking} onRetryConnection={onRetryConnection}
       openServiceBook={openServiceBook} notify={notify} navigation={navigation} journal={journal} sheets={sheets}
       maintenance={maintenance} expenseForms={expenseForms} maintenanceForms={maintenanceForms} actions={actions} onboarding={onboarding} />

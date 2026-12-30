@@ -152,8 +152,8 @@ function LocalExpenseRow({ operation, referenceYear, measurement }: { operation:
 }
 
 function ExpenseOperationRow(props: Parameters<typeof ExpenseRow>[0]) {
-  const { canChangeRecord } = useGarageAccess();
-  const action = canChangeRecord(props.expense.createdBy) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense";
+  const { canChangeExpense } = useGarageAccess();
+  const action = canChangeExpense(props.expense) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense";
   return <ExpenseRow {...props} actionLabel={t(action)} />;
 }
 

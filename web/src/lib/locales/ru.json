@@ -2189,6 +2189,7 @@
   "Home.finishParking": "Завершить",
   "Home.finishSetup": "Завершить настройку",
   "Home.firstRecord": "Первая запись",
+  "Home.fuelOnlyEmptyHint": "Вам доступны только свои заправки и зарядки. Остальные записи может добавлять владелец или редактор.",
   "Home.helpMeGetStarted": "Помогите начать",
   "Home.highPriorityIssue": "Замечание высокого приоритета",
   "Home.holdForActions": "Удерживайте, чтобы открыть быстрые действия",
