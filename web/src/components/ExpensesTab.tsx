@@ -211,7 +211,7 @@ export function ExpensesTab({
   const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const [mode, setMode] = useTabFilter("costMode", "cash");
   const { api: carApi, carId, currency } = useCarScope();
-  const { canChangeRecord } = useGarageAccess();
+  const { canChangeExpense } = useGarageAccess();
   const session = useSessionQuery();
   const passport = useCarPassportQuery(mode === "ownership" && !isOffline);
   const expenseHistory = useExpenseHistoryQuery(!isOffline);
@@ -632,7 +632,7 @@ export function ExpensesTab({
                       <span className="expenses-entry-value grid justify-items-end text-end">
                         <strong className="tnum">{formatWrappableKopecks(expense.amountKopecks, { currency: expense.ledgerCurrency })}</strong>
                         <span className="expenses-entry-action mt-1 text-secondary">
-                          {t(canChangeRecord(expense.createdBy) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense")}
+                          {t(canChangeExpense(expense) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense")}
                         </span>
                       </span>
                       <Icon name="next" size={12} weight="bold" />

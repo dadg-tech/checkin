@@ -13,6 +13,7 @@ export interface WorkspaceSession {
   isOnline: boolean;
   inMiniApp: boolean;
   readOnly: boolean;
+  canAddExpense: boolean;
   manageCar: boolean;
   isArchived: boolean;
   themePref: ThemePreference;

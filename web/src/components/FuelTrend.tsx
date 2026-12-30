@@ -149,7 +149,7 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
 }) {
   const history = useFuelHistoryQuery(month);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { canChangeRecord } = useGarageAccess();
+  const { canChangeExpense } = useGarageAccess();
   const year = Number(month.slice(0, 4));
   const alerts = fuelAlerts(history.data?.consumption ?? []);
   const completion = history.data?.completion;
@@ -185,7 +185,7 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
               </details>
             )}
             {advice && <p className="expenses-status">{advice}</p>}
-            {completion && canChangeRecord(completion.createdBy) && (
+            {completion && canChangeExpense(completion) && (
               <div className="fuel-completion grid gap-2">
                 <strong className="tnum">
                   <span>{t("FuelTrend.fillUp")} <time dateTime={completion.date}>{formatFullDateRu(completion.date, year)}</time></span>

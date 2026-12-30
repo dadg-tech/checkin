@@ -147,8 +147,8 @@ export function ExpenseSheet({
   const isAdd = sheetState?.mode === "add";
   const isEdit = sheetState?.mode === "edit";
   const completion = sheetState?.mode === "edit" && sheetState.fuelMonth ? sheetState.expense : null;
-  const { canChangeRecord, readOnly } = useGarageAccess();
-  const lockedRecord = readOnly || (sheetState?.mode === "edit" && !canChangeRecord(sheetState.expense.createdBy));
+  const { canAddExpense, canChangeExpense, fuelOnly, readOnly } = useGarageAccess();
+  const lockedRecord = sheetState?.mode === "edit" ? !canChangeExpense(sheetState.expense) : !canAddExpense;
   const mobile = useOptionalWorkspaceSession();
   const mobileEntry = !!mobile && open && !lockedRecord && !completion;
   const formId = mobileEntry ? "record-form" : desktopFormId;
@@ -1247,7 +1247,7 @@ export function ExpenseSheet({
     </Suspense>
   );
 
-  const capturePanel = isAdd ? (
+  const capturePanel = isAdd && !fuelOnly ? (
     <div className="expense-capture items-stretch" data-expanded={captureExpanded || undefined}>
       {currency === "RUB" && <ReceiptFilePicker
         label={t("ExpenseSheet.receiptOrEstimate")}
@@ -1263,7 +1263,7 @@ export function ExpenseSheet({
     </div>
   ) : null;
 
-  const categoryPills = !completion && !compact && (
+  const categoryPills = !completion && !compact && (!fuelOnly || lockedRecord) && (
     <div className="cat-pills grid grid-cols-3 gap-2" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
       {CATEGORIES.map((category) => (
         <button

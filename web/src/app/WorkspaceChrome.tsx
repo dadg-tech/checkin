@@ -40,7 +40,7 @@ export function CommandSearch({ close }: { close: () => void }) {
 }
 
 export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; disabled: boolean }) {
-  const { platform, page, onChangeTheme, journal, navigate, openComposer, openExpense, readOnly } = useMobile();
+  const { platform, page, onChangeTheme, journal, navigate, openComposer, openExpense, canAddExpense } = useMobile();
   const [search, setSearch] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const mac = platform === "mac";
@@ -58,7 +58,7 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
       }
       const overlayOpen = Boolean(document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"]'));
       const shortcut = resolveWorkspaceShortcut(event, {
-        readOnly, mac, sectionCount: sections.length, overlayOpen,
+        readOnly: !canAddExpense, mac, sectionCount: sections.length, overlayOpen,
       });
       if (!shortcut) return;
       event.preventDefault();
@@ -70,7 +70,7 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [disabled, mac, readOnly, shortcuts, navigate, openComposer, openExpense]);
+  }, [disabled, mac, canAddExpense, shortcuts, navigate, openComposer, openExpense]);
   return <header className="workspace-toolbar">
     <div><h1>{title}</h1>{page === "expenses" && <p>{moneyMonth(journal.month, "heading")}</p>}</div>
     <button type="button" className="workspace-find" title={t("WorkspaceChrome.searchTheApp")}

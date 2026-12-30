@@ -86,8 +86,8 @@ function JournalOperation({ measurement, entry, today, currency, work, fresh, re
   const category = moneyCategories[entry.category];
   const recorded = "attachmentCount" in entry ? entry : null;
   const { platform, isArchived } = useMobile();
-  const { canChangeRecord } = useGarageAccess();
-  const selectable = Boolean(recorded && canChangeRecord(recorded.createdBy));
+  const { canChangeExpense } = useGarageAccess();
+  const selectable = Boolean(recorded && canChangeExpense(recorded));
   const canSwipe = platform === "mobile" && !isArchived && !selectionMode && !!recorded && selectable;
   const swipe = useHorizontalSwipe(canSwipe, step => onReveal(step > 0 ? entry.id : null), true, "row");
   const row = useRef<HTMLButtonElement>(null);

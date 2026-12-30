@@ -256,7 +256,7 @@ function AnalyticsTools({ onClose, onOpenOwnershipCost, month }: { onClose: () =
 export default function Expenses() {
   const {
     selectedCar, car, journal, journalMemory, maintenance, forms, sheets,
-    openJournal, openExpense, readOnly, manageCar, isArchived, isOnline, platform,
+    openJournal, openExpense, readOnly, canAddExpense, manageCar, isArchived, isOnline, platform,
     openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
   } = useMobile();
   const role = resolveOnboardingRole({
@@ -289,7 +289,7 @@ export default function Expenses() {
     setMonth={journal.setMonth} openJournalMonth={openJournalMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
     hasMileage={hasMileage} staleMileage={staleMileage} onOpenOdometer={openOdometer}
     onOpenExpense={openExpenseSource} onOpenMaintenanceItem={openMaintenanceSource}
-    onAddExpense={role !== "guest" && !isArchived ? addExpense : undefined}
+    onAddExpense={canAddExpense && !isArchived ? addExpense : undefined}
     openJournal={openJournal}
     openExpenseCategory={openExpenseCategory} openExpenseTemplate={openExpenseTemplate}
     openReceipt={openReceipt} openBank={openBank} openCsvImport={openCsvImport} openLastOrder={openLastOrder} />;
@@ -447,7 +447,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
               <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
               {emptyState === "readonly" ? (
                 <>
-                  <p role="status">{isArchived ? t("Expenses.archivedEmptyHint") : t("Expenses.readOnlyEmptyHint")}</p>
+                  <p role="status">{isArchived ? t("Expenses.archivedEmptyHint") : onAddExpense ? t("Home.fuelOnlyEmptyHint") : t("Expenses.readOnlyEmptyHint")}</p>
                   {latestMonth && (
                     <div className="money-empty-actions flex flex-wrap gap-2">
                       <button type="button" className="btn-ghost" onClick={() => setMonth(latestMonth)}>

@@ -7,7 +7,7 @@ import { AvatarImage, Glyph } from "./ui.tsx";
 import "./wide.css";
 
 export default function WorkspaceSidebar({ children, onOpenPortfolio }: { children: ReactNode; onOpenPortfolio?: () => void }) {
-  const { car, openGarage, openProfile, profileRef, user, isArchived, readOnly } = useMobile();
+  const { car, openGarage, openProfile, profileRef, user, isArchived, readOnly, canAddExpense } = useMobile();
   return <aside className="workspace-rail" aria-label={t("WorkspaceChrome.mainNavigation")}>
     <div className="workspace-brand"><BrandMark /><b>{t("WorkspaceChrome.checkIn")}</b></div>
     <button type="button" className="rail-vehicle" onClick={event => {
@@ -17,6 +17,7 @@ export default function WorkspaceSidebar({ children, onOpenPortfolio }: { childr
       title={t("WorkspaceChrome.selectVehicle") + ": " + displayCarName(car.name)}>
       <Glyph name="car" /><span><span className="sr-only">{t("WorkspaceChrome.selectVehicle")}: </span>
         <b>{displayCarName(car.name)}</b><small>{isArchived ? t("WorkspaceChrome.archived")
+        : readOnly && canAddExpense ? t("FamilyAccessSection.roleFuelOnly")
         : readOnly ? t("WorkspaceChrome.readOnly") : car.plate || t("WorkspaceChrome.myCars")}</small></span>
       <Glyph name="chevron-right" className="sm" />
     </button>

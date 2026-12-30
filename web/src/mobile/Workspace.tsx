@@ -70,13 +70,13 @@ function PullToRefresh() {
 }
 
 function Pencil({ disabled }: { disabled: boolean }) {
-  const { page, platform, user, expenses, isOnline, openComposer, openExpense } = useMobile();
+  const { page, platform, user, expenses, isOnline, readOnly, openComposer, openExpense } = useMobile();
   const feedbackVisible = useFeedbackVisible(expenses.feedback);
   const [serviceMenu, setServiceMenu] = useState(false);
   const closeMenu = useCallback(() => setServiceMenu(false), []);
   const trips = useTripsQuery(false, page === "road");
   const trip = trips.data?.items.find(item => !item.endDate);
-  const compose = page === "garage" || (page === "road" && !trip);
+  const compose = page === "garage" && !readOnly || (page === "road" && !trip);
   const label = page === "service" ? t("Workspace.logWorkOrAddATask")
     : compose ? t("Workspace.newRecord")
     : page === "road" ? t("Workspace.tripExpense")
@@ -89,7 +89,7 @@ function Pencil({ disabled }: { disabled: boolean }) {
   }
   return <>
     <RecordButton compact={platform === "mobile"} label={label} service={page === "service"} expense={page === "expenses" || page === "journal" || (page === "road" && !!trip)} userId={user.id}
-      disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline}
+      disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline && !readOnly}
       freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer} />
     <Suspense fallback={null}>
       {serviceMenu && <ServiceMenu onClose={closeMenu} />}
@@ -213,7 +213,7 @@ function WorkspaceTabs({ tabRefs }: { tabRefs: TabRefs }) {
         </>}
         {quick.page === "expenses" && <>
           {action("receipt", t("Workspace.journal"), () => mobile.openJournal())}
-          {!mobile.readOnly && action("plus", t("Workspace.newExpense"), () => mobile.openExpense())}
+          {mobile.canAddExpense && action("plus", t("Workspace.newExpense"), () => mobile.openExpense())}
         </>}
         {quick.page === "more" && <>
           {action("map", t("Workspace.onTheRoad"), () => navigate("road"))}
@@ -290,7 +290,7 @@ function animateWhenReady(panel: HTMLElement, selector: string, animate: (target
 
 export default function Workspace(props: WorkspaceProps) {
   useWorkspaceMotion();
-  const { page, scrollRef, back, navigate, maintenance, platform, readOnly, journalRevision } = useMobile();
+  const { page, scrollRef, back, navigate, maintenance, platform, readOnly, canAddExpense, journalRevision } = useMobile();
   const { tabRefs, sheetOpen, toolsHaveHeader, source, composeKind, tools, showLinkError } = props;
   const tab = tabs.find(item => item.page === sectionFor(page));
   const wide = platform !== "mobile";
@@ -307,7 +307,8 @@ export default function Workspace(props: WorkspaceProps) {
   const edge = useHorizontalSwipe(canBack, () => { selectionHaptic(); back(); }, true, "back");
   const nested = !!tools || tab?.page !== page;
   const inTools = !!tools;
-  const hasPencil = !readOnly && (page === "garage" || page === "service" || page === "expenses" || page === "journal" || page === "road");
+  const hasPencil = canAddExpense && (page === "garage" || page === "expenses" || page === "journal") ||
+    !readOnly && (page === "service" || page === "road");
   const previous = useRef({ index, page, nested, inTools, hasPencil, carDirection: props.carDirection });
   const from = previous.current;
   useLayoutEffect(() => {

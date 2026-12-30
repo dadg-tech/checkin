@@ -25,7 +25,7 @@ export function useExpenseForms(
   sheets: GarageSheetsState, journal: ReturnType<typeof useExpenseJournal>,
   [drafts, setDrafts]: ReturnType<typeof useSessionDrafts>,
 ) {
-  const { readOnly } = useGarageAccess();
+  const { readOnly, fuelOnly, canAddExpense } = useGarageAccess();
   const { userId, carId, currency } = useCarScope();
   const { expenseSheet, setExpenseSheet, sheetOpenerRef, rememberSheetOpener, handleCloseSheets } = sheets;
   const { month, setMonth, openTemplates, linkedExpenseId, setLinkedExpenseId, linkedExpenseQuery } = journal;
@@ -56,7 +56,7 @@ export function useExpenseForms(
       preset: ExpensePreset = "full",
       tripId?: number,
     ) => {
-      if (readOnly) return;
+      if (!canAddExpense || (fuelOnly && (template?.category ?? category) !== "fuel")) return;
       rememberSheetOpener();
       // iOS needs the mounted input to receive focus inside the tap.
       flushSync(() => {
@@ -73,7 +73,7 @@ export function useExpenseForms(
         });
       });
     },
-    [handleCloseSheets, readOnly, rememberSheetOpener, setExpenseSheet],
+    [handleCloseSheets, canAddExpense, fuelOnly, rememberSheetOpener, setExpenseSheet],
   );
 
   const handleSelectTemplate = useCallback(

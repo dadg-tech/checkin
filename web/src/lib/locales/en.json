@@ -2189,6 +2189,7 @@
   "Home.finishParking": "Finish",
   "Home.finishSetup": "Finish setup",
   "Home.firstRecord": "First record",
+  "Home.fuelOnlyEmptyHint": "You can add only your own refuels and charging. The owner or an editor can add other records.",
   "Home.helpMeGetStarted": "Help me get started",
   "Home.highPriorityIssue": "High-priority issue",
   "Home.holdForActions": "Press and hold for quick actions",

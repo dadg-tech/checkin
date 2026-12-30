@@ -243,7 +243,7 @@ for (const role of ["viewer", "fuel_only", "editor"] as const) {
     const inbox = page.getByRole("region", { name: "Входящие документы" });
     await expect(inbox).toBeVisible();
     await expect(inbox.getByRole("status")).toHaveText("Документов пока нет.");
-    await expect(inbox.getByRole("button", { name: /Снять чек|Выбрать файл/ })).toHaveCount(role === "viewer" ? 0 : 2);
+    await expect(inbox.getByRole("button", { name: /Снять чек|Выбрать файл/ })).toHaveCount(role === "editor" ? 2 : 0);
     await expect(inbox.getByRole("button", { name: "Часть записей не загрузилась. Повторить" })).toHaveCount(0);
     expect(inboundRequests).toBe(0);
   });

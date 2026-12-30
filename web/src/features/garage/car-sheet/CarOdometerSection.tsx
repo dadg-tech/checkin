@@ -28,7 +28,7 @@ function ReadingHistory({ readings, currentYear, links }: {
   currentYear: number;
   links?: ReadingLinks;
 }) {
-  const { canChangeRecord } = useGarageAccess();
+  const { canChangeExpense, canChangeRecord } = useGarageAccess();
   const { data: service } = useServiceLogsQuery(false);
   const { data: expenses } = useExpenseHistoryQuery(false);
   const groups = new Map<string, OdometerReading[]>();
@@ -47,7 +47,7 @@ function ReadingHistory({ readings, currentYear, links }: {
     const content = <>{label}{reading.observedAt && <> · <time dateTime={reading.observedAt}>{new Date(reading.observedAt).toLocaleTimeString(locale)}</time></>}</>;
     if (!expanded || !links) return content;
     const log = reading.source === "service" && service?.items.find(item => item.id === reading.serviceLogId);
-    const open = expense && canChangeRecord(expense.createdBy) ? () => links.openExpense(expense)
+    const open = expense && canChangeExpense(expense) ? () => links.openExpense(expense)
       : log && canChangeRecord(log.createdBy) ? () => links.openService(log) : undefined;
     return open ? <button type="button" className="odo-source-link" onClick={open}>
       {content}<Icon name="chevron-right" size={14} />

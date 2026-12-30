@@ -35,6 +35,7 @@ interface WorkspaceToolsPanelProps {
   isOnline: boolean;
   isArchived: boolean;
   readOnly: boolean;
+  canAddExpense: boolean;
   manageCar: boolean;
   vehicleBack?: () => void;
   onOpenBank?: () => void;
@@ -56,7 +57,7 @@ interface WorkspaceToolsPanelProps {
 }
 
 export function WorkspaceToolsPanel({
-  tab, primaryTab, car, selectedCar, user, botUsername, isOnline, isArchived, readOnly, manageCar,
+  tab, primaryTab, car, selectedCar, user, botUsername, isOnline, isArchived, readOnly, canAddExpense, manageCar,
   vehicleBack, onOpenBank, onOpenSetup, onOpenParking, onRetryConnection, openServiceBook, notify,
   navigation, journal, sheets, maintenance, expenseForms, maintenanceForms, actions, onboarding,
 }: WorkspaceToolsPanelProps) {
@@ -203,7 +204,7 @@ export function WorkspaceToolsPanel({
                     onEditExpense={handleOpenEditExpense}
                     onOpenServiceLog={handleOpenServiceLog}
                     onOpenIssue={serviceControls.onOpenIssue}
-                    onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
+                    onAddExpense={!canAddExpense ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
                   />
                 ) : isJournalTabOpen ? (
                   <JournalTab
@@ -230,7 +231,7 @@ export function WorkspaceToolsPanel({
                     onChangeMonth={setMonth}
                     onEditExpense={handleOpenEditExpense}
                     onOpenServiceLog={handleOpenServiceLog}
-                    onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
+                    onAddExpense={!canAddExpense ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
                     onRetry={onRetryConnection}
                   />
                 ) : null}
@@ -242,7 +243,7 @@ export function WorkspaceToolsPanel({
                     onOpenForecast={(forecast) => openMaintenanceSheet({ kind: "ownership", section: "forecast", forecast })}
                     onOpenMaintenanceItem={openMaintenanceItem}
                     onOpenReceipt={readOnly || (selectedCar.currency ?? "RUB") !== "RUB" ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "receipt" })}
-                    onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
+                    onAddExpense={!canAddExpense ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
                     onOpenLastOrder={!manageCar || isArchived ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "lastOrder" })}
                     onOpenBank={onOpenBank}
                     carName={displayCarName(car.name)}

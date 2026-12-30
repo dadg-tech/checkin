@@ -62,11 +62,11 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
   backLabel: string; opener: HTMLElement | null; onOpenExpense: (id: number) => void;
 }) {
   const { isOnline, expenses, sheets, openServiceBook } = useMobile();
-  const { canChangeRecord } = useGarageAccess();
+  const { canChangeExpense } = useGarageAccess();
   const scope = useCarScope();
   const currency = expense.ledgerCurrency ?? scope.currency;
   const deleteExpense = useDeleteExpenseMutation();
-  const [confirming, setConfirming] = useState(Boolean(confirmDelete && canChangeRecord(expense.createdBy)));
+  const [confirming, setConfirming] = useState(Boolean(confirmDelete && canChangeExpense(expense)));
   const [error, setError] = useState("");
   const keepRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
@@ -78,7 +78,7 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
   const linkedExpenses = new Set<number>();
   if (expense.refundOfExpenseId) linkedExpenses.add(expense.refundOfExpenseId);
   for (const link of expense.links ?? []) if (link.targetType === "expense" && link.targetId !== expense.id) linkedExpenses.add(link.targetId);
-  const writable = canChangeRecord(expense.createdBy);
+  const writable = canChangeExpense(expense);
   const busy = deleteExpense.isPending;
   const money = (amount: number) => formatKopecks(amount, { currency });
   const amount = money(signedMoneyAmount(expense));
