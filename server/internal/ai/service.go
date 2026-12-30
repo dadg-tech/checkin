@@ -15,6 +15,7 @@ import (
 
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/option"
+	"github.com/openai/openai-go/shared"
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/outbound"
@@ -39,6 +40,7 @@ type Config struct {
 	ImageQuality       string
 	TextMonthlyLimit   int
 	StudioMonthlyLimit int
+	StructuredOutputs  *bool
 	HTTPClient         *http.Client
 	Now                func() time.Time
 }
@@ -62,6 +64,8 @@ type Service struct {
 	textSlots   chan struct{}
 	studioSlots chan struct{}
 
+	structuredOutputs bool
+
 	mu    sync.Mutex
 	calls map[rateKey][]time.Time
 }
@@ -82,12 +86,22 @@ func NewFromEnv(getenv func(string) string, quotas QuotaStore, metrics MetricsSt
 	}
 	textLimit, _ := strconv.Atoi(strings.TrimSpace(getenv("AI_TEXT_MONTHLY_LIMIT")))
 	studioLimit, _ := strconv.Atoi(strings.TrimSpace(getenv("AI_STUDIO_MONTHLY_LIMIT")))
+	var structuredOutputs *bool
+	switch strings.ToLower(strings.TrimSpace(getenv("OPENAI_STRUCTURED_OUTPUTS"))) {
+	case "1", "true":
+		enabled := true
+		structuredOutputs = &enabled
+	case "0", "false":
+		enabled := false
+		structuredOutputs = &enabled
+	}
 	return New(Config{
 		BaseURL: getenv("OPENAI_BASE_URL"), APIKey: getenv("OPENAI_API_KEY"),
 		AssistantModel: getenv("OPENAI_ASSISTANT_MODEL"), FastModel: getenv("OPENAI_FAST_MODEL"),
 		VisionModel: getenv("OPENAI_STUDIO_VISION_MODEL"),
 		ImageModel:  getenv("OPENAI_IMAGE_MODEL"), ImageQuality: getenv("OPENAI_IMAGE_QUALITY"),
 		TextMonthlyLimit: textLimit, StudioMonthlyLimit: studioLimit,
+		StructuredOutputs: structuredOutputs,
 	}, quotas, metrics)
 }
 
@@ -125,10 +139,15 @@ func New(config Config, quotas QuotaStore, metrics MetricsStore) *Service {
 		client = *config.HTTPClient
 	}
 	safeClient := outbound.WithoutRedirects(client)
+	structuredOutputs := base != nil && strings.EqualFold(base.Hostname(), "api.openai.com")
+	if config.StructuredOutputs != nil {
+		structuredOutputs = *config.StructuredOutputs
+	}
 	service := &Service{
 		config: config, base: base,
 		quotas: quotas, metrics: metrics, textSlots: make(chan struct{}, 4),
 		studioSlots: make(chan struct{}, 2), calls: make(map[rateKey][]time.Time),
+		structuredOutputs: structuredOutputs,
 	}
 	if base != nil {
 		transport := safeClient.Transport
@@ -333,6 +352,7 @@ type callSpec struct {
 	maxBytes       int64
 	fallback       bool
 	prepaid        bool
+	schema         *shared.ResponseFormatJSONSchemaJSONSchemaParam
 }
 
 func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, run func(context.Context) (tokenUsage, bool, error)) (int64, error) {

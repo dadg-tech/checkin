@@ -31,8 +31,14 @@ func (s *Service) chatText(ctx context.Context, scope Scope, spec callSpec, syst
 		Messages:            messages,
 	}
 	if structured {
-		format := shared.NewResponseFormatJSONObjectParam()
-		params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &format}
+		if s.structuredOutputs && spec.schema != nil {
+			params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
+				OfJSONSchema: &shared.ResponseFormatJSONSchemaParam{JSONSchema: *spec.schema},
+			}
+		} else {
+			format := shared.NewResponseFormatJSONObjectParam()
+			params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &format}
+		}
 	}
 	spec.maxBytes = 64 << 10
 	return s.call(ctx, scope, spec, func(reqCtx context.Context) (tokenUsage, bool, error) {

@@ -120,7 +120,7 @@ func (s *CarRepo) TripSplit(ctx context.Context, id int64, input *TripSplitInput
 			return report, err
 		}
 	}
-	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
+	row, err := scanTrip(ctx, tx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id)
 	if err != nil {
 		return report, err
 	}

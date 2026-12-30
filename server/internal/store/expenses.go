@@ -36,6 +36,7 @@ func expenseSelectCols(pg bool) string {
 
 type rowQuerier interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
 type expenseRow struct {

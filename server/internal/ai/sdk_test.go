@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -265,4 +266,135 @@ func TestImageEditMultipartRequestViaSDK(t *testing.T) {
 	if reserves != 1 || refunds != 0 {
 		t.Fatalf("quota counts = (%d reserves, %d refunds), want (1, 0)", reserves, refunds)
 	}
+}
+
+type structuredCase struct {
+	name    string
+	content string
+	invoke  func(*Service) error
+}
+
+func structuredCases(png []byte) []structuredCase {
+	scope := Scope{UserID: 1, CarID: 2}
+	return []structuredCase{
+		{
+			name:    "voice",
+			content: `{"items":[{"category":"fuel","amountKopecks":1000,"litersMl":null,"odometerKm":null,"fullTank":false,"date":"","place":"","comment":"заправка"}]}`,
+			invoke: func(s *Service) error {
+				_, err := s.ParseVoiceExpenses(context.Background(), scope, "заправил 1000 рублей", 0, "2026-12-30")
+				return err
+			},
+		},
+		{
+			name:    "receipt_text",
+			content: `{"category":"fuel","amountKopecks":1000,"litersMl":null,"odometerKm":null,"date":null,"comment":"","warnings":[]}`,
+			invoke: func(s *Service) error {
+				_, _, err := s.ParseReceiptText(context.Background(), scope, ReceiptAIInput{Text: "чек заправка 1000", Today: "2026-12-30"})
+				return err
+			},
+		},
+		{
+			name:    "receipt_vision",
+			content: `{"category":"fuel","amountKopecks":1000,"litersMl":null,"odometerKm":null,"date":null,"comment":"","warnings":[]}`,
+			invoke: func(s *Service) error {
+				_, _, err := s.ParseReceiptImage(context.Background(), scope, ReceiptImageInput{Photo: bytes.NewReader(png), Today: "2026-12-30"})
+				return err
+			},
+		},
+		{
+			name:    "estimate_text",
+			content: `{"date":"","odometerKm":null,"totalKopecks":null,"items":[{"kind":"work","name":"Замена масла","sku":"","quantity":null,"amountKopecks":1000,"operationCode":"","zone":""}],"warnings":[]}`,
+			invoke: func(s *Service) error {
+				_, _, err := s.ParseEstimateText(context.Background(), scope, EstimateParseInput{OCRText: "Замена масла 1000", CarLabel: "BMW X5"})
+				return err
+			},
+		},
+		{
+			name:    "estimate_vision",
+			content: `{"date":"","odometerKm":null,"totalKopecks":null,"items":[{"kind":"work","name":"Замена масла","sku":"","quantity":null,"amountKopecks":1000,"operationCode":"","zone":""}],"warnings":[]}`,
+			invoke: func(s *Service) error {
+				_, _, err := s.ParseEstimateImage(context.Background(), scope, EstimateImageInput{Photo: bytes.NewReader(png)})
+				return err
+			},
+		},
+		{
+			name:    "odometer_vision",
+			content: `{"odometerKm":12345,"unit":"km","confidence":"high","warning":""}`,
+			invoke: func(s *Service) error {
+				_, _, err := s.ParseOdometerImage(context.Background(), scope, OdometerImageInput{Photo: bytes.NewReader(png)})
+				return err
+			},
+		},
+	}
+}
+
+func runStructuredCases(t *testing.T, flag *bool, wantSchema bool) {
+	t.Helper()
+	png := testVisiblePNG(t)
+	for _, tc := range structuredCases(png) {
+		t.Run(tc.name, func(t *testing.T) {
+			var body []byte
+			response, _ := json.Marshal(map[string]any{
+				"choices": []map[string]any{{"message": map[string]any{"content": tc.content}}},
+			})
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ = io.ReadAll(r.Body)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(response)
+			}))
+			defer server.Close()
+			service := New(Config{
+				BaseURL: server.URL + "/v1/", APIKey: "test-key",
+				AssistantModel: "test-model", VisionModel: "test-vision-model",
+				ImageModel: "gpt-image-1", ImageQuality: "medium",
+				StructuredOutputs: flag,
+			}, &recordingQuota{}, scenarioMetrics{})
+			if err := tc.invoke(service); err != nil {
+				t.Fatalf("invoke error = %v", err)
+			}
+			var request struct {
+				ResponseFormat struct {
+					Type       string `json:"type"`
+					JSONSchema *struct {
+						Name   string `json:"name"`
+						Strict bool   `json:"strict"`
+						Schema struct {
+							AdditionalProperties *bool `json:"additionalProperties"`
+						} `json:"schema"`
+					} `json:"json_schema"`
+				} `json:"response_format"`
+			}
+			if err := json.Unmarshal(body, &request); err != nil {
+				t.Fatalf("decode request: %v", err)
+			}
+			if wantSchema {
+				if request.ResponseFormat.Type != "json_schema" {
+					t.Fatalf("response_format.type = %q, want json_schema", request.ResponseFormat.Type)
+				}
+				js := request.ResponseFormat.JSONSchema
+				if js == nil || !js.Strict {
+					t.Fatalf("json_schema = %+v, want strict true", js)
+				}
+				if js.Schema.AdditionalProperties == nil || *js.Schema.AdditionalProperties {
+					t.Fatalf("schema.additionalProperties = %v, want false", js.Schema.AdditionalProperties)
+				}
+			} else {
+				if request.ResponseFormat.Type != "json_object" {
+					t.Fatalf("response_format.type = %q, want json_object", request.ResponseFormat.Type)
+				}
+				if request.ResponseFormat.JSONSchema != nil {
+					t.Fatalf("json_schema present with json_object fallback")
+				}
+			}
+		})
+	}
+}
+
+func TestStructuredOutputsJSONSchema(t *testing.T) {
+	enabled := true
+	runStructuredCases(t, &enabled, true)
+}
+
+func TestStructuredOutputsDefaultsToJSONObjectForNonOpenAIHost(t *testing.T) {
+	runStructuredCases(t, nil, false)
 }

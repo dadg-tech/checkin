@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/georgysavva/scany/v2/sqlscan"
+
 	"checkin/server/internal/app/garage"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/weather"
@@ -143,6 +145,31 @@ func (s *GarageRepo) User(ctx context.Context, userID domain.UserID) (domain.Use
 	return s.queryUser(ctx, s.DB, userID)
 }
 
+type userRow struct {
+	ID                    int64          `db:"id"`
+	TelegramID            int64          `db:"telegram_id"`
+	DisplayName           string         `db:"display_name"`
+	InterfaceTourVersion  string         `db:"interface_tour_version"`
+	ChannelMember         bool           `db:"channel_member"`
+	ChannelCheckedAt      sql.NullString `db:"channel_checked_at"`
+	Whitelisted           bool           `db:"whitelisted"`
+	WhitelistNote         string         `db:"whitelist_note"`
+	Invited               bool           `db:"invited"`
+	IssuedInvites         int            `db:"issued_invites"`
+	DueSoon               bool           `db:"notify_due_soon"`
+	Overdue               bool           `db:"notify_overdue"`
+	MonthlyReport         bool           `db:"notify_monthly_report"`
+	MissedFuel            bool           `db:"notify_missed_fuel"`
+	ActiveCarCount        int            `db:"active_car_count"`
+	CityCode              string         `db:"city_code"`
+	WeatherAlerts         bool           `db:"notify_weather"`
+	ClubCity              string         `db:"club_city"`
+	WeeklyDigest          bool           `db:"notify_weekly_digest"`
+	AIInsights            bool           `db:"notify_ai_insights"`
+	Recommendations       bool           `db:"notify_recommendations"`
+	MonthlyReportExplicit bool           `db:"notify_monthly_report_explicit"`
+}
+
 func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.UserID) (domain.User, error) {
 	var user domain.User
 	var invited bool
@@ -150,20 +177,23 @@ func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.
 	var checkedAt *string
 	var clubCity string
 	base := `
-		SELECT u.id, COALESCE(u.telegram_id, 0), u.display_name, u.interface_tour_version,
-		       u.channel_member, u.channel_checked_at, u.whitelisted, u.whitelist_note,
-		       ` + activeGuestSQL + `,
+		SELECT u.id AS id, COALESCE(u.telegram_id, 0) AS telegram_id, u.display_name AS display_name,
+		       u.interface_tour_version AS interface_tour_version,
+		       u.channel_member AS channel_member, u.channel_checked_at AS channel_checked_at,
+		       u.whitelisted AS whitelisted, u.whitelist_note AS whitelist_note,
+		       ` + activeGuestSQL + ` AS invited,
 		       CASE WHEN u.channel_member <> 0 THEN
 		           (SELECT COUNT(*) FROM beta_invites WHERE creator_id = u.id AND request_key <> ?)
-		       ELSE 0 END,
-		       u.notify_due_soon, u.notify_overdue, u.notify_monthly_report, u.notify_missed_fuel,
-		       (SELECT COUNT(*) FROM cars WHERE user_id = u.id AND archived_at IS NULL)`
-	profileColumns := `, COALESCE(u.city_code,''), u.notify_weather,
+		       ELSE 0 END AS issued_invites,
+		       u.notify_due_soon AS notify_due_soon, u.notify_overdue AS notify_overdue,
+		       u.notify_monthly_report AS notify_monthly_report, u.notify_missed_fuel AS notify_missed_fuel,
+		       (SELECT COUNT(*) FROM cars WHERE user_id = u.id AND archived_at IS NULL) AS active_car_count`
+	profileColumns := `, COALESCE(u.city_code,'') AS city_code, u.notify_weather AS notify_weather,
 		CASE WHEN u.city_code IS NULL THEN COALESCE((
 			SELECT b.city FROM bmw_club_consent b JOIN cars c ON c.id=b.car_id
 			WHERE c.user_id=u.id AND c.archived_at IS NULL AND trim(b.city)<>''
 			ORDER BY b.consented_at DESC, b.car_id LIMIT 1
-		),'') ELSE '' END`
+		),'') ELSE '' END AS club_city`
 	type attempt struct{ profile, weekly, ai, rec, monthlyExplicit bool }
 	attempts := []attempt{
 		{true, true, true, true, true},
@@ -173,40 +203,67 @@ func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.
 		{true, false, false, false, false},
 		{false, false, false, false, false},
 	}
-	tryQuery := func(a attempt, identity string) error {
-		q := base
-		dest := []any{&user.ID, &user.TelegramID, &user.DisplayName, &user.InterfaceTourVersion,
-			&user.ChannelMember, &checkedAt, &user.Whitelisted, &user.WhitelistNote, &invited, &issued,
-			&user.Notifications.DueSoon, &user.Notifications.Overdue, &user.Notifications.MonthlyReport,
-			&user.Notifications.MissedFuel, &user.ActiveCarCount}
+	apply := func(row userRow, a attempt) {
+		user.ID = domain.UserID(row.ID)
+		user.TelegramID = row.TelegramID
+		user.DisplayName = row.DisplayName
+		user.InterfaceTourVersion = row.InterfaceTourVersion
+		user.ChannelMember = row.ChannelMember
+		checkedAt = nil
+		if row.ChannelCheckedAt.Valid {
+			value := row.ChannelCheckedAt.String
+			checkedAt = &value
+		}
+		user.Whitelisted = row.Whitelisted
+		user.WhitelistNote = row.WhitelistNote
+		invited = row.Invited
+		issued = row.IssuedInvites
+		user.Notifications.DueSoon = row.DueSoon
+		user.Notifications.Overdue = row.Overdue
+		user.Notifications.MonthlyReport = row.MonthlyReport
+		user.Notifications.MissedFuel = row.MissedFuel
+		user.ActiveCarCount = row.ActiveCarCount
 		if a.profile {
-			q += profileColumns
-			dest = append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity)
+			user.CityCode = row.CityCode
+			user.Notifications.WeatherAlerts = row.WeatherAlerts
+			clubCity = row.ClubCity
 		}
 		if a.weekly {
-			q += `, u.notify_weekly_digest`
-			dest = append(dest, &user.Notifications.WeeklyDigest)
+			user.Notifications.WeeklyDigest = row.WeeklyDigest
 		}
 		if a.ai {
-			q += `, u.notify_ai_insights`
-			dest = append(dest, &user.Notifications.AIInsights)
+			user.Notifications.AIInsights = row.AIInsights
 		}
 		if a.rec {
-			q += `, u.notify_recommendations`
-			dest = append(dest, &user.Notifications.Recommendations)
+			user.Notifications.Recommendations = row.Recommendations
 		}
-		var monthlyExplicit bool
-		if a.monthlyExplicit {
-			q += `, u.notify_monthly_report_explicit`
-			dest = append(dest, &monthlyExplicit)
-		}
-		q += " FROM users u WHERE u.id = ? AND " + identity
-		if err := db.QueryRowContext(ctx, q, devGuestRequestKey, userID).Scan(dest...); err != nil {
-			return err
-		}
-		if a.monthlyExplicit && !monthlyExplicit {
+		if a.monthlyExplicit && !row.MonthlyReportExplicit {
 			user.Notifications.MonthlyReport = false
 		}
+	}
+	tryQuery := func(a attempt, identity string) error {
+		q := base
+		if a.profile {
+			q += profileColumns
+		}
+		if a.weekly {
+			q += `, u.notify_weekly_digest AS notify_weekly_digest`
+		}
+		if a.ai {
+			q += `, u.notify_ai_insights AS notify_ai_insights`
+		}
+		if a.rec {
+			q += `, u.notify_recommendations AS notify_recommendations`
+		}
+		if a.monthlyExplicit {
+			q += `, u.notify_monthly_report_explicit AS notify_monthly_report_explicit`
+		}
+		q += " FROM users u WHERE u.id = ? AND " + identity
+		row, err := scanOne[userRow](ctx, db, q, devGuestRequestKey, userID)
+		if err != nil {
+			return err
+		}
+		apply(row, a)
 		return nil
 	}
 	var err error
@@ -225,15 +282,13 @@ func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.
 	}
 	if err != nil && strings.Contains(err.Error(), "interface_tour_version") {
 		legacy := strings.Replace(base, "u.interface_tour_version", "''", 1)
-		err = db.QueryRowContext(ctx, legacy+" FROM users u WHERE u.id = ? AND u.telegram_id IS NOT NULL", devGuestRequestKey, userID).Scan(
-			&user.ID, &user.TelegramID, &user.DisplayName, &user.InterfaceTourVersion, &user.ChannelMember, &checkedAt,
-			&user.Whitelisted, &user.WhitelistNote, &invited, &issued, &user.Notifications.DueSoon,
-			&user.Notifications.Overdue, &user.Notifications.MonthlyReport, &user.Notifications.MissedFuel, &user.ActiveCarCount)
+		row, legacyErr := scanOne[userRow](ctx, db, legacy+" FROM users u WHERE u.id = ? AND u.telegram_id IS NOT NULL", devGuestRequestKey, userID)
+		if legacyErr == nil {
+			apply(row, attempt{})
+		}
+		err = legacyErr
 	}
 	user.SuggestedCityCode = weather.MatchCity(clubCity)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrNotFound
-	}
 	if err != nil {
 		return domain.User{}, err
 	}
@@ -262,9 +317,32 @@ func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.
 	return user, nil
 }
 
+type notificationSettingsRow struct {
+	DueSoon         bool `db:"notify_due_soon"`
+	Overdue         bool `db:"notify_overdue"`
+	MonthlyReport   bool `db:"monthly_report"`
+	MissedFuel      bool `db:"notify_missed_fuel"`
+	WeatherAlerts   bool `db:"notify_weather"`
+	WeeklyDigest    bool `db:"notify_weekly_digest"`
+	AIInsights      bool `db:"notify_ai_insights"`
+	Recommendations bool `db:"notify_recommendations"`
+}
+
+func (r notificationSettingsRow) toDomain() domain.NotificationSettings {
+	return domain.NotificationSettings{
+		DueSoon:         r.DueSoon,
+		Overdue:         r.Overdue,
+		MonthlyReport:   r.MonthlyReport,
+		MissedFuel:      r.MissedFuel,
+		WeatherAlerts:   r.WeatherAlerts,
+		WeeklyDigest:    r.WeeklyDigest,
+		AIInsights:      r.AIInsights,
+		Recommendations: r.Recommendations,
+	}
+}
+
 func (s *GarageRepo) UpdateNotifications(ctx context.Context, userID domain.UserID, patch domain.NotificationSettingsPatch) (domain.NotificationSettings, error) {
-	var settings domain.NotificationSettings
-	err := s.DB.QueryRowContext(ctx, `
+	row, err := scanOne[notificationSettingsRow](ctx, s.DB, `
 		UPDATE users SET notify_due_soon = COALESCE(?, notify_due_soon),
 		                 notify_overdue = COALESCE(?, notify_overdue),
 		                 notify_monthly_report = COALESCE(?, notify_monthly_report),
@@ -278,14 +356,31 @@ func (s *GarageRepo) UpdateNotifications(ctx context.Context, userID domain.User
 		                 city_code = COALESCE(?, city_code), updated_at = ?
 		WHERE id = ? AND telegram_id IS NOT NULL
 		RETURNING notify_due_soon, notify_overdue,
-		          CASE WHEN notify_monthly_report_explicit <> 0 THEN notify_monthly_report ELSE 0 END,
+		          CASE WHEN notify_monthly_report_explicit <> 0 THEN notify_monthly_report ELSE 0 END AS monthly_report,
 		          notify_missed_fuel, notify_weather, notify_weekly_digest, notify_ai_insights, notify_recommendations`,
-		optionalFlagInt(patch.DueSoon), optionalFlagInt(patch.Overdue), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.WeeklyDigest), optionalFlagInt(patch.AIInsights), optionalFlagInt(patch.Recommendations), optionalFlagInt(patch.MissedFuel), patch.CityCode, optionalFlagInt(patch.WeatherAlerts), patch.CityCode, domain.Timestamp(), userID).
-		Scan(&settings.DueSoon, &settings.Overdue, &settings.MonthlyReport, &settings.MissedFuel, &settings.WeatherAlerts, &settings.WeeklyDigest, &settings.AIInsights, &settings.Recommendations)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrNotFound
+		optionalFlagInt(patch.DueSoon), optionalFlagInt(patch.Overdue), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.WeeklyDigest), optionalFlagInt(patch.AIInsights), optionalFlagInt(patch.Recommendations), optionalFlagInt(patch.MissedFuel), patch.CityCode, optionalFlagInt(patch.WeatherAlerts), patch.CityCode, domain.Timestamp(), userID)
+	if errors.Is(err, ErrNotFound) {
+		return domain.NotificationSettings{}, ErrNotFound
 	}
-	return settings, err
+	if err != nil {
+		return domain.NotificationSettings{}, err
+	}
+	return row.toDomain(), nil
+}
+
+type carOptionRow struct {
+	ID            int64   `db:"id"`
+	Name          string  `db:"name"`
+	Currency      string  `db:"currency"`
+	ArchivedAt    *string `db:"archived_at"`
+	Pending       bool    `db:"pending"`
+	Role          string  `db:"role"`
+	OwnerName     string  `db:"owner_name"`
+	OwnerID       int64   `db:"owner_id"`
+	OwnerTelegram int64   `db:"owner_telegram"`
+	Whitelisted   int     `db:"whitelisted"`
+	ChannelMember int     `db:"channel_member"`
+	Invited       bool    `db:"invited"`
 }
 
 func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOption, error) {
@@ -320,25 +415,30 @@ func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.C
 	}
 	defer rows.Close()
 	cars := make([]domain.CarOption, 0)
+	scanner := sqlscan.NewRowScanner(rows)
 	for rows.Next() {
-		var car domain.CarOption
-		var role string
-		var telegram int64
-		var whitelisted, channel int
-		var invited bool
-		if err = rows.Scan(&car.ID, &car.Name, &car.Currency, &car.ArchivedAt, &car.OnboardingPending, &role,
-			&car.OwnerDisplayName, &car.OwnerUserID, &telegram, &whitelisted, &channel, &invited); err != nil {
+		var row carOptionRow
+		if err = scanner.Scan(&row); err != nil {
 			return nil, err
 		}
-		car.AccessRole = domain.AccessRole(role)
+		car := domain.CarOption{
+			ID:                domain.CarID(row.ID),
+			Name:              row.Name,
+			Currency:          row.Currency,
+			ArchivedAt:        row.ArchivedAt,
+			OnboardingPending: row.Pending,
+			AccessRole:        domain.AccessRole(row.Role),
+			OwnerDisplayName:  row.OwnerName,
+			OwnerUserID:       domain.UserID(row.OwnerID),
+		}
 		if car.AccessRole == domain.RoleOwner {
 			car.OwnerDisplayName = ""
 			car.OwnerUserID = userID
 			car.WritesAllowed = actor.Access.AllowsWrite()
 		} else {
 			access := domain.ResolveAccess(domain.AccessInput{
-				TelegramID: telegram, OwnerTelegramID: s.ownerTelegramID,
-				Whitelisted: whitelisted == 1 || s.envWhitelist[telegram], ChannelMember: channel == 1, HasActiveInvite: invited,
+				TelegramID: row.OwnerTelegram, OwnerTelegramID: s.ownerTelegramID,
+				Whitelisted: row.Whitelisted == 1 || s.envWhitelist[row.OwnerTelegram], ChannelMember: row.ChannelMember == 1, HasActiveInvite: row.Invited,
 			})
 			car.WritesAllowed = car.AccessRole != domain.RoleViewer && access.AllowsWrite()
 		}
@@ -670,19 +770,27 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
 	return paths, rows.Err()
 }
 
+type carScopeRow struct {
+	UserID int64 `db:"user_id"`
+	CarID  int64 `db:"id"`
+}
+
+func (r carScopeRow) toDomain() domain.CarScope {
+	return domain.CarScope{UserID: domain.UserID(r.UserID), CarID: domain.CarID(r.CarID)}
+}
+
 func (s *GarageRepo) CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error) {
-	var scope domain.CarScope
 	const q = `
-		SELECT c.user_id, c.id FROM cars c JOIN users u ON u.id = c.user_id
+		SELECT c.user_id AS user_id, c.id AS id FROM cars c JOIN users u ON u.id = c.user_id
 		WHERE c.user_id = ? AND c.id = ? AND ` + claimedUserSQL
-	err := s.DB.QueryRowContext(ctx, q, userID, carID).Scan(&scope.UserID, &scope.CarID)
+	row, err := scanOne[carScopeRow](ctx, s.DB, q, userID, carID)
 	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
-		err = s.DB.QueryRowContext(ctx, strings.Replace(q, claimedUserSQL, "u.telegram_id IS NOT NULL", 1), userID, carID).Scan(&scope.UserID, &scope.CarID)
+		row, err = scanOne[carScopeRow](ctx, s.DB, strings.Replace(q, claimedUserSQL, "u.telegram_id IS NOT NULL", 1), userID, carID)
 	}
-	if errors.Is(err, sql.ErrNoRows) {
-		err = ErrNotFound
+	if err != nil {
+		return domain.CarScope{}, err
 	}
-	return scope, err
+	return row.toDomain(), nil
 }
 
 func (s *GarageRepo) ActiveCarScope(ctx context.Context, userID domain.UserID) (domain.CarScope, error) {
@@ -704,22 +812,16 @@ func (s *GarageRepo) ActiveCarScope(ctx context.Context, userID domain.UserID) (
 
 func (s *GarageRepo) ActiveCarScopes(ctx context.Context) ([]domain.CarScope, error) { // Rotate cars after each fuel alert so a still-open gap in the first
 	// car doesn't monopolize the owner's three-day delivery allowance.
-	rows, err := s.DB.QueryContext(ctx, `
-		SELECT c.user_id, c.id FROM cars c JOIN users u ON u.id = c.user_id
+	rows, err := scanAll[carScopeRow](ctx, s.DB, `
+		SELECT c.user_id AS user_id, c.id AS id FROM cars c JOIN users u ON u.id = c.user_id
 		WHERE c.archived_at IS NULL AND (u.telegram_id IS NOT NULL OR `+reminderJobHasRecipient+`)
 		ORDER BY c.user_id, COALESCE((SELECT MAX(id) FROM missed_fuel_reminders WHERE car_id = c.id), 0), c.id`)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	scopes := make([]domain.CarScope, 0)
-	for rows.Next() {
-		var scope domain.CarScope
-		if err = rows.Scan(&scope.UserID, &scope.CarID); err != nil {
-			return nil, err
-		}
-		scopes = append(scopes, scope)
+	scopes := make([]domain.CarScope, 0, len(rows))
+	for i := range rows {
+		scopes = append(scopes, rows[i].toDomain())
 	}
-	return scopes, rows.Err()
+	return scopes, nil
 }
