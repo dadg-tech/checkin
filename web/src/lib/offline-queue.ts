@@ -373,7 +373,7 @@ export function classifyQueueError(error: unknown): QueueFailure {
   }
   if (error instanceof ApiError) {
     if (isRetryableWriteError(error)) {
-      return { retryable: true, message: error.message || getErrorMessage(error) };
+      return { retryable: true, message: t("R5Capture.unreachable") };
     }
     if (error.status === 401) {
       return {

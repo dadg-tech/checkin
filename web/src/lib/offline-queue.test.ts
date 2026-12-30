@@ -101,14 +101,18 @@ async function enqueuePayload(
 test("stored queue errors and both device confirmations follow the current English language", () => {
   const result = spawnSync(process.execPath, ["--input-type=module", "--eval", `
     Object.defineProperty(globalThis, "localStorage", { value: { getItem: key => key === "checkin.language" ? "en" : null } });
-    const { queueFailureMessage } = await import("${new URL("./offline-queue.ts", import.meta.url).href}");
+    const { classifyQueueError, queueFailureMessage } = await import("${new URL("./offline-queue.ts", import.meta.url).href}");
+    const { ApiError } = await import("${new URL("./api.ts", import.meta.url).href}");
     const { t } = await import("${new URL("./i18n.ts", import.meta.url).href}");
     console.log(queueFailureMessage({ status: "failed", code: "unauthorized", message: "Войдите снова", failedAt: 1 }));
     console.log(queueFailureMessage({ status: "failed", code: "validation_error", message: "Проверьте сумму", httpStatus: 400, failedAt: 1 }));
+    console.log(classifyQueueError(new ApiError(503, "internal_error", "Server detail")).message);
     console.log(t("R5Capture.savedRetry"), t("R5Capture.savedOffline"));
   `], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Sign in again/);
+  assert.match(result.stdout, /retry automatically/);
+  assert.doesNotMatch(result.stdout, /Server detail|offline|connection/i);
   assert.doesNotMatch(result.stdout, /[А-Яа-я]|undefined/);
   assert.equal(result.stdout.match(/Saved on this device/g)?.length, 2);
 });
@@ -490,6 +494,7 @@ test("terminal failure does not block later ops, retryable failure blocks the ca
   if (pending.state.status === "pending") {
     assert.equal(pending.state.attempts, 1);
     assert.equal(pending.state.nextAttemptAt, 10_000 + 500);
+    assert.equal(pending.state.lastError, "Не удалось отправить запись. Повторим автоматически.");
   }
   // Not due yet: nothing is sent.
   await engine.drain();
