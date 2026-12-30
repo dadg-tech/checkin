@@ -261,7 +261,7 @@ func (s *ExpenseRepo) createExpenseWithAttachment(ctx context.Context, e domain.
 	}
 	defer tx.Rollback()
 
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+	if err := requireActiveFuelCarTx(ctx, s.carCore, tx); err != nil {
 		return domain.Expense{}, false, err
 	}
 	if key != "" && (requestHash != nil || e.TripID != nil) {

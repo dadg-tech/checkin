@@ -224,7 +224,7 @@ func (s *chatSession) activeCar(id domain.CarID) domain.CarOption {
 }
 
 func stateOwner(actor domain.UserID, car domain.CarOption) domain.UserID {
-	if (car.AccessRole == domain.RoleEditor || car.AccessRole == domain.RoleViewer) && car.OwnerUserID != 0 {
+	if domain.ValidMemberRole(string(car.AccessRole)) && car.OwnerUserID != 0 {
 		return car.OwnerUserID
 	}
 	if actor == 0 {
@@ -243,7 +243,11 @@ func (s *chatSession) carWritable(ctx context.Context) bool {
 	if s.active.ID == 0 {
 		return s.user.Access.AllowsWrite()
 	}
-	_, err := s.authorizeCar(ctx, s.user.ID, s.active.ID, store.PermRecord)
+	perm := store.PermRecord
+	if s.active.AccessRole == domain.RoleFuelOnly {
+		perm = store.PermRecordFuel
+	}
+	_, err := s.authorizeCar(ctx, s.user.ID, s.active.ID, perm)
 	return err == nil
 }
 
@@ -251,7 +255,7 @@ func (s *chatSession) readOnlyNotice() string {
 	if s.active.AccessRole == domain.RoleViewer {
 		return "У вас доступ только для просмотра этого автомобиля."
 	}
-	if s.active.AccessRole == domain.RoleEditor {
+	if s.active.AccessRole == domain.RoleEditor || s.active.AccessRole == domain.RoleFuelOnly {
 		return "Машина доступна только для просмотра. Чтобы снова вносить записи, попросите владельца проверить подписку."
 	}
 	return readOnlyText
@@ -322,7 +326,7 @@ func (s *chatSession) sendCarPicker(ctx context.Context) {
 	default:
 		for _, car := range s.cars {
 			name := car.Name
-			if car.AccessRole == domain.RoleEditor && car.OwnerDisplayName != "" {
+			if car.AccessRole != domain.RoleOwner && car.OwnerDisplayName != "" {
 				name = car.Name + " · " + car.OwnerDisplayName
 			}
 			label := truncateRunes(name, 48)

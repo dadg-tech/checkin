@@ -79,7 +79,7 @@ func (s *chatSession) createReminder(ctx context.Context, text string, messageID
 		if date == today {
 			msg.Text += "\n<i>Пришлю при ближайшей проверке напоминаний.</i>"
 		}
-	case errors.Is(err, store.ErrTelegramMessageProcessed):
+	case errors.Is(err, store.ErrTelegramMessageProcessed), s.replyFuelOnly(ctx, err):
 		return
 	case errors.As(err, &validation):
 		msg.Text = "⏰ <b>Напоминание не создано</b>\n<i>" + escapeHTML(validation.Message) + "</i>"
@@ -117,6 +117,8 @@ func (s *chatSession) handleTaskCallback(ctx context.Context, cb *models.Callbac
 	ctx = s.store.RecordRetentionNotificationOpened(ctx, s.user.ID, s.active.ID, "", int64(cb.Message.Message.ID), s.clock())
 	msg, err := s.taskCard(ctx, data)
 	switch {
+	case errors.Is(err, store.ErrCarForbidden):
+		_ = s.messenger.AnswerCallback(ctx, cb.ID, fuelOnlyText)
 	case errors.Is(err, store.ErrRecordForbidden):
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Можно менять только свои дела.")
 	case errors.Is(err, store.ErrStaleReminder), errors.Is(err, store.ErrNotFound):

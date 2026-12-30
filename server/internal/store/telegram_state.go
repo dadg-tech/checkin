@@ -124,7 +124,7 @@ func (s *TelegramRepo) SaveTelegramDraft(ctx context.Context, state domain.Teleg
 	if state.ActiveCarID != s.scope.CarID || state.UserID != s.scope.UserID {
 		return ErrNotFound
 	}
-	return s.telegramCarWrite(ctx, state.ChatID, messageID, func(tx *sql.Tx) error {
+	return telegramFuelWrite(ctx, s.carCore, state.ChatID, messageID, func(tx *sql.Tx) error {
 		return saveTelegramState(ctx, tx, state)
 	})
 }
@@ -143,7 +143,7 @@ func (s *TelegramRepo) SaveTelegramExpenseWithStatus(ctx context.Context, state 
 	if state.UserID != s.scope.UserID || (receipt != nil && state.ActiveCarID != s.scope.CarID) {
 		return saved, false, ErrNotFound
 	}
-	err := s.telegramCarWrite(ctx, state.ChatID, messageID, func(tx *sql.Tx) error {
+	err := telegramFuelWrite(ctx, s.carCore, state.ChatID, messageID, func(tx *sql.Tx) error {
 		created, fresh, err := s.createExpenseWithTemplate(ctx, tx, expense, key, templateID)
 		if err != nil {
 			return err
@@ -218,7 +218,7 @@ func (s *TelegramRepo) AttachTelegramFile(ctx context.Context, state domain.Tele
 
 func (s *TelegramRepo) DeleteTelegramExpense(ctx context.Context, chatID, id int64) ([]string, error) {
 	var paths []string
-	err := s.telegramCarWrite(ctx, chatID, 0, func(tx *sql.Tx) error {
+	err := telegramFuelWrite(ctx, s.carCore, chatID, 0, func(tx *sql.Tx) error {
 		if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil {
 			return err
 		}
@@ -254,6 +254,17 @@ func (s *TelegramRepo) DeleteTelegramAttachment(ctx context.Context, chatID, id 
 }
 
 func (s *carCore) telegramCarWrite(ctx context.Context, chatID int64, messageID int, write func(*sql.Tx) error) error {
+	return telegramWrite(ctx, s, chatID, messageID, s.requireActiveCarTx, write)
+}
+
+// telegramFuelWrite also admits fuel-only members. The write must reject other categories.
+func telegramFuelWrite(ctx context.Context, s *carCore, chatID int64, messageID int, write func(*sql.Tx) error) error {
+	return telegramWrite(ctx, s, chatID, messageID, func(ctx context.Context, tx *sql.Tx) error {
+		return requireActiveFuelCarTx(ctx, s, tx)
+	}, write)
+}
+
+func telegramWrite(ctx context.Context, s *carCore, chatID int64, messageID int, authorize func(context.Context, *sql.Tx) error, write func(*sql.Tx) error) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -271,11 +282,11 @@ func (s *carCore) telegramCarWrite(ctx context.Context, chatID int64, messageID 
 			return err
 		}
 	}
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+	if err := authorize(ctx, tx); err != nil {
 		return err
 	}
 	sender := s.scope.UserID
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		sender = s.scope.ActorID
 	}
 	var active int

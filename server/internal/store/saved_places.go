@@ -119,7 +119,8 @@ func (s *CarRepo) SaveSavedPlaces(ctx context.Context, places, base []domain.Sav
 		return domain.SavedPlaces{}, err
 	}
 	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+	// Saved places are private to the caller, so any member who can write keeps a list.
+	if err := requireActiveFuelCarTx(ctx, s.carCore, tx); err != nil {
 		return domain.SavedPlaces{}, err
 	}
 	current, _, err := s.savedPlaces(ctx, tx)

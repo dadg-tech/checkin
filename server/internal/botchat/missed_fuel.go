@@ -17,7 +17,7 @@ import (
 var fuelAmount = regexp.MustCompile(`(?i)^` + domain.RublesPattern + `(?:\p{Zs}*(?:₽|руб(?:лей|ля|\.)?|р\.?))?$`)
 
 func (s *chatSession) fuelReminderCar(car domain.CarOption) (*chatSession, bool) {
-	if car.ID == 0 || car.AccessRole == domain.RoleEditor || (s.access != nil && !car.WritesAllowed) {
+	if car.ID == 0 || car.AccessRole != domain.RoleOwner || (s.access != nil && !car.WritesAllowed) {
 		return nil, false
 	}
 	routed := *s

@@ -235,6 +235,9 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 		}
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
+			if s.replyFuelOnly(ctx, err) {
+				return false
+			}
 			if s.replyMediaQuota(ctx, err) {
 				return false
 			}
@@ -350,6 +353,9 @@ func (s *chatSession) attachPendingFile(ctx context.Context, state domain.Telegr
 	}
 	att, err := s.telegram.AttachTelegramFile(ctx, state, file)
 	if err != nil {
+		if s.replyFuelOnly(ctx, err) {
+			return
+		}
 		if s.replyMediaQuota(ctx, err) {
 			return
 		}

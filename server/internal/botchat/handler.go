@@ -330,6 +330,16 @@ func (s *chatSession) replyMediaQuota(ctx context.Context, err error) bool {
 	return true
 }
 
+const fuelOnlyText = "Вам доступны только заправки на этой машине. Остальное может записать владелец."
+
+func (s *chatSession) replyFuelOnly(ctx context.Context, err error) bool {
+	if s.active.AccessRole != domain.RoleFuelOnly || !errors.Is(err, store.ErrCarForbidden) {
+		return false
+	}
+	s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: fuelOnlyText})
+	return true
+}
+
 func (s *chatSession) removeFile(relPath string) {
 	path := filepath.FromSlash(relPath)
 	if !filepath.IsLocal(path) {
