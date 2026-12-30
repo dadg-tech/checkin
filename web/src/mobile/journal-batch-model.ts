@@ -1,4 +1,4 @@
-import type { Expense, ExpenseCategory, RecordAuthor, UpdateExpenseRequest } from "@shared/types";
+import type { Expense, ExpenseCategory, UpdateExpenseRequest } from "@shared/types";
 
 /**
  * A deleted expense can be restored by re-creating it only when nothing
@@ -7,13 +7,6 @@ import type { Expense, ExpenseCategory, RecordAuthor, UpdateExpenseRequest } fro
  */
 export function canInstantUndoDelete(entry: Expense): boolean {
   return entry.category !== "parking" && entry.attachmentCount === 0 && !(entry.links?.length) && !entry.refundOfExpenseId;
-}
-
-type CanChangeRecord = (author?: RecordAuthor | null) => boolean;
-
-export function mayEditExpense(entry: Expense, canChangeRecord: CanChangeRecord, canWriteNonFuel: boolean, userId: number) {
-  return canChangeRecord(entry.createdBy) &&
-    (canWriteNonFuel || (entry.category === "fuel" && entry.createdBy?.id === userId));
 }
 
 export function volumeLossCount(entries: Expense[], category: ExpenseCategory) {

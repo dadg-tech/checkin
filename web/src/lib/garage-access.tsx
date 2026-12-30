@@ -2,6 +2,7 @@ import { displayCarName } from "./car-name.ts";
 import { createContext, useCallback, useContext, type ReactNode } from "react";
 import type { CarOption, ExpenseCategory, MaintenanceItem, RecordAuthor, SessionAccess } from "@shared/types";
 import { canCompleteTask } from "./maintenance-permissions.ts";
+import { mayEditExpense } from "./expense-permissions.ts";
 
 export function accountReadOnly(access?: SessionAccess) {
   return access?.read_only ?? (access?.status === "read_only");
@@ -59,8 +60,7 @@ export function useGarageAccess() {
   );
   const canChangeExpense = useCallback(
     (expense: { category: ExpenseCategory; createdBy?: RecordAuthor | null }) =>
-      canChangeRecord(expense.createdBy) ||
-      (fuelOnly && expense.category === "fuel" && expense.createdBy?.id === userId),
+      mayEditExpense(expense, canChangeRecord, fuelOnly, userId),
     [canChangeRecord, fuelOnly, userId],
   );
   return {

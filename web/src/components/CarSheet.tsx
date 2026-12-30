@@ -66,7 +66,7 @@ export function CarSheet({
   onClose,
   onNotify,
 }: CarSheetProps) {
-  const { readOnly, manageCar, editor, canWriteNonFuel } = useGarageAccess();
+  const { readOnly, fuelOnly, manageCar, editor, canWriteNonFuel } = useGarageAccess();
   const { currency } = useCarScope();
   const queue = useOfflineQueue();
   const compact = useContext(SheetHost)?.viewport?.dataset.layout === "compact";
@@ -200,9 +200,9 @@ export function CarSheet({
         <header className="car-settings-identity">
           <h2 dir="auto">{displayCarName(car.name)}</h2>
           <p>{t(car.archivedAt ? "CarSheet.archivedAccess" : car.accessRole === "viewer" ? "FamilyAccessSection.roleViewer"
-            : readOnly ? "UserProfile.readOnly" : car.accessRole === "fuel_only" ? "FamilyAccessSection.roleFuelOnly"
+            : fuelOnly ? "FamilyAccessSection.roleFuelOnly" : readOnly ? "UserProfile.readOnly"
             : editor ? "CarSheet.familyEditor" : "CarSheet.ownerAccess")}</p>
-          {!carReadOnly && car.accessRole === "fuel_only" && <p>{t("R5Service.fuelMileage")}</p>}
+          {fuelOnly && !car.archivedAt && <p>{t("R5Service.fuelMileage")}</p>}
           {!car.archivedAt && car.accessRole === "viewer" && <p>{t("FamilyAccessSection.roleViewerDescription")}</p>}
           {!queue.isOnline && canWriteNonFuel && !car.archivedAt && <p role="status">{t("CarSheet.offlineEditingHint")}</p>}
         </header>

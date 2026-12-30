@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Expense } from "@shared/types";
+import { mayEditExpense } from "../lib/expense-permissions.ts";
 import {
   batchNeedsDeleteConfirmation,
   batchRecategorizeBody,
-  canInstantUndoDelete, mayEditExpense, volumeLossCount,
+  canInstantUndoDelete, volumeLossCount,
   isBatchSelectable,
   pruneBatchSelection,
   selectedBatchExpenses,
@@ -118,10 +119,10 @@ test("fuel-only access requires own recorded fuel and a writable account", () =>
   const ownFuel = expense();
   const entries = [ownFuel, expense({ id: 2, createdBy: { id: 8, displayName: "Editor" } }),
     expense({ id: 3, category: "wash" }), expense({ id: 4, createdBy: undefined })];
-  const canEdit = (entry: Expense) => mayEditExpense(entry, () => true, false, 7);
+  const canEdit = (entry: Expense) => mayEditExpense(entry, () => false, true, 7);
   assert.deepEqual(selectedBatchExpenses(entries, new Set([1, 2, 3, 4]), canEdit), [ownFuel]);
   assert.equal(mayEditExpense(ownFuel, () => false, false, 7), false);
-  assert.equal(mayEditExpense(entries[2]!, () => true, true, 7), true);
+  assert.equal(mayEditExpense(entries[2]!, () => true, false, 7), true);
 });
 
 test("only recorded volumes are lost on non-fuel transitions", () => {
