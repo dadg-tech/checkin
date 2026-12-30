@@ -1,5 +1,35 @@
 import { expect, test } from "./garage.ts";
 
+test("keyboard search keeps early input while its results load and on reopen", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 768, "Desktop shortcuts");
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 747537983 } })).toBeOK();
+  let resume!: () => void;
+  const loading = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/CommandSearch-*.js", async route => { await loading; await route.continue(); });
+  await page.goto("/");
+  const trigger = page.locator(".workspace-find");
+  const shortcut = await trigger.getAttribute("aria-keyshortcuts");
+  const dialog = page.locator(".workspace-search");
+  const input = dialog.getByRole("combobox");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.keyboard.press(shortcut!);
+    await page.keyboard.type("BMW");
+    try {
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue("BMW");
+      expect(await dialog.evaluate(el => el.getAnimations().length)).toBe(0);
+    } finally {
+      resume();
+    }
+    await expect(dialog.getByRole("listbox")).toBeAttached();
+    await expect(input).toHaveValue("BMW");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+});
+
 test("browser Back closes the active settings sheet before restoring the More opener", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.goto("/");

@@ -144,7 +144,9 @@ for (const size of sizes) {
       await capture("assistant");
       await tab("Ещё").click();
       const more = page.locator(".more-grid");
-      for (const name of ["В пути", "Запчасти", "Мои авто", "Чеки и черновики", "Семья", "Настройки"]) {
+      const marketplace = more.getByRole("link", { name: /^Запчасти/ });
+      await expect(marketplace).toHaveAttribute("href", /\/parts\/\?car=\d+/);
+      for (const name of ["В пути", "Мои авто", "Чеки и черновики", "Семья", "Настройки"]) {
         await expect(more.getByRole("button", { name: new RegExp("^" + name) })).toBeVisible();
       }
       await capture("more");
@@ -160,7 +162,7 @@ for (const size of sizes) {
         await capture(name === "Настройки" ? "profile" : name);
         await page.getByRole("button", { name: "Назад", exact: true }).click();
       }
-      await page.locator(".more-grid").getByRole("button", { name: /^Запчасти/ }).click();
+      await marketplace.click();
       await expect(page).toHaveURL(/\/parts\/\?car=\d+/);
     });
   }

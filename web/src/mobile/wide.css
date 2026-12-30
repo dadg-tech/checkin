@@ -173,7 +173,3 @@
 @media (prefers-reduced-transparency: reduce) {
   [data-layout="wide"] .overlay:has(.workspace-search) .overlay-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  [data-layout="wide"] .workspace-search { animation: search-in .2s var(--ease-out); }
-  @keyframes search-in { from { scale: .96; opacity: 0; } }
-}

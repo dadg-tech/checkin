@@ -1,12 +1,11 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
 import { Command } from "cmdk";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { sections } from "../app/WorkspaceChrome.tsx";
 import { t } from "../lib/i18n.ts";
 import { useMobile } from "../mobile/context.ts";
-import { DocumentInboxSheet } from "../mobile/DocumentInboxSheet.tsx";
-import { Glyph, MobileSheet } from "../mobile/ui.tsx";
+import { Glyph } from "../mobile/ui.tsx";
 import { moneyCategories, moneyDay, signedMoneyAmount } from "../mobile/MoneyData.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
@@ -27,11 +26,15 @@ const searchSectionLabels: Record<SearchSectionId, string> = {
   partsNotes: t("WorkspaceChrome.partsAndNotes"),
 };
 
-export default function CommandSearch({ close }: { close: () => void }) {
-  const { platform, navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, canAddExpense, isArchived,
+export default function CommandSearchResults({ query, focusInput, openInbox, close }: {
+  query: string;
+  focusInput: () => void;
+  openInbox: () => void;
+  close: () => void;
+}) {
+  const { navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, canAddExpense, isArchived,
     sheets, forms, openServiceBook, openEstimate, openBank, isOnline, car, maintenance, expenses, openSetting, selectedCar,
     billingEnabled, showInstall, canChooseGoal, goalActivation } = useMobile();
-  const compact = platform === "mobile";
   const support = useSupportUrl("profile");
   const { currency, userId, carId } = useCarScope();
   const recentKey = `checkin.search.actions.${userId}.${carId}`;
@@ -39,10 +42,7 @@ export default function CommandSearch({ close }: { close: () => void }) {
     try { return sessionStorage.getItem(recentKey)?.split(",", 3) ?? []; }
     catch { return []; }
   });
-  const [query, setQuery] = useState("");
   const [allActions, setAllActions] = useState(false);
-  const [inbox, setInbox] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const choices: ActionSearchItem[] = [
     { id: "cars", name: t("WorkspaceChrome.switchVehicle"), keywords: t("WorkspaceChrome.myCars"), icon: "repeat", run: openGarage },
     ...sections.map(item => ({
@@ -59,7 +59,7 @@ export default function CommandSearch({ close }: { close: () => void }) {
       { id: "new-expense", name: t("WorkspaceChrome.newExpense"), icon: "plus", run: () => openExpense() },
     ] : []),
     { id: "journal", name: t("WorkspaceChrome.operationsJournal"), icon: "receipt", run: () => openJournal() },
-    { id: "inbox", name: t("Documents.inbox"), icon: "doc", run: () => setInbox(true) },
+    { id: "inbox", name: t("Documents.inbox"), icon: "doc", run: openInbox },
     { id: "road", name: t("WorkspaceChrome.onTheRoad"), icon: "map", run: () => navigate("road") },
     ...(!isArchived ? [{ id: "parking", name: t("WorkspaceChrome.parking"), icon: "parking", run: openParking }] : []),
     { id: "market", name: t("More.marketplace"), keywords: t("WorkspaceChrome.marketplace"), icon: "box", run: () => navigate("market") },
@@ -107,7 +107,6 @@ export default function CommandSearch({ close }: { close: () => void }) {
   });
   const today = todayIso();
   const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
-  useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
 
   function runResult(result: UnifiedSearchResult) {
     if (result.kind !== "action" || result.action.id !== "inbox") close();
@@ -177,19 +176,13 @@ export default function CommandSearch({ close }: { close: () => void }) {
     return result.note.kind === "issue" ? "alert" : "doc";
   }
 
-  if (inbox) return <DocumentInboxSheet key={carId} open close={close} />;
-
-  return <MobileSheet title={t("WorkspaceChrome.searchTheApp")} onClose={close}
-    className={"workspace-search [&>.panel-body]:flex [&>.panel-body]:flex-col [&>.panel-body]:gap-2 [&>.panel-body]:overflow-hidden!" + (compact ? " h-full" : "")}>
-    <Command className="command-palette flex min-h-0 flex-col gap-2" label={t("WorkspaceChrome.searchRecordsAndActions")} shouldFilter={false} loop>
-      <Command.Input inputMode="search" ref={input} className="input flex-none min-h-tap text-[length:max(16px,var(--text-body))]! leading-[1.35] py-2" autoComplete="off"
-        placeholder={t("WorkspaceChrome.searchPlaceholder")}
-        value={query} onValueChange={setQuery} />
+  return (
+    <>
       {searching && <p role="status" className="command-search-status m-0 px-3 text-muted text-caption">{t("WorkspaceChrome.searching")}</p>}
       {!searching && incomplete && <div className="flex flex-wrap items-center gap-2 px-3 text-caption text-secondary" role="status">
         <span>{incomplete === "offline" ? t("WorkspaceChrome.searchOffline") : t("WorkspaceChrome.searchFailed")}</span>
         {incomplete === "error" && <button className="link min-h-tap" type="button" onClick={() => {
-          input.current?.focus({ preventScroll: true });
+          focusInput();
           retry();
         }}>{t("App.retry")}</button>}
       </div>}
@@ -200,7 +193,7 @@ export default function CommandSearch({ close }: { close: () => void }) {
             const right = resultRight(item);
             return <Command.Item key={item.id} value={item.id} className="auto-row cursor-pointer aria-selected:bg-(--selection-track)!" onSelect={() => runResult(item)}>
               <Glyph name={resultGlyph(item)} />
-              <span className="command-result-main grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
+              <span className="command-result-main animate-none! grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
                 <b className="text-label-copy [font-weight:var(--weight-medium)]!">{resultTitle(item)}</b>
                 {resultMeta(item) && <small className="text-caption text-secondary">{resultMeta(item)}</small>}
               </span>
@@ -210,7 +203,7 @@ export default function CommandSearch({ close }: { close: () => void }) {
         </Command.Group>)}
         {compactList && <Command.Item value="show-all-actions" className="auto-row cursor-pointer text-action aria-selected:bg-(--selection-track)!"
           onSelect={() => {
-            input.current?.focus({ preventScroll: true });
+            focusInput();
             setAllActions(true);
           }}>
           <Glyph name="more" /><span className="flex-1 text-start">{t("WorkspaceChrome.allActions")}</span>
@@ -218,6 +211,6 @@ export default function CommandSearch({ close }: { close: () => void }) {
         {shortQuery && <p role="status" className="mobile-empty">{t("WorkspaceChrome.recordSearchMinimum")}</p>}
         {!shortQuery && !flat.length && !searching && !incomplete && <p role="status" className="mobile-empty">{t("WorkspaceChrome.nothingFound")}</p>}
       </Command.List>
-    </Command>
-  </MobileSheet>;
+    </>
+  );
 }

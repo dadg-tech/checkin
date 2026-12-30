@@ -28,6 +28,7 @@ export const SheetNotice = createContext<string | undefined>(undefined);
 
 interface SheetProps {
   open: boolean;
+  instantOpen?: boolean;
   loadingFallback?: boolean;
   mobilePanel?: {
     className: string;
@@ -105,6 +106,7 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right", compact: 
 
 export function Sheet({
   open: requestedOpen,
+  instantOpen = false,
   loadingFallback = false,
   mobilePanel,
   title,
@@ -203,7 +205,7 @@ export function Sheet({
     } else {
       handoff.current = null;
     }
-    if (morphAnchor) {
+    if (morphAnchor && !instantOpen) {
       animation.current?.cancel();
       animation.current = null;
       el.style.transform = "";
@@ -215,7 +217,7 @@ export function Sheet({
       });
       return stop;
     }
-    if ((handoff.current && open) || prefersReducedMotion() || !el.animate ||
+    if ((open && (instantOpen || handoff.current)) || prefersReducedMotion() || !el.animate ||
         (!desktop && formLayout && (open || !hasPresence))) {
       el.style.transform = "";
       setRendered(open);
@@ -248,7 +250,7 @@ export function Sheet({
       }
     });
     return stop;
-  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey, headerKey]);
+  }, [open, instantOpen, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey, headerKey]);
 
   function dismissFromDrag(el: HTMLElement) {
     releasing.current = true;
@@ -439,7 +441,7 @@ export function Sheet({
     }
   }
 
-  const scrim = <div ref={scrimRef} className={mobile ? "overlay-backdrop" : "sheet-scrim"}
+  const scrim = <div ref={scrimRef} className={(mobile ? "overlay-backdrop" : "sheet-scrim") + (instantOpen && open ? " transition-none!" : "")}
     data-open={open} aria-hidden="true" onClick={dismissDisabled ? undefined : onClose} />;
   const surface = (
     <GlassSurface variant="sheet" ref={sheetRef} role="dialog" tabIndex={-1} inert={!open} data-open={open}

@@ -336,7 +336,11 @@ export default function More(props: MoreProps) {
       </button>
       <section className="more-group" aria-labelledby="more-vehicle-heading">
         <h2 id="more-vehicle-heading">{t("R5Account.moreVehicle")}</h2>
-        <button type="button" onClick={() => navigateToApp(partsHref)}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small><Glyph name="arrow-up-right" className="sm more-arrow" /></button>
+        <a href={partsHref} className="row-link" onClick={event => {
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !isTelegramMiniApp()) return;
+          event.preventDefault();
+          navigateToApp(partsHref);
+        }}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small><Glyph name="arrow-up-right" className="sm more-arrow" /></a>
         <button type="button" data-action="garage-list" aria-haspopup="dialog" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
         <button type="button" data-documents-inbox="" aria-haspopup="dialog" onClick={event => {
           sheets.rememberSheetOpener(event.currentTarget);

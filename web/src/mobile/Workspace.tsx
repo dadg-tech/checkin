@@ -99,11 +99,12 @@ const preloadTab = { expenses: loadExpenses, assistant: loadAssistant, service: 
 type Section = typeof tabs[number];
 
 // Sheet and form updates should not re-register the tab buttons or measure their layout.
-const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, select, setQuick }: {
+const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, instant, select, setQuick }: {
   tabRefs: TabRefs;
   current: ReturnType<typeof sectionFor>;
   wide: boolean;
   urgent: boolean;
+  instant: boolean;
   select: (destination: Section["page"], fromKeyboard?: boolean) => void;
   setQuick: (tab: Section) => void;
 }) {
@@ -124,13 +125,14 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
     return <Tabs.Tab value={destination} {...(!wide && hold)} key={id} id={"tab-" + id} ref={el => {
       if (id !== "more" && id !== "assistant") tabRefs.current[id] = el instanceof HTMLButtonElement ? el : null;
     }} className={"tab-item" + (id === "assistant" ? " tab-helper" : "") + (selected ? " on" : "")}
-      title={name} aria-label={name} indicator={selected ? "primary-navigation" : undefined} indicatorClassName="tab-pill"
+      title={name} aria-label={name} indicator={selected && !instant ? "primary-navigation" : undefined} indicatorClassName="tab-pill"
       aria-controls={selected ? "mobile-view" : undefined} aria-current={selected ? "page" : undefined}
       aria-describedby={id === "maintenance" && urgent ? "tab-maintenance-urgency" : undefined}
       data-route={destination === "more" ? "trips" : destination}
       onPointerDownCapture={prefetch}
       onTouchStartCapture={() => { if (!window.PointerEvent) prefetch(); }}
-      onClick={selected ? () => select(destination) : undefined}>
+      onClick={selected ? event => select(destination, event.detail === 0) : undefined}>
+      {selected && instant && <span className="tab-pill" aria-hidden="true" />}
       <span className="tab-glyph"><Glyph name={icon} /></span>
       <span className="tab-label">{name}</span>
     </Tabs.Tab>;
@@ -156,7 +158,11 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
   </Tabs.Root>;
 });
 
-function WorkspaceTabs({ tabRefs }: { tabRefs: TabRefs }) {
+function WorkspaceTabs({ tabRefs, instant, onSectionKey }: {
+  tabRefs: TabRefs;
+  instant: boolean;
+  onSectionKey: (page: Section["page"]) => void;
+}) {
   const mobile = useMobile();
   const { page, navigate, platform, maintenance, scrollRef } = mobile;
   const [quick, setQuick] = useState<Section | null>(null);
@@ -170,16 +176,19 @@ function WorkspaceTabs({ tabRefs }: { tabRefs: TabRefs }) {
     const pane = scrollRef.current;
     if (!wide && tab.page === page && pane && !pane.classList.contains("mobile-tools")) {
       const content = pane.querySelector("[data-chat-scroll]") ?? pane;
-      content.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+      content.scrollTo({ top: 0, behavior: fromKeyboard || prefersReducedMotion() ? "instant" : "smooth" });
       return;
     }
     const request = ++selection.current;
+    if (fromKeyboard) {
+      onSectionKey(tab.page);
+      return;
+    }
     if (tab.page !== page) selectionHaptic();
     const root = document.documentElement;
     // Compact tabs use the panel animation below. Capturing the scroll surface
     // for a View Transition stalls the dock for several frames on mobile.
-    // Keyboard selection must track focus before another arrow key can arrive.
-    if (fromKeyboard || !wide || tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
+    if (!wide || tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
         root.hasAttribute("data-garage-vt") || root.hasAttribute("data-page-vt")) {
       navigate(tab.page);
       return;
@@ -192,7 +201,7 @@ function WorkspaceTabs({ tabRefs }: { tabRefs: TabRefs }) {
     void transition.finished.finally(() => delete root.dataset.pageVt);
   });
   return <>
-    <PrimaryTabs tabRefs={tabRefs} current={current} wide={wide} urgent={!!maintenance.maintenanceUrgency}
+    <PrimaryTabs tabRefs={tabRefs} current={current} wide={wide} instant={instant} urgent={!!maintenance.maintenanceUrgency}
       select={select} setQuick={setQuick} />
     {quick && <MobileSheet title={quick.name} onClose={() => setQuick(null)}>
       <div className="car-actions">
@@ -312,6 +321,14 @@ export default function Workspace(props: WorkspaceProps) {
   const edge = useHorizontalSwipe(canBack, () => { selectionHaptic(); back(); }, true, "back");
   const nested = !!tools || tab?.page !== page;
   const inTools = !!tools;
+  // The selected page may mount after the key event, once its chunk is ready.
+  const [keyboardPage, setKeyboardPage] = useState<Section["page"]>();
+  const instant = keyboardPage === page && !inTools;
+  if (keyboardPage && !instant) setKeyboardPage(undefined);
+  const onSectionKey = useEventCallback((next: Section["page"]) => {
+    if (next !== page || inTools) setKeyboardPage(next);
+    navigate(next);
+  });
   const hasPencil = canAddExpense && (page === "garage" || page === "expenses" || page === "journal") ||
     !readOnly && (page === "service" || page === "road");
   const previous = useRef({ index, page, nested, inTools, hasPencil, carDirection: props.carDirection });
@@ -324,7 +341,7 @@ export default function Workspace(props: WorkspaceProps) {
     previous.current = { index, page, nested, inTools, hasPencil, carDirection: undefined };
     const node = panel.current;
     const carDirection = wide ? 0 : from.carDirection;
-    if ((!carDirection && from.page === page && from.inTools === inTools) || !node || prefersReducedMotion() ||
+    if ((!carDirection && from.page === page && from.inTools === inTools) || !node || instant || prefersReducedMotion() ||
         document.documentElement.matches("[data-page-vt], [data-garage-vt]")) return;
     if (!wide && page === "garage" && from.inTools !== inTools) {
       const origin = consumeAnchor(inTools ? "vehicle-stage" : "vehicle-photo");
@@ -368,7 +385,7 @@ export default function Workspace(props: WorkspaceProps) {
       work?.removeEventListener("animationcancel", finishDock);
       if (work) delete work.dataset.dockMotion;
     };
-  }, [index, page, wide, nested, inTools, hasPencil]);
+  }, [index, page, wide, nested, inTools, hasPencil, instant]);
   const focused = useRef(false);
   useEffect(() => {
     if (!props.focusAfterSelection || focused.current) return;
@@ -389,15 +406,16 @@ export default function Workspace(props: WorkspaceProps) {
     document.title = title + t("Workspace.checkIn");
     return () => { document.title = oldTitle; };
   }, [title]);
-  return <div className={wide ? "screen app wide-app" : "screen"}>
+  const navigation = <WorkspaceTabs tabRefs={tabRefs} instant={instant} onSectionKey={onSectionKey} />;
+  return <div className={wide ? "screen app wide-app" : "screen"} data-keyboard-entry={instant || undefined}>
     {maintenance.maintenanceUrgency && <span id="tab-maintenance-urgency" className="sr-only">
       {maintenance.overdueCount > 0 ? t("App.overdueMaintenanceBadgeCount", { maintenanceBadgeCount: maintenance.maintenanceBadgeCount })
         : t("App.dueSoonOrUnresolvedMaintenanceBadgeCount", { maintenanceBadgeCount: maintenance.maintenanceBadgeCount })}
     </span>}
     <a className="skip-content absolute inline-flex items-center min-h-tap" href="#garage-content" onClick={e => { e.preventDefault(); scrollRef.current?.focus({ preventScroll: true }); }}>{t("App.skipToContent")}</a>
-    {wide && <WorkspaceSidebar onOpenPortfolio={props.onOpenPortfolio}><WorkspaceTabs tabRefs={tabRefs} /></WorkspaceSidebar>}
+    {wide && <WorkspaceSidebar onOpenPortfolio={props.onOpenPortfolio}>{navigation}</WorkspaceSidebar>}
     <div className="work">
-      {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)}>{pencil}</WorkspaceToolbar>}
+      {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)} onSectionKey={onSectionKey}>{pencil}</WorkspaceToolbar>}
       {!wide && !tools && !sheetOpen && !source && !props.garageOpen &&
         (page === "garage" || page === "journal" || page === "service") && <PullToRefresh key={page} />}
       <main className={(wide ? "view-scroll" : "mobile-scroll") + (tools ? " mobile-tools" : "")}
@@ -420,7 +438,7 @@ export default function Workspace(props: WorkspaceProps) {
         </div>
       </main>
       {!wide && page !== "profile" && <nav className="tabbar" aria-label={t("Workspace.mainNavigation")}>
-        {pencil}<WorkspaceTabs tabRefs={tabRefs} />
+        {pencil}{navigation}
       </nav>}
     </div>
     {source && <Suspense fallback={null}><Composer source={source} initialKind={composeKind} onClose={props.closeComposer} /></Suspense>}

@@ -9,6 +9,7 @@ import { daysBetweenIsoDates, todayIso } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { locale, t } from "../lib/i18n.ts";
 import { formatOdometerKm } from "../lib/money.ts";
+import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { usePull } from "./usePull.ts";
 import { useMobile } from "./context.ts";
 import type { DocumentsRequest } from "./Documents.tsx";
@@ -54,7 +55,8 @@ function EventPanel({ events, unread, failed, pending, offline, retrying, error,
 }
 
 function EventBanner({ event, dismiss, activate }: { event: EventRow; dismiss: () => void; activate: () => void }) {
-  const startY = useRef<number | null>(null);
+  const swipe = useHorizontalSwipe(true, dismiss, false, "row");
+  const mouseStartY = useRef<number | null>(null);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (paused) return;
@@ -68,17 +70,19 @@ function EventBanner({ event, dismiss, activate }: { event: EventRow; dismiss: (
   }, [dismiss]);
 
   return <div className="event-banner absolute inset-x-0 top-full flex items-center gap-2 shadow-control"
+    {...swipe}
     onMouseEnter={() => setPaused(true)}
     onMouseLeave={() => setPaused(false)}
     onFocus={() => setPaused(true)}
     onBlur={() => setPaused(false)}
     onPointerDown={e => {
-      startY.current = e.clientY;
+      swipe.onPointerDown(e);
+      mouseStartY.current = e.pointerType === "mouse" && e.button === 0 ? e.clientY : null;
     }}
-    onPointerCancel={() => { startY.current = null; }}
+    onPointerCancel={() => { mouseStartY.current = null; }}
     onPointerUp={e => {
-      if (startY.current !== null && startY.current - e.clientY >= 24) dismiss();
-      startY.current = null;
+      if (mouseStartY.current !== null && mouseStartY.current - e.clientY >= 24) dismiss();
+      mouseStartY.current = null;
     }}>
     <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-start bg-transparent border-0 p-0 text-inherit cursor-pointer" onClick={activate}>
       <Glyph name="bell" />

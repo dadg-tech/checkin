@@ -410,6 +410,7 @@
 [data-platform] .m-chart .chart-bar[data-negative] { transform-origin: center top; }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .m-chart .chart-bar { animation: chart-rise .3s var(--ease-out) var(--delay) backwards; }
+  [data-layout="compact"] .money-overview .m-chart .chart-bar { animation: none; }
   [data-platform] .stackbar i { animation: category-fill .28s var(--ease-out) backwards; }
   @keyframes chart-rise { from { transform: scaleY(0); } }
   @keyframes category-fill { from { transform: scaleX(0); } }

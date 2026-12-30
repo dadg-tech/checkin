@@ -50,8 +50,9 @@ for (const reader of readers) {
         await expect(retry).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute("lang", reader.language);
         expect(new URL(page.url()).hash).toBe("");
-        await retry.click();
+        await retry.press("Enter");
         await expect(page.getByRole("heading", { name: reader.ready })).toBeVisible();
+        await expect(page.getByRole("heading", { name: reader.ready })).toBeFocused();
         await expect(page.locator("html")).toHaveAttribute("lang", reader.language);
         await page.getByRole("button", { name: reader.print }).click();
         await expect(page.locator("html")).toHaveAttribute("data-print-called", "true");

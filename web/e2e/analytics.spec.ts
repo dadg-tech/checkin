@@ -306,6 +306,7 @@ test("mobile expense breakdown filters totals and days and opens the matching re
   await expect(summary.locator(".mobile-month-total strong")).toContainText("800");
   await summary.getByRole("button", { name: "Аналитика расходов" }).click();
   await expect(summary.locator(".spend-plot")).toContainText("75%");
+  await expect(summary.getByRole("img", { name: /Парковка 75%, Мойка 25%/ })).toBeVisible();
   await summary.getByRole("button", { name: "Неделя", exact: true }).click();
   await expect(summary.locator(".mobile-month-total strong")).toContainText("900");
   await expect(summary.locator(".spend-day")).toHaveCount(3);
@@ -314,12 +315,14 @@ test("mobile expense breakdown filters totals and days and opens the matching re
   await expect(summary.locator(".mobile-month-total strong")).toContainText("800");
   await summary.getByRole("button", { name: "Столбцы" }).click();
   await expect(summary.locator(".spend-plot rect")).toHaveCount(2);
+  await expect(summary.getByRole("img", { name: /Парковка 75%, Мойка 25%/ })).toBeVisible();
   await expect(summary.locator(".spend-plot")).toContainText("Парковка");
   await expect(summary.locator(".spend-plot")).toContainText("Мойка");
   await expect(summary.getByRole("button", { name: "Кольцо" })).toHaveAttribute("aria-pressed", "false");
   const category = summary.locator(".spend-legend button").filter({ hasText: "600" });
   await category.click();
-  await summary.locator(".spend-reset").press("Enter");
+  await expect(summary.getByRole("img", { name: /Парковка 100%/ })).toBeVisible();
+  await summary.getByRole("button", { name: "Сбросить фильтр по категории «Парковка»" }).press("Enter");
   await expect(category).toBeFocused();
   await expect(category).toHaveAttribute("aria-pressed", "false");
   await category.press("Enter");

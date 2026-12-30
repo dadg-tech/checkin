@@ -427,8 +427,8 @@
   border-bottom: 1px solid var(--line);
 }
 [data-platform][data-route="profile"] .m-head { padding-top: max(8px, var(--safe-top)); }
-[data-platform] .more-grid button, [data-platform] .road-new { @apply flex flex-col gap-[5px] min-w-0 items-start relative p-[16px] frame-outline surface-base rounded-mobile-card overflow-hidden; }
-[data-platform] .more-grid button:active, [data-platform] .road-new:active { @apply opacity-72; }
+[data-platform] .more-grid :is(button, a), [data-platform] .road-new { @apply flex flex-col gap-[5px] min-w-0 items-start relative p-[16px] frame-outline surface-base rounded-mobile-card overflow-hidden; }
+[data-platform] .more-grid :is(button, a):active, [data-platform] .road-new:active { @apply opacity-72; }
 [data-platform] .more-grid b, [data-platform] .road-new b { @apply block text-body-copy; line-height: 1.2; @apply weight-bold; letter-spacing: -.03em; }
 [data-platform] .more-grid small, [data-platform] .road-new small { @apply text-caption; font-weight: 400; line-height: 1.35; @apply text-secondary wrap-anywhere; }
 [data-platform] .more-road b, [data-platform] .road-new b { @apply text-title; }
@@ -444,7 +444,7 @@
 [data-layout="compact"] [data-garage-view] .map-detail > a.section-action { justify-content: start; padding-inline-start: calc(17px + var(--space-2)); }
 [data-layout="compact"] .bmw-guide .bmw-tabs::before, [data-layout="compact"] .bmw-guide .bmw-tabs::after { @apply hidden; }
 [data-layout="compact"] .bmw-guide .bmw-chips button[aria-pressed="true"] { background: var(--brand-soft); @apply text-action; }
-[data-layout="compact"] .more-grid button:not(.more-road) {
+[data-layout="compact"] .more-grid :is(button, a):not(.more-road) {
   @apply grid;
   grid-template-columns: 26px minmax(0,1fr) 16px;
   @apply items-center;
@@ -454,8 +454,8 @@
   background: var(--grouped-row);
   @apply frame-reset rounded-none;
 }
-[data-layout="compact"] .more-grid button:not(.more-road) b { @apply text-body-copy system-weight-regular; }
-[data-layout="compact"] .more-grid button:not(.more-road) .ic:first-child { grid-row: 1 / 3; @apply m-0 size-[23px]; }
+[data-layout="compact"] .more-grid :is(button, a):not(.more-road) b { @apply text-body-copy system-weight-regular; }
+[data-layout="compact"] .more-grid :is(button, a):not(.more-road) .ic:first-child { grid-row: 1 / 3; @apply m-0 size-[23px]; }
 [data-layout="compact"] .ask-conversation { container-type: size; }
 [data-layout="compact"] .ask-welcome {
   @apply absolute inset-0 grid content-center justify-items-center text-center;

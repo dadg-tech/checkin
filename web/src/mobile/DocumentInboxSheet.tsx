@@ -16,7 +16,11 @@ const timestamp = new Intl.DateTimeFormat(locale, { day: "numeric", month: "shor
 function CarNoteBody({ note }: { note: CarNote }) {
   const { api } = useCarScope();
   return <div>{note.text && <p className="compose-details home-note-text whitespace-pre-wrap wrap-anywhere">{note.text}</p>}{note.fileName && (
-      note.mimeType.startsWith("image/") ? <figure className="operation-receipt"><a href={api.noteFileUrl(note.id) + "?download=1"} download={note.fileName}><img loading="lazy" src={api.noteFileUrl(note.id)} alt={note.fileName} /></a></figure> :
+      note.mimeType.startsWith("image/") ? <figure className="operation-receipt">
+        <a className="block" href={api.noteFileUrl(note.id) + "?download=1"} download={note.fileName}>
+          <img className="aspect-square max-h-[60svh] object-contain" loading="lazy" src={api.noteFileUrl(note.id)} alt={note.fileName} />
+        </a>
+      </figure> :
       <a className="compose-document" href={api.noteFileUrl(note.id)} download={note.fileName}>{t("Home.download")} · {note.fileName}</a>
     )}</div>;
 }

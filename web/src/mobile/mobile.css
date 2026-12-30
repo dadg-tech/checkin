@@ -377,6 +377,14 @@
   [data-layout="wide"] .tab-plus:enabled:active .record-face { transform: scale(.92); }
   .tab-item.on .ic-lights { animation: headlights .48s var(--ease-out); }
   .tab-item.on .ic-glint { animation: glint .45s var(--ease-spring); @apply origin-center transform-fill; }
+  .screen[data-keyboard-entry] .tabbar .tab-plus { transition: none; }
+  .screen[data-keyboard-entry] :is(.tab-item, #tab-more).on :is(.ic, .ic *),
+  [data-keyboard-entry] #mobile-view :is(.service-panel, .m-actions, .auto-section-title, .plan-empty .ic,
+    .plan-empty > p:first-of-type, .plan-progress i, .money-overview-total, .m-chart .chart-bar, .stackbar i,
+    .ask-mark, .ask-mark .ic-glint, .ask-welcome h2, .ask-ideas button, .hero-identity, .auto-photo > *,
+    .auto-setup-link, .mileage-label .ic, .auto-highlights > button, .home-start-actions > button,
+    .more-grid > button > .ic:first-child),
+  [data-keyboard-entry] #mobile-view :is(.more-road, .auto-photo)::before { animation: none; }
   #tab-more.on .ic { animation: tiles-turn .36s var(--ease-out); }
   @keyframes headlights { from { opacity: .1; } }
   @keyframes wrench-turn { 35% { transform: rotate(-18deg); } 70% { transform: rotate(4deg); } }
@@ -423,7 +431,6 @@
 [data-layout="compact"] .mobile-scroll[data-back-gesture] { touch-action: pan-y pinch-zoom; }
 [data-layout="compact"] :is(.m-view, .tabbar, .panel-sheet) .ic { stroke-width: 1.75; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-layout="compact"] [data-back-gesture][data-dragging] > #mobile-view { translate: var(--swipe-shift) 0; }
   [data-layout="compact"] [data-back-gesture]:not([data-dragging]) > #mobile-view { transition: translate .32s var(--ease-spring); }
 }
 .app-viewport[data-layout="compact"]:not([data-route="assistant"], [data-route="profile"], [data-route="tools"]) .mobile-scroll:has(+ .tabbar) {

@@ -1762,6 +1762,7 @@
   "Expenses.bankStatementReconciliation": "Сверка банковской выписки",
   "Expenses.byCategory": "По категориям",
   "Expenses.bars": "Столбцы",
+  "Expenses.clearCategoryFilter": "Сбросить фильтр по категории «{{category}}»",
   "Expenses.compareTheBankStatementWithYourJournalTo": "Сравнить выписку с журналом и найти совпадения",
   "Expenses.distance": "Пробег",
   "Expenses.emptyMonthHint": "В этом месяце записей нет, но есть история за другие периоды.",

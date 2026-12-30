@@ -354,11 +354,12 @@ export default function Expenses() {
   const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
   const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
   const addExpense = useCallback(() => openExpense(), [openExpense]);
+  const records = journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data;
   return <ExpenseOverview carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
-    itemsStatus={platform === "mobile" && !journal.expensesQuery.data && (journal.expensesQuery.isError || journal.expensesQuery.isPaused
+    itemsStatus={platform === "mobile" && !records && (journal.expensesQuery.isError || journal.expensesQuery.isPaused
       ? <MoneyLoadError message={t("Expenses.operationsLoadFailed")} offline={!isOnline || journal.expensesQuery.isPaused} retrying={journal.expensesQuery.isFetching} retry={() => void journal.expensesQuery.refetch()} />
-      : <p role="status">{t("Journal.loadingOperations")}</p>)}
-    items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
+      : <p role="status">{t("OverviewTab.loadingTransactions")}</p>)}
+    items={records?.items}
     templates={journal.templatesQuery.data?.items}
     setMonth={journal.setMonth} openJournalMonth={openJournalMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
     hasMileage={hasMileage} staleMileage={staleMileage}
@@ -425,8 +426,6 @@ const ExpenseOverview = memo(function ExpenseOverview({
 }: OverviewProps) {
   const { currency } = useCarScope();
   const [tools, setTools] = useState<"analytics" | "fuel" | null>(null);
-  const previousMonth = useRef(month);
-  const totalBlock = useRef<HTMLDivElement>(null);
   const query = useSummaryQuery(month);
   const reserveTemplates = useTemplatesQuery(true);
   const history = useExpenseHistoryQuery(true);
@@ -441,17 +440,6 @@ const ExpenseOverview = memo(function ExpenseOverview({
   }
   const monthSwipe = useHorizontalSwipe(compact, changePeriod, true);
   const summary = query.data?.month === month ? query.data : undefined;
-  useLayoutEffect(() => {
-    if (!summary) return;
-    const previous = previousMonth.current;
-    previousMonth.current = month;
-    if (previous === month || prefersReducedMotion()) return;
-    const animation = totalBlock.current?.firstElementChild?.animate([
-      { opacity: 0, transform: month > previous ? "translateX(16px)" : "translateX(-16px)" },
-      { opacity: 1, transform: "none" },
-    ], { duration: 220, easing: "ease-out" });
-    return () => animation?.cancel();
-  }, [month, summary]);
   const analytics = useMonthlyAnalyticsQuery(month);
   const months = useMemo(() => analytics.data?.months.slice(-7), [analytics.data?.months]);
   const total = summary?.overviewTotalKopecks ?? summary?.totalKopecks ?? 0;
@@ -588,7 +576,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
           <span aria-hidden={!!picker}>{moneyMonth(month, "heading")}</span>{picker}{picker && <Glyph name="chevron-down" className="sm" />}
         </span>}
         {!compact && picker}
-        <div className="money-overview-total" ref={totalBlock}>
+        <div className="money-overview-total">
           {emptyState === "offline" || emptyState === "error" ? <MoneyLoadError message={t("Expenses.summaryLoadFailed")} offline={emptyState === "offline"} retrying={query.isFetching} retry={() => void query.refetch()} />
             : emptyState === "loading" ? <p className="mobile-empty" role="status">{loading}</p>
             : showSummary ? <ExpenseSummary key={carId + ":" + month} month={month} today={today} currency={currency}

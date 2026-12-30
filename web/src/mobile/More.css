@@ -78,7 +78,7 @@
 }
 [data-platform] .more-road .ic:last-child { @apply absolute right-[16px] top-[50%]; transform: translateY(-50%); }
 @media (max-width: 360px) {
-  [data-platform] .more-grid button { @apply p-[12px]; }
+  [data-platform] .more-grid :is(button, a) { @apply p-[12px]; }
   [data-platform] .more-grid b { @apply text-label-copy; }
   [data-platform] .more-road b { @apply text-title; }
 }
@@ -87,9 +87,9 @@
 [data-layout="compact"] .more-group { @apply grid-cols-1 gap-0; }
 [data-layout="compact"] .more-group h2 { @apply mb-2; }
 [data-layout="compact"] .more-grid .more-road { @apply frame-reset; }
-[data-layout="compact"] .more-group button:nth-child(2) { border-radius: var(--r-card) var(--r-card) 0 0; }
-[data-layout="compact"] .more-group button:last-child { border-radius: 0 0 var(--r-card) var(--r-card); }
-[data-layout="compact"] .more-group button:nth-child(n+3)::before {
+[data-layout="compact"] .more-group :is(button, a):nth-child(2) { border-radius: var(--r-card) var(--r-card) 0 0; }
+[data-layout="compact"] .more-group :is(button, a):last-child { border-radius: 0 0 var(--r-card) var(--r-card); }
+[data-layout="compact"] .more-group :is(button, a):nth-child(n+3)::before {
   content: "";
   @apply absolute;
   inset: 0 0 auto 54px;
@@ -150,8 +150,8 @@
 
 [data-platform] .more-road .road-time { font-size: inherit; letter-spacing: inherit; }
 [data-layout="wide"] .view .more-grid { @apply gap-[14px]; }
-[data-layout="wide"] .view .more-grid button { @apply p-[20px]; }
-[data-layout="wide"] .view .more-grid button:not(.more-road) { @apply min-h-[138px]; }
+[data-layout="wide"] .view .more-grid :is(button, a) { @apply p-[20px]; }
+[data-layout="wide"] .view .more-grid :is(button, a):not(.more-road) { @apply min-h-[138px]; }
 [data-layout="wide"] .view .more-grid b { @apply text-start wrap-anywhere; }
 [data-layout="wide"] .view .more-grid .more-road { @apply min-h-[160px]; padding-inline-end: 52px; }
 [data-layout="wide"] .view .more-road small { @apply max-w-none; }
@@ -202,7 +202,7 @@
   [data-layout="wide"] .more-garage-sheet .garage-create-form > :not(.setup-field) { @apply col-span-full; }
 }
 @media (hover: hover) {
-  [data-layout="wide"] .view .more-grid button:not(.more-road):hover,
+  [data-layout="wide"] .view .more-grid :is(button, a):not(.more-road):hover,
   [data-layout="wide"] .view .market-picks button:hover { @apply surface-raised; }
   [data-layout="wide"] .view .more-road:hover { @apply border-action; }
   [data-layout="wide"] .more-car-picker .auto-row:hover { @apply text-content; }

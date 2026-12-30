@@ -1762,6 +1762,7 @@
   "Expenses.bankStatementReconciliation": "Bank statement reconciliation",
   "Expenses.byCategory": "By category",
   "Expenses.bars": "Bars",
+  "Expenses.clearCategoryFilter": "Clear the {{category}} filter",
   "Expenses.compareTheBankStatementWithYourJournalTo": "Compare the bank statement with your journal to find matches",
   "Expenses.distance": "Distance",
   "Expenses.emptyMonthHint": "No entries this month, but earlier periods have history.",

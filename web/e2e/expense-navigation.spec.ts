@@ -17,6 +17,37 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(".mobile-month-total strong")).toBeVisible();
 });
 
+test("month changes announce pending transactions and window a dense day", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact ledger only");
+  await expect(page.locator(".spend-day").first()).toBeVisible();
+  let resume!: () => void;
+  const waiting = new Promise<void>(resolve => { resume = resolve; });
+  await page.route(/\/expenses\?.*month=2026-11/, async route => {
+    const response = await route.fetch();
+    const { items } = await response.json();
+    await waiting;
+    await route.fulfill({ response, json: {
+      items: Array.from({ length: 125 }, (_, i) => ({ ...items[0], id: i + 1, comment: "Entry " + (i + 1) })),
+    } });
+  });
+  await page.locator(".expense-month").selectOption("2026-11");
+  const status = page.locator(".spend").getByRole("status").filter({ hasText: "Загружаем операции" });
+  try {
+    await expect(status).toBeVisible();
+    await expect(page.locator(".spend-day")).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  const rows = page.locator(".spend-day button");
+  await expect(rows.first()).toContainText("Entry 1");
+  await expect(status).toHaveCount(0);
+  expect(await rows.count()).toBeLessThan(50);
+  await expect.poll(async () => {
+    await page.locator("#garage-content").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    return rows.last().textContent();
+  }).toContain("Entry 125");
+});
+
 test("expense tools compare the selected month and return to the active report row", async ({ page }) => {
   const picker = page.locator(".expense-month");
   await picker.focus();

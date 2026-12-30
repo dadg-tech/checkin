@@ -5,6 +5,7 @@ import { useExpensesQuery } from "../lib/queries.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters } from "../lib/money.ts";
+import { VirtualRows } from "../ui/VirtualRows.tsx";
 import { formatLedgerFlow, isMoneyRefund, moneyCategories, moneyDay, moneyMonth, signedMoneyAmount } from "./MoneyData.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { Glyph } from "./ui.tsx";
@@ -31,17 +32,21 @@ function Breakdown({ categories, bars = false }: { categories: CategorySummary[]
   const positive = categories.filter(item => item.totalKopecks > 0);
   const sum = positive.reduce((value, item) => value + item.totalKopecks, 0);
   if (!sum) return null;
-  if (bars) return <svg className="spend-plot spend-bars" viewBox={`0 0 300 ${positive.length * 44}`} aria-hidden="true">
-    {positive.map(({ category, totalKopecks }, index) => <g key={category} transform={`translate(0 ${index * 44})`}>
-      <text x="0" y="16">{moneyCategories[category].label}</text>
-      <text textAnchor="end" x="300" y="16">{Math.round(totalKopecks / sum * 100)}%</text>
+  const slices = positive.map(({ category, totalKopecks }) => {
+    const share = totalKopecks / sum;
+    return { category, totalKopecks, share, label: moneyCategories[category].label, percent: `${Math.round(share * 100)}%` };
+  });
+  const description = t("Expenses.spendingBreakdown") + ". " + slices.map(({ label, percent }) => `${label} ${percent}`).join(", ");
+  if (bars) return <svg className="spend-plot spend-bars" viewBox={`0 0 300 ${slices.length * 44}`} role="img" aria-label={description}>
+    {slices.map(({ category, totalKopecks, label, percent }, index) => <g key={category} transform={`translate(0 ${index * 44})`}>
+      <text x="0" y="16">{label}</text>
+      <text textAnchor="end" x="300" y="16">{percent}</text>
       <rect y="23" width={300 * totalKopecks / positive[0]!.totalKopecks} height="10" rx="5" fill={`var(--plot-${category})`} />
     </g>)}
   </svg>;
   let offset = 0;
-  return <svg className="spend-plot" viewBox="0 0 300 224" aria-hidden="true">
-    {positive.map(({ category, totalKopecks }) => {
-      const share = totalKopecks / sum;
+  return <svg className="spend-plot" viewBox="0 0 300 224" role="img" aria-label={description}>
+    {slices.map(({ category, share, percent }) => {
       const start = offset;
       offset += share;
       const angle = (start + share / 2) * 2 * Math.PI - Math.PI / 2;
@@ -49,13 +54,13 @@ function Breakdown({ categories, bars = false }: { categories: CategorySummary[]
       return <g key={category}>
         <circle cx="150" cy="112" r="72" pathLength="1" fill="none" stroke={color} strokeWidth="30"
               transform="rotate(-90 150 112)" strokeLinecap={share > .08 ? "round" : "butt"}
-              strokeDasharray={positive.length === 1 ? undefined : (share - Math.min(share * .25, .006) - (share > .08 ? .066 : 0)) + " 1"}
+              strokeDasharray={slices.length === 1 ? undefined : (share - Math.min(share * .25, .006) - (share > .08 ? .066 : 0)) + " 1"}
               strokeDashoffset={-start - Math.min(share * .125, .003) - (share > .08 ? .033 : 0)} />
         {share >= .06 && <g transform={`translate(${142 + 72 * Math.cos(angle)} ${104 + 72 * Math.sin(angle)})`} color="var(--on-accent)">
           <Glyph name={moneyCategories[category].glyph} className="spend-symbol" />
         </g>}
         {share >= .06 && <text textAnchor="middle" x={150 + 112 * Math.cos(angle)}
-          y={116 + 104 * Math.sin(angle)}>{Math.round(share * 100)}%</text>}
+          y={116 + 104 * Math.sin(angle)}>{percent}</text>}
       </g>;
     })}
   </svg>;
@@ -140,10 +145,12 @@ export function ExpenseSummary({ month, today, currency, categories, timeline, m
         {expanded ? t("ProgressiveOnboarding.collapse") : t("App.analytics")}
       </button>
     </div>
-    {active && <button type="button" className="spend-reset" onClick={() => {
-      (activeCategory.current ?? analytics.current)?.focus();
-      setFilter(undefined);
-    }}>
+    {active && <button type="button" className="spend-reset"
+      aria-label={t("Expenses.clearCategoryFilter", { category: moneyCategories[active.category].label })}
+      onClick={() => {
+        (activeCategory.current ?? analytics.current)?.focus();
+        setFilter(undefined);
+      }}>
       {moneyCategories[active.category].label}<Glyph name="xmark" className="sm" />
     </button>}
     {reading}
@@ -159,7 +166,7 @@ export function ExpenseSummary({ month, today, currency, categories, timeline, m
       </div>}
       {waiting && (previous.isError || previous.isPaused
         ? <div role="alert">{getErrorMessage(previous.error)} <button type="button" disabled={previous.isFetching} onClick={() => void previous.refetch()}>{t("ServiceWork.retry")}</button></div>
-        : <p role="status">{t("Journal.loadingOperations")}</p>)}
+        : items && <p role="status">{t("OverviewTab.loadingTransactions")}</p>)}
       {weekly && items && !waiting && !entries.length && <p role="status">{t("Expenses.weekEmpty")}</p>}
       <div className="spend-controls" ref={controls}>
         <div><button type="button" aria-pressed={weekly} onClick={() => changeWeek(0)}>{t("Expenses.week")}</button>
@@ -186,14 +193,16 @@ export function ExpenseSummary({ month, today, currency, categories, timeline, m
       const entries = days.get(day)!;
       return <section className="spend-day" key={day}>
         <h2>{moneyDay(day, today, day.length === 7 ? "month" : "day")}<span>{formatLedgerFlow(entries.reduce((sum, item) => sum + signedMoneyAmount(item), 0), currency)}</span></h2>
-        {entries.map(item => {
-          const meta = moneyCategories[item.category];
-          return <button type="button" key={item.id} aria-haspopup="dialog" onClick={() => setDetail(item)}>
-            <span style={{ color: meta.color }}><Glyph name={meta.glyph} /></span>
-            <span><b>{item.comment.trim() || meta.label}</b><small>{[isMoneyRefund(item) && t("ExpenseRow.refund"), item.comment.trim() && meta.label, item.liters && formatLiters(item.liters)].filter(Boolean).join(" · ")}</small></span>
-            <span>{formatLedgerFlow(signedMoneyAmount(item), currency)}</span>
-          </button>;
-        })}
+        <VirtualRows items={entries} itemKey={item => item.id} estimate={() => 66}>
+          {(item, row) => {
+            const meta = moneyCategories[item.category];
+            return <button {...row} type="button" aria-haspopup="dialog" onClick={() => setDetail(item)}>
+              <span style={{ color: meta.color }}><Glyph name={meta.glyph} /></span>
+              <span><b>{item.comment.trim() || meta.label}</b><small>{[isMoneyRefund(item) && t("ExpenseRow.refund"), item.comment.trim() && meta.label, item.liters && formatLiters(item.liters)].filter(Boolean).join(" · ")}</small></span>
+              <span>{formatLedgerFlow(signedMoneyAmount(item), currency)}</span>
+            </button>;
+          }}
+        </VirtualRows>
       </section>;
     })}
     {detail && <MoneyExpenseDetails expense={detail} onClose={() => setDetail(undefined)} />}

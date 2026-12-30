@@ -21,9 +21,10 @@
 [data-platform] .event-banner {
   padding: var(--space-3) var(--space-4);
   @apply frame-glass rounded-mobile-card surface-panel text-content text-start;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   @apply cursor-pointer;
 }
+[data-platform] .event-banner[data-dragging] { translate: var(--swipe-shift) 0; }
 @media (prefers-reduced-transparency: no-preference) {
   [data-platform] .event-banner {
     background: color-mix(in srgb, var(--surface-sheet) 90%, transparent);
@@ -386,10 +387,14 @@
   box-shadow: var(--focus-ring);
 }
 @media (prefers-reduced-motion: no-preference) {
+  [data-platform] .home-quick-carousel .home-quick-action:active { scale: none; }
   [data-platform] .home-quick-carousel .home-quick-circle {
-    transition: scale var(--duration-press) var(--ease-out), background-color var(--duration-press) var(--ease-out);
+    transition: scale calc(var(--duration-press) * .8) var(--ease-out), background-color var(--duration-press) var(--ease-out);
   }
-  [data-platform] .home-quick-carousel .home-quick-action:active .home-quick-circle { scale: .94; }
+  [data-platform] .home-quick-carousel .home-quick-action:active .home-quick-circle {
+    scale: .96;
+    transition-duration: var(--duration-press);
+  }
 }
 
 /* monthly operations card */
