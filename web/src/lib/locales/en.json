@@ -7215,6 +7215,8 @@
   "useExpenseForms.entryRestored": "Entry restored",
   "useExpenseForms.entryUndone": "Entry undone",
   "useExpenseForms.saved": "Saved",
+  "ui.collapseSheet": "Collapse form",
+  "ui.expandSheet": "Expand form",
   "useExpenseForms.undo": "Undo",
   "useMaintenanceForms.taskNotFound": "Task not found",
   "vehicle-hub.basedOnYourRecordsWithoutLiveSensorReadings": "Based on your records, without live sensor readings",

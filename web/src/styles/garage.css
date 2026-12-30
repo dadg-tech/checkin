@@ -2,13 +2,13 @@
 
 /* base */
 /* Only the grab area owns touch gestures. Body scroll and pinch zoom stay native. */
-.glass-sheet[data-vaul-drawer] {
+:is(.ios-sheet, .panel-sheet)[data-vaul-drawer] {
   @apply touch-auto;
   transition: none;
   @apply will-change-auto;
 }
 
-.glass-sheet .panel-grab[data-vaul-handle] {
+.panel-sheet .panel-grab[data-vaul-handle] {
   @apply touch-none;
   user-select: none;
   -webkit-user-select: none;
@@ -49,13 +49,9 @@
 }
 
 .ios-sheet {
-  @apply relative w-full;
-  background: var(--sheet-glass);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  backdrop-filter: blur(28px) saturate(200%);
-  @apply text-content;
+  @apply relative w-full surface-panel text-content;
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  box-shadow: inset 0 0 0 1px var(--glass-border), var(--glass-specular), var(--elev-3);
+  box-shadow: var(--elev-3);
   max-height: calc(100% - max(var(--safe-top), 12px));
   @apply flex flex-col overflow-clip pointer-events-none;
 }
@@ -81,10 +77,7 @@
 }
 
 .sheet-header[data-scrolled="true"] {
-  @apply surface-glass;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  @apply border-b-divider elevation-glass;
+  @apply surface-panel border-b-divider;
 }
 
 @media not all and (min-width: 768px) and (pointer: fine) {
@@ -151,29 +144,18 @@
   transition: opacity var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-spring);
 }
 
-/* Apple iOS 26 Circular & Capsule Liquid Glass Sheet Header Controls */
 .sheet-nav .sheet-nav-btn:not(.sheet-glass-btn) {
   @apply inline-flex items-center justify-center;
   padding: 0 12px;
-  @apply rounded-control surface-glass;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
-  @apply text-ui-meta weight-semibold;
+  @apply rounded-control surface-group text-ui-meta weight-semibold;
 }
 
 .sheet-nav .sheet-glass-btn {
-  @apply inline-flex items-center justify-center size-tap min-w-tap min-h-tap p-0 rounded-control surface-glass;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  @apply text-content;
-  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
+  @apply inline-flex items-center justify-center size-tap min-w-tap min-h-tap p-0 rounded-control surface-group text-content;
 }
 
 .sheet-nav .sheet-glass-btn.sheet-glass-primary {
   @apply surface-accent text-on-action;
-  border: 0.75px solid var(--n-0-a30);
-  box-shadow: var(--glass-specular), var(--elev-2);
 }
 
 .sheet-nav .sheet-glass-btn > svg {

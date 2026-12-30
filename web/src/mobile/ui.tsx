@@ -65,7 +65,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   );
 }
 
-export function MobileSheet({ title, sub, onClose, onBack = onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false, instantOpen, sharedOriginKey, sharedHeaderKey }: {
+export function MobileSheet({ title, sub, onClose, onBack = onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, medium, cancelLabel, busy = false, instantOpen, sharedOriginKey, sharedHeaderKey }: {
   title: string;
   sub?: string;
   onClose: () => void;
@@ -78,14 +78,17 @@ export function MobileSheet({ title, sub, onClose, onBack = onClose, children, f
   footerClassName?: string;
   registered?: boolean;
   busy?: boolean;
+  medium?: boolean;
+  cancelLabel?: string;
   instantOpen?: boolean;
   sharedOriginKey?: string;
   sharedHeaderKey?: string;
 }) {
   const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const save = compact && submitAction && cloneElement(submitAction, {
-    className: "panel-save",
-    children: <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
+  const textActions = Boolean(compact && cancelLabel && submitAction);
+    className: textActions ? "panel-confirm" : "panel-save",
+    children: textActions ? submitAction.props.children : <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
   });
   const visible = useContext(SheetPresence)?.open ?? true;
   const close = useRef(onBack);
@@ -104,12 +107,13 @@ export function MobileSheet({ title, sub, onClose, onBack = onClose, children, f
   }, [visible, busy]);
 
   return (
-    <Sheet open instantOpen={instantOpen} title={title} mobilePanel={{ className, sub, footerClassName, registered, sharedHeaderKey }}
-      dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onBack} leftAction={save || headerAction}
+    <Sheet open instantOpen={instantOpen} title={title} mobilePanel={{ className, sub, footerClassName, registered, medium, sharedHeaderKey }}
+      dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onBack}
+      leftAction={textActions ? <button type="button" className="panel-cancel" onClick={onClose} disabled={busy}>{cancelLabel}</button> : save || headerAction}
       bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
-      rightAction={<GlassButton type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
+      rightAction={textActions ? save : <button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
         <Glyph name="xmark" className="sm" />
-      </GlassButton>}>
+      </button>}>
       {children}
     </Sheet>
   );

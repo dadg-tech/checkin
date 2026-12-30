@@ -7215,6 +7215,8 @@
   "useExpenseForms.entryRestored": "Запись восстановлена",
   "useExpenseForms.entryUndone": "Запись отменена",
   "useExpenseForms.saved": "Записано",
+  "ui.collapseSheet": "Свернуть форму",
+  "ui.expandSheet": "Развернуть форму",
   "useExpenseForms.undo": "Отменить",
   "useMaintenanceForms.taskNotFound": "Дело не найдено",
   "vehicle-hub.basedOnYourRecordsWithoutLiveSensorReadings": "Цифровая модель по вашим записям, не телеметрия с датчиков",

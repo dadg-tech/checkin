@@ -25,7 +25,7 @@
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick {
   @apply h-[34px];
   padding: 0 11px;
-  @apply rounded-mobile-control inline-flex items-center gap-[6px] surface-base frame-outline text-secondary text-size-11 weight-semibold;
+  @apply rounded-mobile-control inline-flex items-center gap-[6px] surface-base frame-outline text-secondary text-caption weight-semibold;
   transition: transform .2s var(--spring), scale var(--duration-press) var(--ease-out);
 }
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick .ic { @apply size-[18px]; }
@@ -326,9 +326,7 @@
   padding: var(--space-2) var(--space-1);
   border: 1px solid color-mix(in srgb, var(--capture-color) 24%, var(--line));
   @apply rounded-input;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--capture-color) 12%, transparent), transparent),
-    var(--glass-bg);
-  @apply elevation-glass text-content text-ui-caption;
+  @apply surface-base text-content text-ui-caption;
   line-height: 1.25;
   @apply text-center text-balance wrap-anywhere;
 }
@@ -378,9 +376,31 @@
 
 .app-viewport[data-platform] .mobile-record-sheet {
   --record-inset: var(--space-4);
-  max-height: calc(var(--app-height, 100dvh) - 48px);
   /* Focus changes must scroll only .panel-body, keeping the header actions in view. */
   @apply overflow-clip;
+}
+.app-viewport[data-layout="wide"] .mobile-record-sheet {
+  max-height: calc(var(--app-height, 100dvh) - 48px);
+}
+.app-viewport[data-layout="compact"] .mobile-record-sheet {
+  container: record-sheet / inline-size;
+  background: var(--grouped-bg);
+}
+.app-viewport[data-layout="compact"] .mobile-record-sheet:has(button.panel-grab) {
+  @apply h-full;
+}
+[data-layout="compact"] .mobile-record-sheet[data-medium] {
+  min-height: min(18rem, 100% - max(12px, var(--safe-top)));
+}
+[data-layout="compact"] .mobile-record-sheet button.panel-grab {
+  @apply w-28 h-tap mx-auto my-0 frame-reset surface-none;
+}
+[data-layout="compact"] .mobile-record-sheet button.panel-grab::before {
+  @apply inset-0 m-auto w-[38px] h-[5px] rounded-control;
+  background: var(--line-strong);
+}
+:root[data-keyboard-open="true"] [data-layout="compact"] .mobile-record-sheet button.panel-grab {
+  @apply hidden;
 }
 [data-platform] .mobile-record-sheet .panel-head {
   @apply items-center gap-[4px];
@@ -393,7 +413,6 @@
   max-inline-size: min(45vw, 13rem);
 }
 [data-platform] .mobile-record-sheet .record-mic:active { @apply surface-group; }
-.app-viewport[data-platform] .mobile-record-sheet .panel-close { @apply size-[44px]; }
 .app-viewport[data-platform] .mobile-record-sheet .panel-body {
   padding: var(--space-1) var(--record-inset) var(--space-2);
   scroll-padding-block: 8px;
@@ -402,19 +421,36 @@
 .app-viewport[data-platform] .mobile-record-sheet .panel-foot.stack {
   padding: 8px var(--record-inset) max(12px, var(--safe-bottom));
   border-top: 1px solid var(--line);
-  @apply surface-none;
+  @apply surface-none max-h-[30%] overflow-y-auto;
 }
 .app-viewport[data-platform] .mobile-record-sheet .panel-foot #rec-submit { @apply min-h-[50px] text-label-copy; }
-[data-layout="compact"] .mobile-record-sheet .panel-head #rec-submit:disabled {
-  background: var(--selection-track);
-  @apply text-muted elevation-flat;
-  opacity: 1;
+.app-viewport[data-layout="compact"] .mobile-record-sheet .panel-head {
+  @apply grid items-center gap-x-2 gap-y-0 py-1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
+.app-viewport[data-layout="compact"] .mobile-record-sheet .panel-head h2 {
+  @apply text-body-copy system-weight-semibold text-balance;
+  line-height: 1.25;
+}
+[data-layout="compact"] .mobile-record-sheet .panel-head button {
+  @apply min-h-tap min-w-tap max-w-full wrap-anywhere text-label-copy;
+}
+[data-layout="compact"] .mobile-record-sheet .panel-cancel {
+  @apply order-first justify-self-start text-secondary;
+}
+[data-layout="compact"] .mobile-record-sheet .panel-confirm {
+  @apply justify-self-end text-action system-weight-semibold text-end;
+}
+[data-layout="compact"] .mobile-record-sheet .panel-head button:disabled { @apply text-muted; }
+[data-layout="compact"] .mobile-record-sheet .panel-head button:enabled:active { @apply opacity-62; }
 [data-layout="compact"] .mobile-record-sheet .panel-head > div {
-  @apply grid;
-  grid-template-rows: auto minmax(calc(1.4 * var(--fs-13)), auto);
+  @apply grid text-center;
 }
 [data-layout="compact"] .mobile-record-sheet .panel-head .sub { @apply mt-0; font-variant-numeric: tabular-nums; }
+@container record-sheet (width < 23rem) {
+  .app-viewport[data-layout="compact"] .mobile-record-sheet .panel-head { @apply grid-cols-2; }
+  [data-layout="compact"] .mobile-record-sheet .panel-head > div { @apply col-span-full row-start-1; }
+}
 
 [data-platform] .mobile-record-sheet #record-form {
   container: expense-entry / inline-size;
@@ -428,14 +464,18 @@
   letter-spacing: normal;
   @apply normal-case text-secondary;
 }
-[data-platform] .mobile-record-sheet .input { @apply min-w-0 min-h-[44px]; font-size: max(16px, var(--text-body)); }
+[data-platform] .mobile-record-sheet .input {
+  @apply min-w-0;
+  min-height: max(var(--tap-size), 1.5em);
+  font-size: max(16px, var(--text-body));
+}
 [data-platform] .mobile-record-sheet .input:is(.invalid, [aria-invalid="true"]) { @apply border-danger; }
 [data-platform] .mobile-record-sheet #rec-error { @apply text-caption text-content mb-[8px]; }
 [data-platform] .mobile-record-sheet .record-amount-head { @apply min-h-[25px]; }
 [data-platform] .mobile-record-sheet .record-amount-head .chat-context {
   @apply self-auto;
   margin: 0 0 2px;
-  @apply min-w-0 h-auto p-0 gap-[5px] frame-reset surface-none text-size-11 whitespace-nowrap;
+  @apply min-w-0 h-auto p-0 gap-[5px] frame-reset surface-none text-caption whitespace-nowrap;
 }
 [data-platform] .mobile-record-sheet .record-amount-head .chat-context b { @apply min-w-0 whitespace-normal wrap-anywhere text-secondary; }
 [data-platform] .mobile-record-sheet .record-amount-head .chat-context .ci { @apply flex-none surface-none text-secondary; }
@@ -505,7 +545,7 @@
 @container expense-entry (width < 21rem) {
   [data-layout="compact"] .mobile-record-sheet .record-fuel-fields { grid-template-columns: minmax(0, 1fr); }
 }
-[data-platform] .mobile-record-sheet #rec-fuel-hint { @apply text-secondary text-size-11; line-height: 1.35; }
+[data-platform] .mobile-record-sheet #rec-fuel-hint { @apply text-secondary text-caption; line-height: 1.35; }
 
 [data-platform] .mobile-record-sheet .record-template-use:active { @apply surface-tinted; }
 
@@ -535,11 +575,9 @@
 [data-platform] .mobile-record-sheet .record-receipt-selection:has(#rec-receipt-remove[hidden]) { @apply hidden; }
 
 @media (max-width: 520px) and (max-height: 760px) {
-  .app-viewport[data-platform] .mobile-record-sheet { max-height: calc(100dvh - max(16px, var(--safe-top))); }
   [data-platform] .mobile-record-sheet #record-form { @apply gap-[6px]; }
   [data-platform] .mobile-record-sheet #record-form .field { @apply gap-[3px]; }
   [data-platform] .mobile-record-sheet .record-amount-head { @apply min-h-[20px]; }
-  [data-platform] .mobile-record-sheet #rec-fuel-hint { @apply absolute size-px overflow-hidden; clip-path: inset(50%); }
   [data-platform] .mobile-record-sheet .panel-head { padding-block: 4px; }
   .app-viewport[data-platform] .mobile-record-sheet #rec-amount { @apply h-[58px]; }
 }

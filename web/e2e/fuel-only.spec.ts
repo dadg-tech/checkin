@@ -26,7 +26,7 @@ test("a fuel-only member gets actions only for their own refuels", async ({ page
   const wider = await openExpense(page);
   await wider.getByRole("button", { name: "Мойка", exact: true }).click();
   await expenseAmount(page).fill("640");
-  await wider.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await wider.getByRole("button", { name: page.viewportSize()!.width < 768 ? "Отмена" : "Закрыть", exact: true }).click();
   await expect(wider).toBeHidden();
   await page.reload();
   await openExpense(page);

@@ -180,6 +180,8 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
   const action = isEdit || correcting ? t("ExpenseSheet.save") : t("ExpenseSheet.record");
   const receiptAttached = !!(pendingFile || receipt.status.kind === "unverified" || editingExpense?.attachmentCount);
   const detailsOpen = recordPanel === "details";
+  const quickEntry = fresh && sheetState.mode === "add" && !correcting && !sheetState.expandDetails &&
+    !sheetState.initialReceiptFile && !inboundDraftId && !receiptAttached && !recordPanel && !anomalyWarnings && !issue && !errorText;
   const amountLabel = useRef<HTMLLabelElement>(null);
   const [amountScrolled, setAmountScrolled] = useState(false);
   useLayoutEffect(() => {
@@ -250,11 +252,12 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
 
   return <MobileSheet title={correcting ? t("R5Capture.repairTitle") : isEdit ? t("ExpenseSheet.editExpense") : t("ExpenseSheet.newExpense")}
     sub={amountScrolled && parsedAmount !== null ? formatKopecks(parsedAmount) : undefined}
+    medium={quickEntry} cancelLabel={t("ExpenseSheet.cancel")}
     registered className="mobile-record-sheet" footerClassName="stack" onClose={onRequestClose} busy={isBusy}
     sharedOriginKey={sharedOriginKey} footer={feedback}
     submitAction={<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
       disabled={!canSubmit} aria-busy={saving} onMouseDown={onKeepFocusUntilValidation}>
-      {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> {platform === "mobile" ? formatKopecks(parsedAmount) : <AnimatedMoney kopecks={parsedAmount} currency={currency} />}</>}</>}
+      {saving ? t("ExpenseSheet.saving") : <>{action}{platform !== "mobile" && parsedAmount !== null && amountInput && <> <AnimatedMoney kopecks={parsedAmount} currency={currency} /></>}</>}
     </button>}>
     <form id={formId} className="record-form" autoComplete="off" onSubmit={onFormSubmit} noValidate>
       <fieldset className="record-fields contents" disabled={isBusy || (canRetry && isAdd)}>
