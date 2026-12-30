@@ -193,7 +193,7 @@ export function CarPhotoSection({
   }
 
   return (
-    <div ref={sectionRef} className="car-photo-settings" tabIndex={-1} role="group" aria-labelledby="car-photo-label">
+    <div ref={sectionRef} className="car-photo-settings scroll-mt-2 rounded-card" tabIndex={-1} role="group" aria-labelledby="car-photo-label">
       <h3 className="form-group-label" id="car-photo-label"><Icon name="camera" size={18} /> {t("CarSheet.homeScreenPhoto")}</h3>
       <div className="form-group">
         {photoSrc && (unavailablePhoto === photoSrc ? (
@@ -278,7 +278,7 @@ export function CarPhotoSection({
         </div>
 
         {studioPreview && (
-          <div className="studio-ai-preview">
+          <div className="studio-ai-preview grid gap-3 p-3">
             <StudioLightsEditor
               key={studioPreview.previewId}
               src={studioPreview.previewDataUrl}
@@ -286,7 +286,7 @@ export function CarPhotoSection({
               lights={previewLights}
               onChange={setPreviewLights}
             />
-            <div className="studio-ai-preview-actions">
+            <div className="studio-ai-preview-actions flex flex-wrap gap-2">
               <button
                 type="button"
                 className="sheet-primary-btn"
@@ -311,7 +311,7 @@ export function CarPhotoSection({
         )}
 
         {car.studioCover && car.photoStyle === "studio" && !studioPreview && (
-          <div className="studio-saved-lights">
+          <div className="studio-saved-lights grid gap-2">
             <button
               type="button"
               className="upload-label-btn btn-control"
@@ -321,7 +321,7 @@ export function CarPhotoSection({
               {t("CarSheet.adjustHeadlights")}
             </button>
             {lightsEditorOpen && (
-              <div className="studio-lights-panel">
+              <div className="studio-lights-panel grid gap-3 rounded-card p-3">
                 <StudioLightsEditor
                   key={`${car.id}:${photoRevision}`}
                   src={photoRevision}
@@ -329,7 +329,7 @@ export function CarPhotoSection({
                   lights={editingLights}
                   onChange={setEditingLights}
                 />
-                <div className="studio-lights-panel-actions">
+                <div className="studio-lights-panel-actions flex flex-wrap gap-2">
                   <button
                     type="button"
                     className="sheet-primary-btn"

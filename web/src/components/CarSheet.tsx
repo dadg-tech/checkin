@@ -2,7 +2,7 @@ import { displayCarName, storedCarName } from "../lib/car-name.ts";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { SheetHost } from "./SheetHost.ts";
-import { useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CarResponse, OdometerListResponse, StudioCoverPreviewResponse, StudioLight } from "@shared/types";
 import type { CarSheetFocus } from "../features/garage/useCarDetails.ts";
@@ -20,7 +20,6 @@ import {
   useUploadCarPhotoMutation,
 } from "../lib/queries.ts";
 import type { ThemePreference } from "../lib/theme.ts";
-import { CarPassportSection } from "./CarPassportSection.tsx";
 import "./CarSheet.css";
 import { Sheet } from "../ui/Sheet.tsx";
 import { Icon } from "../ui/Icon.tsx";
@@ -30,6 +29,8 @@ import { CarDataSection } from "../features/garage/car-sheet/CarDataSection.tsx"
 import { CarOdometerSection, type ReadingLinks } from "../features/garage/car-sheet/CarOdometerSection.tsx";
 import { CarPhotoSection } from "../features/garage/car-sheet/CarPhotoSection.tsx";
 import { CarProfileSection } from "../features/garage/car-sheet/CarProfileSection.tsx";
+
+const CarPassportSection = lazy(() => import("./CarPassportSection.tsx").then(module => ({ default: module.CarPassportSection })));
 
 interface CarSheetProps {
   open: boolean;
@@ -176,7 +177,7 @@ export function CarSheet({
         </button>
       }
     >
-      <div className="car-settings">
+      <div className="car-settings grid grid-cols-1 gap-5 wrap-anywhere">
         <header className="car-settings-identity">
           <h2 dir="auto">{displayCarName(car.name)}</h2>
           <p>{t(car.archivedAt ? "CarSheet.archivedAccess" : readOnly ? "UserProfile.readOnly" : editor ? "CarSheet.familyEditor" : "CarSheet.ownerAccess")}</p>
@@ -218,19 +219,21 @@ export function CarSheet({
           }}
         />
 
-        <div ref={passportSectionRef} className="car-passport-anchor" tabIndex={-1}>
-          <CarPassportSection
-            open={open}
-            save={savePassport}
-            profilePlate={plate}
-            onEditingChange={setEditingPassport}
-            onPlateSaved={(savedPlate) => {
-              syncedRef.current.plate = savedPlate;
-              setPlate(savedPlate);
-            }}
-            profileBusy={profileDirty || updateCar.isPending}
-            readOnly={carLocked}
-          />
+        <div ref={passportSectionRef} className="car-passport-anchor scroll-mt-2 rounded-card" tabIndex={-1}>
+          <Suspense fallback={<div aria-busy="true" className="min-h-tap" />}>
+            <CarPassportSection
+              open={open}
+              save={savePassport}
+              profilePlate={plate}
+              onEditingChange={setEditingPassport}
+              onPlateSaved={(savedPlate) => {
+                syncedRef.current.plate = savedPlate;
+                setPlate(savedPlate);
+              }}
+              profileBusy={profileDirty || updateCar.isPending}
+              readOnly={carLocked}
+            />
+          </Suspense>
         </div>
 
         <section className="car-visual-settings" aria-labelledby={visualPanelId + "-heading"}>
@@ -242,7 +245,7 @@ export function CarSheet({
               <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
             </button>
           </div>
-          <div id={visualPanelId} className="car-visual-panel" hidden={!visualOpen}>
+          <div id={visualPanelId} className="car-visual-panel grid-cols-1 gap-5 wrap-anywhere" hidden={!visualOpen}>
             <CarCoverSection
               open={open && visualOpen}
               bmw={bmw}
@@ -292,7 +295,7 @@ export function CarSheet({
               aria-haspopup="dialog"
               onClick={onOpenCheatSheet}
             >
-              <span className="car-cheat-entry-label">
+              <span className="car-cheat-entry-label inline-flex min-w-0 items-center gap-2">
                 <Icon name="bookmark" size={17} />
                 <span>{t("CarSheet.carQuickFacts")}</span>
               </span>
@@ -302,7 +305,7 @@ export function CarSheet({
         ) : null}
         <div className="form-group">
           <button type="button" className="pwa-install-row car-guide-entry" onClick={onOpenGuide}>
-            <span className="car-cheat-entry-label"><Icon name="layers" size={17} /> {t("CarSheet.updatedInterface")}</span>
+            <span className="car-cheat-entry-label inline-flex min-w-0 items-center gap-2"><Icon name="layers" size={17} /> {t("CarSheet.updatedInterface")}</span>
             <Icon name="next" size={16} />
           </button>
         </div>

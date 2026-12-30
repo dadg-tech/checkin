@@ -30,17 +30,17 @@ export function CompactVehicleHeader({ car, readOnly, onOpenGarage, onOpenOdomet
   const readingAction = readOnly ? t("CarHeroCard.mileageHistory") : t("CarHeroCard.updateMileage");
 
   return (
-    <header className="overview-identity">
-      <div className="overview-identity-copy">
+    <header className="overview-identity grid items-center gap-x-3 gap-y-2 px-1 pt-1 pb-3">
+      <div className="overview-identity-copy col-span-full">
         <h2>
-          <button type="button" className="overview-car-name" aria-haspopup="dialog" onClick={onOpenGarage}>
+          <button type="button" className="overview-car-name flex max-w-full items-center gap-2 wrap-anywhere" aria-haspopup="dialog" onClick={onOpenGarage}>
             <span dir="auto">{name}</span><Icon name="next" size={16} weight="bold" />
           </button>
         </h2>
         {(family || access) && <p className="overview-identity-meta">{[family, access].filter(Boolean).join(" · ")}</p>}
         {specs && <p className="overview-identity-meta" dir="auto">{specs}</p>}
       </div>
-      <button type="button" className="overview-odometer" aria-haspopup="dialog" onClick={onOpenOdometer}
+      <button type="button" className="overview-odometer flex min-w-0 flex-col items-start gap-1" aria-haspopup="dialog" onClick={onOpenOdometer}
         aria-label={`${t("CarHeroCard.mileage")}: ${reading}${recorded ? ` · ${t("CarHeroCard.reading")} ${recorded}` : ""}${stale ? ` · ${t("OverviewTab.staleOdometer")}` : ""}. ${readingAction}`}>
         <span className="overview-caption">{t("CarHeroCard.mileage")}</span>
         <strong className="tnum">{reading}<Icon name="next" size={14} weight="bold" /></strong>
@@ -50,10 +50,10 @@ export function CompactVehicleHeader({ car, readOnly, onOpenGarage, onOpenOdomet
       {photo ? (
         <VehicleThumbnail key={photo} photo={photo} car={car} label={detailsLabel} onOpen={onOpenServiceBook} />
       ) : (
-        <button type="button" className="section-action overview-about" aria-haspopup="dialog"
+        <button type="button" className="section-action overview-about justify-self-end text-end" aria-haspopup="dialog"
           onClick={event => onOpenServiceBook(event.currentTarget)}>{detailsLabel}</button>
       )}
-      {onSetup && <button type="button" className="section-action overview-setup" onClick={onSetup}>{t("CarHeroCard.setUpCar")}</button>}
+      {onSetup && <button type="button" className="section-action overview-setup col-span-full justify-self-start" onClick={onSetup}>{t("CarHeroCard.setUpCar")}</button>}
     </header>
   );
 }
@@ -66,7 +66,7 @@ function VehicleThumbnail({ car, photo, label, onOpen }: {
 }) {
   const [unavailable, setUnavailable] = useState(false);
   return (
-    <button type="button" className={unavailable ? "section-action overview-about" : "overview-thumb"}
+    <button type="button" className={unavailable ? "section-action overview-about justify-self-end text-end" : "overview-thumb min-h-tap min-w-0 cursor-pointer rounded-field"}
       aria-label={label} aria-haspopup="dialog" onClick={event => onOpen(event.currentTarget)}>
       {unavailable ? label : (
         <img src={photo} alt="" width={128} height={72} decoding="async" style={photoFrame(car)} onError={() => setUnavailable(true)} />

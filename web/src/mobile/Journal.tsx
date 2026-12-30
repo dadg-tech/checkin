@@ -126,7 +126,7 @@ function JournalOperation({ measurement, entry, today, currency, work, fresh, re
         if (open) onReveal(null);
         else onSelect(event.currentTarget);
       }}>
-      {selectionMode && selectable && <span className="journal-check" data-checked={selected || undefined} aria-hidden="true"><Glyph name="check" className="sm" /></span>}
+      {selectionMode && selectable && <span className="journal-check grid place-items-center flex-none size-[22px] rounded-full" data-checked={selected || undefined} aria-hidden="true"><Glyph name="check" className="sm" /></span>}
       <span className={`op-ico tint-${category.key}`} style={platform === "mobile" ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
       <div className="op-main">
         <div className="op-title">{work || category.label}</div>
@@ -618,7 +618,7 @@ export default function Journal() {
           <button type="button" data-journal-reset="" hidden={!filtered} aria-label={t("Journal.resetSearchAndFilters")} title={t("Journal.resetSearchAndFilters")} onClick={() => {
             setQuery(""); setPeriod(allPeriods); setCategory(undefined); periodRef.current?.focus({ preventScroll: true });
           }}>{compact ? <Glyph name="xmark" className="sm" /> : t("Journal.reset")}</button>
-          {!selectionMode && !readOnly && !isArchived && editableCount > 0 && <button ref={selectionToggle} type="button" className="journal-select-toggle" data-journal-select=""
+          {!selectionMode && !readOnly && !isArchived && editableCount > 0 && <button ref={selectionToggle} type="button" className="journal-select-toggle min-h-tap min-w-tap whitespace-nowrap" data-journal-select=""
             onClick={() => {
               focusSelectionToggle.current = true;
               setRevealed(null);
@@ -630,8 +630,8 @@ export default function Journal() {
           {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => setCategory(key)}>{moneyCategories[key].label}</button>)}
         </div>}
       </div>
-      {selectionMode && <div className="journal-batch-bar" role="toolbar" aria-label={t("Journal.batchActions")}>
-        <div className="journal-batch-summary">
+      {selectionMode && <div className="journal-batch-bar sticky top-0 z-[3] flex flex-wrap items-center justify-between gap-2 my-2 px-3 py-2" role="toolbar" aria-label={t("Journal.batchActions")}>
+        <div className="journal-batch-summary flex-auto flex flex-wrap items-center gap-2">
           <strong role="status" aria-atomic="true">
             {t("Journal.selectedCount", { count: selectedEntries.length })}
             {selectedTotal && <span data-journal-selected-total="">{selectedTotal}</span>}
@@ -643,7 +643,7 @@ export default function Journal() {
           }}>{t("Journal.clearSelection")}</button>}
           {!compact && done}
         </div>
-        {selectedEntries.length > 0 && <div className="journal-batch-actions">
+        {selectedEntries.length > 0 && <div className="journal-batch-actions flex flex-wrap items-center gap-2">
           <button type="button" disabled={batchBusy} onClick={() => setBatchCategoryOpen(true)}>{t("Journal.changeCategory")}</button>
           <button type="button" className="danger" disabled={batchBusy || !isOnline} onClick={requestBatchDelete}><Glyph name="trash" className="sm" /> {t("Journal.delete")}</button>
         </div>}
@@ -725,15 +725,15 @@ export default function Journal() {
       </div>
     </MobileSheet>}
     {batchConfirmDelete && <MobileSheet title={t("Journal.deleteSelectedTitle")} onClose={() => { if (!batchBusy) setBatchConfirmDelete(false); }} busy={batchBusy}
-      footer={<div className="batch-confirm-actions">
+      footer={<div className="batch-confirm-actions flex gap-2">
         <button type="button" className="btn-ghost" disabled={batchBusy} onClick={() => setBatchConfirmDelete(false)}>{t("Journal.keep")}</button>
         <button type="button" className="btn-ghost danger" disabled={batchBusy || !isOnline} onClick={() => void deleteBatch(selectedEntries)}>
           {batchBusy ? t("MoneyExpenseDetails.deleting") : t("Journal.delete")}
         </button>
       </div>}>
-      <p className="batch-confirm-text">{t("Journal.deleteSelectedBody", { count: selectedEntries.length })}</p>
-      {selectedEntries.some(entry => entry.attachmentCount > 0) && <p className="batch-confirm-text">{t("Journal.batchDeleteAttachmentsWarning")}</p>}
-      {!isOnline && <p className="batch-confirm-text" role="status">{t("MoneyExpenseDetails.anInternetConnectionIsNeededToDeleteAn")}</p>}
+      <p className="batch-confirm-text text-caption text-content">{t("Journal.deleteSelectedBody", { count: selectedEntries.length })}</p>
+      {selectedEntries.some(entry => entry.attachmentCount > 0) && <p className="batch-confirm-text text-caption text-content">{t("Journal.batchDeleteAttachmentsWarning")}</p>}
+      {!isOnline && <p className="batch-confirm-text text-caption text-content" role="status">{t("MoneyExpenseDetails.anInternetConnectionIsNeededToDeleteAn")}</p>}
     </MobileSheet>}
     {!masterDetail && (linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
       : selectedLinkedExpense && <MoneyExpenseDetails key={selectedLinkedExpense.id} expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {

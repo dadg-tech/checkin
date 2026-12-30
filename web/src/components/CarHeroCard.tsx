@@ -325,7 +325,7 @@ export function CarHeroCard({
         </Suspense>
       ) : (
         <>
-          <div className="hero-cover garage-stage">
+          <div className="hero-cover garage-stage relative isolate min-w-0">
             {studioPending ? (
               <div className="hero-studio" aria-hidden="true"><div className="hero-stage" /></div>
             ) : studio ? (

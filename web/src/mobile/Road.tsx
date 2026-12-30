@@ -58,7 +58,7 @@ export default function Road() {
           onRetry={() => void trips.refetch()} loadingText={t("TripsSheet.loadingTrips")} />
         {active ? <>
           <section className="mobile-trip-current" aria-labelledby="active-trip-title">
-            <p className="mobile-trip-status">{t("Road.currentTrip")}</p>
+            <p className="mobile-trip-status uppercase">{t("Road.currentTrip")}</p>
             <h2 id="active-trip-title">{active.name}</h2>
             <p className="mobile-trip-meta tabular-nums">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
             <div className="mobile-trip-budget tabular-nums" data-over={balance !== null && balance < 0 ? "" : undefined}>

@@ -25,6 +25,7 @@
   --shadow-control: var(--control-shadow);
   --shadow-panel: var(--elev-2);
   --shadow-drawer: var(--elev-3);
+  --font-weight-semibold: var(--weight-semibold);
   --text-title: var(--fs-20);
   --text-label-copy: var(--fs-15);
   --spacing-tap: var(--tap-size);

@@ -50,14 +50,14 @@ export function CarCoverSection({
   if (!bmw) return null;
 
   return (
-    <div ref={sectionRef} className="car-cover-settings" tabIndex={-1} role="group" aria-labelledby="car-cover-label">
+    <div ref={sectionRef} className="car-cover-settings scroll-mt-2 rounded-card" tabIndex={-1} role="group" aria-labelledby="car-cover-label">
       <h3 id="car-cover-label" className="form-group-label"><Icon name="car" size={18} /> {t("CarSheet.body")}</h3>
       <div className="form-group">
         {carLocked ? (
           <div className="form-cell"><span>{t("CarSheet.cover")}</span><span>{car.bodyCode || t("CarSheet.autoSelect")}</span></div>
         ) : covers.data ? (
-          <div className="car-cover-select">
-            <select
+          <div className="car-cover-select relative text-content">
+            <select className="block min-h-[52px] w-full cursor-pointer appearance-none"
               aria-label={t("CarSheet.bmwBodyStyles")}
               value={currentBody?.id ?? ""}
               onChange={(event) => void changeCover(event.target.value)}

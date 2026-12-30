@@ -1,10 +1,6 @@
 .quick-actions {
   --icon-accent: var(--ink-1);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   container-type: inline-size;
-  padding: 4px;
-  gap: 2px;
 }
 
 .quick-actions button {
@@ -42,29 +38,10 @@
   cursor: pointer;
 }
 
-.quick-actions-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-}
-
-.quick-actions-row .quick-actions {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 .quick-edit-btn {
   appearance: none;
-  flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
-  width: var(--tap-size);
-  height: var(--tap-size);
-  margin-top: 6px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-3);
   cursor: pointer;
@@ -96,11 +73,7 @@
 .quick-chip-tray:not([hidden]) { display: flex; }
 
 .quick-chip-tray {
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: var(--space-2);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-group);
   background: var(--glass-bg);
   box-shadow: var(--glass-specular);
   backdrop-filter: blur(16px) saturate(145%);
@@ -148,11 +121,7 @@
 }
 
 .quick-action-orb {
-  display: grid;
-  place-items: center;
   width: clamp(44px, 16cqi, 58px);
-  aspect-ratio: 1;
-  border-radius: 50%;
   color: var(--ink-1);
   background: linear-gradient(155deg, var(--glass-hi), transparent 55%),
     linear-gradient(160deg, color-mix(in srgb, var(--accent) 21%, transparent), transparent),

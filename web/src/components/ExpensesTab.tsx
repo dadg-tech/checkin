@@ -77,9 +77,9 @@ function ExpenseDonut({
   let offset = 0;
 
   return (
-    <div className="expenses-donut" role="img" aria-label={inSummary ? t("ExpensesTab.expenseBreakdown") : t("ExpensesTab.spendingByCategoryPieChart")}
+    <div className="expenses-donut grid place-items-center mx-auto isolate rounded-full" role="img" aria-label={inSummary ? t("ExpensesTab.expenseBreakdown") : t("ExpensesTab.spendingByCategoryPieChart")}
       aria-description={t("ExpensesTab.largestCategoryLabelAtSharePercent", { label: getCategoryMeta(largest.category).label, sharePercent: largest.sharePercent })}>
-      <svg className="expenses-category-ring" viewBox="0 0 128 128" aria-hidden="true">
+      <svg className="expenses-category-ring w-full min-w-0" viewBox="0 0 128 128" aria-hidden="true">
         <g fill="none" strokeWidth="16" transform="rotate(-90 64 64)">
           {byCategory.map((item) => {
             const start = offset;
@@ -100,7 +100,7 @@ function ExpenseDonut({
           })}
         </g>
       </svg>
-      <span className="expenses-donut-key tnum" data-category={largest.category}>
+      <span className="expenses-donut-key z-[1] grid justify-items-center gap-1 text-content tabular-nums tnum" data-category={largest.category}>
         {!inSummary && <Icon name={largest.category} size={22} />}
         {largest.sharePercent}%
         {inSummary && <span>{getCategoryMeta(largest.category).label}</span>}
@@ -118,21 +118,21 @@ function CategoryBreakdown({
 }) {
   const showDonut = totalKopecks > 0 && byCategory.every((item) => item.totalKopecks >= 0);
   return (
-    <div className="expenses-category-layout">
+    <div className="expenses-category-layout grid items-center gap-3 mt-3">
       {showDonut && <ExpenseDonut byCategory={byCategory} totalKopecks={totalKopecks} />}
       <ul className="expenses-list expenses-ranking">
         {byCategory.map((item) => (
           <li key={item.category} data-category={item.category}>
             <button
               type="button"
-              className="expenses-category-btn"
+              className="expenses-category-btn grid items-center gap-2 w-full min-h-tap"
               onClick={() => onSelectCategory(item.category)}
             >
-              <span className="expenses-category-glyph" aria-hidden="true">
+              <span className="expenses-category-glyph inline-flex size-7 flex-none items-center justify-center rounded-full" aria-hidden="true">
                 <Icon name={item.category} size={17} />
               </span>
               <span>{getCategoryMeta(item.category).label}<span className="sr-only"> · {t("App.transactions")}</span></span>
-              <span className="expenses-category-value tnum">
+              <span className="expenses-category-value grid text-end tnum">
                 <strong>{formatWrappableKopecks(item.totalKopecks)}</strong>
                 {showDonut && <span className="expenses-meta">{item.sharePercent === 0 ? "<1%" : `${item.sharePercent}%`}</span>}
               </span>
@@ -276,8 +276,8 @@ export function ExpensesTab({
   const topExpenses = expenses && largestExpenses(expenses);
 
   return (
-    <div className="expenses-dashboard">
-      <header className="expenses-header">
+    <div className="expenses-dashboard grid grid-cols-1 min-w-0 gap-(--expenses-gap)">
+      <header className="expenses-header flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="expenses-header-title">{t("ExpensesTab.expenseAnalytics")}</h2>
         <MonthPicker
           month={month}
@@ -337,7 +337,7 @@ export function ExpensesTab({
           />
         ) : periodSummary ? (
           <>
-            <div className="expenses-summary-hero">
+            <div className="expenses-summary-hero grid items-center gap-3 mt-3 p-(--expenses-pad)">
               {showDonut && <ExpenseDonut byCategory={periodSummary.byCategory}
                 totalKopecks={periodSummary.totalKopecks} inSummary />}
               <div className="expenses-summary-copy">
@@ -355,7 +355,7 @@ export function ExpensesTab({
                   </p>
                 )}
                 {normShare !== null && norm && (
-                  <div className="expenses-summary-norm tnum">
+                  <div className="expenses-summary-norm grid gap-1 mt-3 tnum">
                     <div className="expenses-ledger-line expenses-meta">
                       <span>{normShare}{t("ExpensesTab.ofTypical")}</span>
                       <span>{formatWrappableKopecks(norm.totalKopecks)}</span>
@@ -368,7 +368,7 @@ export function ExpensesTab({
               </div>
             </div>
             {(averageConsumption !== null || costPerKm !== null) && (
-              <dl className="expenses-kpis tnum">
+              <dl className="expenses-kpis grid gap-2 mt-3 mx-0 mb-0 tnum">
                 {averageConsumption !== null && (
                   <div>
                     <dt>{readings && readings.length > 1 ? t("ExpensesTab.averageRecorded") : t("ExpensesTab.recordedConsumption")}</dt>
@@ -498,16 +498,16 @@ export function ExpensesTab({
           {onOpenBank ? t("ExpensesTab.reportsAndImport") : t("ExpensesTab.reports")}
           <Icon name="next" size={12} weight="bold" />
         </summary>
-        <div className="expenses-header-actions">
+        <div className="expenses-header-actions flex min-w-0 flex-wrap items-center gap-2">
           {onOpenBank && (
-            <button type="button" className="expenses-import" aria-label={t("ExpensesTab.uploadABankStatement")} onClick={onOpenBank}>
+            <button type="button" className="expenses-import inline-flex items-center gap-2 min-h-[46px]" aria-label={t("ExpensesTab.uploadABankStatement")} onClick={onOpenBank}>
               <Icon name="receipt" size={17} /><span>{t("ExpensesTab.statement")}<span className="bank-label"> {t("ExpensesTab.fromBank")}</span></span>
             </button>
           )}
-          <div className="expenses-export" role="group" aria-label={t("ExpensesTab.downloadAllExpenses")}>
+          <div className="expenses-export inline-flex flex-wrap gap-2" role="group" aria-label={t("ExpensesTab.downloadAllExpenses")}>
             <button
               type="button"
-              className="expenses-import"
+              className="expenses-import inline-flex items-center gap-2 min-h-[46px]"
               aria-label={t("ExpensesTab.downloadAllExpensesAsExcel")}
               disabled={exporting !== null}
               onClick={() => void handleExport("xlsx")}
@@ -516,7 +516,7 @@ export function ExpensesTab({
             </button>
             <button
               type="button"
-              className="expenses-import"
+              className="expenses-import inline-flex items-center gap-2 min-h-[46px]"
               aria-label={t("ExpensesTab.downloadAllExpensesAsCSV")}
               disabled={exporting !== null}
               onClick={() => void handleExport("csv")}
@@ -543,7 +543,7 @@ export function ExpensesTab({
       )}
 
       {mode === "ownership" && <h3 className="section-title">{t("ExpensesTab.monthlyPayments")} {formatMonthRu(month)}</h3>}
-      <div className="expenses-band">
+      <div className="expenses-band grid grid-cols-1 min-w-0 items-start gap-(--expenses-gap)">
         <section className="expenses-panel expenses-categories" aria-labelledby="categories-heading">
           <div className="expenses-panel-head">
             <h3 id="categories-heading" className="section-title"><Icon name="layers" />{t("ExpensesTab.categories")}</h3>
@@ -597,9 +597,9 @@ export function ExpensesTab({
 
       <FuelTrend month={month} isOffline={isOffline} expenses={allExpenses} onComplete={onEditExpense} />
 
-      <div className="expenses-band">
+      <div className="expenses-band grid grid-cols-1 min-w-0 items-start gap-(--expenses-gap)">
         <ExpenseComparison month={month} isOffline={isOffline} />
-        <div className="expenses-side">
+        <div className="expenses-side grid grid-cols-1 min-w-0 items-start gap-(--expenses-gap)">
           <section className="expenses-panel" aria-labelledby="expenses-largest-heading">
             <div className="expenses-panel-head">
               <h3 id="expenses-largest-heading" className="section-title"><Icon name="receipt" />{t("ExpensesTab.largestExpenses")}</h3>
@@ -616,9 +616,9 @@ export function ExpensesTab({
                 {topExpenses.map((expense) => (
                   <li key={expense.id}>
                     <button type="button" aria-haspopup="dialog" onClick={() => onEditExpense(expense)}>
-                      <span className="expenses-entry">
-                        <span className="expenses-category-label">
-                          <span className="expenses-category-glyph" data-category={expense.category} aria-hidden="true">
+                      <span className="expenses-entry grid min-w-0 gap-0.5">
+                        <span className="expenses-category-label inline-flex items-center gap-2">
+                          <span className="expenses-category-glyph inline-flex size-7 flex-none items-center justify-center rounded-full" data-category={expense.category} aria-hidden="true">
                             <Icon name={expense.category} size={14} />
                           </span>
                           {getCategoryMeta(expense.category).label}
@@ -629,9 +629,9 @@ export function ExpensesTab({
                           {expense.comment ? ` · ${expense.comment}` : ""}
                         </span>
                       </span>
-                      <span className="expenses-entry-value">
+                      <span className="expenses-entry-value grid justify-items-end text-end">
                         <strong className="tnum">{formatWrappableKopecks(expense.amountKopecks, { currency: expense.ledgerCurrency })}</strong>
-                        <span className="expenses-entry-action">
+                        <span className="expenses-entry-action mt-1 text-secondary">
                           {t(canChangeRecord(expense.createdBy) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense")}
                         </span>
                       </span>

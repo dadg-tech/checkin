@@ -35,32 +35,21 @@
 }
 
 .hero-stats button.hero-home-stat .hero-home-stat-label {
-  min-width: 0;
-  flex: 1 1 0;
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
   line-height: 1.2;
   color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .hero-stats button.hero-home-stat .hero-home-stat-line {
   display: flex;
-  flex-direction: row;
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 4px;
-  min-width: 0;
   max-width: 100%;
   font-size: var(--text-label);
   font-weight: inherit;
   line-height: 1.2;
   color: var(--ink-2);
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

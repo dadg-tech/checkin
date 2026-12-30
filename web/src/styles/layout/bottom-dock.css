@@ -55,10 +55,6 @@
     animation: expense-saved var(--duration-state) var(--ease-out);
   }
 
-  .just-saved-icon {
-    animation: check-in var(--duration-state) var(--ease-out);
-  }
-
   .recognized-check {
     animation: check-in var(--duration-state) var(--ease-out);
   }
@@ -114,33 +110,4 @@
   .section-action:hover svg {
     transform: translateX(3px);
   }
-}
-
-.setup-invite {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  border: 0;
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.setup-invite span {
-  flex: 1;
-}
-
-.setup-invite small {
-  display: block;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-  margin-top: 2px;
-}
-
-.setup-invite:active {
-  opacity: .8;
 }

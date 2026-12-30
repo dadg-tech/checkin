@@ -108,7 +108,7 @@ export function PartsApp() {
     setSelection({ carId, tab, zone });
   }
 
-  return <main className="parts-app mx-auto w-full max-w-[47rem]">
+  return <main className="parts-app mx-auto w-full max-w-[47rem] pt-[calc(var(--safe-top)+var(--space-3))] pr-[max(var(--safe-right),var(--space-3))] pb-[calc(var(--safe-bottom)+var(--space-6))] pl-[max(var(--safe-left),var(--space-3))]">
     <header className="mb-3 flex gap-2">
       <button type="button" className={controlButton} onClick={() => navigateToApp(garageHref)}><Icon name="back" size={16} /> {t("PartsApp.garage")}</button>
       {selectedCar && <select className={`${control} min-w-0 flex-1`} aria-label={t("PartsApp.vehicle")} value={selectedCar.id}
@@ -210,7 +210,7 @@ function PartsScreen({ car, zone }: { car: CarResponse; zone?: ServiceZone }) {
         {rows.map(row => <li key={row.key} className="flex items-center justify-between gap-2 py-2 [border-top:1px_solid_var(--line-strong)]">
           <div className="min-w-0"><strong>{row.name}</strong>
             {row.sku && <span className="block text-secondary text-[length:var(--text-meta)]">{[row.manufacturer, row.sku].filter(Boolean).join(" · ")}</span>}
-            {row.badge && <span className="parts-badge">{row.badge}</span>}
+            {row.badge && <span className="parts-badge mt-1 inline-block rounded-[1rem] bg-[color-mix(in_srgb,var(--warning)_24%,transparent)] px-2 py-[2px] text-[length:var(--text-caption)] font-[number:var(--weight-semibold)] text-content">{row.badge}</span>}
           </div>
           <div className="own-actions flex-none"><AutodocLink sku={row.sku} brand={row.manufacturer} /></div>
         </li>)}
@@ -230,7 +230,7 @@ function PartsScreen({ car, zone }: { car: CarResponse; zone?: ServiceZone }) {
         <ShopLink href={AUTODOC_VIN_CATALOG_URL}>{t("PartsApp.openAutodocCatalog")}</ShopLink>
       </div>}
     </section>
-    {notice && <div className="parts-toast fixed inset-x-3 mx-auto flex w-fit items-center gap-2 rounded-card bg-panel px-3 text-content [border:1px_solid_var(--line)]" role="status">{notice}
+    {notice && <div className="parts-toast fixed inset-x-3 mx-auto flex w-fit items-center gap-2 rounded-card bg-panel px-3 text-content [border:1px_solid_var(--line)] z-(--layer-update) bottom-[calc(var(--safe-bottom)+var(--space-3))]" role="status">{notice}
       <button type="button" className="min-h-tap min-w-tap border-none bg-transparent text-inherit" aria-label={t("PartsApp.dismissNotification")} onClick={() => setNotice("")}><Icon name="close" size={16} /></button>
     </div>}
     <section className={contentPanel}>

@@ -71,7 +71,8 @@ export function AuthScreen({
           <HeroImage src={garageCover} width="1536" height="1024" />
           <div className="auth-cover-header relative z-2 flex items-center justify-between gap-2 flex-wrap">
             <div className="auth-wordmark flex items-center gap-2"><BrandMark />{t("AuthScreen.checkIn")}</div>
-            <LanguageSwitch className="auth-language" compact />
+            <LanguageSwitch compact
+              className="auth-language inline-flex min-h-tap cursor-pointer appearance-none items-center justify-center gap-2 rounded-control border border-solid border-(--showroom-line) px-3 py-2 tracking-[.025em] text-(--n-0) active:opacity-80 [&_svg]:flex-none [&_svg]:text-(--sky)" />
           </div>
         </div>
         <div className="auth-body grid content-center grid-cols-1">
@@ -161,7 +162,7 @@ export function AuthScreen({
               ) : null}
             </div>
           ) : null}
-          <div className="auth-links flex flex-wrap gap-x-2 justify-center pt-2">
+          <div className="auth-links flex flex-wrap justify-center gap-x-2 [border-top:1px_solid_var(--line)] pt-2 empty:hidden">
             {showGoals && <LoginGoals />}
             {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>{t("AuthScreen.checkInChannel")}</TelegramLink>}
             <SupportLink source="login" />

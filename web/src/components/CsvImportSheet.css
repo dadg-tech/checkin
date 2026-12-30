@@ -1,15 +1,6 @@
 .csv-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
   font-size: var(--text-row);
   line-height: var(--leading-body);
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 
 .csv-form :is(h3, p, dl, dd, ul) { margin: 0; }
@@ -31,8 +22,6 @@
 
 .csv-form > .csv-between { align-items: center; }
 .csv-between > button { flex: none; }
-.csv-car,
-.csv-download,
 .csv-totals h3,
 .csv-values strong {
   display: flex;
@@ -44,8 +33,6 @@
   font-size: var(--text-label);
   color: var(--ink-2);
 }
-
-.csv-filename { margin-top: -12px; }
 
 .csv-lead,
 .csv-totals h3 {
@@ -83,8 +70,6 @@
 }
 
 .csv-download {
-  min-height: 48px;
-  justify-content: center;
   color: var(--ink-1);
   text-decoration: none;
   font-weight: var(--weight-semibold);
@@ -121,10 +106,7 @@
 .csv-form summary:focus-visible { outline: 2px solid var(--ink-1); }
 
 .csv-amount {
-  display: block;
   font-size: var(--text-heading);
-  line-height: 1.2;
-  letter-spacing: var(--tracking-title);
 }
 
 .csv-totals h3 {
@@ -243,14 +225,6 @@
 
 .csv-options button[aria-pressed="true"],
 .csv-filters button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-
-.csv-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
 
 .csv-footer .sheet-error-box { text-align: start; }
 

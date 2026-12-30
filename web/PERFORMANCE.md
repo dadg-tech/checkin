@@ -52,6 +52,22 @@ Use the same harness for both builds. The Expenses tab has its own 350 ms sample
 
 Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
+## Phase 4 verification
+
+Each cell compares phase 3 (`f83d9e82`) → phase 4, cold / repeat, with eight pairs per mode and build. Garage and amount field show p75 milliseconds. Slow intervals count frames over 25 ms during the Expenses tab transition.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 677.8 / 293.2 → 650.0 / 280.1 | 85.5 / 91.9 → 85.6 / 86.2 | 1 / 0 → 1 / 0 |
+| PWA | 649.8 / 173.9 → 668.3 / 168.2 | 88.6 / 67.6 → 85.1 / 59.5 | 2 / 0 → 2 / 0 |
+| Mini App | 806.8 / 337.6 → 775.1 / 320.7 | 90.2 / 86.8 → 88.0 / 79.0 | 3 / 0 → 0 / 1 |
+
+The performance gate failed. All six amount field timings exceeded budget. Repeat browser startup missed by 0.1 ms and cold Mini App startup by 35.1 ms. One repeat Mini App transition exceeded 25 ms. Cold PWA startup slowed by 18.5 ms but stayed within budget.
+
+The active core catalog shrank from 456,440 to 400,747 bytes in Russian and from 320,162 to 280,033 in English. Twelve feature catalogs now load separately per language, up from five. The passport, warranty panel and cost simulator load on demand.
+
+Minified App CSS dropped from 289,361 to 241,361 bytes (38.58 kB gzip). The target of 40 kB before compression remains open. All emitted CSS together dropped from 828,847 to 794,749 bytes. The source tree still contains 127 stylesheets, including shared tokens and component styles.
+
 ## Phase 2 verification
 
 The primary dock and rail now use Base UI tabs. Sheet state stays outside the memoized tab list. The layout module loads separately for shared Motion indicators. The production gzip sizes are 1,106 bytes for the entry, 10,948 for SessionGate and 122,765 for App.

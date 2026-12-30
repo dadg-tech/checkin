@@ -138,8 +138,8 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency,
   const range = max - min;
   const money = (value: number) => formatKopecks(value, { currency });
   return <>
-    {active && <div className="chart-readout" role="status" aria-atomic="true">
-      <button type="button" className="chart-open-month" aria-description={t("Expenses.openMonth")}
+    {active && <div className="chart-readout mt-2" role="status" aria-atomic="true">
+      <button type="button" className="chart-open-month grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-tap max-w-full" aria-description={t("Expenses.openMonth")}
         onClick={() => onOpenMonth(active.month)}>
         <span><span>{moneyMonth(active.month, "heading")}</span><strong>{money(active.totalKopecks)}</strong></span>
         <Glyph name="chevron-right" className="sm" />
@@ -412,13 +412,13 @@ const ExpenseOverview = memo(function ExpenseOverview({
             : emptyState === null && summary ? <div className="mobile-month-total">
               <strong><AnimatedMoney kopecks={total} currency={currency} /></strong>
               {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
-            </div> : <div className="mobile-empty money-empty-card" data-empty-state={emptyState ?? undefined}>
+            </div> : <div className="mobile-empty money-empty-card grid gap-2 justify-items-start text-start" data-empty-state={emptyState ?? undefined}>
               <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
               {emptyState === "readonly" ? (
                 <>
                   <p role="status">{isArchived ? t("Expenses.archivedEmptyHint") : t("Expenses.readOnlyEmptyHint")}</p>
                   {latestMonth && (
-                    <div className="money-empty-actions">
+                    <div className="money-empty-actions flex flex-wrap gap-2">
                       <button type="button" className="btn-ghost" onClick={() => setMonth(latestMonth)}>
                         {t("Expenses.openLatestMonth", { month: moneyMonth(latestMonth, "heading") })}
                       </button>
@@ -429,16 +429,16 @@ const ExpenseOverview = memo(function ExpenseOverview({
                 <>
                   <p>{emptyState === "empty_month" ? t("Expenses.emptyMonthHint") : t("Expenses.firstRunHint")}</p>
                   {emptyState === "empty_month" && latestMonth && (
-                    <div className="money-empty-actions">
+                    <div className="money-empty-actions flex flex-wrap gap-2">
                       <button type="button" className="btn-ghost" onClick={() => setMonth(latestMonth)}>
                         {t("Expenses.openLatestMonth", { month: moneyMonth(latestMonth, "heading") })}
                       </button>
                     </div>
                   )}
                   {emptyActions.canUseTemplates && (
-                    <div className="money-empty-templates" role="group" aria-label={t("Expenses.quickTemplates")}>
+                    <div className="money-empty-templates flex flex-wrap gap-2" role="group" aria-label={t("Expenses.quickTemplates")}>
                       {quickTemplates.map(item => (
-                        <button key={item.id} type="button" className="money-empty-chip"
+                        <button key={item.id} type="button" className="money-empty-chip inline-flex items-center gap-1.5 max-w-full min-h-tap wrap-anywhere"
                           onClick={() => item.template ? openExpenseTemplate(item.template) : openExpenseCategory(item.category)}>
                           <Glyph name={moneyCategories[item.category].glyph} className="sm" />
                           <span>{item.label}</span>
@@ -447,7 +447,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
                     </div>
                   )}
                   {(emptyActions.canUseReceipt || emptyActions.canImportBank || emptyActions.canImportCsv || emptyActions.canUploadWorkOrder) && (
-                    <div className="money-empty-actions">
+                    <div className="money-empty-actions flex flex-wrap gap-2">
                       {emptyActions.canUseReceipt && openReceipt && (
                         <button type="button" className="btn-ghost" onClick={openReceipt}>{t("Expenses.receiptPhoto")}</button>
                       )}
@@ -462,7 +462,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
                       )}
                     </div>
                   )}
-                  {!isOnline && <p className="money-empty-offline" role="status">{t("Expenses.offlineActionsHint")}</p>}
+                  {!isOnline && <p className="money-empty-offline text-caption text-secondary" role="status">{t("Expenses.offlineActionsHint")}</p>}
                 </>
               )}
             </div>}

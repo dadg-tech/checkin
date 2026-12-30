@@ -8,7 +8,6 @@ import { formatMonthRu, todayIso } from "../lib/date.ts";
 import { formatKopecks, formatSignedKopecks, formatSignedPercent, formatWrappableKopecks } from "../lib/money.ts";
 import { useMonthlyAnalyticsQuery } from "../lib/queries.ts";
 import { pairYoYMonths, shiftMonthYear } from "../lib/yoy-trend.ts";
-import "./ExpenseTrendYoY.css";
 
 const ExpenseBars = lazy(() => import("./TrendPlot.tsx").then(module => ({ default: module.ExpenseBars })));
 
@@ -83,7 +82,7 @@ function TrendPlot({
           <strong className="tnum">{formatWrappableKopecks(point.totalKopecks)}</strong>
           <span className="expenses-meta tnum">{t("ExpenseTrend.transactions")} {point.entryCount}</span>
           {pointPair && summary ? (
-            <span className="expenses-yoy-month-delta tnum">
+            <span className="expenses-yoy-month-delta tnum flex-[1_1_100%] text-secondary text-[length:var(--text-meta)] leading-[1.35]">
               {t("ExpenseTrend.lastYear")} {formatKopecks(pointPair.previousKopecks)} ·{" "}
               {pointPair.inProgress ? t("ExpenseTrend.partialMonth") : pointPercent ?? "—"}
             </span>
@@ -143,25 +142,25 @@ function TrendPlot({
       </ol>
       {summary ? (
         <div
-          className="expenses-yoy-summary tnum"
+          className="expenses-yoy-summary tnum mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 border border-solid border-divider rounded-field bg-(--surface-3) text-secondary text-[length:var(--text-meta)] leading-[1.35] [&_strong]:text-content [&_strong]:font-semibold"
           aria-label={summary.inProgressMonth
             ? t("ExpenseTrend.yearOverYearTotalForCompleteMonths")
             : t("ExpenseTrend.yearOverYearTotalForSelectedPeriod")}
         >
           {summary.inProgressMonth ? (
-            <span className="expenses-yoy-summary-scope expenses-meta">
+            <span className="expenses-yoy-summary-scope expenses-meta min-w-0 flex-[1_1_100%]">
               {t("ExpenseTrend.completeMonths")} {formatMonthRu(summary.inProgressMonth)} {t("ExpenseTrend.partialMonth3")}
             </span>
           ) : null}
-          <span className="expenses-yoy-summary-item">
-            <span className="expenses-yoy-dot expenses-yoy-dot-current" aria-hidden="true" />
+          <span className="expenses-yoy-summary-item inline-flex items-center gap-1.5 min-w-0">
+            <span className="expenses-yoy-dot expenses-yoy-dot-current size-2 flex-none rounded-full bg-content" aria-hidden="true" />
             {t("ExpenseTrend.now")} <strong>{formatWrappableKopecks(summary.currentTotalKopecks)}</strong>
           </span>
-          <span className="expenses-yoy-summary-item">
-            <span className="expenses-yoy-dot expenses-yoy-dot-previous" aria-hidden="true" />
+          <span className="expenses-yoy-summary-item inline-flex items-center gap-1.5 min-w-0">
+            <span className="expenses-yoy-dot expenses-yoy-dot-previous size-2 flex-none rounded-full bg-[color-mix(in_srgb,var(--ink-2)_18%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ink-2)_46%,transparent)]" aria-hidden="true" />
             {t("ExpenseTrend.yearAgo")} <strong>{formatWrappableKopecks(summary.previousTotalKopecks)}</strong>
           </span>
-          <span className="expenses-yoy-summary-delta" data-trend={totalTrend}>
+          <span className="expenses-yoy-summary-delta inline-flex items-baseline gap-1.5 ms-auto text-secondary data-[trend=up]:[&_strong]:text-(--danger) data-[trend=down]:[&_strong]:text-(--success)" data-trend={totalTrend}>
             <strong>{formatSignedKopecks(summary.totalDeltaKopecks)}</strong>
             <span>{totalPercent ?? "—"}</span>
           </span>
@@ -205,10 +204,10 @@ export function ExpenseTrend({
           ))}
         </div>
       </div>
-      <div className="expenses-yoy-toolbar">
+      <div className="expenses-yoy-toolbar mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
-          className="expenses-control expenses-yoy-toggle"
+          className="expenses-control expenses-yoy-toggle aria-pressed:text-content! aria-pressed:bg-(--accent-soft)! aria-pressed:border-[color-mix(in_srgb,var(--ink-1)_32%,transparent)]! aria-pressed:font-semibold! hover:text-content"
           aria-pressed={showYoY}
           onClick={() => setShowYoY((current) => !current)}
         >
@@ -216,13 +215,13 @@ export function ExpenseTrend({
         </button>
         {showYoY && (!previousQuery.data || previousQuery.isError || isOffline) ? (
           previousQuery.isError || isOffline ? (
-            <span className="expenses-yoy-hint expenses-meta" role="status">
+            <span className="expenses-yoy-hint expenses-meta inline-flex min-w-0 flex-wrap items-center gap-2" role="status">
               {previousQuery.data ? t("ExpenseTrend.showingSavedPreviousYear") : isOffline
                 ? t("ExpenseTrend.previousYearUnavailableOffline") : t("ExpenseTrend.couldNotLoadPreviousYear")}
               {previousQuery.isError ? (
                 <button
                   type="button"
-                  className="expenses-control expenses-yoy-retry"
+                  className="expenses-control expenses-yoy-retry py-1! font-semibold! text-content! bg-(--accent-soft)! border-transparent!"
                   onClick={() => void previousQuery.refetch()}
                 >
                   {t("ExpenseTrend.retry")}
@@ -230,7 +229,7 @@ export function ExpenseTrend({
               ) : null}
             </span>
           ) : (
-            <span className="expenses-yoy-hint expenses-meta" role="status">{t("ExpenseTrend.loadingPreviousYear")}</span>
+            <span className="expenses-yoy-hint expenses-meta inline-flex min-w-0 flex-wrap items-center gap-2" role="status">{t("ExpenseTrend.loadingPreviousYear")}</span>
           )
         ) : null}
       </div>

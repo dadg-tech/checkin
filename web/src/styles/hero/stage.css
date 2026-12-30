@@ -213,9 +213,6 @@
 }
 
 .hero-cover {
-  position: relative;
-  isolation: isolate;
-  min-width: 0;
   margin-block: var(--space-2) var(--space-3);
 }
 
@@ -290,26 +287,11 @@
   outline-offset: -3px;
 }
 
-.hero-studio-scene { position: relative; }
-
-.studio-camera-rig {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
 .hero-studio[data-zoom="true"] .studio-camera-rig {
   transform: scale(1.28);
 }
 
 .hero-studio .studio-hotspot {
-  position: absolute;
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
   transform: translate(-50%, -50%);
 }
 
@@ -331,28 +313,16 @@
 }
 
 .studio-popover {
-  position: absolute;
   inset: 4px 8px auto auto;
-  z-index: 1;
   width: min(calc(100% - 16px), max(54%, 184px), 235px);
-  box-sizing: border-box;
   padding: 4px 10px 9px;
   color: var(--ink-1);
   background: linear-gradient(150deg, var(--line-strong), transparent 65%),
     color-mix(in srgb, var(--glass-bg) 80%, var(--ink-1) 8%);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-group);
   box-shadow: var(--glass-specular), var(--elev-2);
   backdrop-filter: blur(18px) saturate(150%);
   font-size: var(--text-caption);
-  overflow-wrap: anywhere;
-}
-
-.studio-popover-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
 }
 
 .studio-popover-heading > button {

@@ -1,3 +1,4 @@
+import "../../../styles/templates.css";
 import { useRef } from "react";
 import { flushSync } from "react-dom";
 import { t } from "../../../lib/i18n.ts";

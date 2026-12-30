@@ -59,12 +59,14 @@ export function ProfileAvatar({ user }: { user: User }) {
     .map((word) => Array.from(word)[0]).join("").toUpperCase();
 
   return (
-    <span className="profile-avatar" aria-hidden="true">
+    <span aria-hidden="true"
+      className="profile-avatar relative inline-grid aspect-square w-[clamp(52px,15vw,64px)] flex-none place-items-center overflow-hidden rounded-full bg-(--accent-soft) text-content text-[length:min(var(--text-title),24px)] leading-none tracking-(--tracking-title) [font-weight:var(--weight-bold)] shadow-[inset_0_0_0_1px_var(--line)]">
       {initials || (
         <Icon name="person" size="60%" />
       )}
       {user.avatarUrl && (
         <img
+          className="absolute inset-0 size-full object-cover"
           key={user.avatarUrl}
           src={user.avatarUrl}
           referrerPolicy="no-referrer"
@@ -154,7 +156,7 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
 function ProfileGroup({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="profile-group" aria-labelledby={id}>
+    <section className="profile-group grid grid-cols-1 content-start gap-2" aria-labelledby={id}>
       <h2 className="form-group-label" id={id}>{title}</h2>
       {children}
     </section>
@@ -219,14 +221,14 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
   const show = (name: ProfileSection) => !section || section === name;
 
   return (
-    <div className="profile-content">
+    <div className="profile-content @container grid grid-cols-1 gap-5 wrap-anywhere">
       {!onClose && show("garage") && children}
-      {show("security") && <div className="profile-identity">
+      {show("security") && <div className="profile-identity flex items-center gap-3 px-1 text-[length:var(--text-meta)] text-secondary">
         <ProfileAvatar user={user} />
         <div>
-          <h2 dir="auto">{user.displayName.trim() || t("UserProfile.telegramAccount")}</h2>
-          <div className="profile-account">
-            <strong><span className="sr-only">{t("UserProfile.access")} </span>{accessLabel(access)}</strong>
+          <h2 dir="auto" className="m-0 mb-1! text-[length:var(--text-title)] leading-(--leading-tight) tracking-(--tracking-title) text-content text-balance!">{user.displayName.trim() || t("UserProfile.telegramAccount")}</h2>
+          <div className="profile-account flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <strong className="text-content [font-weight:var(--weight-semibold)]"><span className="sr-only">{t("UserProfile.access")} </span>{accessLabel(access)}</strong>
             {onOpenAdmin && <span>{t("UserProfile.administrator")}</span>}
             <span className="tnum">Telegram ID {user.telegramId}</span>
             <span className="tnum">{t("HistorySelection.accountNumber")} {user.id}</span>
@@ -235,7 +237,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
       </div>}
 
       {onClose && show("garage") && children}
-      {(show("family") || section === "invite") && <section className="profile-access">
+      {(show("family") || section === "invite") && <section className="profile-access grid grid-cols-1 content-start gap-2">
         {!section && <h2 className="form-group-label">{t("UserProfile.garageAccess")}</h2>}
         <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingAccess")}</div>}>
           {show("family") && <FamilyAccessSection

@@ -1,44 +1,3 @@
-.profile-avatar {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--ink-1);
-  font-size: var(--text-label);
-  font-weight: var(--weight-bold);
-  line-height: 1;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.profile-avatar img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.profile-content {
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
-  overflow-wrap: anywhere;
-}
-
-.profile-group,
-.profile-access {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-2);
-}
-
 .profile-content .profile-group > .form-group-label,
 .profile-content .profile-access > .form-group-label {
   padding-bottom: 0;
@@ -48,42 +7,6 @@
 .profile-content .profile-group .profile-notifications > .form-group-label {
   color: var(--ink-2);
   font-size: var(--text-label);
-}
-
-.profile-identity {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-inline: var(--space-1);
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-}
-
-.profile-identity .profile-avatar {
-  width: clamp(52px, 15vw, 64px);
-  font-size: min(var(--text-title), 24px);
-  letter-spacing: var(--tracking-title);
-}
-
-.profile-identity h2 {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-title);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-title);
-  color: var(--ink-1);
-  text-wrap: balance;
-}
-
-.profile-account {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px var(--space-3);
-}
-
-.profile-account strong {
-  color: var(--ink-1);
-  font-weight: var(--weight-semibold);
 }
 
 .profile-content :where(h2.form-group-label, h3, p) {

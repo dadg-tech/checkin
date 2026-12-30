@@ -7,7 +7,6 @@ import type { TabId } from "../lib/tab-memory.ts";
 import { useMobile, type MobilePage } from "../mobile/context.ts";
 import { moneyMonth } from "../mobile/MoneyData.ts";
 import { AvatarImage, Glyph, MobileSheet } from "../mobile/ui.tsx";
-import "./WorkspaceChrome.css";
 
 export type PrimaryTabId = Exclude<TabId, "journal" | "car">;
 
@@ -23,6 +22,17 @@ export function sectionFor(page: MobilePage) {
   if (page === "journal") return "expenses";
   if (page === "road" || page === "market" || page === "profile") return "more";
   return page;
+}
+
+function Shortcut({ label, keys }: { label: string; keys: string }) {
+  return <div className="shortcut-row flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-solid border-divider bg-(--surface-1) px-3 py-2.5">
+    <dt className="min-w-0 text-content text-caption wrap-anywhere">{label}</dt>
+    <dd className="m-0 flex flex-none gap-1">
+      <kbd className="min-w-7 rounded-[var(--radius-xs)] border border-solid border-(--line-strong) bg-group px-2 py-1 text-center text-content text-[length:var(--fs-11)] [font-family:var(--font-mono,ui-monospace,monospace)] [font-weight:var(--weight-semibold)] whitespace-nowrap">
+        {keys}
+      </kbd>
+    </dd>
+  </div>;
 }
 
 export function WorkspaceSidebar({ children, onOpenPortfolio }: { children: ReactNode; onOpenPortfolio?: () => void }) {
@@ -111,12 +121,12 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
     {children}
     {search && <CommandSearch close={() => setSearch(false)} />}
     {shortcuts && <MobileSheet className="shortcut-sheet" title={t("WorkspaceChrome.keyboardShortcuts")} onClose={() => setShortcuts(false)}>
-      <dl className="shortcut-list">
-        <div className="shortcut-row"><dt>{t("WorkspaceChrome.searchTheApp")}</dt><dd><kbd>{mac ? "⌘K" : "Ctrl+K"}</kbd></dd></div>
-        <div className="shortcut-row"><dt>{t("WorkspaceChrome.newRecord")}</dt><dd><kbd>N</kbd></dd></div>
-        <div className="shortcut-row"><dt>{t("WorkspaceChrome.newExpense")}</dt><dd><kbd>E</kbd></dd></div>
-        <div className="shortcut-row"><dt>{t("WorkspaceChrome.sectionsShortcut")}</dt><dd><kbd>1–5</kbd></dd></div>
-        <div className="shortcut-row"><dt>{t("WorkspaceChrome.shortcutsHelp")}</dt><dd><kbd>?</kbd></dd></div>
+      <dl className="shortcut-list m-0 grid gap-2">
+        <Shortcut label={t("WorkspaceChrome.searchTheApp")} keys={mac ? "⌘K" : "Ctrl+K"} />
+        <Shortcut label={t("WorkspaceChrome.newRecord")} keys="N" />
+        <Shortcut label={t("WorkspaceChrome.newExpense")} keys="E" />
+        <Shortcut label={t("WorkspaceChrome.sectionsShortcut")} keys="1–5" />
+        <Shortcut label={t("WorkspaceChrome.shortcutsHelp")} keys="?" />
       </dl>
     </MobileSheet>}
   </header>;

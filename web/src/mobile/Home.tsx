@@ -37,6 +37,7 @@ import { HeroImage } from "../ui/HeroImage.tsx";
 import { VehicleViewer, homeVehicleImage, useDefaultStudio } from "./VehicleViewer.tsx";
 import "./Home.css";
 
+const statusPanel = "auto-start home-data-status flex flex-wrap items-center justify-between gap-x-3 gap-y-2";
 const statusCopy = "home-data-status-copy flex min-w-0 flex-[1_1_180px] items-center gap-2";
 const MoneyExpenseDetails = lazy(() => import("./MoneyExpenseDetails.tsx").then(m => ({ default: m.MoneyExpenseDetails })));
 const RoadTripDetails = lazy(() => import("./RoadTripDetails.tsx").then(m => ({ default: m.RoadTripDetails })));
@@ -74,7 +75,7 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
     });
   }
   return <div className="road-parking">
-    <button className="road-parking-main" type="button" onClick={onOpen}>
+    <button className="road-parking-main relative grid min-h-[52px] w-full content-center gap-[5px] text-start" type="button" onClick={onOpen}>
       <span className="road-place"><Glyph name="parking" /> {parking.spotNote || parking.zoneCode || t("Home.parking")}</span>
       <span className={offline ? "road-time home-parking-cached" : "road-time"} data-urgent={!offline && timed && seconds <= 600 ? "" : undefined} aria-live="off">
         {offline ? t("Home.lastKnownLocation") : <>
@@ -83,7 +84,7 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
       </span>
       <span className="road-pin" aria-hidden="true" /><Glyph name="chevron-right" className="sm" />
     </button>
-    {quick && <div className="road-parking-actions" role="group" aria-label={t("Home.parkingQuickActions")}>
+    {quick && <div className="road-parking-actions relative flex gap-2" role="group" aria-label={t("Home.parkingQuickActions")}>
       <button type="button" disabled={pending} onClick={extend}>{t("Home.extendParking15Min")}</button>
       <button type="button" disabled={pending} onClick={finish}>{t("Home.finishParking")}</button>
     </div>}
@@ -311,9 +312,9 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       </div>}
     </header>
     <PendingDraftsQueue />
-    {homeState.status === "offline" ? <section className="auto-start home-data-status" data-status="offline"><div className={statusCopy}><Glyph name="info" className="sm" /><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></div></section>
-      : homeState.status === "error" ? <section className="auto-start home-data-status" data-status="error"><div className={statusCopy}><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
-      : homeState.status === "loading" && <section className="auto-start home-data-status" data-status="loading"><div className={statusCopy}><Glyph name="clock" className="sm" /><p role="status">{t("Home.loadingRecords")}</p></div></section>}
+    {homeState.status === "offline" ? <section className={statusPanel} data-status="offline"><div className={statusCopy}><Glyph name="info" className="sm" /><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></div></section>
+      : homeState.status === "error" ? <section className={statusPanel} data-status="error"><div className={statusCopy}><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
+      : homeState.status === "loading" && <section className={statusPanel} data-status="loading"><div className={statusCopy}><Glyph name="clock" className="sm" /><p role="status">{t("Home.loadingRecords")}</p></div></section>}
     {(activeParking || trip) && <section className="road-now" aria-label={t("Home.now")}>
       {activeParking && <ParkingCard parking={activeParking} offline={!isOnline} canWrite={canWrite} onOpen={mobile.openParking} />}
       {trip && <button className="auto-row road-trip" type="button" onClick={() => mobile.navigate("road")}><Glyph name="map" /><span><b>{trip.name || t("Home.currentTrip")}</b><small>{canWrite ? t("Home.continueTrip") : t("Home.openTrip")}</small></span><Glyph name="chevron-right" className="sm" /></button>}

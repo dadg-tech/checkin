@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n.ts";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useId, useCallback, useMemo, useRef, useState } from "react";
 import type {
   ForecastEntry,
   ForecastResult,
@@ -24,10 +24,12 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import { calculateTransportTax, parseHorsepower, type TransportTaxResult } from "../lib/transport-tax.ts";
 import { RepairVsSellCard } from "./RepairVsSellCard.tsx";
-import { TcoSimulatorPanel } from "./TcoSimulatorPanel.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import type { TcoSimulatorPanelProps } from "./TcoSimulatorPanel.tsx";
 import { currentCurrency } from "../lib/money.ts";
 import { TransportTaxCard } from "./TransportTaxCard.tsx";
 import "./OwnershipCostView.css";
+import "./TcoSimulatorPanel.css";
 
 const RESERVE_MONTHS = [3, 6, 12] as const;
 
@@ -474,7 +476,7 @@ function UnifiedCostScreen({
         marketStale={Boolean(watch?.stale)}
         advisoryAvailable={advisoryEnabled && aiStatus.data?.ownerDraftsAvailable === true}
       />}
-      <TcoSimulatorPanel
+      <SimulatorDisclosure
         cost={cost}
         plannedServiceKopecks={plannedServiceCost(twelveMonthReserve, items)}
         fuelStats={fuelStats}
@@ -496,5 +498,31 @@ export function OwnershipCostView(props: OwnershipCostViewProps) {
       includeMarket={includeMarket}
       onIncludeMarketChange={setIncludeMarket}
     />
+  );
+}
+
+const TcoSimulator = lazy(() => import("./TcoSimulatorPanel.tsx").then(module => ({ default: module.TcoSimulatorPanel })));
+
+function SimulatorDisclosure(props: TcoSimulatorPanelProps) {
+  const headingId = useId();
+  const [opened, setOpened] = useState(false);
+  return (
+    <section className="cost-surface cost-surface-simulator" aria-labelledby={headingId}>
+      <details className="tco-simulator-details" onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
+        <summary className="tco-simulator-summary">
+          <span className="tco-simulator-summary-text">
+            <span className="cost-surface-kicker">{t("TcoSimulatorPanel.whatIfOwnershipScenario")}</span>
+            <span id={headingId} className="cost-surface-title">{t("TcoSimulatorPanel.ownershipCostSimulator")}</span>
+            <span className="expenses-meta">
+              {t("TcoSimulatorPanel.adjustMileageFuelPricesAndDurationWithoutChanging")}
+            </span>
+          </span>
+          <span className="tco-simulator-chevron" aria-hidden="true"><Icon name="next" size={15} /></span>
+        </summary>
+        {opened && <Suspense fallback={<div aria-busy="true" className="min-h-tap" />}>
+          <TcoSimulator {...props} />
+        </Suspense>}
+      </details>
+    </section>
   );
 }

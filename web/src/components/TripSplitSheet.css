@@ -8,7 +8,6 @@
 
 .trip-split h3, .trip-split p, .trip-split fieldset { margin: 0; }
 .trip-split fieldset { padding: 0; border: 0; }
-.trip-split-group { padding: var(--space-3); }
 .trip-split .section-title { line-height: var(--leading-tight); }
 
 .trip-split-result-row + .trip-split-result-row {
@@ -16,7 +15,6 @@
   padding-block-start: var(--space-3);
 }
 
-.trip-split-delete { justify-self: start; }
 .trip-split .form-cell input { text-align: left; min-width: 0; flex: 1; }
 .trip-split .form-cell button { flex: none; min-width: var(--tap-size); }
 .trip-split .section-block { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr); }
@@ -40,12 +38,6 @@
 }
 
 .trip-split select option { color: var(--ink-1); background: var(--surface-sheet); }
-
-.trip-split-shares {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
 
 .trip-split-shares > span { width: 100%; }
 

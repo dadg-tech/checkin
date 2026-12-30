@@ -73,7 +73,7 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
   const footer = canEdit && date && <button type="button" className="btn-ghost mobile-doc-clear" disabled={mutation.isPending} onClick={() => void save(null)}>{t("Documents.clearExpiry")}</button>;
   return <MobileSheet title={kinds[kind].title} className="mobile-documents-sheet" onClose={onClose} footer={footer || undefined} busy={mutation.isPending}
     submitAction={canEdit && <button type="submit" className="btn-primary" form={id} disabled={mutation.isPending}>{t("Documents.save")}</button>}>
-    {canEdit ? <form id={id} className="mobile-document-date" onSubmit={event => { event.preventDefault(); if (isValidIsoDate(value)) void save(value); }}>
+    {canEdit ? <form id={id} className="mobile-document-date grid grid-cols-1 gap-[6px]" onSubmit={event => { event.preventDefault(); if (isValidIsoDate(value)) void save(value); }}>
       <label htmlFor={id + "-expiry"}>
         <span>{t("Documents.expiryDate")}</span>
         <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value}
@@ -159,11 +159,11 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   return <>
     <section className="auto-section mobile-documents" aria-labelledby="mobile-documents-title">
       <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "list" }); }}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
-      <div className="mobile-doc-cards">{(["osago", "license"] as const).map(kind => {
+      <div className="mobile-doc-cards grid grid-cols-2 gap-2">{(["osago", "license"] as const).map(kind => {
         const info = expiry(dates[kind], !canEdit(kind));
-        return <button className="mobile-doc-card" data-valid={!!dates[kind] && !info.status || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
-          <span className="mobile-doc-card-top"><span className={"op-ico tint-" + kinds[kind].tint}><Glyph name={kinds[kind].icon} /></span>{status(info.status)}<Glyph name={!dates[kind] && canEdit(kind) ? "plus" : "chevron-right"} className="sm mobile-doc-arrow" /></span>
-          <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date">{info.text}</span>
+        return <button className="mobile-doc-card grid content-start gap-1 min-w-0" data-valid={!!dates[kind] && !info.status || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
+          <span className="mobile-doc-card-top flex items-center gap-1 min-w-0"><span className={"op-ico tint-" + kinds[kind].tint}><Glyph name={kinds[kind].icon} /></span>{status(info.status)}<Glyph name={!dates[kind] && canEdit(kind) ? "plus" : "chevron-right"} className="sm mobile-doc-arrow" /></span>
+          <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date text-secondary text-[length:var(--fs-11)] leading-[1.25] wrap-anywhere tabular-nums">{info.text}</span>
         </button>;
       })}</div>
       <button className="auto-row" type="button" data-documents-inbox="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "inbox" }); }}>

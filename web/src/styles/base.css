@@ -242,7 +242,6 @@ textarea:focus-visible {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .app-chrome[data-scrolled="true"],
   .sheet-header[data-scrolled="true"],
   .sheet-nav .sheet-nav-btn,
   .sheet-nav .sheet-glass-btn,
@@ -255,7 +254,6 @@ textarea:focus-visible {
     -webkit-backdrop-filter: none !important;
   }
 
-  .app-chrome[data-scrolled="true"],
   .sheet-header[data-scrolled="true"],
   .sheet-nav .sheet-nav-btn,
   .sheet-nav .sheet-glass-btn,

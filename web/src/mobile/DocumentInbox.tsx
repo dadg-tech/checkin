@@ -36,9 +36,9 @@ function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; re
       <span className="r-val">{formatKopecks(draft.amountKopecks)}</span>
       <Glyph name="chevron-right" className="sm chev" />
     </summary>
-    <div className="inbox-draft-fields">
+    <div className="inbox-draft-fields grid gap-2">
       {draft.comment && draft.comment !== title && <p>{draft.comment}</p>}
-      {review.canWrite && <fieldset disabled={review.busy} className="inbox-draft-fields">
+      {review.canWrite && <fieldset disabled={review.busy} className="inbox-draft-fields grid gap-2">
         <label className="inbox-draft-checkbox">
           <input type="checkbox" checked={choice?.selected ?? false} onChange={event => change({ selected: event.target.checked })} />
           {t("DocumentInbox.selectDraft")}

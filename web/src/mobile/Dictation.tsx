@@ -1,3 +1,4 @@
+import "./styles/dictation.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";

@@ -28,7 +28,7 @@ export function CarProfileSection({ form, editingPassport }: CarProfileSectionPr
   const { name, spec, plate, setName, setSpec, setPlate, error, clearError, dirty, locked, saving, pending, currency, onSubmit } = form;
 
   return (
-    <form className="car-profile" onSubmit={onSubmit} onChange={clearError}>
+    <form className="car-profile grid grid-cols-1 gap-2" onSubmit={onSubmit} onChange={clearError}>
       <div>
         <h3 className="form-group-label"><Icon name="car" size={18} /> {t("CarSheet.carProfile")}</h3>
         <div className="form-group">

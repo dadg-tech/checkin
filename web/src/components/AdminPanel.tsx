@@ -13,6 +13,12 @@ import { ProductAnalytics } from "./ProductAnalytics.tsx";
 import "./AdminPanel.css";
 import { AdminSystem } from "./AdminSystem.tsx";
 
+const dismissButton = "appearance-none inline-grid place-items-center flex-none min-h-[36px] min-w-[36px] cursor-pointer rounded-(--radius-xs) border-none bg-transparent text-inherit [font-family:inherit] text-[length:var(--text-label)] leading-none";
+const memberHeading = "admin-heading flex items-baseline justify-between gap-[6px] text-[length:var(--text-row)]";
+const accessBadge = "admin-badge flex-none rounded-(--radius-xs) px-[9px] py-[3px] text-[length:var(--text-caption)] font-[number:var(--weight-bold)] bg-group text-secondary data-[active=true]:text-content data-[active=true]:bg-(--accent-soft)";
+const adminView = "admin-view flex-1 overflow-y-auto overscroll-contain scroll-py-3 grid-cols-1 auto-rows-max content-start gap-[14px]";
+const memberRow = "grid gap-1 pt-[14px] pb-[10px] wrap-anywhere";
+
 const adminLabels = {
   users: t("AdminPanel.members"),
   invites: t("AdminPanel.invitations"),
@@ -49,7 +55,7 @@ function RowError({ message, onDismiss }: { message?: string; onDismiss: () => v
   return (
     <div className="sheet-error-box admin-row-error" role="alert">
       <span>{message}</span>
-      <button type="button" className="admin-dismiss-btn" aria-label={t("AdminPanel.dismissError")}
+      <button type="button" className={`admin-dismiss-btn ${dismissButton}`} aria-label={t("AdminPanel.dismissError")}
         onClick={(event) => {
           event.currentTarget.closest("li")?.focus({ preventScroll: true });
           onDismiss();
@@ -147,15 +153,15 @@ function AdminContent({ userId, isOnline, invitationsEnabled, section, onNavigat
     : <Summary view={view} data={summary.data} busy={isOnline && !summary.data} />;
 
   return (
-    <section className="admin-page" aria-label={t("AdminPanel.betaManagement")}>
-      <div className="admin-brand">
+    <section className="admin-page fixed grid bg-canvas text-content" aria-label={t("AdminPanel.betaManagement")}>
+      <div className="admin-brand hidden">
         <BrandMark />
         <div>{t("AdminPanel.checkIn")}<span>{t("AdminPanel.betaManagement")}</span></div>
       </div>
       <button type="button" className="admin-exit" onClick={onExit}>
         <Icon name="back" size={18} /> {t("AdminPanel.backToGarage")}
       </button>
-      <nav className="admin-nav" aria-label={t("AdminPanel.adminSections")}>
+      <nav className="admin-nav flex justify-evenly [grid-area:nav]" aria-label={t("AdminPanel.adminSections")}>
         {adminSections.map((item) => (
           <a key={item.id} href={item.path} aria-current={section === item ? "page" : undefined}
             onClick={(event) => {
@@ -168,28 +174,28 @@ function AdminContent({ userId, isOnline, invitationsEnabled, section, onNavigat
           </a>
         ))}
       </nav>
-      <h1 className="admin-title" ref={heading} tabIndex={-1}>
-        <span className="admin-mobile-title">{t("AdminPanel.betaManagement")}</span>
+      <h1 className="admin-title m-0 self-center [grid-area:title] text-[length:var(--text-body)] tracking-(--tracking-title) [outline:none]" ref={heading} tabIndex={-1}>
+        <span className="admin-mobile-title text-[length:var(--text-label)]">{t("AdminPanel.betaManagement")}</span>
         <span className="admin-section-title">{adminLabels[section.id]}</span>
       </h1>
       <button type="button" className="admin-refresh" aria-label={t("AdminPanel.refresh")} aria-busy={refreshing}
         aria-disabled={!isOnline || refreshing} onClick={() => { if (isOnline && !refreshing) refresh(); }}>
         <Icon name="repeat" size={17} /> {refreshing ? t("AdminPanel.refreshing") : t("AdminPanel.refresh")}
       </button>
-      <main className="admin-panel">
-        {!isOnline && <p className="admin-offline" role="status">{t("AdminPanel.connectToTheInternetToManageTheBeta")}</p>}
-        <div className="admin-view" hidden={view !== "users"}>
+      <main className="admin-panel [grid-area:panel] flex min-h-0 min-w-0 flex-col bg-canvas">
+        {!isOnline && <p className="admin-offline px-gutter py-[10px] bg-(--accent-soft) text-center text-content text-[length:var(--text-label)]" role="status">{t("AdminPanel.connectToTheInternetToManageTheBeta")}</p>}
+        <div className={adminView} hidden={view !== "users"}>
           {view === "users" && stats}
           <Members userId={userId} enabled={isOnline && view === "users"} />
         </div>
-        <div className="admin-view" hidden={view !== "invites"}>
+        <div className={adminView} hidden={view !== "invites"}>
           {view === "invites" && stats}
           <Invitations userId={userId} invitationsEnabled={invitationsEnabled} enabled={isOnline && view === "invites"} />
         </div>
-        <div className="admin-view" hidden={view !== "analytics"}>
+        <div className={adminView} hidden={view !== "analytics"}>
           <ProductAnalytics userId={userId} enabled={isOnline && view === "analytics"} />
         </div>
-        {view === "ops" && <div className="admin-view">
+        {view === "ops" && <div className={adminView}>
           <AdminSystem userId={userId} enabled={isOnline} />
         </div>}
       </main>
@@ -202,7 +208,7 @@ function Summary({ view, data, busy }: { view: AdminSection["id"]; data?: AdminS
     ? { [t("AdminPanel.total")]: data?.users, [t("AdminPanel.club")]: data?.clubMembers, [t("AdminPanel.guests")]: data?.invitedGuests, [t("AdminPanel.readOnly")]: data?.readOnlyUsers }
     : { [t("AdminPanel.active")]: data?.activeInvites, [t("AdminPanel.accepted")]: data?.redeemedInvites, [t("AdminPanel.revoked")]: data?.revokedInvites };
   return (
-    <dl className="admin-stats tnum" aria-label={t("AdminPanel.summary")} aria-busy={busy || undefined}>
+    <dl className="admin-stats tnum grid grid-cols-[repeat(auto-fit,minmax(72px,1fr))] py-[5px] text-center" aria-label={t("AdminPanel.summary")} aria-busy={busy || undefined}>
       {Object.entries(stats).map(([label, value]) => (
         <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>
       ))}
@@ -241,7 +247,7 @@ function Members({ userId, enabled }: ViewProps) {
 
   return (
     <>
-      <div className="admin-search">
+      <div className="admin-search flex min-h-[46px] items-center gap-2 px-[14px] rounded-field bg-(--surface-3) [border:1px_solid_var(--line-strong)] text-secondary cursor-text">
         <Icon name="search" size={18} />
         <input
           ref={searchInput}
@@ -256,7 +262,7 @@ function Members({ userId, enabled }: ViewProps) {
         {search && (
           <button
             type="button"
-            className="admin-search-clear"
+            className={`admin-search-clear ${dismissButton}`}
             aria-label={t("AdminPanel.clearSearch")}
             disabled={!enabled}
             onClick={() => {
@@ -271,14 +277,14 @@ function Members({ userId, enabled }: ViewProps) {
       </div>
       <Results query={result} isOnline={enabled} busy={busy} empty={!users.length} message={t("AdminPanel.noMembersFound")}>
         {users.map((user) => (
-          <li key={user.id} tabIndex={-1}>
-            <div className="admin-heading">
+          <li className={memberRow} key={user.id} tabIndex={-1}>
+            <div className={memberHeading}>
               <strong dir="auto">{user.displayName || t("AdminPanel.telegramAccount")}{user.id === userId && t("AdminPanel.you")}</strong>
-              <span className="admin-badge" data-active={user.accessStatus === "club_member"}>{accessLabel(user.accessStatus)}</span>
+              <span className={accessBadge} data-active={user.accessStatus === "club_member"}>{accessLabel(user.accessStatus)}</span>
             </div>
             <span className="admin-detail tnum">ID {user.telegramId} · {accessSourceLabel(user)} {t("AdminPanel.since")} {date(user.createdAt)}</span>
-            {user.whitelistNote.trim() && <p className="admin-note" dir="auto">{user.whitelistNote.trim()}</p>}
-            <div className="admin-actions">
+            {user.whitelistNote.trim() && <p className="admin-note pl-2 [border-left:2px_solid_var(--ink-1)] text-[length:var(--text-meta)] text-secondary wrap-anywhere" dir="auto">{user.whitelistNote.trim()}</p>}
+            <div className="admin-actions flex flex-wrap items-center justify-between gap-[6px]">
               <span className="admin-car-count">{t("AdminPanel.activeCars")} {user.activeCarCount}</span>
               <WhitelistControl
                 userId={userId}
@@ -346,7 +352,7 @@ function WhitelistControl({ userId, user, isOnline, onError, onClearError }: {
       onError={onError}
       onClearError={onClearError}
       extraContent={enable ? (pending) => (
-        <div className="admin-note-field">
+        <div className="admin-note-field grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-[6px]">
           <label htmlFor={noteId}>{t("AdminPanel.noteOptional")}</label>
           <span className="tnum" id={noteId + "-count"}>{Array.from(note).length} {t("AdminPanel.of200")}</span>
           <input
@@ -439,17 +445,17 @@ function InviteRow({ invite, userId, isOnline, error, onError, onClearError }: {
     forgetIssuedInvite(client, userId, invite.id);
   }
   return (
-    <li className="admin-invite" tabIndex={-1}>
-      <div className="admin-heading">
+    <li className={`admin-invite ${memberRow}`} tabIndex={-1}>
+      <div className={memberHeading}>
         <strong>{t("AdminPanel.invitation")}{invite.id}</strong>
-        <span className="admin-badge" data-active={active}>
+        <span className={accessBadge} data-active={active}>
           {invite.revokedAt ? t("AdminPanel.revoked2") : invite.redeemedAt ? t("AdminPanel.accepted2") : invite.expired ? t("AdminPanel.expired") : t("AdminPanel.active2")}
         </span>
       </div>
       <span className="admin-detail">{t("AdminPanel.createdBy")} {identity(invite.creator)}</span>
       {invite.redeemedBy && <span className="admin-detail">{t("AdminPanel.member")} {identity(invite.redeemedBy)}</span>}
-      <div className="admin-actions">
-        <div className="admin-dates">
+      <div className="admin-actions flex flex-wrap items-center justify-between gap-[6px]">
+        <div className="admin-dates flex flex-wrap gap-x-[6px] gap-y-[2px]">
           <span>{t("AdminPanel.created")} <time dateTime={invite.createdAt}>{dateTime(invite.createdAt)}</time></span>
           {invite.redeemedAt && <span> {t("AdminPanel.accepted3")} <time dateTime={invite.redeemedAt}>{dateTime(invite.redeemedAt)}</time></span>}
           {invite.revokedAt && <span> {t("AdminPanel.revoked3")} <time dateTime={invite.revokedAt}>{dateTime(invite.revokedAt)}</time></span>}
@@ -509,7 +515,7 @@ function ConfirmAction({
           setConfirm(true);
         }}>{label}</button>
       {confirm && (
-        <div className="admin-confirm" role="group" aria-labelledby={questionId}>
+        <div className="admin-confirm grid min-w-0 basis-full grid-cols-1 gap-2 text-[length:var(--text-label)] text-content" role="group" aria-labelledby={questionId}>
           <p id={questionId}>{question}</p>
           {extraContent?.(change.isPending)}
           <div>
@@ -571,7 +577,7 @@ function Results({ query, isOnline, busy, children, empty, message }: {
   if (empty) return <p className="admin-empty" role="status">{message}</p>;
   return (
     <>
-      <ul ref={list} className="form-group admin-list" aria-busy={busy || undefined} data-busy={busy || undefined}>{children}</ul>
+      <ul ref={list} className="form-group admin-list data-[busy=true]:opacity-65" aria-busy={busy || undefined} data-busy={busy || undefined}>{children}</ul>
       {query.error && isOnline ? (
         <LoadError error={query.error} retry={query.isFetchNextPageError ? loadMore : query.refetch} disabled={busy} />
       ) : query.hasNextPage && (

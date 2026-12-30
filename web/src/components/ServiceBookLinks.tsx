@@ -124,15 +124,15 @@ export function ServiceBookLinks({
   }
 
   const privacyBlock = (
-    <div className="service-book-privacy">
-      <div className="service-book-privacy-head">
+    <div className="service-book-privacy grid gap-2 mb-3 p-3 bg-group min-w-0">
+      <div className="service-book-privacy-head flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
         <h3 className="service-book-privacy-title">{t("ServiceBookLinks.serverSidePrivacy")}</h3>
-        <span className="service-book-privacy-tag">/v/#token</span>
+        <span className="service-book-privacy-tag text-secondary">/v/#token</span>
       </div>
       <p className="service-book-screen-note">
         {t("ServiceBookLinks.theServerRemovesPrivateDataBeforeSendingThe")}
       </p>
-      <ul className="service-book-privacy-list">
+      <ul className="service-book-privacy-list grid grid-cols-1 gap-[6px] min-w-0">
         {redactionGuarantees.map((item) => (
           <li key={item.id} data-guarantee={item.id}>
             <strong>{item.title}</strong>
@@ -140,7 +140,7 @@ export function ServiceBookLinks({
           </li>
         ))}
       </ul>
-      <p className="service-book-privacy-vin">
+      <p className="service-book-privacy-vin text-secondary wrap-anywhere">
         {t("ServiceBookLinks.vinOnThePublicPage")}{" "}
         {maskedVin ? <span className="tnum">{maskedVin}</span> : t("ServiceBookLinks.missingOrIncomplete")}
       </p>
@@ -168,7 +168,7 @@ export function ServiceBookLinks({
       {privacyBlock}
       {(manageCar || shareActive) && (
         <>
-          <div className="service-book-publish">
+          <div className="service-book-publish flex-wrap">
             {manageCar && (
               <>
                 <label className="service-book-toolbar-row">

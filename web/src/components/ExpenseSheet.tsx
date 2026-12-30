@@ -473,7 +473,9 @@ export function ExpenseSheet({
   const priceInput = draft.fuelPriceInput ?? (inferredPrice === null ? "" : kopecksToInputString(inferredPrice));
   const parsedDraftLiters = draft.category === "fuel" ? parseLiters(draft.litersInput) : null;
   const unchanged = completion && matchesExpense(draft, completion);
-  const hasAmount = mobileEntry && mobile.platform === "mobile" ? parsedAmount !== null : mobileEntry || amountInput.trim() !== "" || priceDriven;
+  const hasAmount = mobileEntry && mobile.platform === "mobile"
+    ? parsedAmount !== null || (priceDriven && Boolean(draft.fuelPriceInput?.trim()))
+    : mobileEntry || amountInput.trim() !== "" || priceDriven;
   const canSubmit = hasAmount && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
   const today = todayIso();
   const validation = mobileEntry && draft.date > today

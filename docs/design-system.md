@@ -2,6 +2,12 @@
 
 Use the same semantic tokens in the garage, legacy tools, sign-in, admin and Parts. Define them in [tokens.css](../web/src/styles/tokens.css). Check the compact dock below 768 px and the wide sidebar from 768 px. Keep the same actions reachable by keyboard in both layouts.
 
+## Screen styles and loading
+
+Use Tailwind v4 utilities with the shared tokens for spacing, layout and typography. Keep component selectors, compact overrides and interaction states together in the owning screen's stylesheet. A lazy stylesheet loads after the shell and stays loaded across tab changes. Scope its rules to the screen and check both first entry and return navigation.
+
+Keep Recharts behind the lazy plot imports in ExpenseTrend and FuelTrend. Render the text summary while the chart loads. The Telegram WebApp bridge handles launch immediately. The SDK loads only inside a Telegram WebView and takes over supported controls after mounting.
+
 ## Surfaces and text
 
 | Role | Tokens | Light | Dark |

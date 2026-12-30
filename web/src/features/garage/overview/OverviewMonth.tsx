@@ -49,7 +49,7 @@ export function OverviewMonth({ month, summary, error, isOffline, onOpenExpenses
         })}</p>
       )}
       {Boolean(error) || (isOffline && !summary) ? (
-        <div className="overview-state" role="status">
+        <div className="overview-state grid justify-items-start gap-1 p-2" role="status">
           <p>{isOffline ? t("OverviewTab.recordsUnavailableOffline") : t("OverviewTab.couldNotLoadTransactions")}</p>
           <p className="overview-caption">{isOffline ? t("OverviewTab.yourRecordsWillAppearWhenYouReconnect") : getErrorMessage(error)}</p>
           <button type="button" className="section-action" onClick={isOffline ? onRetry : () => {
@@ -57,9 +57,9 @@ export function OverviewMonth({ month, summary, error, isOffline, onOpenExpenses
           }}>{t("OverviewTab.retry")}</button>
         </div>
       ) : !summary ? (
-        <p className="overview-state overview-caption" role="status">{t("OverviewTab.loadingTransactions")}</p>
+        <p className="overview-state overview-caption grid justify-items-start gap-1 p-2" role="status">{t("OverviewTab.loadingTransactions")}</p>
       ) : amount === null ? (
-        <div className="overview-state">
+        <div className="overview-state grid justify-items-start gap-1 p-2">
           <p>{t("OverviewTab.noRecordsThisMonth")}</p>
           <button type="button" className="section-action" onClick={onOpenJournal}>{t("OverviewTab.allTransactions")}</button>
         </div>

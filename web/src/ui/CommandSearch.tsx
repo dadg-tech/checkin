@@ -23,8 +23,9 @@ const searchSectionLabels: Record<SearchSectionId, string> = {
 };
 
 export default function CommandSearch({ close }: { close: () => void }) {
-  const { navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived,
+  const { platform, navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived,
     sheets, forms, openServiceBook, openEstimate, openBank, isOnline, car, maintenance, expenses } = useMobile();
+  const compact = platform === "mobile";
   const { currency, userId, carId } = useCarScope();
   const recentKey = `checkin.search.actions.${userId}.${carId}`;
   const [recentActionIds] = useState(() => {
@@ -138,22 +139,23 @@ export default function CommandSearch({ close }: { close: () => void }) {
     return result.note.kind === "issue" ? "alert" : "doc";
   }
 
-  return <MobileSheet title={t("WorkspaceChrome.searchTheApp")} className="workspace-search" onClose={close}>
-    <Command className="command-palette" label={t("WorkspaceChrome.searchRecordsAndActions")} shouldFilter={false} loop>
-      <Command.Input inputMode="search" ref={input} className="input" autoComplete="off"
+  return <MobileSheet title={t("WorkspaceChrome.searchTheApp")} onClose={close}
+    className={compact ? "workspace-search h-full [&>.panel-body]:flex [&>.panel-body]:flex-col [&>.panel-body]:gap-2 [&>.panel-body]:overflow-hidden!" : "workspace-search"}>
+    <Command className="command-palette flex min-h-0 flex-col gap-2" label={t("WorkspaceChrome.searchRecordsAndActions")} shouldFilter={false} loop>
+      <Command.Input inputMode="search" ref={input} className={compact ? "input flex-none text-[length:max(16px,var(--text-body))]!" : "input"} autoComplete="off"
         placeholder={t("WorkspaceChrome.searchRecordsAndActions")}
         value={query} onValueChange={setQuery} />
-      {searching && <p role="status" className="command-search-status">{t("WorkspaceChrome.searching")}</p>}
-      <Command.List label={t("WorkspaceChrome.searchTheApp")}>
-        {groups.map(section => <Command.Group key={section.id} value={section.id} className="command-section"
-          heading={<h3 className="command-section-title">{searchSectionLabels[section.id]}</h3>}>
+      {searching && <p role="status" className="command-search-status m-0 px-3 text-muted text-caption">{t("WorkspaceChrome.searching")}</p>}
+      <Command.List className={compact ? "min-h-0 overflow-y-auto overscroll-contain" : undefined} label={t("WorkspaceChrome.searchTheApp")}>
+        {groups.map(section => <Command.Group key={section.id} value={section.id} className="command-section [&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:gap-0.5 [.command-section+&_[cmdk-group-items]]:mt-2.5"
+          heading={<h3 className="command-section-title m-0 px-3 pt-1.5 pb-0.5 text-muted text-[length:var(--fs-11)] [font-weight:var(--weight-semibold)] tracking-[.04em] uppercase">{searchSectionLabels[section.id]}</h3>}>
           {section.items.map(item => {
             const right = resultRight(item);
-            return <Command.Item key={item.id} value={item.id} className="auto-row" onSelect={() => runResult(item)}>
+            return <Command.Item key={item.id} value={item.id} className="auto-row cursor-pointer aria-selected:bg-(--selection-track)!" onSelect={() => runResult(item)}>
               <Glyph name={resultGlyph(item)} />
-              <span className="command-result-main">
-                <b>{resultTitle(item)}</b>
-                {resultMeta(item) && <small>{resultMeta(item)}</small>}
+              <span className="command-result-main grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
+                <b className="text-label-copy [font-weight:var(--weight-medium)]!">{resultTitle(item)}</b>
+                {resultMeta(item) && <small className="text-caption text-secondary">{resultMeta(item)}</small>}
               </span>
               {right && <strong>{right}</strong>}
             </Command.Item>;

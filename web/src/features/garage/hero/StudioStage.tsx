@@ -245,7 +245,7 @@ export function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspo
 
   return (
     <div className="hero-studio" data-lit={lit} data-zoom={zoomed}>
-      <div className="hero-studio-scene" ref={scene} onKeyDown={event => {
+      <div className="hero-studio-scene relative" ref={scene} onKeyDown={event => {
         if (event.key === "Escape" && activePin) {
           event.stopPropagation();
           closePopover();
@@ -255,7 +255,7 @@ export function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspo
           onPointerDown={event => { stagePointer.current = event.pointerType; }}
           onPointerCancel={() => { stagePointer.current = ""; }}
           onClick={handleStageClick} />
-        <span className="studio-camera-rig">
+        <span className="studio-camera-rig pointer-events-none absolute inset-0">
           <span className="hero-motion" ref={shot}>
             <span className="studio-frame" ref={drive}>
               <StudioFloor />
@@ -263,7 +263,7 @@ export function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspo
                 src={custom || studioCar} style={custom ? { objectFit: "contain" } : undefined} />
               {custom ? (lights && lights.length > 0 ? <StudioLights lights={lights} /> : null) : <StudioLights />}
               {hotspots && studioPins.map(pin => (
-                <button key={pin.id} type="button" className="studio-hotspot" data-pin={pin.id}
+                <button key={pin.id} type="button" className="studio-hotspot pointer-events-auto absolute grid size-[44px] place-items-center rounded-full" data-pin={pin.id}
                   aria-label={pin.label} aria-expanded={activePin === pin}
                   aria-controls={activePin === pin ? popoverId : undefined}
                   onClick={event => {
@@ -278,10 +278,10 @@ export function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspo
           </span>
         </span>
         {hotspots && activePin && (
-          <div className="studio-popover" id={popoverId} role="region"
+          <div className="studio-popover absolute z-1 box-border wrap-anywhere rounded-card" id={popoverId} role="region"
             aria-label={activePin.label}
             onClick={event => event.stopPropagation()}>
-            <div className="studio-popover-heading">
+            <div className="studio-popover-heading flex items-center justify-between gap-1">
               <strong>{activePin.label}</strong>
               <button type="button" aria-label={t("CarHeroCard.dismissTip")} onClick={closePopover}>
                 <Icon name="close" size={16} />

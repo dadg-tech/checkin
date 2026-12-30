@@ -1,11 +1,6 @@
 /* Document shortcuts on the dashboard and the shared bottom sheet. */
 [data-platform] .mobile-documents.auto-section { border-top: 0; padding-block-start: 6px; }
-[data-platform] .mobile-doc-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 [data-platform] .mobile-doc-card {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
@@ -16,13 +11,11 @@
 @media (hover: hover) and (pointer: fine) {
   [data-layout="wide"] .mobile-doc-card:hover { background: var(--surface-3); }
 }
-[data-platform] .mobile-doc-card-top { display: flex; align-items: center; gap: 4px; min-width: 0; }
 [data-platform] .m-view .mobile-doc-card-top .op-ico { width: 24px; height: 24px; background: none; color: var(--document-shield); }
 [data-platform] .m-view .mobile-doc-card-top .op-ico.tint-violet { color: var(--document-license); }
 [data-platform] .mobile-doc-card-top .op-ico .ic { width: 100%; height: 100%; }
 [data-platform] .mobile-doc-arrow { flex: none; width: 14px; height: 14px; margin-inline-start: auto; color: var(--ink-2); }
 [data-platform] .mobile-doc-card strong { font-size: var(--fs-13); font-weight: var(--weight-bold); line-height: 1.25; }
-[data-platform] .mobile-doc-card-date { color: var(--ink-2); font-size: var(--fs-11); line-height: 1.25; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-doc-status {
   flex: 0 1 auto;
   min-width: 0;
@@ -109,7 +102,6 @@
 [data-platform] .mobile-documents-list .r-val { white-space: normal; }
 [data-platform] .mobile-documents-sheet .home-note-text { overflow-wrap: anywhere; }
 [data-platform] .mobile-documents-list .mobile-doc-status { max-width: 35%; }
-[data-platform] .mobile-document-date { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 [data-platform] .mobile-document-date :is(label, p) { color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; }
 [data-platform] .mobile-document-date label { font-weight: var(--weight-semibold); }
 [data-platform] .mobile-document-date .mobile-expiry-countdown { color: var(--ink-1); font-weight: var(--fw-semibold); }
@@ -236,8 +228,6 @@
 }
 
 .inbox-draft-fields {
-  display: grid;
-  gap: 8px;
   min-inline-size: 0;
   border: 0;
   margin: 0;

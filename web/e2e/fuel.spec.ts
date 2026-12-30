@@ -53,8 +53,10 @@ test("расход учитывает дозаправку, а цена литр
 
   await openAnalytics(page);
   const consumption = trend.getByRole("region", { name: "Расход топлива" });
-  await expect(consumption.getByRole("img", { name: "Расход топлива, график" })).toBeVisible();
-  await expect(trend.getByRole("img", { name: "Цена за литр, график" })).toBeVisible();
+  const consumptionChart = consumption.getByRole("slider", { name: "Расход топлива, график" });
+  const priceChart = trend.getByRole("slider", { name: "Цена за литр, график" });
+  await expect(consumptionChart.locator("svg").first()).toBeVisible();
+  await expect(priceChart.locator("svg").first()).toBeVisible();
   await consumption.getByText("Значения за период", { exact: true }).press("Enter");
   await expect(consumption.getByRole("listitem").filter({ hasText: "22 фев" })).toContainText(/9,5\sл\/100\sкм/);
   await expect(trend).toContainText(/63,55\s₽\/л/);
@@ -68,9 +70,9 @@ test("расход учитывает дозаправку, а цена литр
   await missed.check();
   await expenseSave(page).click();
   await expect(editor).toBeHidden();
-  await expect(consumption.getByRole("img")).toHaveCount(0);
+  await expect(consumptionChart).toHaveCount(0);
   await expect(consumption).toContainText(/10,0\sл\/100\sкм/);
-  await expect(trend.getByRole("img", { name: "Цена за литр, график" })).toBeVisible();
+  await expect(priceChart.locator("svg").first()).toBeVisible();
 
   await largest.getByRole("button", { name: /Топливо/ }).click();
   await openCompactMore(page);
@@ -78,7 +80,7 @@ test("расход учитывает дозаправку, а цена литр
   await missed.uncheck();
   await expenseSave(page).click();
   await expect(editor).toBeHidden();
-  await expect(consumption.getByRole("img", { name: "Расход топлива, график" })).toBeVisible();
+  await expect(consumptionChart.locator("svg").first()).toBeVisible();
   await trend.scrollIntoViewIfNeeded();
   for (const id of ids) {
     await expect(await page.request.delete(`${path}/expenses/${id}`)).toBeOK();

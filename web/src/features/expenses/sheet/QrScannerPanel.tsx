@@ -113,19 +113,19 @@ export function QrScannerPanel({ onDetected, onCancel }: {
     onCancel();
   }
 
-  return <dialog ref={dialog} className="qr-scan-dialog" aria-labelledby={headingId} onCancel={(event) => {
+  return <dialog ref={dialog} className="qr-scan-dialog max-w-none p-0 border-0 rounded-(--radius-lg) bg-transparent text-content" aria-labelledby={headingId} onCancel={(event) => {
     event.preventDefault();
     cancel();
   }}>
-    <section className="qr-scan-dialog__panel">
+    <section className="qr-scan-dialog__panel flex flex-col gap-3 p-5 rounded-(--radius-lg) bg-(--surface-1)">
       <h2 id={headingId}>{t("QrScannerPanel.title")}</h2>
       {camera !== "unavailable" ? <>
-        <video ref={video} className="qr-scan-dialog__video" muted playsInline aria-label={t("QrScannerPanel.cameraHint")} />
-        <p className="qr-scan-dialog__hint" role="status">
+        <video ref={video} className="qr-scan-dialog__video w-full max-h-[52vh] rounded-(--radius-sm) bg-group object-cover" muted playsInline aria-label={t("QrScannerPanel.cameraHint")} />
+        <p className="qr-scan-dialog__hint m-0 text-secondary text-caption" role="status">
           {camera === "starting" ? t("QrScannerPanel.startingCamera") : t("QrScannerPanel.cameraHint")}
         </p>
-      </> : <p className="qr-scan-dialog__hint" role="status">{t("QrScannerPanel.cameraUnavailable")}</p>}
-      <label className="qr-scan-dialog__manual">
+      </> : <p className="qr-scan-dialog__hint m-0 text-secondary text-caption" role="status">{t("QrScannerPanel.cameraUnavailable")}</p>}
+      <label className="qr-scan-dialog__manual flex flex-col gap-2 text-caption">
         <span>{t("QrScannerPanel.manualLabel")}</span>
         <input className="input" value={manual} autoFocus onChange={(event) => setManual(event.currentTarget.value)}
           placeholder="t=20261210T1734&s=1234.56&fn=...&i=...&fp=..." onKeyDown={(event) => {
@@ -135,7 +135,7 @@ export function QrScannerPanel({ onDetected, onCancel }: {
             }
           }} />
       </label>
-      <div className="qr-scan-dialog__actions">
+      <div className="qr-scan-dialog__actions flex justify-end gap-2">
         <button type="button" className="btn-ghost" onClick={cancel}>{t("QrScannerPanel.cancel")}</button>
         <button type="button" className="btn-primary" disabled={!manual.trim()} onClick={submitManual}>
           {t("QrScannerPanel.submit")}

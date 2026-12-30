@@ -262,6 +262,8 @@ const collectShell: Plugin = {
       "/src/components/VoiceBatchSheet.tsx",
       "/src/components/ReceiptExpensesSheet.tsx",
       "/src/components/CarSheet.tsx",
+      "/src/components/CarPassportSection.tsx",
+      "/src/components/WarrantyPanel.tsx",
       "/src/components/CarCheatSheet.tsx",
       "/src/components/DashboardMileageScan.tsx",
       // The tire section can enter the viewport immediately on a wide offline garage.
@@ -290,6 +292,12 @@ const collectShell: Plugin = {
 const lazyMessages = new Map([
   ["AdminPanel", "admin"], ["AdminSystem", "admin"], ["ProductAnalytics", "admin"],
   ["CsvImportSheet", "csv"], ["VehicleMigration", "csv"],
+  ["McpAccessSection", "mcp"],
+  ["PilotSheet", "pilot"], ["PilotForm", "pilot"], ["PilotConfirmation", "pilot"], ["PilotRequestCard", "pilot"],
+  ["GaragePortfolioView", "portfolio"], ["InspectionsSheet", "inspections"],
+  ["OwnershipCostView", "cost"], ["TcoSimulatorPanel", "cost"], ["OwnershipComparison", "cost"],
+  ["Estimate", "estimate"], ["EstimateTender", "estimate"],
+  ["RetrofitProjects", "retrofit"], ["RetrofitEditor", "retrofit"],
   ["BankImportSheet", "bank"], ["BMWGuide", "bmw"], ["WrappedSheet", "wrapped"],
 ]);
 

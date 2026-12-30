@@ -1,3 +1,68 @@
+[data-layout="compact"] .compose-sheet .compose-head .compose-save {
+  display: grid;
+  place-items: center;
+  height: var(--tap-size);
+  width: var(--tap-size);
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--brand);
+}
+[data-layout="compact"] .compose-head .compose-save:disabled { opacity: .5; }
+
+[data-platform] .compose-sheet #compose-heading:focus, [data-platform] .compose-sheet .compose-text:focus { box-shadow: none; }
+[data-platform] .compose-review :is(input, textarea, select):focus { box-shadow: inset 0 -2px var(--accent); }
+[data-platform] .compose-review :is(input, textarea, select)[aria-invalid="true"] { box-shadow: inset 0 -2px var(--danger); }
+[data-platform] .compose-sheet { padding: 0 20px max(14px, var(--safe-bottom)); }
+[data-platform] .compose-sheet [hidden] { display: none; }
+[data-platform] .compose-head, [data-platform] .compose-tools, [data-platform] .compose-file, [data-platform] .compose-file span { display: flex; align-items: center; }
+[data-platform] .compose-head { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 54px; }
+[data-platform] .compose-head h2 { min-width: 0; overflow: hidden; font-size: var(--fs-17); letter-spacing: -.025em; font-weight: var(--weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+[data-platform] .compose-head button { min-width: var(--tap-size); min-height: var(--tap-size); font-size: var(--fs-15); }
+[data-platform] .compose-head button:active { opacity: .62; }
+[data-platform] .compose-back { justify-self: start; color: var(--ink-2); }
+[data-platform] .compose-next { justify-self: end; color: var(--ink-1); font-weight: var(--weight-semibold); }
+[data-platform] .compose-next:disabled { color: var(--ink-3); }
+[data-platform] .compose-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+[data-platform] .compose-context { margin: 2px 0 10px; color: var(--ink-2); font-size: var(--fs-13); }
+[data-platform] .compose-sheet :is(textarea, input, select) { font: inherit; color: inherit; border: none; background: none; padding: 0; margin: 0; min-width: 0; caret-color: var(--accent); }
+[data-platform] .compose-sheet textarea { display: block; width: 100%; resize: none; }
+[data-platform] .compose-sheet .compose-text { font-size: var(--fs-20); letter-spacing: -.015em; line-height: 1.38; outline: none; min-height: 2.76em; max-height: 24dvh; overflow-wrap: anywhere; field-sizing: content; }
+[data-platform] .compose-text::placeholder { color: var(--ink-3); }
+[data-platform] .compose-tools { flex: none; border-top: 1px solid var(--line); padding-top: 6px; margin: 12px -4px 0; background: var(--surface-sheet); color: var(--ink-2); gap: 4px; }
+[data-platform] .compose-tools button:active { opacity: .62; }
+[data-platform] .compose-tools :is(button, label), [data-platform] .compose-file button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+[data-platform] .compose-tools .ic { width: 24px; height: 24px; }
+[data-platform] .compose-tools label { position: relative; font-size: var(--fs-15); font-weight: var(--weight-medium); padding-inline: 6px; }
+[data-platform] .compose-tools label:focus-within { outline: 2px solid var(--accent); border-radius: var(--radius-sm); }
+[data-platform] .compose-tools select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+[data-platform] .compose-mic { margin-left: auto; color: var(--ink-1); }
+[data-platform] .compose-mic .ic { width: 28px; height: 28px; }
+[data-platform] .compose-message:not(:empty), [data-platform] .compose-voice-message { font-size: var(--fs-13); line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
+[data-platform] .compose-message:not(:empty) { margin: 12px 0; color: var(--ink-1); font-weight: var(--weight-medium); }
+[data-platform] .compose-voice-fallback { margin-bottom: 14px; padding: 12px 12px 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-1); }
+[data-platform] .compose-retry { min-height: 44px; color: var(--ink-1); font-size: var(--fs-13); font-weight: var(--weight-semibold); text-align: left; }
+[data-platform] .compose-file { font-size: var(--fs-13); justify-content: space-between; margin-top: 8px; }
+[data-platform] .compose-file span { gap: 10px; overflow-wrap: anywhere; min-width: 0; }
+[data-platform] .compose-file img { width: 42px; height: 48px; object-fit: cover; border-radius: var(--radius-xs); }
+[data-platform] .compose-review label { display: flex; align-items: center; justify-content: space-between; min-width: 0; min-height: 54px; gap: 8px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: var(--fs-15); }
+[data-platform] .compose-review :is(input, select, textarea) { min-width: 0; color: var(--ink-1); font-size: var(--fs-15); }
+[data-platform] .compose-review :is(input, select) { flex: 1; width: 50%; text-align: right; text-align-last: right; height: var(--tap-size); }
+[data-layout="compact"] .compose-review input[type="date"] { flex: none; width: auto; margin-inline-start: auto; }
+[data-platform] .compose-review .compose-trip input { flex: 0 0 auto; width: 20px; height: 20px; accent-color: var(--accent); }
+[data-platform] .compose-review .compose-trip { color: var(--ink-1); cursor: pointer; }
+[data-platform] .compose-review .compose-comment { display: grid; padding: 12px 0 6px; grid-template-columns: minmax(0,1fr); }
+[data-platform] .compose-review textarea { line-height: 1.45; }
+[data-platform] .compose-review textarea:focus { outline-offset: -1px; }
+@media (max-width: 355px) {
+  [data-platform] .compose-sheet { padding-inline: 14px; }
+  [data-platform] .compose-head button { font-size: var(--fs-13); }
+  [data-platform] .compose-head h2 { font-size: var(--fs-15); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout="compact"] .compose-sheet:not([data-dragging]) { transition: translate .32s var(--ease-spring); }
+}
+
 [data-layout="compact"] .compose-head .compose-next:not(.compose-save):disabled {
   color: var(--ink-3);
 }

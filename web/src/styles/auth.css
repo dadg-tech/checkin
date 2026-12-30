@@ -1,85 +1,44 @@
+@reference "../ui/theme.css";
+
+/* Shared with recovery, transfer, and admin sign-in. */
 .auth-screen {
-  background: var(--bg);
-  color: var(--ink-1);
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  overflow-y: auto;
+  @apply flex min-h-0 flex-1 overflow-y-auto bg-canvas text-content;
   padding: calc(var(--space-5) + var(--safe-top)) calc(var(--page-gutter) + var(--safe-right))
     calc(var(--space-5) + var(--safe-bottom)) calc(var(--page-gutter) + var(--safe-left));
 }
 
 .auth-card {
-  margin: auto;
-  flex-shrink: 0;
-  width: 100%;
-  max-width: 440px;
-  padding: var(--space-6);
-  border-radius: var(--card-radius);
-  background: var(--surface-1);
-  border: 1px solid var(--line);
+  @apply m-auto grid w-full max-w-[440px] shrink-0 grid-cols-1 gap-5 p-6 wrap-anywhere;
+  @apply rounded-[var(--card-radius)] border border-solid border-divider bg-(--surface-1);
   box-shadow: var(--elev-cover);
-  display: grid;
-  gap: var(--space-5);
-  grid-template-columns: minmax(0, 1fr);
-  overflow-wrap: anywhere;
 }
 
 .auth-garage {
-  padding: 0;
-  gap: 0;
-  overflow: hidden;
+  @apply gap-0 overflow-hidden p-0;
 }
 
 .auth-cover {
-  position: relative;
-  isolation: isolate;
-  aspect-ratio: 1.45;
-  background: var(--n-900);
-  overflow: hidden;
+  @apply relative isolate aspect-[1.45] overflow-hidden bg-(--n-900);
 }
 
 .auth-cover > picture > img {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(1);
+  @apply absolute size-full object-cover grayscale;
 }
 
 .auth-cover::after {
   content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--sky);
-  mix-blend-mode: color;
-  opacity: .2;
+  @apply pointer-events-none absolute inset-0 bg-(--sky) opacity-20 mix-blend-color;
 }
 
 .auth-cover-header {
   padding: var(--space-4);
 }
 .auth-language {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--graphite) 80%, transparent);
-  border: 1px solid var(--showroom-line);
-  color: var(--n-0);
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
-  letter-spacing: .025em;
-  cursor: pointer;
 }
-.auth-language svg { flex: none; color: var(--sky); }
-.auth-language:active { opacity: .8; }
 .auth-wordmark {
   color: var(--n-0);
   font-size: var(--text-title);
@@ -130,33 +89,17 @@
   text-wrap: pretty;
 }
 
-.auth-links {
-  border-top: 1px solid var(--line);
-}
-.auth-links:empty { display: none; }
-.auth-links .support-link { color: var(--ink-2); font-size: var(--fs-13); }
-
 .auth-actions input {
-  width: 100%;
-  min-height: 48px;
-  padding: var(--space-3);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  @apply min-h-12 w-full rounded-[var(--radius-sm)] border border-solid border-divider bg-group p-3;
 }
+
 .support-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  color: var(--ink-1);
+  @apply inline-flex min-h-tap items-center justify-center gap-2 rounded-[var(--radius-sm)] px-2 text-content no-underline;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
-  text-decoration: none;
 }
+
+.auth-links .support-link { @apply text-secondary text-caption; }
 
 .support-link:is(:hover, :focus-visible) {
   text-decoration: underline;
@@ -164,21 +107,11 @@
 }
 
 .auth-primary-btn, .auth-secondary-btn {
-  appearance: none;
+  @apply inline-flex w-full cursor-pointer appearance-none items-center justify-center gap-2 rounded-[var(--radius-sm)] px-4 py-3 no-underline;
   border: none;
-  width: 100%;
-  min-height: var(--tap-size);
   font: inherit;
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  text-decoration: none;
   transition: scale var(--duration-press) var(--ease-out);
 }
 
@@ -222,30 +155,18 @@
 }
 
 .auth-notice, .auth-error {
-  background: var(--surface-1);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-4);
+  @apply rounded-[var(--radius-sm)] bg-(--surface-1) px-4 py-3 text-pretty text-secondary;
   font-size: var(--text-label);
-  color: var(--ink-2);
   line-height: 1.45;
-  text-wrap: pretty;
 }
 
 .auth-notice strong {
-  display: block;
-  color: var(--ink-1);
-  margin-bottom: var(--space-1);
+  @apply mb-1 block text-content;
 }
 
 .auth-notice a {
-  color: var(--ink-1);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
-  text-underline-offset: 3px;
+  @apply -mb-2 flex min-h-tap items-center gap-2 text-content underline-offset-[3px];
   font-weight: var(--weight-semibold);
-  margin-bottom: calc(-1 * var(--space-2));
 }
 
 .auth-error {
@@ -305,10 +226,7 @@
 }
 
 .auth-quote-totals {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: 0 0 var(--space-2);
+  @apply mx-0 mt-0 mb-2 grid grid-cols-2 gap-3;
 }
 .auth-quote-totals dt { color: var(--ink-2); font-size: var(--text-label); }
 .auth-quote-totals dd {
@@ -319,10 +237,7 @@
 }
 
 .auth-goals label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-size);
+  @apply flex min-h-tap items-center gap-2;
   font-size: var(--text-row);
 }
 
@@ -333,10 +248,6 @@
 }
 
 .toast-pill.demo-notice {
-  position: fixed;
-  margin-inline: auto;
-  width: fit-content;
+  @apply pointer-events-none fixed mx-auto w-fit text-center;
   max-width: calc(100% - var(--page-gutter) * 2);
-  pointer-events: none;
-  text-align: center;
 }

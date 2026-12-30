@@ -1,13 +1,4 @@
 .bank-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--ink-1);
-  overflow-wrap: anywhere;
   font-size: var(--text-row);
   line-height: 1.4;
 }
@@ -22,15 +13,6 @@
   display: block;
   color: var(--ink-2);
   font-size: var(--text-meta);
-}
-
-.bank-car,
-.bank-tally {
-  text-align: center;
-}
-
-.bank-tally {
-  margin-bottom: var(--space-2);
 }
 
 .bank-card,
@@ -55,8 +37,6 @@
   border-radius: var(--control-radius);
 }
 
-.bank-period,
-.bank-actions,
 .bank-line,
 .bank-remember {
   display: flex;
@@ -200,12 +180,6 @@
 .bank-reconcile {
   justify-content: flex-start;
   margin-top: 0;
-}
-
-.bank-notice-input {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
 }
 
 .bank-form textarea {

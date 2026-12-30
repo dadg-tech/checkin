@@ -272,19 +272,12 @@
 }
 [data-platform] .home-dashboard .road-now .road-parking:active { opacity: 1; }
 [data-platform] .home-dashboard .road-parking-main {
-  position: relative;
-  display: grid;
-  align-content: center;
-  gap: 5px;
-  width: 100%;
-  min-height: 52px;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
   color: inherit;
   font: inherit;
-  text-align: start;
 }
 [data-platform] .home-dashboard .road-parking-main:active { opacity: .62; }
 [data-platform] .home-dashboard .road-parking-main > .ic {
@@ -294,11 +287,7 @@
   width: 20px;
   height: 20px;
 }
-[data-platform] .road-parking-actions {
-  position: relative;
-  display: flex;
-  gap: 8px;
-}
+
 [data-platform] .road-parking-actions button {
   flex: 1;
   min-height: 36px;
@@ -340,11 +329,6 @@
 [data-platform] .home-attention [data-tone="soon"] > .ic:first-child { color: var(--warning); }
 [data-platform] .home-attention [data-tone="soon"] small { color: var(--ink-1); }
 [data-platform] .home-dashboard .home-data-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--r-card);

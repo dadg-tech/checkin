@@ -111,22 +111,22 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
   return (
     <>
       <section className="form-group trip-summary tnum" aria-labelledby="trip-summary-heading">
-        <div className="trip-title">
+        <div className="trip-title flex gap-3 items-start wrap-anywhere">
           <Icon name="route" size={24} />
           <div>
-            {!trip.endDate && <span className="trip-active-status">{t("TripsSheet.activeTrip")}</span>}
+            {!trip.endDate && <span className="trip-active-status block">{t("TripsSheet.activeTrip")}</span>}
             <h3 id="trip-summary-heading">{trip.name}</h3>
             <span className="maintenance-meta">{tripDates(trip)}</span>
             <RecordByline author={trip.createdBy} />
           </div>
         </div>
         <div>
-          <div className="trip-caption">{t("TripsSheet.spent")}</div>
-          <strong className="trip-total">{money(trip.totalKopecks)}</strong>
+          <div className="trip-caption text-secondary">{t("TripsSheet.spent")}</div>
+          <strong className="trip-total block wrap-anywhere">{money(trip.totalKopecks)}</strong>
           {budget !== null && remaining !== null ? (
             <div className="trip-budget" data-over={remaining < 0}>
               <progress aria-label={t("TripsSheet.budgetSpent")} value={Math.min(Math.max(trip.totalKopecks, 0), budget)} max={budget} />
-              <dl className="trip-metrics">
+              <dl className="trip-metrics grid grid-cols-2 gap-2">
                 <div><dt>{t("TripsSheet.budget")}</dt><dd>{money(budget)}</dd></div>
                 <div><dt>{remaining < 0 ? t("TripsSheet.overBudget") : t("TripsSheet.remaining")}{" "}</dt><dd>{money(Math.abs(remaining))}</dd></div>
               </dl>
@@ -134,22 +134,22 @@ function TripSummary({ trip, writable, onEdit, onSplit }: {
           ) : <p className="maintenance-meta">{t("TripsSheet.noBudget")}</p>}
         </div>
         <div className="trip-distance">
-          <div className="trip-line">
+          <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
             <span>{t("TripsSheet.distanceTraveled")}</span>
             <strong>{formatOdometerKm(trip.distanceKm)}</strong>
           </div>
-          <dl className="trip-metrics">
+          <dl className="trip-metrics grid grid-cols-2 gap-2">
             <div><dt>{t("TripsSheet.start")}</dt><dd>{formatOdometerKm(trip.startOdometerKm)}</dd></div>
             <div><dt>{trip.endDate ? t("TripsSheet.finish") : t("TripsSheet.now")}</dt><dd>{formatOdometerKm(lastKm)}</dd></div>
           </dl>
         </div>
         {(trip.costPerKmKopecks !== null || trip.fuelCount > 0) && (
-          <div className="trip-stats">
+          <div className="trip-stats grid gap-2">
             {trip.costPerKmKopecks !== null && (
-              <div className="trip-line"><span>{distanceLabel(t("TripsSheet.costPerKm"))}</span><strong>{money(Math.round(trip.costPerKmKopecks * distanceFactor))}</strong></div>
+              <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0"><span>{distanceLabel(t("TripsSheet.costPerKm"))}</span><strong>{money(Math.round(trip.costPerKmKopecks * distanceFactor))}</strong></div>
             )}
             {trip.fuelCount > 0 && (
-              <div className="trip-line">
+              <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
                 <span>{t("TripsSheet.fillUpsOnTrip")} {trip.fuelCount}</span>
                 <strong>{trip.totalLiters > 0 ? formatLiters(trip.totalLiters) : t("TripsSheet.volumeUnknown")}</strong>
               </div>
@@ -253,7 +253,7 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
           void send({ body: retryStart, idempotencyKey });
         } else void submit(event);
       }} noValidate aria-busy={save.isPending}>
-        <div className="trip-title">
+        <div className="trip-title flex gap-3 items-start wrap-anywhere">
           <Icon name="route" size={24} />
           <div>
             <h3>{finishing?.name ?? displayCarName(car.name)}</h3>
@@ -271,7 +271,7 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
             inputMode="decimal" placeholder={t("TripsSheet.optional")} error={errors.budget?.message} />}
         </fieldset>
         {finishing && (
-          <div className="trip-line tnum" role="status">
+          <div className="trip-line wrap-anywhere flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0 tnum" role="status">
             <span>{t("TripsSheet.thisTrip")}</span>
             <strong>{finishKm !== null && finishKm >= currentKm ? formatOdometerKm(finishKm - finishing.startOdometerKm) : "—"}</strong>
           </div>
@@ -317,7 +317,7 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("TripsSheet.close")}</button>}
       rightAction={selected && <button className="sheet-nav-btn right" type="button" onClick={back}>{t("TripsSheet.backToList")}</button>}
       bottomAction={active && !selected && writable && (
-        <div className="trip-actions">
+        <div className="trip-actions flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
           <button type="button" className="sheet-primary-btn" disabled={disabled} onClick={onAddExpense}>{t("TripsSheet.addExpense")}</button>
           {canFinish && <button type="button" className="maintenance-action" disabled={disabled}
             onClick={() => setView({ kind: "finish", id: active.id })}>{t("TripsSheet.finishTrip")}</button>}
@@ -335,7 +335,7 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
         {!writable && <p className="maintenance-meta">{t("TripsSheet.tripsAreReadOnly")}</p>}
         {trips.data && !trip && (
           <section className="trip-intro section-block">
-            <div className="trip-title">
+            <div className="trip-title flex gap-3 items-start wrap-anywhere">
               <Icon name="route" size={24} />
               <div>
                 <h3>{displayCarName(car.name)}</h3>

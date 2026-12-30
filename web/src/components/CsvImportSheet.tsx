@@ -26,7 +26,7 @@ interface Props {
 function ExampleLink() {
   const { currency } = useCarScope();
   return (
-    <a className="csv-download" href={`/api/v1/expenses/csv/example?currency=${currency}&lang=${language}`} download
+    <a className="csv-download flex items-center justify-center gap-2 min-h-12" href={`/api/v1/expenses/csv/example?currency=${currency}&lang=${language}`} download
       onClick={(event) => {
         const telegram = getTelegramWebApp();
         if (isTelegramMiniApp() && telegram?.openLink) {
@@ -70,7 +70,7 @@ function Summary({ preview, report, amount, count }: { preview?: CsvPreviewRespo
   return <section className="csv-group csv-totals" aria-label={report ? t("CsvImportSheet.importResults") : t("CsvImportSheet.reviewSummary")}>
     {report && <h3 role="status"><Icon name="check" size={23} />{t("CsvImportSheet.expensesAdded")}</h3>}
     <small>{report ? t("CsvImportSheet.totalImported") : t("CsvImportSheet.newExpensesTotal")}</small>
-    <strong className="csv-amount">{formatWrappableKopecks(amount)}</strong>
+    <strong className="csv-amount block leading-[1.2] tracking-(--tracking-title)">{formatWrappableKopecks(amount)}</strong>
     {from && <small>{formatDateRu(from, 0)}{to && from !== to && " — " + formatDateRu(to, 0)}</small>}
     {preview && <dl>
       <div><dt>{t("CsvImportSheet.totalRows")}</dt><dd>{preview.total}</dd></div>
@@ -199,7 +199,7 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
   return (
     <Sheet key={title} open formLayout focusOnOpen dismissDisabled={busy} onClose={close} title={title}
       leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={close}>{report ? t("CsvImportSheet.close") : t("CsvImportSheet.cancel")}</button>}
-      bottomAction={<div className="csv-footer">
+      bottomAction={<div className="csv-footer grid grid-cols-1 gap-2 text-center wrap-anywhere">
         {errorMessage && <div role="alert" className="sheet-error-box">
           {errorMessage}
           {language === "en" && error instanceof ApiError && error.status < 500 && error.message !== errorMessage &&
@@ -221,16 +221,16 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
           event.target.value = "";
           if (file) void check(file);
         }} />}
-      <fieldset className="csv-form" disabled={busy || retry || loading}>
+      <fieldset className="csv-form grid grid-cols-1 min-w-0 gap-3 m-0 p-0 border-0 tabular-nums wrap-anywhere" disabled={busy || retry || loading}>
         <div className="csv-between">
-          <strong className="csv-car"><Icon name="car" />{carName}</strong>
+          <strong className="csv-car flex items-center gap-2"><Icon name="car" />{carName}</strong>
           {canImport && <button className="sheet-nav-btn" onClick={pick}>{t("CsvImportSheet.anotherFile")}</button>}
         </div>
         {report ? <>
           <Summary report={report} amount={report.totalKopecks} />
           <button className="sheet-nav-btn" onClick={pick}>{t("CsvImportSheet.uploadAnotherFile")}</button>
         </> : review && preview && selected ? <>
-          <small className="csv-filename">{review.file.name}</small>
+          <small className="csv-filename -mt-3">{review.file.name}</small>
           {!preview.headerErrors.length && <Summary preview={preview} amount={selected.amount} count={selected.count} />}
           {canImport && preview.needsUnits && <label className="csv-choice">
             <input type="checkbox" checked={units} onChange={(e) => setUnits(e.target.checked)} />

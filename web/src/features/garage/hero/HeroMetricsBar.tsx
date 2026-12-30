@@ -42,7 +42,7 @@ export function HeroMetricsBar({ car, summary, summaryError, month, home, onOpen
     ? [] : formatConsumption(avgLitersPer100Km).split(/(\s.*)/u);
   const price = lastPricePerLiterKopecks === null ? null : formatWrappableKopecks(Math.round(lastPricePerLiterKopecks * volumeFactor), { alwaysShowKopecks: true });
   return (
-    <div className="hero-summary garage-panel">
+    <div className="hero-summary garage-panel grid-cols-1">
       {home ? (
         <div className="hero-stats hero-stats--home">
           <button
@@ -51,8 +51,8 @@ export function HeroMetricsBar({ car, summary, summaryError, month, home, onOpen
             onClick={onOpenExpenses}
             aria-label={`${t("CarHeroCard.expenses")} ${monthLabel} ${spend}${summary ? ` · ${operationCountLabel(summary.entryCount)}` : ""}. ${t("CarHeroCard.monthlyExpenses")}. ${t("CarHeroCard.openAnalytics")}`}
           >
-            <span className="hero-home-stat-label">{t("CarHeroCard.expenses")} {monthLabel}</span>
-            <span className="hero-home-stat-line tnum">
+            <span className="hero-home-stat-label min-w-0 flex-1 truncate">{t("CarHeroCard.expenses")} {monthLabel}</span>
+            <span className="hero-home-stat-line tnum min-w-0 flex-initial flex-row flex-nowrap justify-end whitespace-nowrap">
               <strong className={spend.length > 12 ? "compact-value" : undefined}>{spend}</strong>
               {summary && (
                 <>
@@ -77,8 +77,8 @@ export function HeroMetricsBar({ car, summary, summaryError, month, home, onOpen
                 <span className="hero-pace-marker" style={{ left: `${pace.todayPercent}%` }} />
               </span>
               <span>{t("CarHeroCard.typical")}{pace.norm}</span>
-              <span className="hero-pace-key">{t("CarHeroCard.today")}</span>
-              <span className="hero-norm-breakdown">
+              <span className="hero-pace-key ms-auto flex items-center gap-1">{t("CarHeroCard.today")}</span>
+              <span className="hero-norm-breakdown flex w-full min-w-0 flex-wrap gap-x-2 gap-y-0">
                 <span>{t("CarHeroCard.recurring")} {pace.regular}</span>
                 <span>{t("CarHeroCard.reserve")} {pace.reserve}</span>
                 <span>{t("CarHeroCard.oneOff")} {pace.oneOff}</span>

@@ -1,17 +1,10 @@
 .hero-summary {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
 .hero-hub {
-  grid-column: 1 / -1;
-  min-width: 0;
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-  padding: var(--space-3) var(--space-4);
   background: var(--glass-bg), var(--surface-1);
   border: 1px solid var(--glass-border);
   border-radius: var(--card-radius);
@@ -28,43 +21,20 @@
   box-shadow: var(--focus-ring);
 }
 
-.hero-health {
-  min-width: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
 .hero-health-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  min-height: var(--tap-size);
   padding: 6px var(--space-3);
   border-radius: var(--radius-md);
   color: var(--ink-1);
   font: inherit;
-  text-align: left;
 }
 
 .hero-health-kicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
   color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 
 .hero-health-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   background: var(--success-soft);
   color: var(--success);
@@ -83,7 +53,6 @@
 }
 
 .hero-health-score {
-  flex: none;
   font-size: clamp(1.125rem, 5cqi, var(--text-title));
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-title);
@@ -92,19 +61,12 @@
 }
 
 .hero-readiness-grade {
-  flex: none;
-  display: grid;
-  place-items: center;
-  min-width: 26px;
-  min-height: 23px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
   color: var(--ink-1);
   background: var(--surface-2);
   box-shadow: var(--elev-1);
   font-size: var(--text-label);
   font-weight: var(--weight-bold);
-  font-style: italic;
   line-height: 1;
 }
 
@@ -130,9 +92,6 @@
 }
 
 .hero-health-factors {
-  display: grid;
-  gap: 0;
-  min-width: 0;
   border-top: 1px solid var(--line-strong);
 }
 
@@ -142,23 +101,15 @@
   font-size: var(--text-caption);
   color: var(--ink-2);
   line-height: 1.35;
-  overflow-wrap: anywhere;
 }
 
 .hero-health-factor {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
   padding: 6px 0;
   border: none;
   border-bottom: 1px solid var(--line-strong);
   background: none;
   color: var(--ink-1);
   font: inherit;
-  text-align: left;
 }
 
 .hero-health-factor:last-child { border-bottom: none; }
@@ -191,15 +142,6 @@
   color: var(--ink-3);
 }
 
-.hero-health-prompt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  min-width: 0;
-}
-
 .hero-health-prompt > span {
   flex: 1 1 180px;
   min-width: 0;
@@ -221,10 +163,6 @@
 }
 
 .hero-health-action {
-  flex: none;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  min-height: var(--tap-size);
   padding: 0 14px;
   border: none;
   border-radius: var(--card-radius);
@@ -236,19 +174,12 @@
 }
 
 .hero-next {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-size);
   padding: 8px 12px;
   border: none;
   border-radius: var(--radius-md);
   background: var(--surface-3);
   color: var(--ink-1);
   font: inherit;
-  text-align: left;
 }
 
 .hero-next > span {
@@ -281,28 +212,13 @@
   color: var(--ink-3);
 }
 
-.hero-subsystems {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .hero-subsystem {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  min-height: 62px;
   padding: 8px 4px 6px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--surface-3);
   color: var(--ink-1);
   font: inherit;
-  text-align: center;
 }
 
 .hero-subsystem[data-status="no_data"] {
@@ -310,8 +226,6 @@
 }
 
 .hero-subsystem-icon {
-  display: grid;
-  place-items: center;
   color: var(--ink-2);
 }
 
@@ -322,13 +236,10 @@
 .hero-subsystem[data-status="no_data"] .hero-subsystem-icon { color: var(--ink-3); opacity: .6; }
 
 .hero-subsystem-label {
-  max-width: 100%;
-  min-width: 0;
   font-size: clamp(9.5px, 2.8cqi, var(--text-caption));
   line-height: 1.15;
   font-weight: var(--weight-medium);
   color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 
 @container (width <= 390px) {
@@ -338,16 +249,6 @@
 }
 
 .hero-subsystem[data-status="urgent"] .hero-subsystem-label { color: var(--ink-1); }
-
-.hero-subsystem-dot {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  box-sizing: border-box;
-}
 
 .hero-subsystem-dot[data-status="no_data"] {
   background: transparent;
@@ -369,31 +270,14 @@
   border: none;
 }
 
-.hero-hub-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  min-width: 0;
-}
-
 .hero-disclaimer {
-  flex: 1 1 180px;
-  min-width: 0;
   margin: 0;
   font-size: var(--text-caption);
   line-height: 1.35;
   color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 
 .hero-passport-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-  min-height: var(--tap-size);
   padding: 0 var(--space-1);
   border: none;
   border-radius: var(--radius-xs);
@@ -402,15 +286,6 @@
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
-}
-
-.hero-hub-links {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  max-width: 100%;
-  flex: 0 1 auto;
-  gap: var(--space-1) var(--space-3);
 }
 
 .hero-passport-link svg { flex: none; }
@@ -531,16 +406,10 @@
   box-shadow: 0 0 0 1px var(--surface-1);
 }
 
-.hero-pace-key { display: flex; margin-inline-start: auto; align-items: center; gap: var(--space-1); }
 .hero-pace-key::before { content: ""; }
 
 .hero-norm-breakdown {
   flex: 0 0 100%;
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
   font-size: var(--text-caption);
   line-height: 1.3;
 }

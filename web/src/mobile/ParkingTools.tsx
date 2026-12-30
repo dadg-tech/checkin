@@ -67,7 +67,7 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <details className="parking-sheet">
+  return <details className="parking-sheet pt-3 pb-4">
     <summary tabIndex={0}>{t("ParkingTools.photoCoordinatesAndRate")}</summary>
     <div className="parking-layout">
       <div className="parking-actions parking-actions-pair">
@@ -79,7 +79,7 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
         <button type="button" onClick={() => setPoint(null)}>{t("ParkingSheet.removeLocation")}</button>
       </div>}
       {file && preview && <div className="parking-inline">
-        <img className="parking-thumb" src={preview} alt={t("ParkingSheet.parkingSpotPhoto")} />
+        <img className="parking-thumb w-[72px] h-[54px] object-cover rounded-(--radius-xs)" src={preview} alt={t("ParkingSheet.parkingSpotPhoto")} />
         <button type="button" onClick={() => setFile(null)}>{t("ParkingSheet.removePhoto")}</button>
       </div>}
       <div className="parking-actions" role="group" aria-label={t("ParkingSheet.parkingSpotSuggestions")}>
@@ -225,7 +225,7 @@ export function ActiveParkingTools({ session, car, canEdit, canSavePlace, mutati
   const busy = mutation.isPending;
   const maps = session.latitude !== null && session.longitude !== null ? buildParkingMapLinks(session.latitude, session.longitude) : null;
   const photoUrl = session.photoUrl && `${session.photoUrl}?v=${encodeURIComponent(session.updatedAt)}-${photoRevision}`;
-  return <details className="parking-sheet" onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details className="parking-sheet pt-3 pb-4" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary tabIndex={0}>{t("ParkingTools.parkingSpotPhotoAndPayment")}</summary>
     <div className="parking-layout" aria-busy={busy}>
       <section className="parking-card">
@@ -246,7 +246,7 @@ export function ActiveParkingTools({ session, car, canEdit, canSavePlace, mutati
             {session.spotNote ? t("ParkingSheet.editSpot") : t("ParkingSheet.addSpot")}
           </button>}
         </div>}
-        {photoUrl && <button type="button" className="parking-photo" onClick={() => onPhoto(photoUrl)} aria-label={t("ParkingSheet.viewParkingSpotPhoto")}>
+        {photoUrl && <button type="button" className="parking-photo max-w-full w-fit rounded-(--radius-sm) overflow-hidden" onClick={() => onPhoto(photoUrl)} aria-label={t("ParkingSheet.viewParkingSpotPhoto")}>
           <img src={photoUrl} alt={t("ParkingSheet.parkingSpotPhoto2")} />
         </button>}
         <div className="parking-actions">
