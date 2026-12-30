@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -349,6 +350,37 @@ func TestMonthlyPlanHTMLEscapesNames(t *testing.T) {
 	}, "RUB")
 	if strings.Contains(empty, "План на следующий месяц") {
 		t.Fatalf("empty plan still rendered:\n%s", empty)
+	}
+}
+
+func TestMonthlyReportHasOneClaim(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := reminderStore(t)
+	_, car := activeCar(t, db, 1001)
+	addExpense(t, car, "2028-02-01", 19900)
+	// Each attempt starts after the previous claim has expired.
+	for attempt := range 10 {
+		now := time.Date(2028, 3, 3, 12, 2*attempt, 0, 0, time.UTC)
+		start := make(chan struct{})
+		var claims atomic.Int32
+		var group sync.WaitGroup
+		for range 6 {
+			group.Go(func() {
+				<-start
+				report, err := car.ClaimMonthlyReport(ctx, now)
+				if err != nil {
+					t.Error(err)
+				} else if report != nil {
+					claims.Add(1)
+				}
+			})
+		}
+		close(start)
+		group.Wait()
+		if claims.Load() != 1 {
+			t.Fatalf("attempt %d: %d workers claimed one report", attempt, claims.Load())
+		}
 	}
 }
 

@@ -31,6 +31,7 @@ type MonthlyReport struct {
 func (s *ReminderRepo) ClaimMonthlyReport(ctx context.Context, now time.Time) (*MonthlyReport, error) {
 	month := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, now.Location())
 	report := &MonthlyReport{Month: month, claimedAt: now.Unix()}
+	staleBefore := now.Add(-time.Minute).Unix()
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -46,7 +47,7 @@ func (s *ReminderRepo) ClaimMonthlyReport(ctx context.Context, now time.Time) (*
 		AND NOT EXISTS (
 			SELECT 1 FROM monthly_report_deliveries WHERE car_id = c.id AND report_month = ?
 			AND (telegram_message_id IS NOT NULL OR claimed_at > ?)
-		)`, carID, s.scope.UserID, month.Format("2006-01"), now.Add(-time.Minute).Unix()).
+		)`, carID, s.scope.UserID, month.Format("2006-01"), staleBefore).
 		Scan(&report.CarName, &report.TelegramID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -75,11 +76,17 @@ func (s *ReminderRepo) ClaimMonthlyReport(ctx context.Context, now time.Time) (*
 		return nil, err
 	}
 
-	_, err = tx.ExecContext(ctx, `
+	// Another worker can claim the month after the check above, so the write repeats it.
+	result, err := tx.ExecContext(ctx, `
 		INSERT INTO monthly_report_deliveries (car_id, report_month, claimed_at) VALUES (?, ?, ?)
-		ON CONFLICT (car_id, report_month) DO UPDATE SET claimed_at = excluded.claimed_at`,
-		carID, month.Format("2006-01"), report.claimedAt)
+		ON CONFLICT (car_id, report_month) DO UPDATE SET claimed_at = excluded.claimed_at
+		WHERE monthly_report_deliveries.telegram_message_id IS NULL
+		  AND monthly_report_deliveries.claimed_at <= ?`,
+		carID, month.Format("2006-01"), report.claimedAt, staleBefore)
 	if err != nil {
+		return nil, err
+	}
+	if claimed, err := result.RowsAffected(); err != nil || claimed == 0 {
 		return nil, err
 	}
 	return report, tx.Commit()
