@@ -23,7 +23,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     });
     await page.goto("/");
     await expect(page.locator(".auto-id")).toContainText("BMW 530i");
-    if (!reduced) await expect(page.locator(".record-face")).toBeVisible();
     const selected = page.locator('[role="tab"][aria-selected="true"] .tab-pill');
     await expect(selected).toBeVisible();
     const expenses = page.locator("#tab-expenses");
@@ -58,6 +57,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       const center = pill[axis] + pill[extent] / 2;
       return pill[axis] > initial + 1 && Math.abs(center - target[axis] - target[extent] / 2) < 2;
     }).toBe(true);
+    if (!reduced) await expect(page.locator(".record-face")).toBeVisible();
     const trigger = page.locator(".tab-plus");
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Новый расход" });
@@ -108,7 +108,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.locator("#tab-more").click();
       await page.locator('.more-grid [data-route="profile"]').click();
     }
-    const toggle = page.locator(compact ? ".theme-toggle" : ".workspace-theme");
+    if (compact) await page.locator(".theme-toggle").click();
+    const toggle = compact ? page.getByRole("menuitemradio", { name: "Тёмная" }) : page.locator(".workspace-theme");
     const chrome = page.locator('meta[name="theme-color"]');
     await expect(chrome).toHaveCount(2);
     for (const meta of await chrome.all()) await expect(meta).toHaveAttribute("content", /^#ffffff$/i);
@@ -264,8 +265,9 @@ test("touch gestures open the journal and reveal actions without changing tabs",
   await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749922320 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
+  // Parking requires confirmation. Plain expenses use immediate deletion with Undo.
   await expect(await page.request.post(path + "/expenses", {
-    data: { date: "2026-12-11", category: "wash", amountKopecks: 52000 },
+    data: { date: "2026-12-11", category: "parking", amountKopecks: 52000 },
   })).toBeOK();
   const cdp = await page.context().newCDPSession(page);
   await page.goto("/");
@@ -284,7 +286,7 @@ test("touch gestures open the journal and reveal actions without changing tabs",
   const category = page.getByRole("combobox", { name: "Категория операций" });
   await category.selectOption("fuel");
   await expect(row).toHaveCount(0);
-  await category.selectOption("wash");
+  await category.selectOption("parking");
   await expect(row).toContainText("520");
   // A cancelled drag should follow the finger without enabling either action.
   await row.scrollIntoViewIfNeeded();
@@ -453,7 +455,10 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 
     const settings = await openProfile(page, "region");
     const details = settings.locator("details").filter({ has: page.getByRole("combobox", { includeHidden: true }) });
-    await expect(details.locator("summary")).toBeVisible();
+    await expect(details.getByRole("combobox").first()).toBeVisible();
+    await details.locator("summary").click();
+    await expect(details.getByRole("combobox").first()).toBeHidden();
+    if (!reduced) await expect.poll(() => details.evaluate(el => getComputedStyle(el, "::details-content").opacity)).toBe("0");
     const opacity = await details.evaluate(details => {
       const read = () => Number(getComputedStyle(details, "::details-content").opacity);
       const closed = read();

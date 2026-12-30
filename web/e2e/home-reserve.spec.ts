@@ -1,6 +1,6 @@
 import { expect, getActiveCar, test } from "./garage.ts";
 
-test("Home reserve itemizes bills for the active car and reports missing data", async ({ context, page, isMobile }) => {
+test("Expenses reserve itemizes bills for the active car and reports missing data", async ({ context, page, isMobile }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   if (!isMobile) await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
   const label = (ru: string, en: string) => isMobile ? ru : en;
@@ -30,7 +30,7 @@ test("Home reserve itemizes bills for the active car and reports missing data", 
   })).toBeOK();
 
   const bill = {
-    id: 1, name: "Annual permit", recurrenceKind: "yearly", recurrenceMonth: 5, recurrenceDay: 1,
+    id: 1, category: "parking", name: "Annual permit", recurrenceKind: "yearly", recurrenceMonth: 5, recurrenceDay: 1,
     nextDueDate: "2027-05-01", amountKopecks: 95_000, canManage: false,
   };
   await page.route("**" + first.path + "/templates", route => route.fulfill({ json: { items: [
@@ -55,6 +55,8 @@ test("Home reserve itemizes bills for the active car and reports missing data", 
   const carPicker = page.getByRole("dialog", { name: label("Автомобили", "Vehicles"), exact: true });
   await page.getByRole("heading", { name: /City car|Family car/ }).getByRole("button").click();
   await carPicker.getByRole("button", { name: /City car/ }).click();
+  await expect(region).toHaveCount(0);
+  await page.locator("#tab-expenses").click();
   const rows = region.getByRole("listitem");
   await expect(rows).toHaveCount(3);
   await expect(region).toContainText(/1[\s,]250\s₽/);
@@ -72,8 +74,10 @@ test("Home reserve itemizes bills for the active car and reports missing data", 
   await expect(region.getByText(/(?:Укажите срок или пробег:|Set a due date or mileage:) Brake check/)).toBeVisible();
   expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 
+  await page.locator("#tab-overview").click();
   await page.getByRole("heading", { name: "City car", exact: true }).getByRole("button").click();
   await carPicker.getByRole("button", { name: "Family car" }).click();
+  await page.locator("#tab-expenses").click();
   await expect(region).toContainText(label("Часть трат на ближайшие 90 дней недоступна.", "Some costs for the 90-day period are unavailable."));
   await expect(region).toContainText(label("Сумма предстоящих трат неизвестна", "Upcoming costs unknown"));
   await expect(rows).toHaveCount(0);
@@ -89,7 +93,7 @@ test("Home reserve itemizes bills for the active car and reports missing data", 
   await expect(rows).toHaveCount(0);
 });
 
-test("a real scheduled bill appears alongside the first-record prompt", async ({ page }) => {
+test("a real scheduled bill stays in Expenses while the garage shows the first-record prompt", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 783610119 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
@@ -104,6 +108,8 @@ test("a real scheduled bill appears alongside the first-record prompt", async ({
   await expect(page.getByRole("heading", { name: "Первая запись" })).toBeVisible();
   for (const name of ["Камера", "Голос", "Файл"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
+  await expect(reserve).toHaveCount(0);
+  await page.locator("#tab-expenses").click();
   const bill = reserve.getByRole("listitem").filter({ hasText: "First scheduled bill" }).first();
   await expect(bill).toContainText(/123\s₽/);
 });
@@ -123,12 +129,13 @@ test("calendar costs survive missing mileage and summary and suspected duplicate
     } }));
   }
   await page.route("**" + path + "/templates", route => route.fulfill({ json: { items: [{
-    id: 1, name: "Brake check", recurrenceKind: "yearly", recurrenceMonth: 4, recurrenceDay: 1,
+    id: 1, category: "service", name: "Brake check", recurrenceKind: "yearly", recurrenceMonth: 4, recurrenceDay: 1,
     nextDueDate: "2027-04-01", amountKopecks: 30_000,
   }] } }));
 
   await page.goto("/");
   const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
+  await page.locator("#tab-expenses").click();
   await expect(reserve.getByRole("listitem")).toHaveCount(1);
   await expect(reserve.getByRole("button", { name: /Brake check.*цена из плана.*300\s₽/ })).toBeVisible();
   await expect(reserve.getByText("Часть трат на ближайшие 90 дней недоступна.")).toBeVisible();
@@ -162,6 +169,37 @@ test("a garage without a service plan shows one prompt until work is planned", a
     data: { kind: "service", title: "Замена масла", dueDate: today, expectedAmountKopecks: 700_000 },
   })).toBeOK();
   await page.goto("/");
-  await expect(reserve.getByRole("listitem").filter({ hasText: "Замена масла" })).toHaveCount(1);
+  await expect(page.locator(".auto-id")).toBeVisible();
   await expect(prompt).toHaveCount(0);
+  await expect(reserve).toHaveCount(0);
+  await page.locator("#tab-expenses").click();
+  await expect(reserve.getByRole("listitem").filter({ hasText: "Замена масла" })).toHaveCount(1);
+});
+
+test("pricing one job in the reserve updates the total and keeps other jobs unpriced", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(new Date("2027-02-01T12:00:00Z"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 783610121 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+  for (const title of ["Oil", "Brakes"]) {
+    await expect(await page.request.post(path + "/maintenance", {
+      data: { kind: "service", title, dueDate: "2027-02-20" },
+    })).toBeOK();
+  }
+  await page.goto("/");
+  await page.locator("#tab-expenses").click();
+  const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
+  await expect(reserve).toContainText("Цены пока не указаны");
+  await reserve.getByRole("button", { name: "Указать цену · Oil" }).click();
+  const price = reserve.getByRole("textbox");
+  await price.fill("0,001");
+  await reserve.getByRole("button", { name: "Сохранить" }).click();
+  await expect(reserve.getByRole("alert")).toBeVisible();
+  await price.fill("123,50");
+  await reserve.getByRole("button", { name: "Сохранить" }).click();
+  await expect(reserve.locator(".home-reserve-total")).toHaveText(/123,50\s₽/);
+  await expect(reserve.getByRole("listitem").filter({ hasText: "Oil" })).toContainText("цена из плана");
+  await expect(reserve).toContainText("Без цены: 1");
+  await expect(reserve.getByRole("button", { name: "Указать цену · Brakes" })).toBeVisible();
 });

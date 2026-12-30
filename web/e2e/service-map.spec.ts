@@ -79,6 +79,32 @@ test("все восемь узлов доступны касанием и с к�
   }
 });
 
+test("редактирование узла остаётся выше карандаша при открытии и в конце карты", async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.use.hasTouch, "Mobile garage");
+  await page.setViewportSize({ width: 393, height: 852 });
+  const path = await garage(page, 8163020);
+  await expect(await page.request.post(`${path}/issues`, { data: {
+    title: "Стук на кочках", severity: "low", zones: ["front"],
+  } })).toBeOK();
+  await page.goto("/");
+  await page.locator(".auto-photo").tap();
+  const map = page.getByRole("region", { name: "История по узлам" });
+  await map.getByRole("button", { name: "Передняя подвеска", exact: true }).tap();
+  const edit = map.getByRole("button", { name: "Назначить узлы · Стук на кочках" });
+  const pencil = page.locator(".tabbar .tab-plus");
+  const checkClearance = async () => {
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => edit.evaluate(el => el.getBoundingClientRect().bottom))
+      .toBeLessThan((await pencil.boundingBox())!.y);
+  };
+  await checkClearance();
+  await map.evaluate(el => el.scrollIntoView({ block: "end", behavior: "instant" }));
+  await checkClearance();
+  await edit.tap();
+  const assignment = page.getByRole("dialog");
+  await expect(assignment.getByRole("checkbox", { name: "Передняя подвеска" })).toBeChecked();
+});
+
 test("карта, подготовка к СТО, заказ-наряд и назначение общего расхода", async ({ page }) => {
   const path = await garage(page, 8163001);
   const work = await page.request.post(`${path}/service-logs`, { data: {
@@ -96,7 +122,7 @@ test("карта, подготовка к СТО, заказ-наряд и на�
   await expect(await page.request.post(`${path}/expenses`, { data: {
     category: "service", amountKopecks: 2400000, date: "2025-11-30", comment: "Чек за две работы",
   } })).toBeOK();
-  await expect(await page.request.post(`${path}/issues`, { data: { title: "Стук на кочках", zones: ["front"] } })).toBeOK();
+  await expect(await page.request.post(`${path}/issues`, { data: { title: "Стук на кочках", severity: "low", zones: ["front"] } })).toBeOK();
   await expect(await page.request.post(`${path}/maintenance`, { data: {
     title: "Моторное масло", kind: "service", intervalKm: 10000, lastDoneOdometerKm: 82500, zones: ["engine"],
   } })).toBeOK();
@@ -106,7 +132,17 @@ test("карта, подготовка к СТО, заказ-наряд и на�
 
   const { map, diagram } = await openMap(page);
   await expect(diagram.getByRole("button", { name: "Мотор" })).toHaveAccessibleDescription(/Скоро ТО/);
-  await expect(diagram.getByRole("button", { name: "Передняя подвеска" })).toHaveAccessibleDescription(/Требует внимания/);
+  const front = diagram.getByRole("button", { name: "Передняя подвеска" });
+  await expect(front).toHaveAccessibleDescription(/Открытое замечание/);
+  await expect(front).toHaveAttribute("data-status", "issue");
+  if (page.viewportSize()!.width < 768) {
+    await diagram.getByRole("button", { name: "Передняя подвеска" }).click();
+    const preview = map.locator(".map-next-preview");
+    await expect(preview).toHaveText("Стук на кочках");
+    await expect(preview).toBeInViewport({ ratio: 1 });
+    const bounds = (await preview.boundingBox())!;
+    expect(bounds.y + bounds.height).toBeLessThan((await page.locator(".tabbar").boundingBox())!.y);
+  }
   await diagram.getByRole("button", { name: "Тормоза" }).click();
   const row = map.getByRole("article", { name: "Передние колодки" });
   await expect(row).toContainText(/С тех пор · 6\s?240\sкм/);
@@ -312,9 +348,9 @@ test("для другой марки работает адаптивный сп�
   expect(mapRequests).toEqual([]);
   expect(bmwRequests).toEqual([]);
 
-  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Узлы", exact: true }).click();
+  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Карта", exact: true }).click();
   const map = page.getByRole("region", { name: "История по узлам" });
-  const list = map.getByRole("group", { name: "Список узлов" });
+  const list = map.getByRole("group", { name: "Карта систем автомобиля" });
   await expect(list).toBeVisible();
   await expect(list.getByRole("button")).toHaveCount(8);
   await expect(page.getByText("Карта узлов BMW")).toHaveCount(0);

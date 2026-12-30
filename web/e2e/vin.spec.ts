@@ -32,7 +32,7 @@ test("при прогрессивной настройке BMW поиск по V
   await page.getByRole("button", { name: "Указать VIN" }).click();
   const carSheet = page.getByRole("dialog", { name: "Автомобиль" });
   await expect(carSheet).toBeVisible();
-  await carSheet.getByRole("button", { name: "Редактировать паспорт" }).click();
+  await carSheet.getByRole("button", { name: "Заполнить паспорт" }).click();
 
   const vin = carSheet.getByLabel("VIN", { exact: true });
   await vin.fill("WBAZZZZ000A123456");

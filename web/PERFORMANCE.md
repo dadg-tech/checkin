@@ -52,6 +52,23 @@ Use the same harness for both builds. The Expenses tab has its own 350 ms sample
 
 Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
+## React UI migration
+
+Each row compares the local production build immediately before the headless migration with the migrated build. Both include the earlier mobile UI changes. The harness collected eight cold and warm pairs per mode at 390 × 844 with 3× CPU throttling. Some local tests overlapped with sampling, so use these numbers as a diagnostic comparison. The acceptance thresholds above remain unchanged.
+
+| Mode | Launch | Ready p75, ms | Amount p75, ms | Confirmation p75, ms | Journal p75, ms | Slow tab intervals |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Browser | cold | 655.2 → 666.2 | 63.3 → 93.8 | 27.6 → 58.7 | 401.9 → 420.6 | 1 → 5 |
+| Browser | warm | 282.3 → 281.3 | 62.1 → 94.4 | 27.1 → 65.5 | 402.5 → 420.6 | 0 → 1 |
+| PWA | cold | 594.6 → 649 | 65.1 → 92.8 | 26.2 → 56.2 | 398.3 → 416 | 0 → 4 |
+| PWA | warm | 160.1 → 174.9 | 48 → 64.7 | 22 → 55 | 388.1 → 401.8 | 0 → 0 |
+| Mini App | cold | 821.6 → 787 | 63.1 → 90.3 | 27 → 58 | 400 → 418 | 0 → 1 |
+| Mini App | warm | 328.8 → 341.8 | 63.4 → 92 | 26.7 → 58.3 | 400.7 → 425.5 | 0 → 4 |
+
+The cold browser fetched 548.2 → 523.2 kB of compressed JavaScript and 67.0 → 61.7 kB of compressed CSS before readiness. The three gzip budgets passed at 1,106 bytes for the entry, 10,935 for SessionGate and 126,621 for App. The main App stylesheet fell from 348,597 to 290,443 uncompressed bytes. The 40 kB target remains open.
+
+The performance gate failed. In particular, opening the amount field exceeded its budget. The active language loads before translated module constants are evaluated. The core includes 6,465 messages per language and another 525 load with optional screens. The app now prepares Sonner while the sheet is open so the first saved expense can display confirmation without waiting for the initial notification import.
+
 ## Monochrome workspace
 
 Each cell shows `dev` at `1a7127d` → Phase 6 at `96328dc` → optimized build. Each build ran eight cold and repeat pairs per mode on an Apple M4 Pro running macOS 27.3 with the same harness, 3× CPU throttle and proxy settings. Journal time starts when the save response ends. Slow intervals are totals across eight Expenses tab switches per row.

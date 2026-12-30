@@ -48,10 +48,10 @@ async function forwardPosts(page: Page, path: string, loseFirst = false) {
   }, { path, loseFirst });
 }
 
-async function openComposer(page: Page) {
+async function openComposer(page: Page, action: "Создать запись" | "Новая запись" = "Создать запись") {
   await page.goto("/");
   await expect(page.locator(".auto-mileage")).toContainText(/84\s312/);
-  await page.getByRole("button", { name: "Новая запись", exact: true }).click();
+  await page.getByRole("button", { name: action, exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Новая запись" });
   const review = page.getByRole("dialog", { name: "Проверка" });
   type Attachment = Parameters<FileChooser["setFiles"]>[0];
@@ -79,8 +79,15 @@ test("review and save a backdated oil change with one payment and one mileage re
   const path = await setup(page, 797200000);
   const { review, save } = await openComposer(page);
   const yesterday = await page.evaluate(() => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  const next = page.getByRole("button", { name: "Далее", exact: true });
+  await expect(next).toBeDisabled();
+  await page.getByLabel("Текст записи").fill("   ");
+  await expect(next).toBeDisabled();
+  const muted = await next.evaluate(el => getComputedStyle(el).color);
   await page.getByLabel("Текст записи").fill("вчера поменял масло 6500 на 84700");
-  await page.getByRole("button", { name: "Далее", exact: true }).click();
+  await expect(next).toBeEnabled();
+  await expect(next).not.toHaveCSS("color", muted);
+  await next.click();
   await expect(review.getByLabel("Сумма, ₽")).toHaveValue("6500");
   await expect(review.getByLabel("Дата")).toHaveValue(yesterday);
   const reading = review.getByLabel("Пробег, км");
@@ -163,7 +170,7 @@ test("a partial fill in quick entry is counted between the two full tanks", asyn
     })).toBeOK();
   };
   await addFullFill("2026-12-11", mileage, 45);
-  const { review, choose, save } = await openComposer(page);
+  const { review, choose, save } = await openComposer(page, "Новая запись");
   await choose("fuel");
   await review.getByLabel("Сумма, ₽").fill("900");
   await review.getByLabel("Объём, л").fill("15");
@@ -317,7 +324,7 @@ test("быстрые категории и повтор используют т�
   await expect(await page.request.post(path + "/expenses", {
     data: { category: "service", amountKopecks: 85575, odometerKm: mileage, date, comment: "Полировка", source: "manual" },
   })).toBeOK();
-  const { review, save, comment } = await openComposer(page);
+  const { review, save, comment } = await openComposer(page, "Новая запись");
   const editor = page.getByRole("dialog", { name: "Новая запись" });
   const choices = editor.getByRole("group", { name: "Частые категории" });
   await expect(choices.getByRole("button", { name: "Сервис" })).toBeVisible();
@@ -380,7 +387,7 @@ test("возврат из повтора не переносит старую с
   await expect(await page.request.post(path + "/expenses", {
     data: { category: "service", amountKopecks: 85575, date, source: "manual" },
   })).toBeOK();
-  const { review, save } = await openComposer(page);
+  const { review, save } = await openComposer(page, "Новая запись");
   const editor = page.getByRole("dialog", { name: "Новая запись" });
   await editor.getByRole("button", { name: "Повторить последний расход" }).click();
   await expect(review.getByRole("spinbutton")).toHaveValue("855.75");

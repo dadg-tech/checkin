@@ -13,6 +13,34 @@ async function openGarage(page: Page, account: number) {
   return path;
 }
 
+test("новый расход показывает способы прикрепления и сохраняет введённую сумму при замене чека", async ({ page }) => {
+  await openGarage(page, 742359000);
+  await page.route("**/receipts/recognize", route => route.fulfill({ json: { amountKopecks: 99900, date: null } }));
+  const form = await openExpense(page);
+  const amount = expenseAmount(page);
+  await expect(amount).toHaveAttribute("inputmode", "decimal");
+  await expect(form.locator('[name="liters"]')).toHaveAttribute("placeholder", "Например, 31");
+  await expect(form.locator('[name="price"]')).toHaveAttribute("placeholder", "Например, 67,10");
+  await amount.fill("855,75");
+  await form.getByRole("button", { name: "Комментарий и чек" }).click();
+  for (const name of ["Снять фото", "Выбрать файл", "Сканировать QR чека"]) {
+    await expect(form.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  const photo = fileURLToPath(new URL("../../server/internal/receipts/testdata/qr_receipt.jpg", import.meta.url));
+  await form.getByLabel("Снять фото", { exact: true }).setInputFiles(photo);
+  await expect(form.getByText(/Сумма распознана/)).toBeVisible();
+  await expect(amount).toHaveValue("855,75");
+  await expect(form.getByText("qr_receipt.jpg")).toBeInViewport({ ratio: 1 });
+  const replace = form.getByRole("button", { name: "Заменить файл" });
+  await expect(replace).toBeInViewport({ ratio: 1 });
+  const chooser = page.waitForEvent("filechooser");
+  await replace.click();
+  await (await chooser).setFiles(fileURLToPath(new URL("../public/icons/icon-192.png", import.meta.url)));
+  await expect(form.getByText("icon-192.png")).toBeVisible();
+  await expect(form.getByText(/Сумма распознана/)).toBeVisible();
+  await expect(amount).toHaveValue("855,75");
+});
+
 test("назад в Telegram сохраняет черновик, повтор расхода создаёт другую запись за сегодня", { tag: "@smoke" }, async ({ page }, info) => {
   await page.addInitScript(() => {
     const feedback = (value: string) => { document.body.dataset.feedback = value; };
@@ -194,6 +222,30 @@ test("операции сохраняют поиск, фильтры и пози
   await expectWash();
 });
 
+test("swiping the saved expense notice keeps the formatted total and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openGarage(page, 742318000);
+  await openExpense(page);
+  await expenseAmount(page).fill("12345,50");
+  await expenseSave(page).click();
+  const notice = page.locator(".toast-pill[role=status]");
+  await expect(notice).toContainText(/12\s345,50\s₽/);
+  await expect(notice.getByRole("button", { name: "Изменить" })).toBeInViewport();
+  const total = page.locator(".mobile-month-total");
+  await expect(total.locator("number-flow-react")).toBeVisible();
+  await expect(total).toContainText(/12\s345,50\s₽/);
+  const message = notice.locator(".toast-message");
+  await message.hover();
+  const box = (await message.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 70, { steps: 8 });
+  await page.mouse.up();
+  await expect(notice).toBeHidden({ timeout: 1500 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(total.locator("number-flow-react")).toHaveCount(0);
+  await expect(total).toContainText(/12\s345,50\s₽/);
+});
+
 test("system decimal input handles amounts, volume and unit price", async ({ page }) => {
   const path = await openGarage(page, 742309000);
   const form = await openExpense(page);
@@ -219,6 +271,32 @@ test("system decimal input handles amounts, volume and unit price", async ({ pag
   const response = page.waitForResponse((entry) => entry.url().endsWith(`${path}/expenses`) && entry.request().method() === "POST");
   await expenseSave(page).click();
   expect(await (await response).json()).toMatchObject({ amountKopecks: 24400, liters: 4 });
+});
+
+test("шаблоны показывают подстановки и сохраняют введённую сумму", async ({ page }) => {
+  await openGarage(page, 742361000);
+  const form = await openExpense(page);
+  const templates = form.getByRole("button", { name: "Шаблоны", exact: true });
+  const amount = expenseAmount(page);
+  await templates.click();
+  const first = form.getByRole("group", { name: "Готовые шаблоны" }).getByRole("button").first();
+  const categories = form.getByRole("group", { name: "Категория", exact: true });
+  await expect(first).toHaveAccessibleName(/^АИ-95/);
+  await categories.getByRole("button", { name: "Мойка", exact: true }).click();
+  await expect(first).toHaveAccessibleName(/^Мойка 950/);
+  await categories.getByRole("button", { name: "Топливо", exact: true }).click();
+  await expect(first).toHaveAccessibleName(/^АИ-95/);
+  await expect(form.getByRole("button", { name: /Мойка 950/ })).toBeVisible();
+  await expect(form.getByRole("button", { name: /Парковка 200/ })).toBeVisible();
+  await expect(form.getByRole("button", { name: /АИ-95 40 л 2 620/ })).toBeVisible();
+  await amount.fill("2080,50");
+  await expect(form.getByText("Введённая сумма сохранится.")).toBeVisible();
+  await form.getByRole("button", { name: /АИ-95 40 л/ }).click();
+  await expect(amount).toHaveValue("2080,50");
+  await expect(form.getByLabel("Объём, л", { exact: true })).toHaveValue("40");
+  await templates.click();
+  await form.getByRole("button", { name: "Мойка Категория" }).click();
+  await expect(amount).toHaveValue("2080,50");
 });
 
 test("шаблон из формы подставляет поля, но не создаёт расход до подтверждения", async ({ page }) => {

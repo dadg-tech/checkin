@@ -24,6 +24,33 @@ async function loginCar(
   return active;
 }
 
+test("compact garage shows one record action and keeps keyboard focus when scrolling back", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact navigation only");
+  await loginCar(page, 749872000 + page.viewportSize()!.width);
+  await page.goto("/");
+  const create = page.getByRole("button", { name: "Создать запись", exact: true });
+  const pencil = page.locator(".tabbar .tab-plus");
+  await expect(create).toBeInViewport();
+  await expect(pencil).toBeHidden();
+  await expect(page.getByRole("button", { name: "Новая запись", exact: true })).toHaveCount(0);
+  await page.locator("#tab-expenses").click();
+  await expect(pencil).toBeVisible();
+  await expect(pencil).toHaveAccessibleName("Новый расход");
+  await page.locator("#tab-overview").click();
+  await expect(pencil).toBeHidden();
+
+  await page.getByRole("button", { name: "Помогите начать" }).click();
+  await expect(page.locator('[data-activation-goal="resale"]')).toBeVisible();
+  const scroll = page.locator(".mobile-scroll");
+  await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(create).not.toBeInViewport();
+  await expect(pencil).toBeVisible();
+  await pencil.focus();
+  await scroll.evaluate(el => { el.scrollTop = 0; });
+  await expect(create).toBeFocused();
+  await expect(pencil).toBeHidden();
+});
+
 test("goal selection, skip, resume after expense and reload, and vehicle isolation", async ({ page }) => {
   const first = await loginCar(page, 987654321, { name: "Skoda Octavia", odometerKm: 42000 });
   const created = await page.request.post("/api/v1/cars", {
@@ -42,7 +69,9 @@ test("goal selection, skip, resume after expense and reload, and vehicle isolati
   await page.goto(`/?car=${first.car.id}`);
   await expect(page.locator(".auto-id")).toContainText("Skoda Octavia");
 
-  // All 5 owner goals are visible on first run
+  await expect(page.locator("[data-activation-goal]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Создать запись", exact: true })).toBeInViewport();
+  await page.getByRole("button", { name: "Помогите начать" }).click();
   for (const goal of ["expenses", "service", "estimates", "import", "resale"]) {
     await expect(page.locator(`[data-activation-goal="${goal}"]`)).toBeVisible();
   }
@@ -64,6 +93,7 @@ test("goal selection, skip, resume after expense and reload, and vehicle isolati
   // Switching to Car B keeps Car B's goal state isolated
   await page.goto(`/?car=${second.id}`);
   await expect(page.locator(".auto-id")).toContainText("VW Polo");
+  await page.getByRole("button", { name: "Помогите начать" }).click();
   await expect(page.locator('[data-activation-goal="expenses"]')).toBeVisible();
   await expect(page.getByLabel("Не помню прошлую историю обслуживания")).not.toBeChecked();
 
@@ -108,6 +138,7 @@ test("goals route to real expense, service unknown-history, estimate, import (RU
 
   await page.goto(`/?car=${rub.car.id}`);
   await expect(page.locator(".auto-id")).toContainText("Mazda CX-5");
+  await page.getByRole("button", { name: "Помогите начать" }).click();
 
   // 1. Expenses goal -> real expense dialog + single manual action_selected event
   await page.locator('[data-activation-goal="expenses"]').click();
@@ -159,6 +190,7 @@ test("goals route to real expense, service unknown-history, estimate, import (RU
   // 6. USD car import routes directly to CSV without crediting last_order
   await page.goto(`/?car=${usdCar.id}`);
   await expect(page.locator(".auto-id")).toContainText("Honda Civic");
+  await page.getByRole("button", { name: "Помогите начать" }).click();
   await page.locator('[data-activation-goal="import"]').click();
   await expect(page.getByRole("button", { name: "Выписка из банка" })).toHaveCount(0);
   await page.getByRole("button", { name: "Таблица CSV / Excel" }).click();

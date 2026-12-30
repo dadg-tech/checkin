@@ -7,6 +7,30 @@ const price = /12\s?345,67\s?₽/;
 const reportTitle = "Сервисная книжка";
 const shareTitle = "Поделиться ссылкой на досье";
 
+test("garage opens the service book and work counts appear after the first entry", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact garage menu");
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 783973000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const openBook = async () => {
+    await page.goto("/");
+    await expect(page.locator(".auto-mileage")).toBeVisible();
+    await page.locator("#tab-more").click();
+    await page.locator(".more-grid [data-action=garage-list]").click();
+    await page.getByRole("button", { name: "Сервисная книжка и QR", exact: true }).click();
+    await expect(page.locator(".service-book-readiness-list")).toBeVisible();
+  };
+  await openBook();
+  const works = page.locator(".service-book-readiness-list li").filter({ hasText: "Подтверждённые работы" });
+  await expect(works).toHaveCount(0);
+  await expect(await page.request.post(path + "/service-logs", {
+    data: { kind: "service", title: "Замена масла", doneDate: "2026-02-15" },
+  })).toBeOK();
+  await openBook();
+  await expect(works).toContainText("из 1");
+});
+
 test("сервисная книжка показывает подтверждения и публикует только техническую историю", async ({ page, browserName, request }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.addInitScript(() => {
@@ -64,6 +88,15 @@ test("сервисная книжка показывает подтвержде�
   const share = page.getByRole("button", { name: shareTitle });
   const hidePrices = page.getByRole("checkbox", { name: "Скрыть цены" });
   await expect(share).toBeEnabled();
+  const addVin = report.getByRole("button", { name: /VIN не указан/ });
+  await addVin.click();
+  const vin = report.getByLabel("VIN", { exact: true });
+  await expect(vin).toBeFocused();
+  await expect(vin).toBeInViewport({ ratio: 1 });
+  await vin.fill("WVGZZZ5NZKW123456");
+  await addVin.click();
+  await expect(vin).toHaveValue("WVGZZZ5NZKW123456");
+  await report.locator(".passport-form").getByRole("button", { name: "Отмена", exact: true }).click();
   if (page.viewportSize()!.width < 768) {
     const buyer = report.getByRole("button", { name: "Паспорт для покупателя" });
     await expect(buyer).toBeVisible();

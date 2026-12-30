@@ -167,7 +167,7 @@ test("инструменты открываются поверх текущег�
 
   await tab("Ещё").click();
   await page.locator(".more-grid").getByRole("button", { name: /^Мои авто/ }).click();
-  await dialog("Автомобили").getByRole("button", { name: "Шпаргалка", exact: true }).click();
+  await dialog("Автомобили").getByRole("button", { name: "Масла, лампы и шины", exact: true }).click();
   await close("Шпаргалка по машине");
   await expect(tab("Ещё")).toHaveAttribute("aria-selected", "true");
 
@@ -175,7 +175,11 @@ test("инструменты открываются поверх текущег�
   await tab("Диагностика").click();
   await page.getByRole("button", { name: "Инструменты сервиса" }).click();
   const service = dialog("Инструменты сервиса");
-  await expect(service.getByRole("button", { name: "Сервисная книжка и QR для покупателя" })).toBeVisible();
+  const vehicleTools = service.getByRole("group", { name: "Автомобиль" });
+  await expect(vehicleTools.getByRole("button", { name: "Симптомы и записи", exact: true })).toBeVisible();
+  const records = service.getByRole("group", { name: "Планирование и документы" });
+  const book = records.getByRole("button", { name: "Сервисная книжка и QR для покупателя" });
+  await expect(book.locator("small")).toHaveText("QR для покупателя");
   await service.getByRole("button", { name: "Шины", exact: true }).click();
   await expect(dialog("Шины").getByRole("heading", { name: "Сезонные шины" })).toBeVisible();
   await close("Шины");
@@ -282,7 +286,7 @@ for (const mac of [true, false]) {
       await seedGarage(page, mac ? 749311100 : 749311200);
       await expect(page.locator(".app-viewport")).toHaveAttribute("data-platform", mac ? "mac" : "desktop");
       await page.keyboard.press(mac ? "Meta+k" : "Control+k");
-      const finder = page.getByRole("combobox", { name: "Раздел или действие" });
+      const finder = page.getByRole("combobox", { name: "Искать записи, разделы и действия" });
       await finder.fill("Журнал операций");
       await finder.press("Enter");
       await expect(page.getByRole("button", { name: /АИ-95/ })).toBeVisible();
@@ -367,17 +371,28 @@ test("dock clearance, events, empty plan and appearance controls", async ({ page
   await expect(page.locator(".events-panel")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator("#tab-maintenance").click();
-  const add = page.locator("[data-plan-add]");
+  const add = page.locator('[data-layout="compact"] [data-service-pencil], [data-layout="wide"] [data-plan-add]');
   await add.click();
   await expect(page.locator('.service-menu [data-action="add-plan"]')).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
   await expect(add).toBeFocused();
   await page.locator("#tab-more").click();
   await page.locator('.more-grid [data-route="profile"]').click();
-  const themes = page.locator(".appearance button");
+  const themes = page.locator(".appearance").getByRole("menuitemradio");
+  const trigger = page.locator(".theme-toggle");
+  await trigger.press("ArrowDown");
+  await expect(themes.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(themes.nth(1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
   for (const index of [2, 1, 0]) {
+    await page.locator(".theme-toggle").click();
     await themes.nth(index).click();
-    await expect(themes.nth(index)).toHaveAttribute("aria-pressed", "true");
+    await expect(themes).toHaveCount(0);
+    await trigger.click();
+    await expect(themes.nth(index)).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
     const dark = index === 2 || (index === 0 && await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches));
     await expect(page.locator(".app-viewport .screen")).toHaveCSS("background-color", dark ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
     expect(await page.evaluate(() => localStorage.getItem("checkin_theme_pref"))).toBe(["system", "light", "dark"][index]);
@@ -388,6 +403,10 @@ test("mobile assistant keeps entry and voice controls usable across dock changes
   test.skip(page.viewportSize()!.width >= 768, "Mobile dock only");
   await seedGarage(page, 749415000 + page.viewportSize()!.width);
   const assistant = page.locator("#tab-assistant");
+  const dock = page.locator(".tabbar .tabs");
+  const before = (await dock.boundingBox())!;
+  const pencil = (await page.locator(".tab-plus").boundingBox())!;
+  expect(before.y - pencil.y - pencil.height).toBeGreaterThanOrEqual(8);
   const input = page.getByRole("textbox", { name: "Сообщение помощнику" });
   const voice = page.getByRole("button", { name: "Продиктовать вопрос" });
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -395,7 +414,11 @@ test("mobile assistant keeps entry and voice controls usable across dock changes
     await assistant.click();
     await expect(input).toBeInViewport({ ratio: 1 });
     await expect(voice).toBeVisible();
-    await page.getByRole("button", { name: "Добавить запись в журнал" }).click();
+    await expect(dock).toHaveCSS("width", before.width + "px");
+    expect((await dock.boundingBox())!.x).toBe(before.x);
+    const add = page.getByRole("button", { name: "Добавить запись в журнал" });
+    expect((await add.boundingBox())!.y).toBeCloseTo((await voice.boundingBox())!.y, 0);
+    await add.click();
     await expect(page.getByRole("dialog", { name: "Добавить в журнал" })).toBeVisible();
     await page.keyboard.press("Escape");
     await input.fill("Пробег");
@@ -424,6 +447,23 @@ test("mobile assistant keeps entry and voice controls usable across dock changes
   }
 });
 
+test("empty chat history returns to the current car's question field without clearing a draft", async ({ page }) => {
+  await seedGarage(page, 749439000 + page.viewportSize()!.width);
+  await page.locator("#tab-assistant").click();
+  const input = page.locator("#chat-input");
+  await input.fill("Когда менять масло?");
+  await page.locator("[data-chat-history]").click();
+  const history = page.getByRole("dialog", { name: "История диалогов" });
+  await expect(history).toContainText("BMW 530i");
+  await expect(history).toContainText("История очищается при перезагрузке");
+  await history.getByRole("button", { name: "Задать первый вопрос" }).click();
+  await expect(history).toBeHidden();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Когда менять масло?");
+  await expect(page.locator(".ask-head [data-action=garage-list]")).toContainText("BMW 530i");
+  await expect(page.locator(".bubble.user")).toHaveCount(0);
+});
+
 test("mobile quick questions preserve keyboard focus after activation", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Mobile dock only");
   await seedGarage(page, 749416000 + page.viewportSize()!.width);
@@ -435,6 +475,32 @@ test("mobile quick questions preserve keyboard focus after activation", async ({
   await page.locator(".bubble-chip[data-prompt]").first().press("Enter");
   await expect(page.locator(".bubble.user")).toHaveCount(2);
   await expect(page.locator("#chat-input")).toBeFocused();
+});
+
+test("mobile expense requires a positive amount and keeps it visible over receipt actions", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Mobile expense sheet only");
+  await seedGarage(page, 749496000 + page.viewportSize()!.width);
+  await page.getByRole("tab", { name: "Расходы" }).click();
+  await page.getByRole("button", { name: "Новый расход", exact: true }).click();
+  const amount = expenseAmount(page);
+  const save = page.locator("#rec-submit");
+  await expect(save).toBeDisabled();
+  await amount.fill("0");
+  await expect(save).toBeDisabled();
+  const muted = await save.evaluate(el => getComputedStyle(el).backgroundColor);
+  await amount.fill("0,01");
+  await expect(save).toBeEnabled();
+  await expect(save).not.toHaveCSS("background-color", muted);
+  await amount.fill("2080");
+  await page.getByRole("button", { name: "Комментарий и чек" }).click();
+  const body = page.locator(".mobile-record-sheet .panel-body");
+  const summary = page.locator(".mobile-record-sheet .panel-head .sub");
+  await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(summary).toHaveText(/2\s080\s₽/);
+  await expect(summary).toBeInViewport();
+  await expect(page.locator(".record-receipt-actions")).toBeInViewport();
+  await body.evaluate(el => { el.scrollTop = 0; });
+  await expect(summary).toBeHidden();
 });
 
 test("mobile tires selection is a status, not an extra tab stop", async ({ page }) => {
@@ -455,7 +521,7 @@ test("garage map keeps short actions and long service history clear of the tabs"
   const width = page.viewportSize()!.width;
   test.skip(width >= 768, "Compact garage only");
   if (width === 320) await page.setViewportSize({ width, height: 568 });
-  await seedGarage(page, 749427000 + width);
+  await seedGarage(page, 749497000 + width);
   const panel = page.locator(".map-detail");
   const openEngine = async () => {
     await page.locator(".auto-photo").click();
@@ -530,11 +596,13 @@ test("service menu fits its actions and keeps keyboard navigation visible", asyn
   test.skip(page.viewportSize()!.width >= 768, "Compact service only");
   await seedGarage(page, 749423000 + page.viewportSize()!.width);
   await page.getByRole("tab", { name: "Сервис" }).click();
-  const add = page.locator("[data-plan-add]");
+  const add = page.locator('[data-layout="compact"] [data-service-pencil], [data-layout="wide"] [data-plan-add]');
   await add.press("Enter");
   const menu = page.locator(".service-menu");
   const actions = menu.getByRole("button");
   await expect(actions.first()).toBeFocused();
+  await expect(menu.locator("[data-action=add-service] small")).toHaveText("Уже сделали");
+  await expect(menu.locator("[data-action=add-plan] small")).toHaveText("Нужно сделать");
   expect(await menu.evaluate(el => el.getBoundingClientRect().bottom -
     el.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThan(12);
   await menu.locator("[data-action=add-plan]").press("Enter");
@@ -547,10 +615,106 @@ test("service menu fits its actions and keeps keyboard navigation visible", asyn
   await page.locator("[data-service-pencil]").press("Enter");
   await expect(actions.first()).toBeFocused();
   await expect(menu).toBeInViewport({ ratio: 1 });
+  const icons = menu.locator("button > svg");
+  await expect(icons).toHaveCount(3);
+  expect(await icons.evaluateAll(items => items.every(item => {
+    const { width, height } = item.getBoundingClientRect();
+    return Math.min(width, height) >= 24;
+  }))).toBe(true);
   await page.keyboard.press("End");
   await expect(actions.last()).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Home");
   await expect(actions.first()).toBeInViewport({ ratio: 1 });
+});
+
+test("service sections adapt to large text and issue priority updates in place", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact service only");
+  await seedGarage(page, 749427000 + page.viewportSize()!.width);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/issues", {
+    data: { title: "Стук в подвеске", severity: "low", reportedDate: "2026-05-12" },
+  })).toBeOK();
+  await page.reload();
+  await page.getByRole("tab", { name: "Сервис" }).click();
+  const sections = page.getByRole("combobox", { name: "Разделы сервиса" });
+  await expect(sections).toBeHidden();
+  await page.getByRole("tab", { name: "История" }).click();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect(sections).toHaveValue("history");
+  await expect(sections.locator("option")).toHaveText(["План", "История", "Диагностика"]);
+  await expect(page.locator(".history-actions button")).toHaveCount(2);
+  await expect(page.getByText("Запишите работу вручную или загрузите заказ-наряд.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Проверить смету", exact: true })).toBeVisible();
+  await sections.selectOption("diag");
+  const issue = page.getByRole("button", { name: /Стук в подвеске/ });
+  await expect(issue).toContainText("Низкая важность");
+  await issue.click();
+  const dialog = page.getByRole("dialog", { name: "Замечание", exact: true });
+  await expect(dialog.getByRole("button", { name: "Удалить замечание", exact: true })).toBeVisible();
+  await dialog.locator("[name=severity]").selectOption("high");
+  await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(issue).toContainText("Высокая важность");
+  await sections.selectOption("plan");
+  await expect(page.getByRole("heading", { name: "План обслуживания" })).toBeVisible();
+  await sections.selectOption("diag");
+  await issue.click();
+  await dialog.getByRole("button", { name: "Записать ремонт и закрыть" }).click();
+  const repair = page.getByRole("dialog", { name: "Закрыть замечание" });
+  await expect(repair).toContainText("Стук в подвеске");
+  const cost = repair.locator("[name=costRubles]");
+  const category = repair.getByLabel("Категория расхода");
+  await expect(category).toHaveCount(0);
+  await cost.fill("0");
+  await expect(category).toHaveCount(0);
+  await cost.fill("950");
+  await expect(category).toHaveValue("service");
+  await cost.clear();
+  await expect(category).toHaveCount(0);
+});
+
+test("a first due date cannot enable saving a task without a name", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact service only");
+  await seedGarage(page, 749429000 + page.viewportSize()!.width);
+  await page.getByRole("tab", { name: "Сервис" }).click();
+  await page.locator('[data-layout="compact"] [data-service-pencil], [data-layout="wide"] [data-plan-add]').click();
+  await page.locator(".service-menu [data-action=add-plan]").click();
+  const sheet = page.locator(".mobile-service-sheet");
+  const save = sheet.getByRole("button", { name: "Добавить в план" });
+  const name = sheet.locator("[name=taskName]");
+  const date = sheet.locator("[name=dueDate]");
+  await expect(save).toBeDisabled();
+  await date.fill("2027-01-10");
+  await expect(save).toBeDisabled();
+  await name.fill("   ");
+  await expect(save).toBeDisabled();
+  await sheet.getByRole("button", { name: "Сбросить срок" }).click();
+  await expect(date).toHaveValue("");
+  await expect(save).toBeDisabled();
+  await date.fill("2027-01-10");
+  await name.fill("Заменить щётки");
+  await expect(save).toBeEnabled();
+  await expect(date).toHaveValue("2027-01-10");
+  await name.clear();
+  await expect(save).toBeDisabled();
+});
+
+test("clearing the first due date keeps the task name", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact service only");
+  await seedGarage(page, 749428000 + page.viewportSize()!.width);
+  await page.getByRole("tab", { name: "Сервис" }).click();
+  await page.locator('[data-layout="compact"] [data-service-pencil], [data-layout="wide"] [data-plan-add]').click();
+  await page.locator(".service-menu [data-action=add-plan]").click();
+  const sheet = page.locator(".mobile-service-sheet");
+  const name = sheet.locator("[name=taskName]");
+  const date = sheet.locator("[name=dueDate]");
+  await name.fill("Проверить щётки");
+  await date.fill("2027-01-10");
+  await expect(sheet.getByText("Указать дату")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Сбросить срок" }).click();
+  await expect(date).toHaveValue("");
+  await expect(name).toHaveValue("Проверить щётки");
+  await sheet.getByRole("button", { name: "Добавить в план" }).click();
+  await expect(page.getByRole("button", { name: /Проверить щётки/ })).toContainText("Без срока");
 });
 
 test("recurring service tasks remain readable after saving", async ({ page }) => {
@@ -562,7 +726,7 @@ test("recurring service tasks remain readable after saving", async ({ page }) =>
   await page.clock.setFixedTime(reading);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await page.getByRole("tab", { name: "Сервис" }).click();
-  await page.locator("[data-plan-add]").click();
+  await page.locator('[data-layout="compact"] [data-service-pencil], [data-layout="wide"] [data-plan-add]').click();
   await page.locator(".service-menu [data-action=add-plan]").click();
   const sheet = page.locator(".mobile-service-sheet");
   await sheet.locator("[name=taskName]").fill("Замена масла");
@@ -572,8 +736,8 @@ test("recurring service tasks remain readable after saving", async ({ page }) =>
   const task = page.getByRole("button", { name: /Замена масла/ });
   await expect(task).toContainText(/Каждые 10\s000\sкм/);
   await expect(task).toContainText(/Осталось 10\s000\sкм/);
-  expect(await task.evaluate(el => el.querySelector(".r-main")!.getBoundingClientRect().bottom <=
-    el.querySelector(".r-val")!.getBoundingClientRect().top)).toBe(true);
+  expect(await task.evaluate(el => el.querySelector(".r-meta")!.getBoundingClientRect().bottom <=
+    el.querySelector(".task-row-status")!.getBoundingClientRect().top)).toBe(true);
   await page.getByRole("tab", { name: "Авто" }).click();
   await page.clock.setFixedTime(new Date(reading.getTime() + 30 * 86400000));
   await page.getByRole("tab", { name: "Сервис" }).click();
@@ -591,7 +755,10 @@ test("service history keeps large mileage readable and restores focus", async ({
   await page.reload();
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await page.getByRole("tab", { name: "Сервис" }).click();
-  await page.getByRole("tab", { name: "История" }).click();
+  await expect(page.getByRole("tablist", { name: "Разделы сервиса" })).toBeHidden();
+  const sections = page.getByRole("combobox", { name: "Разделы сервиса" });
+  await sections.selectOption("history");
+  await expect(sections).toHaveValue("history");
   const row = page.getByRole("button", { name: /Замена колодок/ });
   await expect(row).toContainText(/81\s930\sкм/);
   expect(await row.locator(".r-meta").evaluate(el => {
@@ -654,12 +821,12 @@ test("document expiry returns focus to the row and then the garage", async ({ pa
 
 test("vehicle picker keeps large titles readable and restores focus", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
-  await seedGarage(page, 749428000 + page.viewportSize()!.width, true);
+  await seedGarage(page, 749498000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   const trigger = page.locator(".auto-id button");
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog");
-  const manage = dialog.getByRole("button", { name: /Управление гаражом/ });
+  const manage = dialog.getByRole("button", { name: /Добавление и архив машин/ });
   for (const title of ["Автомобили", "Управление гаражом"]) {
     const heading = dialog.getByRole("heading", { name: title, exact: true });
     await expect(heading).toBeVisible();
@@ -685,6 +852,9 @@ test("odometer validation respects miles and clears after correction", async ({ 
   const mileage = page.locator(".auto-mileage");
   await mileage.press("Enter");
   const field = page.locator("#car-odo-input");
+  const scan = page.getByRole("button", { name: "Фото приборной панели" });
+  await expect(scan).toBeVisible();
+  expect((await scan.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await field.fill("0");
   await expect(page.locator("#car-odo-error")).toHaveText("Проверьте пробег в милях");
   await expect(field).toHaveAttribute("aria-invalid", "true");
@@ -739,10 +909,6 @@ test("compact screens reflow at double text size", async ({ page }) => {
   })).toBeOK();
   await page.reload();
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  await expect(page.getByRole("region", { name: "Резерв на 90 дней" }).getByRole("listitem")).toHaveCount(1);
-  await page.addStyleTag({ content: ".home-reserve-link { letter-spacing: 0.12em; }" });
-  const reserve = page.locator(".home-reserve");
-  expect(await reserve.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await checkWidth(page);
   await expect(page.locator(".garage-bar .m-title")).toHaveCSS("font-size", "68px");
   await expect(page.locator(".auto-mileage strong")).toContainText(/84\s312\s*км/);
@@ -751,6 +917,10 @@ test("compact screens reflow at double text size", async ({ page }) => {
   expect(await page.locator(".ask-ideas button").evaluateAll(items =>
     items.every(el => el.scrollHeight <= el.clientHeight + 1))).toBe(true);
   await page.getByRole("tab", { name: "Расходы" }).click();
+  await expect(page.getByRole("region", { name: "Резерв на 90 дней" }).getByRole("listitem")).toHaveCount(1);
+  await page.addStyleTag({ content: ".home-reserve-link { letter-spacing: 0.12em; }" });
+  const reserve = page.locator(".home-reserve");
+  expect(await reserve.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await expect(page.locator(".chart-month")).toHaveCount(7);
   await checkWidth(page);
   const scroll = page.locator(".mobile-scroll");
@@ -786,7 +956,8 @@ test("stop a pending assistant response and retry the question", async ({ page }
     await route.abort();
   }, { times: 1 });
   const request = page.waitForRequest("**/summary?*");
-  await field.press("Enter");
+  if (page.viewportSize()!.width < 768) await page.getByRole("button", { name: "Отправить", exact: true }).tap();
+  else await field.press("Enter");
   await request;
   try {
     await page.locator(".send-btn:has(.stop-response)").click();
@@ -837,4 +1008,59 @@ test("month switching keeps totals and category links in sync", async ({ page })
   await expect(page.locator(".chart-readout")).toContainText("987");
   await expect(page.locator(".mobile-month-total")).toContainText(/11\s030,50/);
   await expect(picker).toHaveValue("2026-12");
+});
+
+test("service action capsules preserve separate touch targets and keep icons above glass", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact service list only");
+  await seedGarage(page, 749599000 + width);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/maintenance", {
+    data: { kind: "service", title: "Замена фильтров", dueDate: "2026-12-20" },
+  })).toBeOK();
+  await page.reload();
+  await page.locator("#tab-maintenance").click();
+  const actions = page.locator(".task-row-actions").first();
+  await expect(actions).toBeVisible();
+  const done = actions.getByRole("button", { name: "Отметить выполненным", exact: true });
+  await expect(done).toHaveAccessibleDescription(/Замена фильтров/);
+  const later = actions.getByRole("button", { name: "Позже" });
+  const a = (await done.boundingBox())!;
+  const b = (await later.boundingBox())!;
+  expect(Math.min(a.width, a.height, b.width, b.height)).toBeGreaterThanOrEqual(44);
+  expect(a.x + a.width <= b.x || a.y + a.height <= b.y).toBeTruthy();
+  await expect(actions.locator(".task-glass")).toHaveCSS("pointer-events", "none");
+  await expect(actions.locator(".task-glass")).toHaveCSS("z-index", "-1");
+  const completions: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().endsWith("/complete")) completions.push(request.url());
+  });
+  await done.click();
+  const work = page.getByRole("dialog", { name: "Замена фильтров" });
+  await expect(work.getByRole("button", { name: "Записать выполнение" })).toBeVisible();
+  await work.getByRole("button", { name: "Изменить", exact: true }).click();
+  const task = page.getByRole("dialog", { name: "Задача", exact: true });
+  const save = task.getByRole("button", { name: "Сохранить", exact: true });
+  const title = task.getByLabel("Название", { exact: true });
+  await expect(save).toBeEnabled();
+  await title.fill("  ");
+  await expect(save).toBeDisabled();
+  await title.fill("Замена фильтров");
+  await expect(save).toBeEnabled();
+  const recurrence = task.locator(".maintenance-recurrence > summary");
+  await expect(recurrence.locator("svg")).toHaveCount(1);
+  await recurrence.click();
+  await expect(task.locator("[name=intervalMonths]")).toBeVisible();
+  await recurrence.click();
+  await expect(task.locator("[name=intervalMonths]")).toBeHidden();
+  await expect(task.getByRole("button", { name: "Отметить выполненным", exact: true })).toBeVisible();
+  const saveBox = (await save.boundingBox())!;
+  expect(Math.min(saveBox.width, saveBox.height)).toBeGreaterThanOrEqual(44);
+  await page.keyboard.press("Escape");
+  await expect(task).toBeHidden();
+  await expect(done).toBeEnabled();
+  expect(completions).toEqual([]);
+  await later.click();
+  const notice = page.getByRole("status").filter({ hasText: "Задача отложена на 7 дней" });
+  await expect(notice.getByRole("button", { name: "Отменить" })).toBeVisible();
 });

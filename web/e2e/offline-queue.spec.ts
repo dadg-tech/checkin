@@ -80,7 +80,7 @@ test.describe("офлайн-очередь с service worker", () => {
   await carSheet.getByRole("button", { name: "Обновить", exact: true }).click();
   await expect(carSheet.getByText("Пробег сохранён на устройстве", { exact: false })).toBeVisible();
   await expect(carSheet.getByText(/Ждёт отправки/)).toBeVisible();
-  await carSheet.getByRole("button", { name: "Готово", exact: true }).click();
+  await carSheet.getByRole("button", { name: page.viewportSize()!.width < 768 ? "Закрыть без сохранения" : "Готово", exact: true }).click();
   await expect(carSheet).toBeHidden();
 
   await openServiceSection(page, "Проблемы");
@@ -240,20 +240,22 @@ test.describe("отказ сервера с service worker", () => {
     await otherProfile.getByRole("button", { name: "Отменить выход" }).click();
   }
   await other.close();
-  let rejected = 0;
-  await context.route(`**${endpoint}`, async route => {
-    const request = route.request();
-    if (request.method() !== "POST") return route.continue();
-    rejected++;
-    await route.fulfill({
-      status: 400,
-      contentType: "application/json; charset=utf-8",
-      body: JSON.stringify({ error: { code: "validation_error", message: "Проверьте сумму", field: "amountKopecks" } }),
-    });
-  });
+  // WebKit can bypass context.route on a service-worker-controlled page.
+  const rejected = await page.evaluateHandle(endpoint => {
+    const original = window.fetch;
+    let count = 0;
+    window.fetch = async (input, options) => {
+      const url = new URL(input instanceof Request ? input.url : input, location.href);
+      const method = options?.method ?? (input instanceof Request ? input.method : "GET");
+      if (method !== "POST" || url.origin !== location.origin || url.pathname !== endpoint) return original(input, options);
+      count++;
+      return Response.json({ error: { code: "validation_error", message: "Проверьте сумму", field: "amountKopecks" } }, { status: 400 });
+    };
+    return () => count;
+  }, endpoint);
   await goOnline(page, context);
   await expect(page.locator(".offline-banner")).toContainText("Не отправлено · 1 · Проверьте сумму", { timeout: 8_000 });
-  expect(rejected).toBe(1);
+  expect(await rejected.evaluate(count => count())).toBe(1);
   let expenses = await (await page.request.get(`${path}/expenses?month=2026-12`)).json();
   expect(expenses.items).toEqual([]);
 
@@ -275,7 +277,7 @@ test.describe("отказ сервера с service worker", () => {
   await expect(row.getByRole("button", { name: "Удалить" })).toBeVisible();
 
   await row.getByRole("button", { name: "Повторить" }).click();
-  await expect.poll(() => rejected, { timeout: 8_000 }).toBe(2);
+  await expect.poll(() => rejected.evaluate(count => count()), { timeout: 8_000 }).toBe(2);
   await expect(row.locator(".offline-queue-status")).toHaveText("Не отправлено", { timeout: 8_000 });
   expenses = await (await page.request.get(`${path}/expenses?month=2026-12`)).json();
   expect(expenses.items).toEqual([]);

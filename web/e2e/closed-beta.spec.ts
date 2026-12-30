@@ -140,6 +140,8 @@ test("повторяет выдачу той же ссылки и делится
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
   const settings = await openProfile(page, "invite");
+  await expect(settings).toHaveAccessibleName("Поделиться приложением");
+  await expect(settings.getByLabel("Роль по приглашению")).toHaveCount(0);
   const invitations = settings.getByRole("region", { name: "Пригласить друга" });
   await expect(invitations.getByRole("status")).toHaveText("Осталось приглашений: 1 из 2");
   await invitations.getByRole("button", { name: "Создать приглашение" }).press("Enter");
@@ -179,7 +181,7 @@ test("в браузере показывает приглашения без о�
   });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
   const settings = await openProfile(page, "invite");
   const invitations = settings.getByRole("region", { name: "Пригласить друга" });
   const create = invitations.getByRole("button", { name: "Создать приглашение" });

@@ -14,7 +14,11 @@ test("estimate lines and discussed questions recover in the originating tab", as
   };
   let dialog = await open();
   const text = "  Фильтр 1400\n\nФильтр 1400\nИтого 2900  \n";
-  await dialog.getByLabel("Строки сметы").fill(text);
+  const lines = dialog.getByLabel("Строки сметы");
+  await expect(lines).toHaveValue("");
+  await expect(lines).toHaveAttribute("placeholder", "Замена масла 1800\nФильтр 1400");
+  await lines.fill(text);
+  await expect(lines).toHaveValue(text);
   const check = dialog.getByRole("button", { name: "Проверить смету", exact: true });
   await check.click();
   const verdict = dialog.getByRole("heading", { name: "Замечаний: 2" });
@@ -197,4 +201,30 @@ test("an unfinished check is not reported as a clean estimate", async ({ page })
   available = true;
   await dialog.getByRole("button", { name: "Повторить загрузку" }).click();
   await expect(dialog.getByRole("heading", { name: "Замечаний не найдено" })).toBeVisible();
+});
+
+test("a five-page scan shows OCR coverage before review", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 783854000 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+  await page.route("**/estimates/recognize", route => route.fulfill({ json: { text: "Фильтр 1400", scannedPages: 3 } }));
+  const pages = [3, 4, 5, 6, 7];
+  const pdf = [
+    "%PDF-1.4",
+    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+    "2 0 obj << /Type /Pages /Count 5 /Kids [3 0 R 4 0 R 5 0 R 6 0 R 7 0 R] >> endobj",
+    ...pages.map(id => `${id} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj`),
+    "trailer << /Root 1 0 R /Size 8 >>", "%%EOF",
+  ].join("\n");
+  await page.goto("/?action=estimate");
+  const dialog = page.getByRole("dialog", { name: "Проверка сметы", exact: true });
+  await dialog.getByLabel("Файл сметы").setInputFiles({
+    name: "five.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf),
+  });
+  await expect(dialog.locator("[data-estimate-coverage]")).toContainText(/1–3 из 5.*Допишите/);
+  await dialog.getByLabel("Строки сметы").fill("");
+  await expect(dialog.locator("[data-estimate-coverage]")).not.toContainText("five.pdf");
 });

@@ -75,13 +75,32 @@ test("monthly report opens the authoritative complete month and keeps newer hist
   await expect(panel).toBeVisible();
   const picker = panel.getByRole("combobox", { name: /История отчётов|Report history/ });
   await expect(picker).toHaveValue(latest);
+  const heading = panel.locator("#monthly-report-heading");
+  const expectPeriod = async () => {
+    if (page.viewportSize()!.width >= 768) return;
+    const label = await picker.locator("option:checked").innerText();
+    await expect(heading).toHaveText(/^(Отчёт за|Report for) /);
+    await expect(heading).toContainText(label, { ignoreCase: true });
+    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  };
+  await expectPeriod();
   expect(reports[0]).toBe("");
-  await expect(panel.getByText(/покрытие неполное: нужны|incomplete coverage: readings/).first()).toBeVisible();
-  const cost = panel.locator(".monthly-report-metrics > div").nth(1);
-  await expect(cost).toContainText("—");
+  await expect(picker.locator("option:checked")).not.toContainText(/2\s500/);
+  const metrics = panel.locator(".monthly-report-metrics");
+  await expect(metrics).toContainText(/Пробег за часть месяца|Partial month distance/);
+  await expect(metrics).not.toContainText(/Стоимость километра|Cost per kilometre|—/);
+  const explanation = panel.getByText(/покрытие неполное: нужны|incomplete coverage: readings/).first();
+  const details = panel.locator(".monthly-report-details > summary");
+  if (await details.count()) {
+    await expect(explanation).toBeHidden();
+    await details.press("Enter");
+  }
+  await expect(explanation).toBeVisible();
 
   await picker.selectOption(older);
   await expect(page.locator(".monthly-report select")).toHaveValue(older);
+  await expectPeriod();
+  await expect(panel.locator(".monthly-report-total")).toContainText(/1\s500/);
   await expect(page.locator(".monthly-report select").locator('option[value="' + latest + '"]')).toHaveCount(1);
   await expect(page.locator(".monthly-report").getByText(/Предстоящие работы|Upcoming tasks/)).toHaveCount(0);
   expect(reports).toContain(older);
@@ -167,7 +186,20 @@ test("recommendations keep owner actions only and editors read them", async ({ p
   await page.getByRole("tab", { name: /^(Сервис|Service)$/ }).click();
   const ownerPanel = page.locator(".recommendations");
   await expect(ownerPanel).toBeVisible();
-  await expect(ownerPanel.getByRole("button", { name: /^(Выполнено|Done)$/ })).toBeVisible();
+  const planned = ownerPanel.locator(".plan-recommendations");
+  await expect(planned.locator("summary")).toBeVisible();
+  await expect(planned.locator("summary small")).toHaveText(/ТО просрочено|overdue/i);
+  await expect(page.getByText("Просроченная замена масла", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await planned.locator("summary").press("Enter");
+  await expect(planned.getByText("Просроченная замена масла", { exact: true })).toBeVisible();
+  const openTask = planned.locator(".recommendation-actions").getByRole("button").first();
+  await expect(openTask).toHaveAccessibleName(/^(Открыть задачу|Open task)$/);
+  await expect(planned.getByRole("button", { name: /^(Скрыть подсказку|Hide tip)$/ })).toBeVisible();
+  await expect(planned).toContainText(/задача останется в плане|keeps the task in your plan/i);
+
+  await openTask.click();
+  await expect(page.getByRole("dialog", { name: "Просроченная замена масла" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const inviteResponse = await page.request.post(path + "/family/invites", {
     headers: { "Idempotency-Key": "reports-e2e-family-" + car.id },
@@ -185,6 +217,7 @@ test("recommendations keep owner actions only and editors read them", async ({ p
   await editorPage.getByRole("tab", { name: /^(Сервис|Service)$/ }).click();
   const editorPanel = editorPage.locator(".recommendations");
   await expect(editorPanel).toBeVisible();
-  await expect(editorPanel.getByRole("button", { name: /^(Выполнено|Done|Напомнить позже|Remind later|Неактуально|Dismiss)$/ })).toHaveCount(0);
+  await editorPanel.locator(".plan-recommendations summary").click();
+  await expect(editorPanel.getByRole("button", { name: /^(Скрыть подсказку|Hide tip|Выполнено|Done|Напомнить позже|Remind later|Неактуально|Dismiss)$/ })).toHaveCount(0);
   await editorContext.close();
 });

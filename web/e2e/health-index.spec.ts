@@ -26,11 +26,11 @@ test("индекс пересчитывается после изменения 
   expect(await index.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   await index.getByRole("button", { name: /Стук спереди/ }).click();
-  const issue = page.getByRole("dialog", { name: "Проблема", exact: true });
+  const issue = page.getByRole("dialog", { name: "Замечание", exact: true });
   await issue.getByLabel("Важность").selectOption("low");
   await issue.getByRole("button", { name: "Сохранить" }).click();
   await expect(issue).toBeHidden();
   await expect(button).toContainText("75 из 100");
   await index.getByRole("button", { name: /Замена масла/ }).click();
-  await expect(page.getByRole("dialog", { name: "Дело", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Задача", exact: true })).toBeVisible();
 });

@@ -64,7 +64,26 @@ test("install offers push, identifies this browser and updates the device count 
   await expect(profile.getByText("Подключить это устройство")).toBeVisible();
   expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).pushManager.getSubscription())).toBeNull();
   await profile.getByRole("switch", { name: "Присылать на подключённые устройства" }).click();
-  await expect(row).toContainText("Выкл.");
+  await expect(row).toContainText("Нет канала");
+  const delivery = profile.getByRole("region", { name: "Способы получения уведомлений" });
+  await expect(delivery).toContainText("Уведомления не придут");
+  const summary = delivery.getByRole("status").filter({ hasText: "Уведомления не придут" });
+  await expect(summary).toContainText("Выбрано событий — 4");
+  await profile.getByRole("switch", { name: "Ближайшие сроки" }).click();
+  await expect(summary).toContainText("Выбрано событий — 3");
+  const topics = profile.getByRole("heading", { name: "О чём напоминать" });
+  expect((await delivery.boundingBox())!.y).toBeLessThan((await topics.boundingBox())!.y);
+});
+
+test("iPhone explains Home Screen installation and the permission step separately", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "iPhone" });
+    Object.defineProperty(navigator, "standalone", { value: false });
+  });
+  await start(page, 749625000);
+  const profile = await openProfile(page, "reminders");
+  await expect(profile.getByText(/экран «Домой».*откройте.*разрешите уведомления/)).toBeVisible();
+  await expect(profile.getByRole("button", { name: "Подключить это устройство" })).toHaveCount(0);
 });
 
 test("blocked permission shows recovery immediately and channel forms expand on demand", async ({ page }) => {
@@ -72,14 +91,14 @@ test("blocked permission shows recovery immediately and channel forms expand on 
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   const profile = await openProfile(page, "reminders");
   await expect(profile.getByRole("heading", { name: "О чём напоминать" })).toBeVisible();
-  await expect(profile.getByText(/Уведомления запрещены в настройках браузера/)).toBeVisible();
+  await expect(profile.getByText(/Уведомления запрещены/)).toBeVisible();
   await expect(profile.getByText("Подключить это устройство")).toHaveCount(0);
   await expect(profile.getByLabel("Тема", { exact: true })).toBeHidden();
-  await profile.locator("summary").filter({ hasText: "ntfy" }).click();
+  await profile.getByRole("button", { name: /ntfy/ }).click();
   await expect(profile.getByLabel("Тема", { exact: true })).toBeVisible();
-  const email = profile.locator("details").filter({ hasText: "Почта" });
+  const email = profile.locator(".notification-channel").filter({ hasText: "Почта" });
   await expect(email.locator("p").first()).toBeHidden();
-  await email.locator("summary").click();
+  await email.getByRole("button", { name: /Почта/ }).click();
   await expect(email.locator("p").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText(offer)).toHaveCount(0);
@@ -92,7 +111,7 @@ test("timed parking offers push and remembers dismissal", async ({ page }) => {
   await page.locator('[data-action="parking"]').click();
   const parking = page.getByRole("dialog", { name: "Парковка", exact: true });
   await parking.locator('[name="place"]').fill("У вокзала");
-  await parking.locator('[name="minutes"]').fill("60");
+  await parking.getByRole("button", { name: "60 мин", exact: true }).click();
   await parking.getByRole("button", { name: "Я припарковался" }).click();
   await expect(page.getByText(offer)).toBeVisible();
   await page.getByRole("button", { name: "Закрыть уведомление" }).click();
@@ -109,7 +128,7 @@ test("timed parking offers push and remembers dismissal", async ({ page }) => {
 test("saving a scheduled maintenance task offers push after the sheet closes", async ({ page }) => {
   await start(page, 749640000);
   await page.getByRole("tab", { name: "Сервис" }).click();
-  await page.locator("[data-plan-add]").click();
+  await page.locator('[data-layout="compact"] [data-service-pencil], [data-layout="wide"] [data-plan-add]').click();
   await page.locator(".service-menu [data-action=add-plan]").click();
   const sheet = page.locator(".mobile-service-sheet");
   await sheet.locator("[name=taskName]").fill("Замена масла");

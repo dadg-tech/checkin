@@ -30,7 +30,7 @@ test("fresh Telegram launch opens both tabs and imports a priced winter tire set
   const tires = page.getByRole("button", { name: "Шины · Колёса Даром" });
   await expect(tires).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Запчасти · Autodoc" }).click();
-  await expect(page.getByRole("heading", { name: "Пакет к ТО / Расходники" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Пакет к ТО/ })).toBeVisible();
   await expect(page).toHaveURL(/zone=wheels/);
   await tires.click();
   expect(loginRequests).toEqual([{ initData: signed }]);
@@ -78,5 +78,49 @@ test("Garage stock and service zones link to Parts", async ({ page }) => {
   await expect(zoneParts).toHaveAttribute("href", `/parts/?car=${carId}&tab=parts&zone=wheels`);
   await expect(page.getByRole("button", { name: "Детали и артикулы", exact: true })).toBeVisible();
   await zoneParts.click();
-  await expect(page.getByRole("heading", { name: "Пакет к ТО / Расходники" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Пакет к ТО/ })).toBeVisible();
+});
+
+test("first tire installation shows the starting odometer before and after saving", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const path = await loginWithCar(page.request, 8432603 + page.viewportSize()!.width);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  await page.goto(`/parts/?car=${path.split("/").at(-1)}&tab=tires`);
+  const form = page.locator(".tire-quick-prompt");
+  const save = form.getByRole("button", { name: "Сохранить установку" });
+  await expect(save).toBeDisabled();
+  const odometer = form.locator('[name="odometerKm"]');
+  await expect(odometer).toHaveValue(/84\s312/);
+  await odometer.fill("84312");
+  await expect(odometer).toHaveValue("84312");
+  await form.getByRole("button", { name: "Зимние" }).click();
+  await expect(odometer).toHaveValue(/84\s312/);
+  await expect(form.getByRole("group", { name: "Дата переобувки" })).toBeVisible();
+  await expect(form).toContainText("Отсчёт с 84 312 км");
+  await expect(page.locator(".tire-set-row").filter({ hasText: "Зимние" })).toContainText("Не сохранено");
+  const summer = page.locator(".tire-set-row").filter({ hasText: "Летние" });
+  await expect(summer).toContainText("Указать данные");
+  await expect(summer).not.toContainText("Пробег неизвестен");
+  await save.click();
+  await expect(form).toBeHidden();
+  await page.reload();
+  const winter = page.locator(".tire-set-row").filter({ hasText: "Зимние" });
+  await expect(winter).toContainText("Установлены при 84 312 км");
+  await expect(winter).not.toContainText("Не сохранено");
+});
+
+test("empty service kit stays compact until a part number is available", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const path = await loginWithCar(page.request, 8434603 + page.viewportSize()!.width);
+  await page.goto(`/parts/?car=${path.split("/").at(-1)}&tab=parts`);
+  const kit = page.locator("[data-empty-kit]");
+  await expect(kit).toContainText("Нет артикулов");
+  await expect(page.locator(".parts-view > strong")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Запланировать покупку" })).toHaveCount(1);
+  await page.route("**" + path + "/supplies", route => route.fulfill({ json: {
+    items: [{ id: 1, name: "Фильтр SKU: AB123", location: "garage", unit: "pcs", quantity: 1, purchaseDate: "2026-01-01", expenseId: null }],
+  } }));
+  await page.reload();
+  await expect(page.locator(".parts-package-list")).toContainText("AB123");
+  await expect(kit).toHaveCount(0);
 });

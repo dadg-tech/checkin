@@ -23,7 +23,7 @@ test("сезонные шины сохраняют комплекты, пере�
   const sets = tires.getByRole("group", { name: "Комплекты шин" });
   const summer = sets.getByRole("button", { name: /^Летние/ });
   const winter = sets.getByRole("button", { name: /^Зимние/ });
-  await expect(summer).toContainText("Пробег неизвестен");
+  await expect(summer).toContainText("Указать данные");
 
   await winter.focus();
   await page.keyboard.press("Enter");

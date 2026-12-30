@@ -130,3 +130,56 @@ test("после финиша на другом устройстве гараж 
   await expect(page.locator(".trip-entry")).toHaveCount(0);
   await expect(open).not.toContainText(name);
 });
+
+test("new trip keeps the selected car name, distance unit and odometer together", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 745870000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const name = "Mercedes-Benz E-Class All-Terrain 4MATIC";
+  await expect(await page.request.put(path + "/onboarding", { data: { name, odometerKm: 123456 } })).toBeOK();
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Ещё" }).click();
+  await page.locator(".more-road").click();
+  await page.locator("[data-trip-new]").click();
+  const field = page.locator("[data-trip-form] label").filter({ has: page.locator('[name="km"]') });
+  await expect(field).toContainText(name);
+  await expect(field).toContainText("Одометр на старте, км");
+  await expect(field.locator("input")).toHaveValue(/123\s456/);
+  expect(await field.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await field.locator("input").fill("123789");
+  await page.locator('[name="budget"]').focus();
+  await expect(field.locator("input")).toHaveValue(/123\s789/);
+  await expect(field).toContainText(name);
+  await page.locator('[name="route"]').fill("Казань — Самара");
+  const saved = page.waitForResponse(r => r.url().endsWith(path + "/trips") && r.request().method() === "POST");
+  await page.locator("[data-trip-form] button[type=submit]").click();
+  expect(await (await saved).json()).toMatchObject({ startOdometerKm: 123789 });
+});
+
+test("road pencil keeps record sources before a trip and adds a trip expense after start", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 745875000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Ещё" }).click();
+  await page.locator(".more-road").click();
+  const pencil = page.locator(".tab-plus");
+  await expect(pencil).toHaveAccessibleName("Новая запись");
+  await pencil.press("ArrowUp");
+  await expect(page.getByRole("menuitem")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await pencil.click();
+  const composer = page.getByRole("dialog", { name: "Новая запись" });
+  await expect(composer).toBeVisible();
+  await composer.getByRole("button", { name: "Отмена" }).click();
+  await page.locator("[data-trip-new]").click();
+  await page.locator('[name="route"]').fill("Казань — Самара");
+  await page.locator("[data-trip-form] button[type=submit]").click();
+  await expect(pencil).toHaveAccessibleName("Расход в поездке");
+  await expect(page.locator(".mobile-trip-current [data-action=add-expense]")).toHaveCount(0);
+  await pencil.click();
+  await expect(page.getByRole("dialog", { name: "Новый расход" })).toContainText("Казань — Самара");
+});

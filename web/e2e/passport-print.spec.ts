@@ -41,12 +41,18 @@ for (const lang of ["ru", "en"] as const) {
     await openServiceSection(page, en ? "History" : "История");
     await page.getByRole("button", { name: en ? /^Service book/ : /^Сервисная книжка/ }).click();
     const buyer = page.getByRole("button", { name: en ? "Buyer vehicle passport" : "Паспорт для покупателя" });
-    const optIn = page.getByRole("checkbox", { name: en ? /Include vehicle details/ : /Включить в личную копию/ });
+    const optIn = page.getByRole("checkbox", { name: en ? "Private copy" : "Личная копия" });
     const owner = page.getByRole("button", { name: en ? "Open private copy" : "Открыть личную копию" });
     await expect(optIn).not.toBeChecked();
     await expect(owner).toHaveCount(0);
     for (const mode of ["buyer", "owner", "buyer-again"] as const) {
-      if (mode !== "buyer") await optIn.check();
+      if (mode !== "buyer") {
+        await optIn.check();
+        await expect(buyer).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: en ? "Private vehicle passport" : "Личный паспорт автомобиля" })).toBeVisible();
+        await expect(page.locator(".service-book-toolbar")).toContainText(/VIN.*(Ссылка не создаётся|No link is created)/);
+        if (mode === "buyer-again") await optIn.uncheck();
+      }
       const popup = page.waitForEvent("popup");
       await (mode === "owner" ? owner : buyer).click();
       const preview = await popup;

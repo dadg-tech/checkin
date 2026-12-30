@@ -4,7 +4,7 @@ import type { WarrantyListResponse } from "../../shared/types.ts";
 test("гарантии на работу и запчасть делят чек и сохраняются после перезагрузки", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
   const maintenance = page.getByRole("tab", { name: "Сервис", exact: true });
   await expect(maintenance).toBeVisible();
   await openServiceSection(page, "История");
@@ -61,7 +61,7 @@ test("гарантии на работу и запчасть делят чек �
 test("гарантия в расходе не дублируется при потере ответа", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await page.getByRole("button", { name: "Открыть демогараж" }).click();
   await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
   const { car, path } = await getActiveCar(page.request);
   const created = await page.request.post(`${path}/expenses`, {

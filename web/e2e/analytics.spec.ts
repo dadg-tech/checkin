@@ -2,6 +2,71 @@ import type { CreateExpenseRequest, Expense } from "../../shared/types.ts";
 import { formatKopecks } from "../src/lib/money.ts";
 import { chooseCostMode, expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openVehicleView, test } from "./garage.ts";
 
+test("mobile chart month opens the selected journal clear of the add button", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact expenses only");
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749652000 + width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  for (const date of ["2026-11-15", "2026-12-10"]) {
+    await expect(await page.request.post(path + "/expenses", {
+      data: { category: "wash", amountKopecks: 98700, date, comment: date },
+    })).toBeOK();
+  }
+  await page.goto("/");
+  await page.locator("#tab-expenses").click();
+  await page.locator(".chart-col.cur").press("ArrowLeft");
+  const open = page.locator(".chart-readout").getByRole("button", { name: /Ноябрь 2026.*987/ });
+  await expect(open).toHaveAccessibleDescription("Открыть месяц");
+  const add = page.getByRole("button", { name: "Новый расход", exact: true });
+  for (const size of ["100%", "200%"]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size; }, size);
+    await open.scrollIntoViewIfNeeded();
+    const row = (await open.boundingBox())!;
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    expect(row.x + row.width).toBeLessThanOrEqual((await add.boundingBox())!.x);
+  }
+  await open.tap();
+  await expect(page.locator("[data-journal-period]")).toHaveValue("2026-11");
+  await expect(page.locator(".op-row")).toHaveCount(1);
+  await expect(page.locator(".op-row")).toContainText("2026-11-15");
+  await add.tap();
+  await expect(page.getByRole("dialog", { name: "Новый расход" })).toBeVisible();
+});
+
+test("mobile annual cost distinguishes rounded and exact amounts and distances", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact expenses only");
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749654000 + width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "wash", amountKopecks: 98700, date: "2026-12-10" },
+  })).toBeOK();
+  const annualSummary = { availableMonths: ["2026-12"], totalKopecks: 0, distanceKm: 0 };
+  await page.route(url => url.pathname.endsWith("/summary") && url.searchParams.get("period") === "year",
+    route => route.fulfill({ json: annualSummary }));
+  for (const [totalKopecks, distanceKm, distance, result] of [
+    [1058900, 1050, "km", "≈ 10,08"],
+    [1050000, 1050, "km", "= 10,00"],
+    [15625, 18, "mi", "11,2 ми ≈ 13,97"],
+    [1562500, 12573, "mi", "7 812,5 ми = 2,00"],
+  ] as const) {
+    annualSummary.totalKopecks = totalKopecks;
+    annualSummary.distanceKm = distanceKm;
+    if (distance === "mi") await page.evaluate(() => localStorage.setItem("checkin.region.v1", JSON.stringify({ distance: "mi" })));
+    await page.goto("/");
+    await page.locator("#tab-expenses").click();
+    await page.locator("[data-report=annual]").click();
+    await page.locator(".annual-cost-details summary").click();
+    await expect(page.locator(".annual-cost-details p")).toContainText(result);
+  }
+});
+
 test("аналитика показывает динамику, сравнивает периоды и обновляется после правки", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2024-02-22T12:00:00Z"));
   await page.route("https://telegram.org/**", (route) => route.abort());

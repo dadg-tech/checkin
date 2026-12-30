@@ -1,14 +1,65 @@
 import { closeProfile, expect, getActiveCar, openCarTab, openExpense, openProfile, test } from "./garage.ts";
 
+test.describe("language catalog startup", () => {
+  test.use({ serviceWorkers: "allow" });
+  for (const lang of ["ru", "en"] as const) {
+    test(`only the ${lang} catalog loads and the first offline reload retains it`, async ({ page, context }) => {
+      await page.route("https://telegram.org/**", route => route.abort());
+      await page.addInitScript(lang => localStorage.setItem("checkin.language", lang), lang);
+      const catalogs = new Set<string>();
+      page.on("request", request => {
+        const match = new URL(request.url()).pathname.match(/^\/assets\/messages-(ru|en)-/);
+        if (match?.[1]) catalogs.add(match[1]);
+      });
+      const heading = page.getByRole("heading", { name: lang === "en" ? "Expenses and service" : "Расходы и сервис" });
+      await page.goto("/");
+      await expect(heading).toBeVisible();
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+      expect([...catalogs]).toEqual([lang]);
+      const title = lang === "en" ? "Check-in — My garage" : "Чек-ин — личный гараж";
+      await context.setOffline(true);
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page).toHaveTitle(title);
+      await expect(page.locator(".app-canvas")).toBeVisible();
+      await context.setOffline(false);
+      await page.goto("/parts/");
+      await expect(page).toHaveTitle(lang === "en" ? "Parts and tires · Check-in" : "Запчасти и шины · Чек-ин");
+      expect([...catalogs]).toEqual([lang]);
+    });
+  }
+});
+
+test("spreadsheet messages load in the selected language only when opening import", async ({ page }) => {
+  const sections: string[] = [];
+  page.on("request", request => {
+    const name = new URL(request.url()).pathname.match(/messages-([a-z]+-(?:ru|en))-/);
+    if (name?.[1]) sections.push(name[1]);
+  });
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 785410000 + page.viewportSize()!.width },
+  })).toBeOK();
+  await page.goto("/");
+  await openProfile(page, "export");
+  expect(sections).toEqual([]);
+  await page.getByRole("button", { name: "Upload expense spreadsheet" }).click();
+  await expect(page.getByRole("dialog", { name: "Import spreadsheet" })).toBeVisible();
+  expect(sections).toEqual(["csv-en"]);
+});
+
 test("language persists through login, expense entry and switching back from profile", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Личный гараж" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Расходы и сервис" })).toBeVisible();
+  await expect(page.getByText(/на учебных данных/)).toBeVisible();
   const languageButton = page.getByRole("button", { name: "English (beta)" });
   await expect(languageButton).toHaveText("EN");
   await languageButton.click();
-  await expect(page.getByRole("heading", { name: "My garage" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Local sign-in (dev)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Expenses and service" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open demo garage" })).toBeVisible();
+  await expect(page.getByText(/with sample data/)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("button", { name: "Русский" })).toHaveText("RU");
   await expect(page).toHaveTitle("Check-in — My garage");
@@ -31,7 +82,12 @@ test("language persists through login, expense entry and switching back from pro
   await expect(profile.getByRole("button", { name: "Archive «My car»" })).toBeVisible();
   await closeProfile(page);
   const reminders = await openProfile(page, "reminders");
-  await expect(reminders.locator('option[value="moscow"]')).toHaveText("Moscow");
+  const city = reminders.getByRole("combobox", { name: "Forecast city" });
+  await city.click();
+  await reminders.getByRole("option", { name: "Moscow", exact: true }).click();
+  await expect(city).toHaveText("Moscow");
+  await expect(city).toBeEnabled();
+  await expect(city).toHaveAttribute("aria-expanded", "false");
   await closeProfile(page);
   const language = await openProfile(page, "language");
   await language.getByRole("button", { name: "Русский" }).click();
