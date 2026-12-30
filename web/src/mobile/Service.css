@@ -4,10 +4,14 @@
   @apply flex gap-[2px] p-1 surface-group rounded-mobile-card;
 }
 [data-platform] .service-tabs button {
-  @apply min-w-0 min-h-tap flex-1 px-1 text-center wrap-anywhere text-caption weight-medium text-secondary rounded-mobile-control;
+  @apply min-w-0 min-h-tap flex-1 px-1 text-center wrap-anywhere text-ui-body weight-medium text-secondary rounded-mobile-control;
 }
 [data-platform] .service-tabs :is([aria-selected="true"], [aria-pressed="true"]) {
   @apply text-action weight-semibold;
+}
+[data-platform] .service-tabs .selection-pill {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 [data-layout="compact"] .service-tabs {
   @apply gap-0 frame-reset;
@@ -16,7 +20,7 @@
   @apply rounded-ui-sm;
 }
 [data-layout="compact"] .service-tabs button {
-  @apply text-secondary text-caption system-weight-medium;
+  @apply text-secondary text-label-copy system-weight-medium;
   border-radius: var(--selection-radius);
   @apply scale-none;
 }
@@ -32,11 +36,11 @@
 @media (prefers-reduced-transparency: reduce) {
   [data-platform] .service-menu { @apply surface-panel; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-[data-platform] .service-menu button { @apply flex items-center w-full min-h-[50px] gap-[12px] text-label-copy weight-medium; }
+[data-platform] .service-menu button { @apply flex items-center w-full min-h-[50px] gap-[12px] text-ui-body weight-medium wrap-anywhere; }
 [data-platform] .service-menu button + button { border-top: 1px solid var(--line); }
 [data-platform] .service-menu .ic { @apply text-content; }
 [data-platform] .service-menu button:active { @apply opacity-60; }
-[data-layout="compact"] .service-panel .plan-empty { padding: 24px 16px; @apply gap-3 text-secondary text-label-copy; }
+[data-layout="compact"] .service-panel .plan-empty { padding: 24px 16px; @apply gap-3 text-secondary text-ui-body; }
 [data-layout="compact"] .service-panel .plan-empty .ic { @apply size-[40px]; stroke-width: 1.6; }
 [data-layout="compact"] .service-panel .plan-empty .ic + .ic { @apply size-[28px]; }
 [data-layout="compact"] .service-panel .service-task-tools { @apply grid; grid-template-columns: minmax(0,1fr); }
@@ -164,10 +168,6 @@
   @apply wrap-anywhere whitespace-normal;
 }
 
-[data-layout="wide"] .view .service-rows .r-title {
-  @apply text-label-copy;
-}
-
 [data-layout="wide"] .view .service-rows .r-val {
   @apply max-w-[44%] text-end;
 }
@@ -244,11 +244,11 @@
 
 [data-platform] .plan-template-chip {
   padding: var(--space-2) var(--space-3);
-  @apply frame-strong rounded-mobile-control surface-base text-content text-caption system-weight-medium text-start;
+  @apply min-w-0 max-w-full frame-strong rounded-mobile-control surface-base text-content text-ui-body system-weight-medium text-start wrap-anywhere;
 }
 
 [data-platform] .plan-template-chip small {
-  @apply text-size-11;
+  @apply text-ui-meta;
   font-variant-numeric: tabular-nums;
   @apply text-secondary;
 }
@@ -403,11 +403,8 @@
   @apply cursor-pointer min-w-0;
 }
 
-[data-platform] .service-rows .task-row-main .r-title {
-  @apply text-label-copy wrap-anywhere;
-}
 [data-platform] .service-rows .task-row-main :is(.r-meta, .task-row-status) {
-  @apply block text-caption system-weight-regular text-secondary;
+  @apply block text-ui-meta system-weight-regular text-secondary;
   line-height: 1.35;
   @apply wrap-anywhere;
 }

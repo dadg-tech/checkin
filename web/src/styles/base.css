@@ -126,6 +126,14 @@ html {
   @apply overscroll-none surface-canvas text-content;
 }
 
+/* Let the iOS text-size preference drive the rem scale. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html {
+    /* biome-ignore lint/a11y/useGenericFontNames: This is a system font shorthand. The font stack follows below. */
+    font: -apple-system-body;
+  }
+}
+
 html,
 body,
 #root {

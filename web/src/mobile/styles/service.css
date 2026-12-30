@@ -12,14 +12,19 @@
 [data-platform] .service-panel .r-row { @apply min-h-[44px]; }
 [data-platform] .service-panel .mobile-metrics { @apply mt-[4px]; }
 
-@media (max-width: 360px) {
-  [data-platform] .service-tabs button { padding-inline: 2px; @apply text-caption; }
+@container service-tabs (width < 20rem) {
+  [data-layout="compact"] .service-sections .service-tabs button { padding-inline: 2px; @apply text-ui-meta; }
 }
-[data-platform] .service-rows .r-meta { font-variant-numeric: tabular-nums; }
+[data-platform] .service-panel .service-rows .r-title { @apply text-ui-body wrap-anywhere; }
+[data-platform] .service-panel .service-rows .r-meta { @apply text-ui-meta; font-variant-numeric: tabular-nums; }
+[data-platform] .service-rows .r-val { @apply text-ui-label; }
 [data-platform] .mobile-flat-list.service-rows .r-val.warn { @apply text-warning; }
 [data-layout="compact"] .service-rows { container: service-entries / inline-size; }
 [data-layout="compact"] .service-rows .r-val {
   @apply max-w-[40%] whitespace-normal wrap-anywhere;
+}
+[data-layout="compact"] .service-rows .mobile-service-money {
+  @apply whitespace-normal wrap-anywhere;
 }
 @container service-entries (width < 19rem) {
   [data-layout="compact"] .service-rows .r-row {
@@ -30,9 +35,6 @@
   [data-layout="compact"] .service-rows .r-val {
     grid-area: 2 / 2 / 3 / -1;
     @apply text-start max-w-none;
-  }
-  [data-layout="compact"] .service-rows .mobile-service-money {
-    @apply whitespace-normal wrap-anywhere;
   }
 }
 
