@@ -94,6 +94,20 @@ func TestMCPTokenLifecycle(t *testing.T) {
 	}
 	requireStatus(t, probe(garage.handler, issued.Token, ""), http.StatusUnauthorized)
 
+	var tokens []string
+	for _, name := range []string{"first", "second"} {
+		tokens = append(tokens, response[issuedToken](t, request(garage.handler, "POST", tokenEndpoint, `{"name":"`+name+`"}`, cookie), http.StatusCreated).Token)
+	}
+	foreign := response[issuedToken](t, request(garage.handler, "POST", tokenEndpoint, `{"name":"other"}`, other), http.StatusCreated)
+	for range 2 {
+		requireStatus(t, request(garage.handler, "DELETE", tokenEndpoint, "", cookie), http.StatusNoContent)
+	}
+	for _, token := range tokens {
+		requireStatus(t, probe(garage.handler, token, ""), http.StatusUnauthorized)
+	}
+	requireStatus(t, probe(garage.handler, foreign.Token, ""), http.StatusOK)
+	requireStatus(t, request(garage.handler, "GET", tokenEndpoint, "", cookie), http.StatusOK)
+
 	expired := response[issuedToken](t, request(garage.handler, "POST", tokenEndpoint, `{"name":"expired"}`, cookie), http.StatusCreated)
 	if _, err := garage.db.DB.ExecContext(t.Context(), `UPDATE mcp_tokens SET expires_at = ? WHERE id = ?`, time.Now().Unix(), expired.Item.ID); err != nil {
 		t.Fatal(err)

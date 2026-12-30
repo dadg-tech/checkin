@@ -237,7 +237,7 @@ func registerAccountRoutes(a *API, mux *http.ServeMux, authService *auth.Service
 	register(mux, prefix+"/notifications/channels/email", route{"DELETE", channels.deleteEmail})
 	register(mux, prefix+"/notifications/channels/email/test", route{"POST", channels.test(domain.ChannelEmail)})
 	register(mux, prefix+"/calendar/feed", route{"GET", a.calendarFeed}, route{"POST", a.createCalendarFeed}, route{"PATCH", a.updateCalendarFeed}, route{"DELETE", a.revokeCalendarFeed})
-	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken})
+	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken}, route{"DELETE", a.revokeAllMCP})
 	register(mux, prefix+"/settings/mcp-tokens/{id}", route{"DELETE", a.revokeMCPToken})
 	register(mux, prefix+"/webhooks", route{"GET", a.webhooks.list}, route{"POST", a.webhooks.create})
 	register(mux, prefix+"/webhooks/{id}", route{"PATCH", a.webhooks.update}, route{"DELETE", a.webhooks.remove})

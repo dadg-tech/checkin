@@ -227,6 +227,36 @@ test("помощник настраивает стартовую карточк�
   expect((await garage.json()).cars).toMatchObject([{ id: car.id, onboardingPending: false }]);
 });
 
+test("отключение MCP везде сразу закрывает доступ всем помощникам", async ({ page, request }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 840_000_031 + page.viewportSize()!.width } })).toBeOK();
+  const tokens: string[] = [];
+  for (const name of ["Первый", "Второй"]) {
+    const issued = await page.request.post("/api/v1/settings/mcp-tokens", { data: { name, scopes: ["read"] } });
+    await expect(issued).toBeOK();
+    tokens.push((await issued.json()).token);
+  }
+  const statuses = () => Promise.all(tokens.map(async token => (await request.post("/api/v1/mcp", {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 1, method: "ping" },
+  })).status()));
+  expect(await statuses()).toEqual([200, 200]);
+  await page.goto("/");
+  const settings = await openMcpSettings(page);
+  const opener = settings.getByRole("button", { name: "Отключить MCP везде" });
+  await opener.click();
+  await settings.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(opener).toBeFocused();
+  expect(await statuses()).toEqual([200, 200]);
+  await opener.click();
+  await settings.getByRole("button", { name: "Отключить всех", exact: true }).click();
+  await expect(settings.getByRole("status").filter({ hasText: "Все помощники отключены" })).toBeVisible();
+  await expect(settings.getByRole("listitem")).toHaveCount(0);
+  await expect(opener).toHaveCount(0);
+  expect(await statuses()).toEqual([401, 401]);
+  await expect(await page.request.get("/api/v1/cars")).toBeOK();
+});
+
 test("предупреждение о токене видно только в последние семь дней", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   const now = Date.now();

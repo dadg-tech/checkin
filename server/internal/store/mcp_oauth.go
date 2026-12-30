@@ -82,8 +82,14 @@ func (s *IntegrationRepo) ExchangeMCPCode(ctx context.Context, code []byte, chal
 	if err != nil {
 		return 0, err
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE mcp_oauth_codes SET token_id=? WHERE digest=?`, id, code); err != nil {
+	linked, err := tx.ExecContext(ctx, `UPDATE mcp_oauth_codes SET token_id=? WHERE digest=?`, id, code)
+	if err != nil {
 		return 0, err
+	}
+	if n, err := linked.RowsAffected(); err != nil {
+		return 0, err
+	} else if n == 0 {
+		return 0, ErrNotFound
 	}
 	return scopes, tx.Commit()
 }

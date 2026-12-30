@@ -2,6 +2,8 @@ package store
 
 import (
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,5 +75,85 @@ func TestMCPOAuthMigrationRequiresVehicleConsent(t *testing.T) {
 	}
 	if _, err := db.RotateMCPToken(ctx, []byte("refresh"), next, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("legacy refresh = %v", err)
+	}
+}
+
+func TestRevokeAllMCPEndsEveryCredential(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 101).scope
+	other := provisionTestCar(t, db, 102).scope
+	now := time.Now().Truncate(time.Second)
+	if _, err := db.IssueMCPToken(ctx, car.UserID, "manual", []byte("manual"), now, MCPRead); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.IssueMCPToken(ctx, other.UserID, "other", []byte("other"), now, MCPRead); err != nil {
+		t.Fatal(err)
+	}
+	save := func(code string) {
+		t.Helper()
+		if err := db.SaveMCPCode(ctx, car.UserID, []byte(code), "client", "challenge", MCPRead, []domain.CarID{car.CarID}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oauth := MCPCredentials{"client", []byte("access"), []byte("refresh")}
+	save("used")
+	if _, err := db.ExchangeMCPCode(ctx, []byte("used"), "challenge", "test", oauth, now); err != nil {
+		t.Fatal(err)
+	}
+	save("pending")
+
+	if err := db.RevokeAllMCP(ctx, car.UserID); err != nil {
+		t.Fatal(err)
+	}
+	for _, digest := range [][]byte{[]byte("manual"), oauth.Access} {
+		if _, _, err := db.MCPTokenAccess(ctx, digest, now); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s still works: %v", digest, err)
+		}
+	}
+	next := MCPCredentials{"client", []byte("next"), []byte("next refresh")}
+	if _, err := db.RotateMCPToken(ctx, oauth.Refresh, next, now); !errors.Is(err, ErrNotFound) {
+		t.Errorf("refresh still works: %v", err)
+	}
+	if _, err := db.ExchangeMCPCode(ctx, []byte("pending"), "challenge", "test", next, now); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unfinished sign-in still works: %v", err)
+	}
+	if user, _, err := db.MCPTokenAccess(ctx, []byte("other"), now); err != nil || user != other.UserID {
+		t.Errorf("other account lost access: %d, %v", user, err)
+	}
+}
+
+func TestRevokeAllMCPWinsOverConcurrentExchange(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 101).scope
+	now := time.Now().Truncate(time.Second)
+	for attempt := range 25 {
+		code := fmt.Appendf(nil, "code-%d", attempt)
+		if err := db.SaveMCPCode(ctx, car.UserID, code, "client", "challenge", MCPRead, []domain.CarID{car.CarID}, now); err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		var group sync.WaitGroup
+		group.Go(func() {
+			<-start
+			next := MCPCredentials{"client", fmt.Appendf(nil, "access-%d", attempt), fmt.Appendf(nil, "refresh-%d", attempt)}
+			if _, err := db.ExchangeMCPCode(ctx, code, "challenge", "test", next, now); err != nil && !errors.Is(err, ErrNotFound) {
+				t.Error(err)
+			}
+		})
+		group.Go(func() {
+			<-start
+			if err := db.RevokeAllMCP(ctx, car.UserID); err != nil {
+				t.Error(err)
+			}
+		})
+		close(start)
+		group.Wait()
+		if items, err := db.MCPTokens(ctx, car.UserID, now); err != nil || len(items) != 0 {
+			t.Fatalf("attempt %d left %d connections, %v", attempt, len(items), err)
+		}
 	}
 }

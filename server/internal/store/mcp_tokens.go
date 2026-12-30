@@ -103,6 +103,24 @@ func (s *IntegrationRepo) RevokeMCPToken(ctx context.Context, userID domain.User
 	return err
 }
 
+// RevokeAllMCP ends every MCP connection of the account, including sign-ins that
+// have a code but no token yet. Codes go first: a concurrent exchange either
+// commits before that and its token is deleted, or finds its code gone.
+func (s *IntegrationRepo) RevokeAllMCP(ctx context.Context, userID domain.UserID) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM mcp_oauth_codes WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM mcp_tokens WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *IntegrationRepo) MCPTokenAccess(ctx context.Context, digest []byte, now time.Time) (domain.UserID, MCPScopes, error) {
 	var userID domain.UserID
 	var scopes MCPScopes

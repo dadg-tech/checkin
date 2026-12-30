@@ -1,6 +1,7 @@
 import { t } from '../lib/i18n.ts';
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { CreateMcpTokenResponse, McpScope, McpToken } from "@shared/types";
+import { flushSync } from "react-dom";
 import { useAppInfo } from "../lib/app-info.ts";
 import { api, getErrorMessage } from "../lib/api.ts";
 import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
@@ -137,6 +138,9 @@ export function McpAccessSection({ readOnly }: { readOnly: boolean }) {
   );
 }
 
+// Server IDs start at 1, so no row in the list matches this one.
+const ALL_CONNECTIONS = 0;
+
 function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
   const nameId = useId();
   const [client, setClient] = useState<Client>("ChatGPT");
@@ -152,6 +156,8 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const issuedRef = useRef<HTMLDivElement>(null);
+  const revokeAllRef = useRef<HTMLButtonElement>(null);
+  const confirmingAll = action !== null && "id" in action && action.id === ALL_CONNECTIONS;
   const url = new URL("/api/v1/mcp", window.location.origin).href;
   const items = list && "items" in list ? list.items : null;
   const chatGPT = items?.find(item => item.oauthClientId === "checkin-chatgpt-sites") ?? items?.find(item => item.oauthClientId === "checkin-chatgpt");
@@ -216,6 +222,24 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
     } catch (err) {
       setError(getErrorMessage(err));
       setAction({ kind: "confirm", id: item.id });
+    }
+  }
+
+  async function revokeAll() {
+    if (action?.kind !== "confirm" || action.id !== ALL_CONNECTIONS) return;
+    setError("");
+    setNotice("");
+    setAction({ kind: "revoke", id: ALL_CONNECTIONS });
+    try {
+      await api.deleteAllMcpTokens();
+      setIssued(null);
+      setList({ items: [] });
+      setAction(null);
+      setNotice(t("McpAccessSection.allConnectionsDisabled"));
+      headingRef.current?.focus();
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setAction({ kind: "confirm", id: ALL_CONNECTIONS });
     }
   }
 
@@ -300,6 +324,27 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
         getConfirmText={(item) => t("McpAccessSection.disableNameTheAssistantWillLoseAccessTo", { name: item.name })}
         renderBadge={(item) => <TokenDetails item={item} />}
       />
+      {items && items.length > 0 && (confirmingAll ? (
+        <div className="mcp-confirm">
+          <p>{t("McpAccessSection.disableAllConfirmation")}</p>
+          <button type="button" className="odo-save-btn min-h-tap shrink-0" autoFocus disabled={pending} onClick={() => {
+            flushSync(() => {
+              setAction(null);
+              setError("");
+            });
+            revokeAllRef.current?.focus();
+          }}>{t("TokenControls.cancel")}</button>
+          <button type="button" className="inline-danger-btn" disabled={pending} onClick={() => void revokeAll()}>
+            {pending ? t("TokenControls.disconnecting") : t("McpAccessSection.disableAll")}
+          </button>
+        </div>
+      ) : (
+        <button ref={revokeAllRef} type="button" className="inline-danger-btn" disabled={pending} onClick={() => {
+          setError("");
+          setNotice("");
+          setAction({ kind: "confirm", id: ALL_CONNECTIONS });
+        }}>{t("McpAccessSection.disableMcpEverywhere")}</button>
+      ))}
     </div>
   );
 }

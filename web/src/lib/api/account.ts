@@ -291,6 +291,10 @@ export const api = {
     return jsonRequest<CreateMcpTokenResponse>("/api/v1/settings/mcp-tokens", "POST", body);
   },
 
+  deleteAllMcpTokens(): Promise<void> {
+    return request<void>("/api/v1/settings/mcp-tokens", { method: "DELETE" });
+  },
+
   deleteMcpToken(id: number): Promise<void> {
     return request<void>(`/api/v1/settings/mcp-tokens/${id}`, { method: "DELETE" });
   },

@@ -65,3 +65,11 @@ func (a *integrationsAPI) revokeMCPToken(w http.ResponseWriter, r *http.Request)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (a *integrationsAPI) revokeAllMCP(w http.ResponseWriter, r *http.Request) {
+	if err := a.store.RevokeAllMCP(r.Context(), a.auth.UserID(r.Context())); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
