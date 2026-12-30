@@ -7,8 +7,7 @@ import { closeProfile, expect, getActiveCar, openProfile, openVehicleView, test 
 
 async function openMcpSettings(page: Page) {
   const settings = await openProfile(page, "mcp");
-  await settings.getByRole("button", { name: "Помощники в чате" }).click();
-  return settings;
+  return settings.getByRole("region", { name: "Помощники", exact: true });
 }
 
 test("в режиме просмотра можно отключить интеграции, но нельзя выдать новые токены", async ({ page }) => {
@@ -32,7 +31,6 @@ test("в режиме просмотра можно отключить инте�
   await expect(profile.getByText("Доступ для «Assistant» отключён")).toBeVisible();
   await closeProfile(page);
   const shortcuts = await openProfile(page, "shortcuts");
-  await shortcuts.getByRole("button", { name: "Быстрые команды и умный дом" }).click();
   await expect(shortcuts.getByRole("button", { name: /Создать ключ|Создать токен/ })).toHaveCount(0);
   await shortcuts.getByRole("button", { name: "Отключить «iOS»" }).click();
   await shortcuts.getByRole("button", { name: "Подтвердить отключение" }).click();
@@ -187,7 +185,7 @@ test("владелец выпускает токен, пишет через MCP 
   await expect(reopened.getByText("Добавление записей · История и расходы", { exact: true })).toBeVisible();
   await expect(reopened.getByText(/Последнее использование/)).toBeVisible();
   await expect(reopened.getByRole("textbox", { name: "Ключ для ГигаЧата" })).toHaveCount(0);
-  expect(await reopened.getByRole("region", { name: "Помощники" }).evaluate(
+  expect(await reopened.evaluate(
     (region) => region.scrollWidth <= region.clientWidth,
   )).toBe(true);
   await reopened.getByRole("button", { name: `Отключить «${clientName}»` }).click();

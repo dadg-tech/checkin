@@ -142,7 +142,7 @@ function accessLabel(access: SessionAccess | undefined) {
   }
 }
 
-function ExpenseDraftPreference({ userId }: { userId: number }) {
+export function ExpenseDraftPreference({ userId }: { userId: number }) {
   const enabled = useSyncExternalStore(observeExpenseDrafts, () => draftConsent(userId));
   const [failed, setFailed] = useState(false);
   return (
@@ -274,10 +274,6 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
         </Suspense>
       </section>}
       {(show("reminders") || section === "calendar") && <ProfileGroup title={t("UserProfile.reminders")}>
-        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
-          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly}
-            topicCount={notifications && switches.filter(([key]) => key !== "aiInsights" && notifications[key]).length} />
-        </Suspense>}
         {show("reminders") && <section className="profile-notifications" aria-labelledby="notifications-heading">
           <h3 className="form-group-label" id="notifications-heading">{t("UserProfile.notificationTypes")}</h3>
           {notifications ? (
@@ -318,12 +314,16 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           </p>
           {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
         </section>}
+        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
+          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly}
+            topicCount={notifications && switches.filter(([key]) => key !== "aiInsights" && notifications[key]).length} />
+        </Suspense>}
         {show("calendar") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
           <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} initiallyOpen={!!section} />
         </Suspense>}
       </ProfileGroup>}
-      {(show("language") || section === "region" || section === "security") && <ProfileGroup title={t("UserProfile.deviceSettings")}>
-        {section !== "security" && <div className="form-group profile-actions">
+      {(show("language") || section === "region") && <ProfileGroup title={t("UserProfile.deviceSettings")}>
+        <div className="form-group profile-actions">
           {show("language") && <LanguageSwitch className="disclosure-btn" />}
           {show("region") && <LazyPanel
             load={loadRegionalSettings}
@@ -331,8 +331,8 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
             errorMessage={t("UserProfile.couldNotLoadRegionalSettings")}
           />}
-        </div>}
-        {show("security") && <ExpenseDraftPreference userId={user.id} />}
+        </div>
+        {!section && <ExpenseDraftPreference userId={user.id} />}
       </ProfileGroup>}
       {(show("mcp") || show("shortcuts") || section === "mail") && <ProfileGroup title={t("UserProfile.integrations")}>
         <div className="profile-integrations">
@@ -356,6 +356,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                 {show("shortcuts") && activeCar?.accessRole === "owner" && (
                   <AutomationAccessSection
                     key={`${user.id}:${activeCar.id}`}
+                    initiallyOpen={section === "shortcuts"}
                     car={activeCar}
                     isOnline={isOnline}
                     readOnly={readOnly || !activeCar.writesAllowed}
@@ -369,8 +370,8 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                     readOnly={readOnly || !activeCar.writesAllowed}
                   />
                 )}
-                {show("mcp") && <WebhookSection key={user.id} userId={user.id} cars={cars} isOnline={isOnline} readOnly={readOnly} />}
-                {show("mcp") && <McpAccessSection isOnline={isOnline} readOnly={readOnly} />}
+                {show("mcp") && <McpAccessSection initiallyOpen={section === "mcp"} isOnline={isOnline} readOnly={readOnly} />}
+                {show("mcp") && <WebhookSection initiallyOpen={section === "mcp"} key={user.id} userId={user.id} cars={cars} isOnline={isOnline} readOnly={readOnly} />}
               </Suspense>
             )}
           </div>
@@ -384,9 +385,9 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           errorMessage={t("UserProfile.couldNotLoadBilling")}
         />
       </ProfileGroup>}
-      {show("security") && <ProfileGroup title={t("UserProfile.accountAndHelp")}>
-        <div className="form-group profile-actions">
-          {communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
+      {show("security") && <ProfileGroup title={section ? t("More.signInAndSessions") : t("UserProfile.accountAndHelp")}>
+        {(!section || dadgIdEnabled || onOpenAdmin) && <div className="form-group profile-actions">
+          {!section && communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
             <Icon name="journal" /> {t("UserProfile.checkInChannel")} <Icon name="next" size={12} weight="bold" />
           </TelegramLink>}
           {dadgIdEnabled && (dadgLinked ? (
@@ -414,13 +415,13 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             </a>
           )}
           {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
-          <SupportLink source="profile" />
+          {!section && <SupportLink source="profile" />}
           {onOpenAdmin && (
             <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>
               <Icon name="sliders" size={20} /> {t("UserProfile.betaManagement")} <Icon name="next" size={12} weight="bold" />
             </button>
           )}
-        </div>
+        </div>}
         {confirmLogout ? (
           <div className="form-group profile-actions">
             <p role="alert" className="sheet-section-note">

@@ -1,7 +1,7 @@
 @reference "../../styles/utilities.css";
 
 [data-platform] .mobile-trip-current { padding-block: 4px 14px; }
-[data-layout="compact"] .mobile-trip-current {
+[data-layout="compact"] .mobile-trip-current:has(> h2) {
   padding: var(--space-4);
   border-radius: var(--card-radius);
   border: 0.5px solid var(--line);

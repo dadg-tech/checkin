@@ -122,13 +122,13 @@ function TokenDetails({ item }: { item: McpToken }) {
   );
 }
 
-export function McpAccessSection({ isOnline, readOnly }: { isOnline: boolean; readOnly: boolean }) {
+export function McpAccessSection({ isOnline, readOnly, initiallyOpen = false }: { isOnline: boolean; readOnly: boolean; initiallyOpen?: boolean }) {
   const panelId = useId();
-  const [expanded, setExpanded] = useState(false);
-  const [opened, setOpened] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyOpen);
+  const [opened, setOpened] = useState(initiallyOpen);
   return (
     <section className="form-group" aria-label={t("McpAccessSection.assistants")}>
-      <button
+      {initiallyOpen ? <h3 className="integration-heading">{t("McpAccessSection.chatAssistants")}</h3> : <button
         type="button"
         className="disclosure-btn mcp-toggle"
         aria-expanded={expanded}
@@ -137,7 +137,7 @@ export function McpAccessSection({ isOnline, readOnly }: { isOnline: boolean; re
       >
         {t("McpAccessSection.chatAssistants")}
         <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
-      </button>
+      </button>}
       <div id={panelId} hidden={!expanded}>
         {opened && <McpTokenPanel isOnline={isOnline} readOnly={readOnly} expanded={expanded} />}
       </div>

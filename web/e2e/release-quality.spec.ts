@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, getActiveCar, openCompactMore, openExpense, openProfile, test } from "./garage.ts";
+import { closeProfile, expect, getActiveCar, openCompactMore, openExpense, openProfile, test } from "./garage.ts";
 
 test("mobile garage accessibility, initial payload and foreign expense", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -34,9 +34,9 @@ for (const theme of ["light", "dark"]) {
     const { car } = await getActiveCar(page.request);
     await page.goto("/");
     const profile = await openProfile(page, "mcp");
-    const toggle = profile.getByRole("button", { name: "Отправка событий в приложения" });
-    await toggle.click();
     const panel = profile.getByRole("region", { name: "Отправка событий в приложения" });
+    await expect(panel.getByRole("heading", { name: "Отправка событий в приложения" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Отправка событий в приложения" })).toHaveCount(0);
     const url = "https://example.org/" + "endpoint".repeat(12);
     await panel.getByLabel("HTTPS-адрес").fill(url);
     await panel.getByRole("combobox").selectOption(String(car.id));
@@ -70,17 +70,17 @@ for (const theme of ["light", "dark"]) {
     });
     await create.click();
     const secret = panel.getByLabel("Секрет для подписи", { exact: true });
-    await toggle.click();
-    await expect(secret).toBeHidden();
-    await toggle.click();
+    await expect(secret).toBeVisible();
+    await profile.getByRole("button", { name: "Grok Bot", exact: true }).click();
     await expect(secret).toHaveValue("test-signing-value".repeat(4));
     await panel.getByRole("button", { name: /Копировать.*Секрет для подписи/ }).click();
     await expect(panel.getByRole("status").filter({ hasText: /Скопировано|вручную/ })).toBeVisible();
     await expect(panel.getByText(url)).toBeVisible();
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await panel.getByRole("button", { name: "Секрет сохранён" }).click();
-    await toggle.click();
-    await toggle.click();
+    await expect(secret).toHaveCount(0);
+    await closeProfile(page);
+    await openProfile(page, "mcp");
     await expect(panel.getByText(url)).toBeVisible();
     await expect(secret).toHaveCount(0);
     await panel.getByRole("button", { name: "Отключить" }).click();

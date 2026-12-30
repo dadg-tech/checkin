@@ -49,6 +49,12 @@
   text-decoration: none;
 }
 
+.profile-content .profile-actions .regional-save,
+[data-platform] .mobile-profile-sheet .regional-save,
+.profile-content .mcp-panel .calendar-feed-connect {
+  @apply flex items-center justify-center text-center;
+}
+
 .profile-actions svg,
 .profile-content .garage-car-name svg {
   @apply flex-none text-content;
@@ -66,13 +72,36 @@
   padding-inline: 14px;
 }
 
-.profile-content :is(.disclosure-btn, .profile-switch, .garage-car-row button):focus-visible {
+.profile-content :is(.disclosure-btn, .profile-switch, .garage-car-row button):focus-visible,
+.settings-group > .profile-notifications .profile-switch:focus-visible {
   outline-offset: -3px;
   @apply rounded-input;
 }
 
 .profile-notifications .sheet-section-note {
   @apply mt-2;
+}
+
+.settings-group > .profile-notifications {
+  @apply mt-3 min-w-0 wrap-anywhere;
+}
+
+.settings-group > .profile-notifications > .form-group-label {
+  @apply sr-only;
+}
+
+.settings-group > .profile-notifications > .form-group {
+  @apply surface-base frame-outline rounded-mobile-card;
+}
+
+[data-layout="compact"] .settings-group > .profile-notifications > .form-group {
+  @apply frame-none;
+  background: var(--grouped-row);
+}
+
+.settings-group > .profile-notifications > .sheet-section-note {
+  @apply mb-0 px-1 text-ui-meta text-secondary text-pretty;
+  line-height: 1.45;
 }
 
 .profile-weather-city > button {
@@ -185,6 +214,10 @@
 
 .profile-content .garage-create-form .sheet-nav-btn {
   @apply whitespace-normal;
+}
+
+.profile-integrations .integration-heading {
+  @apply px-[14px] py-3 text-ui-body weight-semibold;
 }
 
 .profile-integrations > .form-group:has(+ .form-group) {

@@ -25,31 +25,25 @@ test("manual sharing selects only the public app URL after clipboard refusal", a
   })).toBe(true);
 });
 
-test("setup names survive disclosure and a webhook draft requires an explicit discard", async ({ page }) => {
+test("setup opens directly, keeps names during editing and asks before discarding a webhook", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Открыть демогараж" }).click();
-  const sheet = await openProfile(page, "shortcuts");
-  const shortcuts = sheet.getByRole("button", { name: "Быстрые команды и умный дом" });
-  const name = sheet.getByLabel("Название подключения");
-  await shortcuts.click();
-  await name.fill("Weekend routine");
-  await shortcuts.click();
-  await expect(name).toBeHidden();
-  await shortcuts.click();
-  await expect(name).toHaveValue("Weekend routine");
+  const shortcuts = await openProfile(page, "shortcuts");
+  const shortcutName = shortcuts.getByLabel("Название подключения");
+  await shortcuts.getByRole("button", { name: "Home Assistant" }).click();
+  await shortcutName.fill("Weekend routine");
+  const manual = shortcuts.getByText("Настройка Home Assistant вручную");
+  await manual.click();
+  await manual.click();
+  await expect(shortcutName).toHaveValue("Weekend routine");
   await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
-  await page.locator('button[data-report="mcp"]').click();
-  const chat = sheet.getByRole("button", { name: "Помощники в чате" });
-  await chat.click();
+  await expect(shortcuts).toBeHidden();
+  const sheet = await openProfile(page, "mcp");
+  const name = sheet.getByLabel("Название подключения");
   const assistant = sheet.getByRole("button", { name: "ГигаЧат", exact: true });
   await assistant.click();
+  await expect(sheet.getByRole("button", { name: "Помощники в чате" })).toHaveCount(0);
   await name.fill("Trips");
-  await chat.click();
-  await chat.click();
-  await expect(assistant).toHaveAttribute("aria-pressed", "true");
-  await expect(name).toHaveValue("Trips");
-  await sheet.getByRole("button", { name: "Отправка событий в приложения" }).click();
   const endpoint = sheet.getByLabel("HTTPS-адрес");
   const expense = sheet.getByRole("checkbox", { name: /expense.created/ });
   await endpoint.fill("https://example.org/events");
@@ -57,6 +51,8 @@ test("setup names survive disclosure and a webhook draft requires an explicit di
   await page.keyboard.press("Escape");
   const confirmation = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
   await confirmation.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(assistant).toHaveAttribute("aria-pressed", "true");
+  await expect(name).toHaveValue("Trips");
   await expect(endpoint).toHaveValue("https://example.org/events");
   await expect(expense).toBeChecked();
   await page.goBack();
@@ -67,8 +63,7 @@ test("setup names survive disclosure and a webhook draft requires an explicit di
   await sheet.getByRole("button", { name: "Закрыть", exact: true }).click();
   await confirmation.getByRole("button", { name: "Не сохранять" }).click();
   await expect(sheet).toBeHidden();
-  await page.locator('button[data-report="mcp"]').click();
-  await sheet.getByRole("button", { name: "Отправка событий в приложения" }).click();
+  await openProfile(page, "mcp");
   await expect(endpoint).toHaveValue("");
   await expect(expense).not.toBeChecked();
 });

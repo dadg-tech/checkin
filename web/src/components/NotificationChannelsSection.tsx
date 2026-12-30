@@ -29,6 +29,8 @@ interface Props {
 
 export function NotificationChannelsSection({ userId, isOnline, readOnly, topicCount }: Props) {
   const headingId = useId();
+  const otherMethodsId = useId();
+  const [otherMethodsOpen, setOtherMethodsOpen] = useState(false);
   const { channels, setChannels, loading, loadError, reload } = useNotificationChannels(userId, isOnline);
   const { support, currentDevice, canConnect, refresh } = usePushDevice(userId, isOnline, channels?.webPush);
   const [busy, setBusy] = useState("");
@@ -351,6 +353,13 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
             {feedback("webPush")}
           </div>
 
+          <div className="form-group notification-channel">
+            <button type="button" className="form-cell w-full text-start" aria-expanded={otherMethodsOpen}
+              aria-controls={otherMethodsId} onClick={() => setOtherMethodsOpen(open => !open)}>
+              <strong>{t("NotificationChannelsSection.otherMethods")}</strong>
+            </button>
+          </div>
+          <div id={otherMethodsId} hidden={!otherMethodsOpen}>
           <DisclosureList>
           <Disclosure className="form-group notification-channel" title="ntfy"
             status={channels.ntfy.available && channels.ntfy.enabled && channels.ntfy.topic ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}>
@@ -557,6 +566,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly, topicC
             </div>
           </Disclosure>
           </DisclosureList>
+          </div>
         </>
       )}
     </section>

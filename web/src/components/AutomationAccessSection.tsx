@@ -48,26 +48,27 @@ interface Props {
   car: CarOption;
   isOnline: boolean;
   readOnly: boolean;
+  initiallyOpen?: boolean;
 }
 
 export function AutomationAccessSection(props: Props) {
   const panelId = useId();
-  const [expanded, setExpanded] = useState(false);
-  const [opened, setOpened] = useState(false);
+  const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
+  const [opened, setOpened] = useState(props.initiallyOpen ?? false);
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (expanded) sectionRef.current?.scrollIntoView({ block: "start" });
-  }, [expanded]);
+    if (expanded && !props.initiallyOpen) sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [expanded, props.initiallyOpen]);
 
   if (props.car.accessRole !== "owner") return null;
 
   return (
     <section ref={sectionRef} className="form-group" aria-label={t("AutomationAccessSection.shortcutsAndSmartHome")}>
-      <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
+      {!props.initiallyOpen && <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
         aria-controls={panelId} onClick={() => { setExpanded(!expanded); setOpened(true); }}>
         {t("AutomationAccessSection.shortcutsAndSmartHome")}
         <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
-      </button>
+      </button>}
       <div id={panelId} hidden={!expanded}>
         {opened && <AutomationTokenPanel key={props.car.id} {...props} expanded={expanded} />}
       </div>

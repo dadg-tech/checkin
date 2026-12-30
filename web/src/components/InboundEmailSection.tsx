@@ -56,8 +56,8 @@ export function InboundEmailSection(props: Props) {
   const status = statusQuery.data ?? null;
 
   useEffect(() => {
-    if (expanded) sectionRef.current?.scrollIntoView({ block: "start" });
-  }, [expanded]);
+    if (expanded && !props.initiallyOpen) sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [expanded, props.initiallyOpen]);
 
   if (car.accessRole !== "owner") return null;
 
@@ -139,7 +139,7 @@ export function InboundEmailSection(props: Props) {
 
   return (
     <section ref={sectionRef} className="form-group" aria-label={t("InboundEmailSection.electronicReceiptsByEmail")}>
-      <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
+      {!props.initiallyOpen && <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
         aria-controls={panelId} onClick={() => {
           const next = !expanded;
           setExpanded(next);
@@ -147,7 +147,7 @@ export function InboundEmailSection(props: Props) {
         }}>
         {t("InboundEmailSection.electronicReceiptsByEmail")}
         <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
-      </button>
+      </button>}
       <div id={panelId} hidden={!expanded}>
         {expanded && (
           <div className="mcp-panel automation-panel">

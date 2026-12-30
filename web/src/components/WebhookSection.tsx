@@ -33,20 +33,21 @@ interface Props {
   cars: CarOption[];
   isOnline: boolean;
   readOnly: boolean;
+  initiallyOpen?: boolean;
 }
 
 export default function WebhookSection(props: Props) {
   const panel = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(props.initiallyOpen ?? false);
   // Collapsing must not discard a signing secret that is shown only once.
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(props.initiallyOpen ?? false);
   return (
     <section className="form-group" aria-label={t("Webhooks.title")}>
-      <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={open}
+      {props.initiallyOpen ? <h3 className="integration-heading">{t("Webhooks.title")}</h3> : <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={open}
         aria-controls={panel} onClick={() => { setOpen(!open); setOpened(true); }}>
         {t("Webhooks.title")}
         <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
-      </button>
+      </button>}
       <div id={panel} hidden={!open}>
         {opened && <WebhookPanel {...props} />}
       </div>

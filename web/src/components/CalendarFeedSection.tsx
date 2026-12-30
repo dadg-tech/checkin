@@ -313,7 +313,7 @@ function CalendarFeedPanel({
       ) : readOnly ? (
         <p>{t("CalendarFeedSection.restoreWriteAccessToConnectACalendar")}</p>
       ) : (
-        <button type="button" className="sheet-primary-btn" disabled={!isOnline || pending || needsLogin}
+        <button type="button" className="sheet-primary-btn calendar-feed-connect" disabled={!isOnline || pending || needsLogin}
           onClick={() => void connect()}>
           {busy === "create" ? t("CalendarFeedSection.connecting") : t("CalendarFeedSection.connectCalendar")}
         </button>
