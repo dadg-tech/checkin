@@ -31,7 +31,13 @@ async function addPlace(page: Page, name: string, latitude: string, longitude: s
   const editor = page.getByRole("dialog", { name: "Новое место" });
   await expect(editor).toBeVisible();
   await editor.getByLabel("Название").fill(name);
-  if (category) await editor.getByRole("group", { name: "Категория" }).getByRole("button", { name: category, exact: true }).click();
+  if (category) {
+    const categories = editor.getByRole("group", { name: "Категория" });
+    const choice = categories.getByRole("button", { name: category, exact: true });
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await expect(categories.getByRole("button", { pressed: true })).toHaveCount(1);
+  }
   await editor.locator("summary", { hasText: "Указать на карте" }).click();
   await editor.getByLabel("Широта").fill(latitude);
   await editor.getByLabel("Долгота").fill(longitude);

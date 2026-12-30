@@ -215,6 +215,32 @@ test("стрелки переключают разделы вдоль оси п�
   await page.keyboard.press(vertical ? "ArrowDown" : "ArrowRight");
   await expect(items.nth(1)).toBeFocused();
   await expect(items.nth(1)).toHaveAttribute("aria-selected", "true");
+  for (const [key, item] of [["End", items.last()], ["Home", items.first()]] as const) {
+    await page.keyboard.press(key);
+    await expect(item).toBeFocused();
+    await expect(item).toHaveAttribute("aria-controls", "mobile-view");
+    await expect(tabs.locator('[aria-selected="true"]')).toHaveCount(1);
+    await expect(page.locator("#mobile-view")).toHaveAttribute("aria-labelledby", (await item.getAttribute("id"))!);
+  }
+});
+
+test("holding an inactive dock tab opens its menu without changing the route", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Quick menus are compact only");
+  await seedGarage(page, 749319000 + width);
+  const home = page.locator("#tab-overview");
+  const service = page.locator("#tab-maintenance");
+  await expect(home).toHaveAttribute("aria-selected", "true");
+  await service.hover();
+  await page.mouse.down();
+  const menu = page.getByRole("dialog", { name: "Сервис" });
+  await expect(menu).toBeVisible();
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(home).toHaveAttribute("aria-selected", "true");
+  await service.click();
+  await expect(service).toHaveAttribute("aria-selected", "true");
 });
 
 test("крупный текст, длинная заметка и сумма не обрезают навигацию и поля", async ({ page }) => {

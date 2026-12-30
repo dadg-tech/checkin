@@ -213,9 +213,9 @@
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .cat-pick.on { background: var(--ink-1); border-color: var(--ink-1); color: var(--surface-1); transform: translateY(-1px); }
 
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .segmented { display: inline-flex; padding: var(--space-1); border-radius: var(--r-card); background: var(--surface-1); border: 1px solid var(--line); gap: 2px; }
-[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .segmented button { min-height: var(--tap-size); padding: 0 12px; border-radius: var(--r-control); font-size: var(--fs-11); font-weight: var(--weight-semibold); color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; }
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .segmented button { position: relative; isolation: isolate; min-height: var(--tap-size); padding: 0 12px; border-radius: var(--r-control); font-size: var(--fs-11); font-weight: var(--weight-semibold); color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; }
 @media (hover: hover) { [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .segmented button:hover { color: var(--ink-1); } }
-[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .segmented button.on { background: var(--surface-2); color: var(--ink-1); box-shadow: var(--elev-1); }
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .segmented button[aria-pressed="true"] { --selection-fill: var(--surface-2); color: var(--ink-1); }
 
 /* ── Overlays & panels ────────────────────────────────── */
 [data-platform] .overlay { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; }

@@ -25,6 +25,8 @@ import {
 } from "../lib/saved-places.ts";
 import { useMobile } from "./context.ts";
 import { moneyCategories } from "./MoneyData.ts";
+import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
+import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import "./SavedPlaces.css";
 
@@ -134,6 +136,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
   onCancel: () => void;
 }) {
   const [name, setName] = useState(place?.name ?? "");
+  const categoryIndicator = useId();
   const [category, setCategory] = useState<SavedPlaceCategory>(place?.category ?? "fuel");
   const [favorite, setFavorite] = useState(place?.favorite ?? false);
   const [address, setAddress] = useState(place?.address ?? "");
@@ -224,13 +227,13 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
       </label>
       <div className="saved-place-category-field grid gap-1.5">
         <span>{t("SavedPlaces.category")}</span>
-        <div className="segmented" role="group" aria-label={t("SavedPlaces.category")}>
-          {SAVED_PLACE_CATEGORIES.map(value => <button key={value} type="button"
-            className={category === value ? "on" : undefined} aria-pressed={category === value}
-            onClick={() => setCategory(value)}>
+        <ChoiceGroup className="segmented" label={t("SavedPlaces.category")}
+          choices={SAVED_PLACE_CATEGORIES} value={category} onChange={setCategory}>
+          {value => <>
+            {category === value && <SelectionPill id={categoryIndicator} />}
             <Glyph name={categoryGlyph[value]} className="sm" />{savedPlaceCategoryLabel(value)}
-          </button>)}
-        </div>
+          </>}
+        </ChoiceGroup>
       </div>
       <label className="saved-places-check">
         <input type="checkbox" checked={favorite} onChange={event => setFavorite(event.currentTarget.checked)} />

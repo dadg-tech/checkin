@@ -5,12 +5,13 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { usePull } from "./usePull.ts";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../lib/motion.ts";
-import { useMotion, useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx";
+import { useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx";
 import { consumeAnchor, morphFromRect } from "../lib/motion/sharedElement.ts";
-import { spring } from "../lib/motion/presets.ts";
+import { Tabs } from "../ui/Tabs.tsx";
 import "./mobile.css";
 import "./wide.css";
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEventCallback } from "usehooks-ts";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { CarOption } from "@shared/types";
 import { RecordButton } from "../app/RecordButton.tsx";
 import { sections as tabs, sectionFor, WorkspaceSidebar, WorkspaceToolbar, type PrimaryTabId } from "../app/WorkspaceChrome.tsx";
@@ -96,27 +97,19 @@ function Pencil({ disabled }: { disabled: boolean }) {
   </>;
 }
 
-// Keep unrelated garage updates out of Motion's layout measurements.
-const TabFace = memo(function TabFace({ icon, selected }: {
-  icon: typeof tabs[number]["icon"];
-  selected: boolean;
-}) {
-  const m = useMotion();
-  return <>
-    {selected && (m ? <m.Layer layout>
-      <m.span className="tab-pill" aria-hidden="true" layoutId="primary-navigation" transition={spring.snappy} />
-    </m.Layer> : <span className="tab-pill" aria-hidden="true" />)}
-    <span className="tab-glyph"><Glyph name={icon} /></span>
-  </>;
-});
-
 const preloadTab = { expenses: loadExpenses, assistant: loadAssistant, service: loadService, more: loadMore };
 
-function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
-  const mobile = useMobile();
-  const { page, navigate, platform, maintenance, scrollRef } = mobile;
-  const [quick, setQuick] = useState<typeof tabs[number] | null>(null);
-  const [serviceTools, setServiceTools] = useState(false);
+type Section = typeof tabs[number];
+
+// Sheet and form updates should not re-register the tab buttons or measure their layout.
+const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, select, setQuick }: {
+  tabRefs: TabRefs;
+  current: ReturnType<typeof sectionFor>;
+  wide: boolean;
+  urgent: boolean;
+  select: (destination: Section["page"]) => void;
+  setQuick: (tab: Section) => void;
+}) {
   const hold = useLongPress(target => {
     const item = tabs.find(tab => target.id === "tab-" + tab.id);
     if (item) {
@@ -124,12 +117,56 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
       setQuick(item);
     }
   });
+  const navigatingByKey = useRef(false);
+  const sectionsLabel = t("App.garageSections");
+  const buttons = tabs.map(({ id, page: destination, name, icon }) => {
+    const selected = current === destination;
+    return <Tabs.Tab value={destination} {...(!wide && hold)} key={id} id={"tab-" + id} ref={el => {
+      if (id !== "more" && id !== "assistant") tabRefs.current[id] = el instanceof HTMLButtonElement ? el : null;
+    }} className={"tab-item" + (id === "assistant" ? " tab-helper" : "") + (selected ? " on" : "")}
+      title={name} aria-label={name} indicator={selected ? "primary-navigation" : undefined} indicatorClassName="tab-pill"
+      aria-controls={selected ? "mobile-view" : undefined} aria-current={selected ? "page" : undefined}
+      aria-describedby={id === "maintenance" && urgent ? "tab-maintenance-urgency" : undefined}
+      data-route={destination === "more" ? "trips" : destination}
+      onPointerDownCapture={() => {
+        if (!selected && destination !== "garage" && navigator.onLine) void preloadTab[destination]().catch(() => {});
+      }}
+      onClick={selected ? () => select(destination) : undefined}>
+      <span className="tab-glyph"><Glyph name={icon} /></span>
+      <span className="tab-label">{name}</span>
+    </Tabs.Tab>;
+  });
+  return <Tabs.Root className="contents" orientation={wide ? "vertical" : "horizontal"} value={current}
+    onValueChange={(value, details) => {
+      // Long press and dialog focus restoration must not navigate.
+      if (details.event instanceof FocusEvent && !navigatingByKey.current) {
+        details.cancel();
+        return;
+      }
+      select(value);
+    }}>
+    <Tabs.List aria-label={sectionsLabel} aria-orientation={wide ? "vertical" : "horizontal"}
+      onKeyDownCapture={event => {
+        navigatingByKey.current = event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End";
+      }}
+      onKeyUpCapture={() => { navigatingByKey.current = false; }}
+      onPointerDownCapture={() => { navigatingByKey.current = false; }}
+      className={wide ? "rail-tabs" : "tabs"} render={wide ? undefined : <GlassSurface variant="dock" />}>
+      {buttons}
+    </Tabs.List>
+  </Tabs.Root>;
+});
+
+function WorkspaceTabs({ tabRefs }: { tabRefs: TabRefs }) {
+  const mobile = useMobile();
+  const { page, navigate, platform, maintenance, scrollRef } = mobile;
+  const [quick, setQuick] = useState<Section | null>(null);
+  const [serviceTools, setServiceTools] = useState(false);
   const wide = platform !== "mobile";
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
   const selection = useRef(0);
-  function select(index: number) {
-    const tab = tabs[index];
+  const select = useEventCallback((destination: Section["page"]) => {
+    const tab = tabs.find(item => item.page === destination);
     if (!tab) return;
     const pane = scrollRef.current;
     if (!wide && tab.page === page && pane && !pane.classList.contains("mobile-tools")) {
@@ -153,43 +190,10 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
     });
     void transition.ready.catch(() => {});
     void transition.finished.finally(() => delete root.dataset.pageVt);
-  }
-  function onKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let next: number;
-    switch (event.key) {
-      case wide ? "ArrowDown" : "ArrowRight": next = (index + 1) % tabs.length; break;
-      case wide ? "ArrowUp" : "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
-      case "Home": next = 0; break;
-      case "End": next = tabs.length - 1; break;
-      default: return;
-    }
-    event.preventDefault();
-    select(next);
-    refs.current[next]?.focus({ preventScroll: true });
-  }
-  const sectionsLabel = t("App.garageSections");
-  const buttons = tabs.map(({ id, page: destination, name, icon }, index) => {
-    const selected = current === destination;
-    return <button {...(!wide && hold)} key={id} id={"tab-" + id} ref={el => {
-      refs.current[index] = el;
-      if (id !== "more" && id !== "assistant") tabRefs.current[id] = el;
-    }} className={"tab-item" + (id === "assistant" ? " tab-helper" : "") + (selected ? " on" : "")}
-      type="button" role="tab" title={name} aria-label={name} aria-selected={selected}
-      aria-controls={selected ? "mobile-view" : undefined} aria-current={selected ? "page" : undefined}
-      aria-describedby={id === "maintenance" && maintenance.maintenanceUrgency ? "tab-maintenance-urgency" : undefined}
-      data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
-      onPointerDownCapture={() => {
-        if (!selected && destination !== "garage" && navigator.onLine) void preloadTab[destination]().catch(() => {});
-      }}
-      onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
-      <TabFace icon={icon} selected={selected} />
-      <span className="tab-label">{name}</span>
-    </button>;
   });
   return <>
-    {wide
-      ? <div className="rail-tabs" role="tablist" aria-label={sectionsLabel} aria-orientation="vertical">{buttons}</div>
-      : <GlassSurface variant="dock" className="tabs" role="tablist" aria-label={sectionsLabel} aria-orientation="horizontal">{buttons}</GlassSurface>}
+    <PrimaryTabs tabRefs={tabRefs} current={current} wide={wide} urgent={!!maintenance.maintenanceUrgency}
+      select={select} setQuick={setQuick} />
     {quick && <MobileSheet title={quick.name} onClose={() => setQuick(null)}>
       <div className="car-actions">
         {quick.page === "garage" && <>
@@ -379,7 +383,7 @@ export default function Workspace(props: WorkspaceProps) {
         : t("App.dueSoonOrUnresolvedMaintenanceBadgeCount", { maintenanceBadgeCount: maintenance.maintenanceBadgeCount })}
     </span>}
     <a className="skip-content" href="#garage-content" onClick={e => { e.preventDefault(); scrollRef.current?.focus({ preventScroll: true }); }}>{t("App.skipToContent")}</a>
-    {wide && <WorkspaceSidebar onOpenPortfolio={props.onOpenPortfolio}><Tabs tabRefs={tabRefs} /></WorkspaceSidebar>}
+    {wide && <WorkspaceSidebar onOpenPortfolio={props.onOpenPortfolio}><WorkspaceTabs tabRefs={tabRefs} /></WorkspaceSidebar>}
     <div className="work">
       {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)}>{pencil}</WorkspaceToolbar>}
       {!wide && !tools && !sheetOpen && !source && !props.garageOpen &&
@@ -404,7 +408,7 @@ export default function Workspace(props: WorkspaceProps) {
         </div>
       </main>
       {!wide && page !== "profile" && <nav className="tabbar" aria-label={t("Workspace.mainNavigation")}>
-        {pencil}<Tabs tabRefs={tabRefs} />
+        {pencil}<WorkspaceTabs tabRefs={tabRefs} />
       </nav>}
     </div>
     {source && <Suspense fallback={null}><Composer source={source} initialKind={composeKind} onClose={props.closeComposer} /></Suspense>}

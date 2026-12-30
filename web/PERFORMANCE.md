@@ -52,6 +52,20 @@ Use the same harness for both builds. The Expenses tab has its own 350 ms sample
 
 Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
+## Phase 2 verification
+
+The primary dock and rail now use Base UI tabs. Sheet state stays outside the memoized tab list. The layout module loads separately for shared Motion indicators. The production gzip sizes are 1,106 bytes for the entry, 10,948 for SessionGate and 122,765 for App.
+
+Each cell compares phase 1 (`fb221b99`) → phase 2, with cold / repeat results per build. Each series used eight pairs per mode. The first two columns report p75 milliseconds. The last counts Expenses tab frame intervals over 25 ms.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 648.0 / 278.1 → 669.6 / 284.0 | 86.7 / 83.3 → 84.0 / 88.6 | 5 / 0 → 3 / 0 |
+| PWA | 644.6 / 164.9 → 657.3 / 179.0 | 82.6 / 60.5 → 89.6 / 64.7 | 2 / 0 → 1 / 0 |
+| Mini App | 794.1 / 315.7 → 817.0 / 327.7 | 83.1 / 80.3 → 90.0 / 85.6 | 2 / 0 → 1 / 0 |
+
+The tab frame check passed in all six scenarios. The performance gate still fails. Amount entry exceeded budget across both builds in every scenario. Cold Mini App readiness exceeded 740 ms on both builds. Repeat browser readiness went from 278.1 to 284 ms against a 280 ms target. Keep the existing budgets for subsequent work.
+
 ## Phase 0 verification
 
 The production build after the glass control changes passed all three gzip budgets. The entry uses 1,108 bytes, SessionGate 10,937 and App 126,707. WebKit and Chromium requested a single AVIF for the test BMW. The active catalog stayed available on the first offline reload for both languages.

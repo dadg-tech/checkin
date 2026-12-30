@@ -16,10 +16,11 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     if (compact) await expect(await page.request.post(path + "/telemetry", {
       data: { source: "obd2", batteryV: 12.6, observedAt: new Date().toISOString() },
     })).toBeOK();
-    const features = /\/features-[\w-]+\.js$/;
+    const features = /\/(features(?:-animation)?|layout)-[\w-]+\.js$/;
     const requests: string[] = [];
     page.on("request", request => {
-      if (features.test(request.url())) requests.push(request.url());
+      const chunk = features.exec(request.url())?.[1];
+      if (chunk) requests.push(chunk);
     });
     await page.goto("/");
     await expect(page.locator(".auto-id")).toContainText("BMW 530i");
@@ -117,7 +118,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator(".app-viewport .screen")).toHaveCSS("background-color", "rgb(0, 0, 0)");
     for (const meta of await chrome.all()) await expect(meta).toHaveAttribute("content", "#000000");
-    expect(requests).toHaveLength(reduced ? 0 : 1);
+    expect(requests.sort()).toEqual(reduced ? [] : ["features", "features-animation", "layout"]);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     expect(errors).toEqual([]);

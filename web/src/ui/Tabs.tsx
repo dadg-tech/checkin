@@ -6,9 +6,9 @@ function List(props: ComponentProps<typeof Base.List>) {
   return <Base.List activateOnFocus loopFocus {...props} />;
 }
 
-function Tab({ indicator, children, ...props }: ComponentProps<typeof Base.Tab> & { indicator?: string }) {
+function Tab({ indicator, indicatorClassName, children, ...props }: ComponentProps<typeof Base.Tab> & { indicator?: string; indicatorClassName?: string }) {
   return <Base.Tab {...props}>
-    {indicator && <SelectionPill id={indicator} />}{children}
+    {indicator && <SelectionPill id={indicator} className={indicatorClassName} />}{children}
   </Base.Tab>;
 }
 

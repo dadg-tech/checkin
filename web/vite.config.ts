@@ -241,6 +241,7 @@ const collectShell: Plugin = {
       "/src/components/AuthScreen.tsx",
       "/src/App.tsx",
       "/src/lib/motion/features.tsx",
+      "/src/lib/motion/layout.ts",
       "/node_modules/@number-flow/react/dist/index.mjs",
       "/src/ui/CommandSearch.tsx",
       "/src/ui/Toast.tsx",

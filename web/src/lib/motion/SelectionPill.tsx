@@ -2,9 +2,9 @@ import { glassSurface } from "../../ui/GlassSurface.tsx";
 import { useMotion } from "./MotionProvider.tsx";
 import { spring } from "./presets.ts";
 
-export function SelectionPill({ id }: { id: string }) {
+export function SelectionPill({ id, className: custom }: { id: string; className?: string }) {
   const m = useMotion();
-  const className = glassSurface({ variant: "pill", className: "selection-pill" });
+  const className = custom ?? glassSurface({ variant: "pill", className: "selection-pill" });
   return m ? <m.Layer layout><m.span aria-hidden="true" className={className}
     layoutId={id} transition={spring.snappy} /></m.Layer> : <span aria-hidden="true" className={className} />;
 }

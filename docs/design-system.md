@@ -33,7 +33,7 @@ Start with [the shared UI components](../web/src/ui/). [Tailwind utilities](../w
 
 | Interaction | Component | Ownership |
 | --- | --- | --- |
-| Navigate between panels | `Tabs` | Base UI manages tab focus. The service screen owns the active section and panel contents. |
+| Navigate between panels | `Tabs` | Base UI manages focus, wrapping and keyboard navigation for the dock, sidebar and service sections. The router owns the primary panel. A long press opens quick actions without selecting the tab. |
 | Choose one value | `ChoiceGroup`, `Select` or `Menu` | Use the group for short visible presets, the select for a field and the radio menu for appearance. |
 | Change a setting | `ProfileSwitch`, `Checkbox`, `Disclosure` | Keep the label and control together. A pending preference update preserves the focused row. |
 | Open a panel | `Sheet`, `Dialog`, `AlertDialog`, `Popover` | Vaul handles standard grip gestures. Use the shared use-gesture binding for interrupted entrances, resizing, top panels, custom drag regions and reduced motion. The workspace owns the viewport, navigation and dismissal order. Escape closes the innermost open control first. |
@@ -51,7 +51,7 @@ The stored preference is light, dark or system. A missing preference selects lig
 
 ## Motion
 
-Use [the shared presets](../web/src/lib/motion/presets.ts) through the workspace motion provider. The provider waits two animation frames to load features. Keep the static control functional before loading and on failure. Guest and Parts use CSS transitions.
+Use [the shared presets](../web/src/lib/motion/presets.ts) through the workspace motion provider. The provider waits two animation frames to load features. LazyMotion uses domAnimation for basic effects and loads domMax separately for shared layout indicators. Keep the static control functional before loading and on failure. Guest and Parts use CSS transitions.
 
 | Preset | Use |
 | --- | --- |
