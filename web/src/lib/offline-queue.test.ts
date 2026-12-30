@@ -5,9 +5,12 @@ import { ApiError, getErrorMessage, NetworkError, isRetryableWriteError } from "
 import { generateIdempotencyKey } from "./draft.ts";
 import {
   classifyQueueError,
+  clearOfflineQueueForUser,
   createOfflineQueueStorage,
   MemoryOfflineQueueStorage,
   OfflineQueueEngine,
+  OTHER_ACCOUNT_RETENTION_MS,
+  pruneOtherAccountsQueue,
   sendOfflineOperation,
   SYNCED_MAX_RECORDS,
   SYNCED_RETENTION_MS,
@@ -21,6 +24,7 @@ import {
 import {
   markOperationFailed,
   markOperationRetry,
+  markOperationSynced,
   nextPendingDueAt,
   parseOfflineOperation,
   pendingState,
@@ -179,6 +183,57 @@ test("memory storage assigns seq, rejects duplicate ids and clears by user", asy
   assert.deepEqual((await storage.list()).map((op) => op.userId), [8]);
   await storage.clearAll();
   assert.deepEqual(await storage.list(), []);
+});
+
+test("switching accounts keeps the other account's unsent records until its sign-out", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const now = OTHER_ACCOUNT_RETENTION_MS * 2;
+  const add = (userId: number, createdAt: number) => {
+    const { seq: _seq, ...operation } = baseOperation({ userId, createdAt });
+    return storage.add(operation);
+  };
+  const pending = await add(7, now);
+  const failed = await add(7, now);
+  await storage.update(markOperationFailed(failed, now, { code: "validation_error", message: "Проверьте поля." }));
+  const synced = await add(7, now);
+  await storage.update(markOperationSynced(synced, now));
+  await add(7, now - OTHER_ACCOUNT_RETENTION_MS - 1);
+  const own = await add(8, 0);
+  const seqs = async () => (await storage.list()).map(({ seq }) => seq);
+
+  await pruneOtherAccountsQueue(8, storage, now);
+  assert.deepEqual(await seqs(), [pending.seq, failed.seq, own.seq]);
+  const sent: number[] = [];
+  await engineFor(storage, 8, async ({ userId }) => { sent.push(userId); }, () => now).drain();
+  assert.deepEqual(sent, [8]);
+
+  await clearOfflineQueueForUser(8, storage);
+  assert.deepEqual(await seqs(), [pending.seq, failed.seq]);
+});
+
+test("a drain stops when another account takes over the session", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  let current = 7;
+  const sent: string[] = [];
+  const engine = new OfflineQueueEngine({
+    storage,
+    userId: 7,
+    canSend: () => current === 7,
+    send: async ({ id }) => {
+      sent.push(id);
+      current = 8;
+    },
+    now: () => 1_000,
+  });
+  const first = await enqueuePayload(engine, expensePayload());
+  const second = await enqueuePayload(engine, expensePayload());
+  await engine.drain();
+  assert.deepEqual(sent, [first.id]);
+  assert.deepEqual((await engine.list()).map(({ state }) => state.status), ["synced", "pending"]);
+
+  current = 7;
+  await engine.drain();
+  assert.deepEqual(sent, [first.id, second.id]);
 });
 
 test("backoff is capped exponential with full jitter", () => {

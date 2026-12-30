@@ -328,3 +328,35 @@ test("sign-out requires confirmation when the queue cannot be read", async ({ pa
   await profile.getByRole("button", { name: "Отменить выход" }).click();
   await expect(profile.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
 });
+
+test("records of one account wait while another uses the same browser", async ({ page }) => {
+  const account = 742620000;
+  const { path } = await openGarage(page, account);
+  const endpoint = "**/api/v1/cars/*/expenses";
+  const posts: string[] = [];
+  await page.route(endpoint, route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts.push(new URL(route.request().url()).pathname);
+    return route.abort("connectionreset");
+  });
+  const form = await openExpense(page);
+  await form.getByRole("button", { name: "Мойка", exact: true }).click();
+  await expenseAmount(page).fill("640");
+  await expenseSave(page).click();
+  await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
+  await expect.poll(() => posts.length).toBeGreaterThan(0);
+
+  await openGarage(page, account + 5_000);
+  posts.length = 0;
+  await page.reload();
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
+  await expect(page.locator(".offline-banner")).toHaveCount(0);
+  expect(posts).toEqual([]);
+
+  await page.unroute(endpoint);
+  await openGarage(page, account);
+  await expect.poll(async () => {
+    const expenses = await (await page.request.get(`${path}/expenses?month=2026-12`)).json();
+    return expenses.items.map((item: { amountKopecks: number }) => item.amountKopecks);
+  }, { timeout: 15_000 }).toEqual([64_000]);
+});

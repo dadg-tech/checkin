@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CreateExpenseRequest, CreateOdometerRequest, SavedPlace, ServiceZone, SessionResponse } from "@shared/types";
+import { isCurrentBrowserAccount } from "./browser-account.ts";
 import { carKey } from "./car-scope.ts";
 import { todayIso } from "./date.ts";
 import { queryKeys } from "./queries/keys.ts";
@@ -88,6 +89,7 @@ export function OfflineQueueProvider({
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const savingSavedPlaces = useRef(new Set<number>());
+  const mounted = useRef(false);
   const canSyncRef = useRef(canSync);
   canSyncRef.current = canSync;
 
@@ -103,6 +105,7 @@ export function OfflineQueueProvider({
     storage,
     userId,
     send: sendOfflineOperation,
+    canSend: () => mounted.current && isCurrentBrowserAccount(userId),
     onSynced: (operation) => {
       setLastSyncedAt(Date.now());
       void queryClient.invalidateQueries({ queryKey: carKey(userId, operation.carId) });
@@ -138,6 +141,11 @@ export function OfflineQueueProvider({
       // Individual send errors are persisted on the operation.
     }
   }, [engine]);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

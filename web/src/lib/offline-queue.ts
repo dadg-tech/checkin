@@ -27,6 +27,7 @@ const DB_VERSION = 1;
 const STORE = "operations";
 export const SYNCED_RETENTION_MS = 24 * 60 * 60_000;
 export const SYNCED_MAX_RECORDS = 30;
+export const OTHER_ACCOUNT_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 export interface OfflineQueueStorage {
   list(): Promise<OfflineOperation[]>;
@@ -107,15 +108,9 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
-const openDatabases = new Set<IDBDatabase>();
-
-function trackDatabase(db: IDBDatabase): IDBDatabase {
-  openDatabases.add(db);
-  db.onclose = () => openDatabases.delete(db);
-  db.onversionchange = () => {
-    openDatabases.delete(db);
-    db.close();
-  };
+/** Another tab may still run a version that deletes the whole database. */
+function closeOnVersionChange(db: IDBDatabase): IDBDatabase {
+  db.onversionchange = () => db.close();
   return db;
 }
 
@@ -133,7 +128,7 @@ function openDatabase(): Promise<IDBDatabase> {
         store.createIndex("userId", "userId", { unique: false });
       }
     };
-    request.onsuccess = () => resolve(trackDatabase(request.result));
+    request.onsuccess = () => resolve(closeOnVersionChange(request.result));
     request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
     request.onblocked = () => reject(new Error("IndexedDB open blocked"));
   });
@@ -167,7 +162,7 @@ export class IndexedDbOfflineQueueStorage implements OfflineQueueStorage {
           store.createIndex("userId", "userId", { unique: false });
         }
       };
-      request.onsuccess = () => resolve(trackDatabase(request.result));
+      request.onsuccess = () => resolve(closeOnVersionChange(request.result));
       request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
     });
   }
@@ -289,40 +284,31 @@ export function createOfflineQueueStorage(): OfflineQueueStorage {
   return new UnavailableOfflineQueueStorage();
 }
 
-/** A new account on the device never inherits pending writes from an earlier one. */
-export async function clearOfflineQueueExceptUser(userId: number): Promise<void> {
+/** Drops what this account queued on the device. Callers run it only on an explicit sign-out. */
+export async function clearOfflineQueueForUser(userId: number, storage = createOfflineQueueStorage()): Promise<void> {
   try {
-    const storage = createOfflineQueueStorage();
-    const operations = await storage.list();
-    await Promise.all(
-      operations.filter((operation) => operation.userId !== userId).map((operation) => storage.remove(operation)),
-    );
+    await storage.clearUser(userId);
   } catch {
     // Account scoping in the engine still prevents sending another user's queue.
   }
 }
 
-/** Account departure clears queued writes; callers fire-and-forget this. */
-export function deleteOfflineQueueDatabase(): Promise<void> {
-  if (typeof indexedDB === "undefined") return Promise.resolve();
-  for (const db of openDatabases) {
-    try {
-      db.close();
-    } catch {
-      // A closing connection must not block account cleanup.
-    }
+/**
+ * Another account's unsent records wait for its next sign-in on this device.
+ * The engine never shows or sends them for the current account.
+ */
+export async function pruneOtherAccountsQueue(
+  userId: number, storage = createOfflineQueueStorage(), now = Date.now(),
+): Promise<void> {
+  try {
+    const operations = await storage.list();
+    await Promise.all(operations
+      .filter(({ userId: owner, state, createdAt }) => owner !== userId &&
+        (state.status === "synced" || now - createdAt > OTHER_ACCOUNT_RETENTION_MS))
+      .map((operation) => storage.remove(operation)));
+  } catch {
+    // Cleanup runs again on the next sign-in.
   }
-  openDatabases.clear();
-  return new Promise((resolve) => {
-    try {
-      const request = indexedDB.deleteDatabase(OFFLINE_QUEUE_DB_NAME);
-      request.onsuccess = () => resolve();
-      request.onerror = () => resolve();
-      request.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
 }
 
 export type QueueFailure =
@@ -420,6 +406,8 @@ export interface OfflineQueueEngineOptions {
   storage: OfflineQueueStorage;
   userId: number;
   send?: (operation: OfflineOperation) => Promise<QueueSendResult | void>;
+  /** Requests carry the browser's current session, so a departed account must stop sending. */
+  canSend?: () => boolean;
   now?: () => number;
   random?: () => number;
   onSynced?: (operation: OfflineOperation) => void | Promise<void>;
@@ -563,6 +551,7 @@ export class OfflineQueueEngine {
             const operation = (await this.list()).find((item) => sameOperation(item, snapshot));
             if (!operation || operation.state.status !== "pending" || this.active.has(operation.seq)) continue;
             if (!options.force && operation.state.nextAttemptAt > this.now()) break;
+            if (this.options.canSend?.() === false) break;
             this.setActive(operation.seq, true);
             try {
               let result: QueueSendResult | void;
