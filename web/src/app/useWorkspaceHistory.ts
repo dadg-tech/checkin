@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useEventCallback } from "usehooks-ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { setGarageURL } from "../lib/garage-link.ts";
 import type { MobileRoute } from "../mobile/navigation.ts";
 
 interface Destination {
@@ -7,33 +9,46 @@ interface Destination {
   history: boolean;
 }
 
-// Keep routes and filters in this car's workspace. The browser only needs the
-// depth so Back can unwind a nested page without adding stops for primary tabs.
+// Keep routes and filters in this car's workspace. Only nested pages add stops.
 export function useWorkspaceHistory(
   enabled: boolean, route: MobileRoute, history: boolean, back: () => void,
   restore: (route: MobileRoute, history: boolean) => void,
 ) {
+  const { carId } = useCarScope();
   const [owner] = useState(() => Date.now());
   const entries = useRef<Destination[]>([]);
   const current = useRef(0);
-  const traversing = useRef(false);
+  const traversing = useRef<"back" | "switch" | null>(null);
 
   const sync = useEventCallback(() => {
-    if (!enabled || traversing.current || window.history.state?.adminDepth) return;
+    const state = window.history.state;
+    if (!enabled || traversing.current || state?.adminDepth || state?.__checkinAttachmentPreview) return;
+    const mark = state?.checkinWorkspace;
+    if (mark?.carId && mark.carId !== carId && mark.index > 0) {
+      // Switching cars remounts the workspace on the previous car's nested entry.
+      traversing.current = "switch";
+      window.history.go(-mark.index);
+      return;
+    }
     const ancestors: MobileRoute[] = [];
     for (let parent = route.previous; parent; parent = parent.previous) ancestors.unshift(parent);
+    if ((ancestors[0] ?? route).page === "journal") {
+      // A remounted journal keeps its tab but loses its explicit parent.
+      ancestors.unshift({ page: "expenses" });
+      entries.current[0] = { route: ancestors[0]!, history: false };
+    }
     const depth = ancestors.length;
     entries.current[depth] = { route, history };
     if (depth < current.current) {
       // The app's own Back button already restored the page and its focus.
-      traversing.current = true;
+      traversing.current = "back";
       window.history.go(depth - current.current);
       return;
     }
     while (current.current < depth) {
       const index = current.current + 1;
       try {
-        window.history.pushState({ ...window.history.state, checkinWorkspace: { owner, index } }, "");
+        window.history.pushState({ ...window.history.state, checkinWorkspace: { owner, index, carId } }, "");
       } catch {
         // Embedded webviews can disallow same-document history changes.
         return;
@@ -47,11 +62,16 @@ export function useWorkspaceHistory(
   const pop = useEventCallback((event: PopStateEvent) => {
     if (event.state?.adminDepth || new URLSearchParams(location.search).has("tools")) return;
     const mark = event.state?.checkinWorkspace;
-    const index = mark?.owner === owner ? mark.index : 0;
+    const index = mark?.owner === owner && mark.carId === carId ? mark.index : 0;
     const previous = current.current;
     if (traversing.current) {
-      traversing.current = false;
+      if (traversing.current === "switch") setGarageURL(carId);
+      traversing.current = null;
       current.current = index;
+      sync();
+      return;
+    }
+    if (mark?.carId && mark.carId !== carId) {
       sync();
       return;
     }
