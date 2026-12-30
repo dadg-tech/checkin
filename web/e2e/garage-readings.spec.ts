@@ -102,8 +102,7 @@ test("a future OSAGO policy alone does not imply cover today", async ({ page }) 
   } })).toBeOK();
   await page.goto("/");
   const card = page.locator('.deadline-ring[data-kind="osago"]');
-  await expect(card).toContainText("Нет записи о действующем полисе");
-  await expect(card).toContainText("16.12.2026");
+  await expect(card).toContainText("Нет полиса · новый с 16.12");
   await card.click();
   await expect(page.getByRole("dialog", { name: "ОСАГО" })).toContainText("Нет записи о действующем полисе");
 });
@@ -137,8 +136,7 @@ test("an OSAGO coverage gap shows the next start date and keeps the previous exp
   }
   await page.goto("/");
   const card = page.locator('.deadline-ring[data-kind="osago"]');
-  await expect(card).toContainText("Нет записи о действующем полисе");
-  await expect(card).toContainText("15.12.2026");
+  await expect(card).toContainText("Нет полиса · новый с 15.12");
   await page.locator(".events-trigger").click();
   await expect(page.locator(".notif-item").filter({ hasText: "ОСАГО" })).toContainText("Срок истёк · 11 дек.");
 });

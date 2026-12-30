@@ -5,11 +5,12 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { daysBetweenIsoDates, isValidIsoDate, todayIso } from "../lib/date.ts";
 import { language, locale, t } from "../lib/i18n.ts";
+import { prefersReducedMotion } from "../lib/motion.ts";
 import { queryKeys, type useCarPassportQuery, type useMobileRecordsQuery } from "../lib/queries.ts";
 import { AlertDialog } from "../ui/AlertDialog.tsx";
 import { useSheetTelegramBack, useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { useMobile } from "./context.ts";
-import { documentOsagoCoverage } from "./DocumentsPolicy.ts";
+import { deadlineProgress, deadlineTermStart, documentOsagoCoverage } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import { DocumentInboxSheet } from "./DocumentInboxSheet.tsx";
 import "./DocumentRings.css";
@@ -23,6 +24,8 @@ const kinds = {
 const statuses = { expired: t("Documents.expired"), today: t("Documents.today"), soon: t("Documents.soon"), gap: t("R5Book.noCurrentPolicy") };
 type Deadline = { status: keyof typeof statuses | null; remaining: number | null; text: string };
 const dateFormat = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+const shortDateFormat = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+const dayForms = new Intl.PluralRules(language);
 
 function expiry(date: string | null | undefined, unavailable = false): Deadline {
   const day = date && isValidIsoDate(date) ? date : null;
@@ -103,25 +106,49 @@ function DateEditor({ kind, date, canEdit, onClose, queryStatus }: { kind: DateK
   </MobileSheet>;
 }
 
-function DeadlineRing({ kind, title, icon, info, onOpen, expiryKey }: {
-  kind: DateKind | "plan"; title: string; icon: string; info: ReturnType<typeof expiry>;
+function observeDeadlineFill(arc: SVGCircleElement | null) {
+  if (!arc || prefersReducedMotion() || typeof IntersectionObserver === "undefined") return;
+  arc.dataset.fill = "pending";
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting) return;
+    observer.disconnect();
+    arc.dataset.fill = "visible";
+  });
+  observer.observe(arc);
+  return () => observer.disconnect();
+}
+
+function DeadlineRing({ kind, title, icon, info, progress, onOpen, expiryKey }: {
+  kind: DateKind | "plan"; title: string; icon: string; info: Deadline; progress: number | null;
   onOpen: (opener: HTMLButtonElement) => void; expiryKey?: DateKind;
 }) {
   const { remaining, status, text } = info;
-  const days = Math.max(0, Math.min(90, remaining ?? 0));
+  const form = dayForms.select(remaining ?? 0);
+  const unit = form === "one" ? t("Documents.day") : form === "few" ? t("Documents.daysFew") : t("Documents.days");
+  const warning = remaining === null || remaining > 0 ? null : remaining === 0 ? t("Documents.ringToday")
+    : t("Documents.ringExpired", { when: relativeDays.format(remaining, "day") });
+  const countdown = remaining !== null && remaining > 0
+    ? t(form === "one" ? "Documents.oneDayLeft" : "Documents.daysLeft", { count: remaining, unit }) : warning;
+  const label = [title, countdown?.toLocaleLowerCase(language), text.toLocaleLowerCase(language)].filter(Boolean).join(", ");
+  // Keep a small gap between the rounded caps until the expiry date has passed.
+  const fill = remaining === null ? 0 : remaining < 0 ? 1 : Math.min(progress ?? 0, .95);
   return <button type="button" className="deadline-ring" data-kind={kind} data-status={status}
-    data-document-expiry={expiryKey} onClick={event => onOpen(event.currentTarget)}>
-    <span className="deadline-dial" aria-hidden="true">
-      <svg viewBox="0 0 72 72" fill="none" stroke="currentColor" strokeWidth="7">
-        <circle cx="36" cy="36" r="31" opacity={remaining === null ? .45 : .16} strokeDasharray={remaining === null ? "4 4" : undefined} />
-        {days > 0 && <circle cx="36" cy="36" r="31" pathLength="90" strokeDasharray={days + " 90"}
-          strokeLinecap="round" transform="rotate(-90 36 36)" />}
+    data-document-expiry={expiryKey} aria-label={label} aria-haspopup="dialog" onClick={event => onOpen(event.currentTarget)}>
+    <span className="deadline-dial" data-empty={remaining === null && status !== "gap" || undefined} aria-hidden="true">
+      <svg viewBox="0 0 88 88" fill="none" stroke="currentColor" strokeWidth="8">
+        <circle cx="44" cy="44" r="39" opacity={status === "gap" ? .32 : .18} />
+        {fill > 0 && <circle ref={observeDeadlineFill} className="deadline-arc" cx="44" cy="44" r="39"
+          pathLength="100" strokeDasharray="100" strokeDashoffset={100 - fill * 100}
+          strokeLinecap="round" transform="rotate(-90 44 44)" />}
       </svg>
-      <Glyph name={icon} />
+      {remaining === null ? <Glyph name={icon} /> : remaining < 0 ? <b className="deadline-alert">!</b>
+        : <span className="deadline-count" data-digits={String(remaining).length}>
+          <b>{remaining}</b> <span>{unit}</span>
+        </span>}
     </span>
     <strong>{title}</strong>
     <span className="mobile-doc-card-date text-secondary text-caption tabular-nums">{text}</span>
-    {status && <span className="deadline-status">{status === "soon" && remaining !== null ? relativeDays.format(remaining, "day") : statuses[status]}</span>}
+    {warning && <span className="deadline-status">{warning}</span>}
   </button>;
 }
 
@@ -152,17 +179,20 @@ export function Documents({ records, passport, documents, request, clearRequest 
   const coverage = documentOsagoCoverage(policies, records.data?.osagoExpiry, today);
   const osago = coverage.primary;
   const dates = { osago: coverage.endDate, license: records.data?.licenseExpiry };
-  const nextStart = coverage.afterGap
-    ? t("Documents.nextPolicyStarts", { date: dateFormat.format(new Date(coverage.afterGap.startDate)) }) : undefined;
+  const upcoming = coverage.afterGap && isValidIsoDate(coverage.afterGap.startDate) ? new Date(coverage.afterGap.startDate) : null;
+  const nextStart = upcoming ? t("Documents.nextPolicyStarts", { date: dateFormat.format(upcoming) }) : undefined;
   function policyInfo(policy: InsurancePolicy) {
-    return policy.startDate > today
+    return isValidIsoDate(policy.startDate) && policy.startDate > today
       ? { text: t("Documents.startsOn", { date: dateFormat.format(new Date(policy.startDate)) }), status: null, remaining: null }
       : expiry(policy.endDate, true);
   }
   const canEdit = (kind: DateKind) => Boolean(records.data && canWriteNonFuel && !isArchived && (kind === "license" || manageCar && !policyStatus));
-  function deadline(kind: DateKind): Deadline {
+  function deadline(kind: DateKind, ring = false): Deadline {
     if (kind === "osago" && policyStatus) return { text: policyStatus, remaining: null, status: null };
-    if (kind === "osago" && nextStart) return { text: nextStart, remaining: null, status: "gap" };
+    if (kind === "osago" && nextStart && upcoming) return {
+      text: ring ? t("Documents.ringGap", { date: shortDateFormat.format(upcoming) }) : nextStart,
+      remaining: null, status: "gap",
+    };
     if (!records.data && recordsStatus && (kind === "license" || !osago)) {
       return { text: recordsStatus, remaining: null, status: null };
     }
@@ -238,14 +268,14 @@ export function Documents({ records, passport, documents, request, clearRequest 
       <div className="deadline-rings">
         {(["osago", "license"] as const).map(kind => {
           const policy = kind === "osago" ? osago : undefined;
-          const future = policy && policy.startDate > today;
-          const empty = !policy && !dates[kind] && canEdit(kind);
-          const icon = future ? "clock" : empty ? "plus" : kinds[kind].icon;
-          return <DeadlineRing key={kind} kind={kind} title={kinds[kind].short} icon={icon} info={deadline(kind)}
+          const empty = !policy && !isValidIsoDate(dates[kind] ?? "") && canEdit(kind);
+          return <DeadlineRing key={kind} kind={kind} title={kinds[kind].short} icon={empty ? "plus" : kinds[kind].icon}
+            info={deadline(kind, true)} progress={deadlineProgress(policy?.startDate, dates[kind], today)}
             expiryKey={policy ? undefined : kind}
             onOpen={opener => { listOpener.current = opener; openKind(kind, false); }} />;
         })}
         {nearest && <DeadlineRing kind="plan" title={nearest.title} icon="doc"
+          progress={deadlineProgress(deadlineTermStart(nearest.dueDate, nearest.intervalMonths), nearest.dueDate, today)}
           info={expiry(nearest.dueDate, true)} onOpen={() => forms.openMaintenanceItem(nearest)} />}
         <button type="button" className="deadline-ring" ref={directOpener} data-documents="" aria-haspopup="dialog"
           onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "list" }); }}>
