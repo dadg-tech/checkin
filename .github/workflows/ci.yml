@@ -40,6 +40,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
+      - name: Verify OpenAPI generated files are up to date
+        run: ./scripts/gen-openapi.sh --check
       - name: Test workshop handoff with a local Check-in server
         env:
           CHECKIN_TEST_SERVER: ${{ runner.temp }}/checkin-workshop-server
