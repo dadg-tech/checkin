@@ -20,7 +20,7 @@ type pollingStatus interface {
 	Snapshot() ops.PollerHealth
 }
 
-func monitorCheckout(ctx context.Context, client *bot.Bot, club clubSettings, poller pollingStatus, workers *sync.WaitGroup) func() bool {
+func monitorCheckout(ctx context.Context, client *bot.Bot, club clubSettings, poller pollingStatus, wd *ops.Watchdog, tracker *ops.ErrorTracker, workers *sync.WaitGroup) func() bool {
 	if club.tributeURL == "" {
 		return nil
 	}
@@ -29,24 +29,27 @@ func monitorCheckout(ctx context.Context, client *bot.Bot, club clubSettings, po
 		return func() bool { return false }
 	}
 	var ready atomic.Bool
-	workers.Go(func() {
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		first := true
-		for {
-			probe, cancel := context.WithTimeout(ctx, 10*time.Second)
-			ok := checkoutAvailable(probe, client, club.chatIDs[0])
-			cancel()
-			if ready.Swap(ok) != ok || first {
-				slog.Info("Tribute channel check", "available", ok)
-				first = false
+	startSupervisedWorker(ctx, workers, wd, tracker, workerSpec{
+		Name: "checkout_probe",
+		Run: func(runCtx context.Context) {
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			first := true
+			for {
+				probe, cancel := context.WithTimeout(runCtx, 10*time.Second)
+				ok := checkoutAvailable(probe, client, club.chatIDs[0])
+				cancel()
+				if ready.Swap(ok) != ok || first {
+					slog.Info("Tribute channel check", "available", ok)
+					first = false
+				}
+				select {
+				case <-runCtx.Done():
+					return
+				case <-ticker.C:
+				}
 			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
+		},
 	})
 	return func() bool {
 		state := poller.Snapshot()

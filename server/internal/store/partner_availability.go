@@ -23,6 +23,14 @@ func (s *IntegrationRepo) SetPartnerAvailability(ctx context.Context, p pilot.Pa
 	return current, err
 }
 
+func (s *IntegrationRepo) PilotRecipientStatus(ctx context.Context, partnerID, kind string, telegramID, botID int64) (accepting bool, retrying int, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT accepting,
+  (SELECT count(*) FROM pilot_notifications WHERE partner_id=? AND retries>0)
+  FROM pilot_recipients WHERE partner_id=? AND kind=? AND telegram_id=? AND bot_id=?`,
+		partnerID, partnerID, kind, telegramID, botID).Scan(&accepting, &retrying)
+	return accepting, retrying, err
+}
+
 type partnerQuery interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }

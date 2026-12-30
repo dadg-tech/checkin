@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"checkin/server/internal/access"
@@ -36,6 +37,10 @@ import (
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 )
+
+var errFatalHang = errors.New("fatal worker hang")
+
+const fatalHangShutdownTimeout = 15 * time.Second
 
 type startupCommand struct {
 	name          string
@@ -123,14 +128,19 @@ func runServices(ctx context.Context, db *store.Store, files uploads.Store, data
 	}
 	ctx, stopServices := context.WithCancel(ctx)
 	var workers sync.WaitGroup
+	var stopFatalTimer func()
 	defer func() {
 		stopServices()
 		workers.Wait()
+		if stopFatalTimer != nil {
+			stopFatalTimer()
+		}
 	}()
-	obs, err := configureObservability(ctx, db, command, mode, settings.botPolling, exitOnHang, &workers, getenv)
+	obs, err := configureObservability(ctx, db, command, mode, settings.botPolling, exitOnHang, stopServices, &workers, getenv)
 	if err != nil {
 		return err
 	}
+	stopFatalTimer = obs.stopFatalTimer
 	receiptRecognizer, intakeEngine, err := configureIntake(ctx, mode.http || settings.botPolling, getenv)
 	if err != nil {
 		return err
@@ -146,7 +156,7 @@ func runServices(ctx context.Context, db *store.Store, files uploads.Store, data
 		telegram.chat.SetIntake(intakeEngine)
 	}
 
-	if err := configureAccessAndInvitations(ctx, db, &settings.auth, settings.club, telegram, obs.checkoutPoller, &workers, getenv); err != nil {
+	if err := configureAccessAndInvitations(ctx, db, &settings.auth, settings.club, telegram, obs.checkoutPoller, obs.watchdog, obs.errorTracker, &workers, getenv); err != nil {
 		return err
 	}
 	var authService *auth.Service
@@ -158,7 +168,8 @@ func runServices(ctx context.Context, db *store.Store, files uploads.Store, data
 	if err != nil {
 		return err
 	}
-	pilotRuntime, err := startPilot(ctx, db, settings.auth.BotToken, telegram.sender, mode, getenv)
+	weatherClient := weather.NewClient(getenv("OPEN_METEO_API_KEY"))
+	pilotRuntime, err := startPilot(ctx, db, settings.auth.BotToken, telegram.sender, mode, weatherClient, obs.watchdog, obs.errorTracker, getenv)
 	if err != nil {
 		return err
 	}
@@ -182,12 +193,19 @@ func runServices(ctx context.Context, db *store.Store, files uploads.Store, data
 	if err != nil {
 		return err
 	}
-	startWorkers(ctx, db, command, mode, settings, obs, telegram.bot, reminderService, webhookCipher, &workers, getenv)
+	startWorkers(ctx, db, command, mode, settings, obs, telegram.bot, reminderService, webhookCipher, &workers, weatherClient, getenv)
 	if !mode.http {
 		<-ctx.Done()
+		if obs.fatalHang != nil && obs.fatalHang.Load() {
+			return errFatalHang
+		}
 		return nil
 	}
-	return serve(ctx, buildHTTPServer(db, authService, dataDir, files, settings, obs, telegram.notifier, receiptRecognizer, intakeEngine, assistantAI, reminderService, pilotRuntime, getenv))
+	err = serve(ctx, buildHTTPServer(db, authService, dataDir, files, settings, obs, telegram.notifier, receiptRecognizer, intakeEngine, assistantAI, reminderService, pilotRuntime, getenv), obs.fatalHang)
+	if obs.fatalHang != nil && obs.fatalHang.Load() {
+		return errFatalHang
+	}
+	return err
 }
 
 type runtimeSettings struct {
@@ -237,14 +255,14 @@ func configureRuntime(db *store.Store, command string, mode processMode, getenv 
 	if len(club.chatIDs) > 0 && config.BotToken == "" {
 		return runtimeSettings{}, errors.New("CLUB_CHANNEL_IDS requires TELEGRAM_BOT_TOKEN")
 	}
-	interactive, err := pollingConfig(command, config.BotToken)
+	interactive, err := pollingConfig(command, config.BotToken, getenv)
 	if err != nil {
 		return runtimeSettings{}, err
 	}
 	botPolling := mode.polling && interactive
 	var jobs reminderSettings
 	if mode.jobs {
-		jobs, err = reminderConfig()
+		jobs, err = reminderConfig(getenv)
 		if err != nil {
 			return runtimeSettings{}, err
 		}
@@ -309,12 +327,14 @@ type observability struct {
 	errorTracker   *ops.ErrorTracker
 	watchdog       *ops.Watchdog
 	poller         *ops.PollerMonitor
+	fatalHang      *atomic.Bool
+	stopFatalTimer func()
 	sharedHealth   bool
 	checkoutPoller pollingStatus
 	remoteHealth   httpapi.ProcessHealth
 }
 
-func configureObservability(ctx context.Context, db *store.Store, command string, mode processMode, botPolling, exitOnHang bool, workers *sync.WaitGroup, getenv func(string) string) (observability, error) {
+func configureObservability(ctx context.Context, db *store.Store, command string, mode processMode, botPolling, exitOnHang bool, stopServices context.CancelFunc, workers *sync.WaitGroup, getenv func(string) string) (observability, error) {
 	metrics := ops.NewMetrics(nil)
 	alerter := ops.NewAlerter(ops.AlertConfig{
 		WebhookURL:     getenv("OPS_ALERT_WEBHOOK_URL"),
@@ -324,9 +344,8 @@ func configureObservability(ctx context.Context, db *store.Store, command string
 		ServiceName:    "checkin-app",
 	})
 	errorTracker := ops.NewErrorTracker(db, alerter, metrics, nil)
-	if mode.http {
-		workers.Go(func() { errorTracker.RunDelivery(ctx) })
-	}
+	var fatalHang atomic.Bool
+	var fatalTimer atomic.Pointer[time.Timer]
 	watchdog := ops.NewWatchdog(ops.WatchdogConfig{
 		CheckInterval: 30 * time.Second,
 		ExitOnHang:    exitOnHang,
@@ -337,12 +356,24 @@ func configureObservability(ctx context.Context, db *store.Store, command string
 			})
 		},
 		OnFatalHang: func(worker string, age time.Duration) {
-			if exitOnHang {
-				slog.Error("exiting process due to unrecoverable worker hang", "worker", worker, "ageSeconds", int64(age.Seconds()))
-				os.Exit(2)
+			if !exitOnHang || !fatalHang.CompareAndSwap(false, true) {
+				return
 			}
+			slog.Error("exiting process due to unrecoverable worker hang", "worker", worker, "ageSeconds", int64(age.Seconds()))
+			stopServices()
+			timer := time.AfterFunc(fatalHangShutdownTimeout, func() {
+				slog.Error("graceful shutdown after fatal hang timed out")
+				os.Exit(2)
+			})
+			fatalTimer.Store(timer)
 		},
 	})
+	if mode.http {
+		startSupervisedWorker(ctx, workers, watchdog, nil, workerSpec{
+			Name: "error_delivery",
+			Run:  errorTracker.RunDelivery,
+		})
+	}
 	poller := ops.NewPollerMonitor(botPolling, 4*time.Minute, watchdog, metrics, errorTracker, nil)
 	sharedHealth, err := strconv.ParseBool(cmp.Or(getenv("CHECKIN_SPLIT_HEALTH"), "0"))
 	if err != nil {
@@ -352,13 +383,21 @@ func configureObservability(ctx context.Context, db *store.Store, command string
 	var remoteHealth httpapi.ProcessHealth
 	if command == "api" && sharedHealth {
 		remote := processhealth.New(db.OpsRepo)
-		workers.Go(func() { remote.Run(ctx) })
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "process_health",
+			Run:  remote.Run,
+		})
 		checkoutPoller = remote
 		remoteHealth = remote
 	}
 
 	return observability{
 		metrics: metrics, errorTracker: errorTracker, watchdog: watchdog, poller: poller,
+		fatalHang: &fatalHang, stopFatalTimer: func() {
+			if timer := fatalTimer.Load(); timer != nil {
+				timer.Stop()
+			}
+		},
 		sharedHealth: sharedHealth, checkoutPoller: checkoutPoller, remoteHealth: remoteHealth,
 	}, nil
 }
@@ -501,7 +540,7 @@ func configureTelegram(ctx context.Context, db *store.Store, dataDir string, fil
 	return telegramRuntime{sender: sender, bot: tgBot, chat: chatService, notifier: inboundNotifier, username: username}, nil
 }
 
-func configureAccessAndInvitations(ctx context.Context, db *store.Store, config *auth.Config, club clubSettings, telegram telegramRuntime, checkoutPoller pollingStatus, workers *sync.WaitGroup, getenv func(string) string) error {
+func configureAccessAndInvitations(ctx context.Context, db *store.Store, config *auth.Config, club clubSettings, telegram telegramRuntime, checkoutPoller pollingStatus, wd *ops.Watchdog, tracker *ops.ErrorTracker, workers *sync.WaitGroup, getenv func(string) string) error {
 	tgBot, chatService, username := telegram.bot, telegram.chat, telegram.username
 	var err error
 	if config.BotToken != "" || (config.ClientID != "" && config.ClientSecret != "" && config.RedirectURL != "") {
@@ -526,7 +565,7 @@ func configureAccessAndInvitations(ctx context.Context, db *store.Store, config 
 		config.Access = access.NewGate(db, access.Config{
 			Channels: channels, OwnerTelegramID: config.OwnerTelegramID,
 			TributeURL: club.tributeURL, TTL: club.ttl,
-			CheckoutReady: monitorCheckout(ctx, tgBot, club, checkoutPoller, workers),
+			CheckoutReady: monitorCheckout(ctx, tgBot, club, checkoutPoller, wd, tracker, workers),
 		})
 		if chatService != nil {
 			chatService.SetAccess(config.Access)
@@ -551,7 +590,7 @@ func configureReminders(ctx context.Context, db *store.Store, sender reminders.S
 		return nil, err
 	}
 	if mode.http && !mode.jobs {
-		jobs.hours, err = reminderSendHours()
+		jobs.hours, err = reminderSendHours(getenv)
 		if err != nil {
 			return nil, err
 		}
@@ -594,28 +633,37 @@ func configureReminders(ctx context.Context, db *store.Store, sender reminders.S
 	return reminderService, nil
 }
 
-func startWorkers(ctx context.Context, db *store.Store, command string, mode processMode, settings runtimeSettings, obs observability, tgBot *bot.Bot, reminderService *reminders.Service, webhookCipher *webhooks.Cipher, workers *sync.WaitGroup, getenv func(string) string) {
+func startWorkers(ctx context.Context, db *store.Store, command string, mode processMode, settings runtimeSettings, obs observability, tgBot *bot.Bot, reminderService *reminders.Service, webhookCipher *webhooks.Cipher, workers *sync.WaitGroup, weatherClient *weather.Client, getenv func(string) string) {
 	jobs, botPolling := settings.jobs, settings.botPolling
 	watchdog, errorTracker, metrics, poller := obs.watchdog, obs.errorTracker, obs.metrics, obs.poller
 	runReminders := jobs.interval > 0 && reminderService.Available()
 	runWebhooks := mode.jobs && webhookCipher != nil
 	if mode.jobs {
-		workers.Go(func() { runAnalyticsRetention(ctx, db.OpsRepo) })
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "analytics_retention",
+			Run: func(runCtx context.Context) {
+				runAnalyticsRetention(runCtx, db.OpsRepo)
+			},
+		})
 	}
 	if runReminders {
-		workers.Go(func() {
-			reminderService.RunParkingTimers(ctx, 30*time.Second)
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "parking_timers",
+			Run: func(runCtx context.Context) {
+				reminderService.RunParkingTimers(runCtx, 30*time.Second)
+			},
 		})
-		weatherClient := weather.NewClient(getenv("OPEN_METEO_API_KEY"))
-		if weatherClient.Enabled() {
+		if weatherClient != nil && weatherClient.Enabled() {
 			forecasts := weather.NewCache(weatherClient)
 			reminderService.SetWeatherForecast(forecasts)
-			workers.Go(func() {
-				forecasts.Run(ctx, db.ActiveWeatherCities, db.WakeWeatherReminders)
+			startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+				Name: "weather_cache",
+				Run: func(runCtx context.Context) {
+					forecasts.Run(runCtx, db.ActiveWeatherCities, db.WakeWeatherReminders)
+				},
 			})
 		}
 		heartbeatClient := &http.Client{Timeout: 5 * time.Second}
-		watchdog.Register("reminder_loop", true, 15*time.Minute, 25*time.Minute)
 		reminderService.SetRunHooks(reminders.RunHooks{
 			OnBeat: func() {
 				watchdog.Beat("reminder_loop")
@@ -636,23 +684,24 @@ func startWorkers(ctx context.Context, db *store.Store, command string, mode pro
 				})
 			},
 		})
-		workers.Go(func() {
-			superviseWorker(ctx, watchdog, errorTracker, "reminder_loop", func(iterCtx context.Context) {
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "reminder_loop", Critical: true, WarnAfter: 15 * time.Minute, FatalAfter: 25 * time.Minute,
+			Run: func(iterCtx context.Context) {
 				reminderService.Run(iterCtx, jobs.interval, jobs.hours)
-			})
+			},
 		})
 	} else {
 		watchdog.Register("reminder_loop", false, 0, 0)
 	}
 	if botPolling {
-		watchdog.Register("telegram_poller", true, 4*time.Minute, 8*time.Minute)
-		workers.Go(func() {
-			superviseWorker(ctx, watchdog, errorTracker, "telegram_poller", func(iterCtx context.Context) {
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "telegram_poller", Critical: true, WarnAfter: 4 * time.Minute, FatalAfter: 8 * time.Minute,
+			Run: func(iterCtx context.Context) {
 				poller.SetRunning(true)
 				defer poller.SetRunning(false)
 				slog.Info("telegram bot polling started")
 				tgBot.Start(iterCtx)
-			})
+			},
 		})
 	} else {
 		watchdog.Register("telegram_poller", false, 0, 0)
@@ -660,19 +709,30 @@ func startWorkers(ctx context.Context, db *store.Store, command string, mode pro
 
 	if runWebhooks {
 		webhookWorker := webhooks.NewWorker(db, webhookCipher, nil)
-		workers.Go(func() { webhookWorker.Run(ctx, 15*time.Second) })
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "webhook_loop",
+			Run: func(runCtx context.Context) {
+				webhookWorker.Run(runCtx, 15*time.Second)
+			},
+		})
 	}
 	if botPolling || runReminders || runWebhooks {
-		workers.Go(func() { watchdog.Run(ctx) })
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "watchdog",
+			Run:  watchdog.Run,
+		})
 	}
 	slog.Info("process started", "mode", command, "telegramPolling", botPolling, "reminderLoop", runReminders, "webhookLoop", runWebhooks)
 	if !mode.http && obs.sharedHealth {
-		workers.Go(func() {
-			processhealth.Publish(ctx, db.OpsRepo, command, cmp.Or(getenv("CHECKIN_BUILD_VERSION"), "dev"), func() processhealth.Snapshot {
-				return processhealth.Snapshot{
-					Poller: poller.Snapshot(), Reminders: reminderService.RuntimeHealth(), Workers: watchdog.Snapshot(),
-				}
-			})
+		startSupervisedWorker(ctx, workers, watchdog, errorTracker, workerSpec{
+			Name: "process_health_publish",
+			Run: func(runCtx context.Context) {
+				processhealth.Publish(runCtx, db.OpsRepo, command, cmp.Or(getenv("CHECKIN_BUILD_VERSION"), "dev"), func() processhealth.Snapshot {
+					return processhealth.Snapshot{
+						Poller: poller.Snapshot(), Reminders: reminderService.RuntimeHealth(), Workers: watchdog.Snapshot(),
+					}
+				})
+			},
 		})
 	}
 }

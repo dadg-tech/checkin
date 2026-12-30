@@ -43,16 +43,23 @@ type reminderSettings struct {
 	heartbeatURL string
 }
 
-func reminderConfig() (reminderSettings, error) {
-	interval, err := time.ParseDuration(env("REMINDER_CHECK_INTERVAL", "1h"))
+func envValue(getenv func(string) string, key, fallback string) string {
+	if value := getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func reminderConfig(getenv func(string) string) (reminderSettings, error) {
+	interval, err := time.ParseDuration(envValue(getenv, "REMINDER_CHECK_INTERVAL", "1h"))
 	if err != nil || interval < 0 {
 		return reminderSettings{}, errors.New("REMINDER_CHECK_INTERVAL must be 0 or a positive duration, for example 1h")
 	}
-	hours, err := reminderSendHours()
+	hours, err := reminderSendHours(getenv)
 	if err != nil {
 		return reminderSettings{}, err
 	}
-	heartbeat := strings.TrimSpace(os.Getenv("REMINDER_HEARTBEAT_URL"))
+	heartbeat := strings.TrimSpace(getenv("REMINDER_HEARTBEAT_URL"))
 	if heartbeat != "" {
 		if _, err := outbound.HTTPSURL(heartbeat); err != nil {
 			return reminderSettings{}, errors.New("REMINDER_HEARTBEAT_URL must use HTTPS or local loopback")
@@ -61,16 +68,16 @@ func reminderConfig() (reminderSettings, error) {
 	return reminderSettings{interval, hours, heartbeat}, nil
 }
 
-func reminderSendHours() (reminders.Hours, error) {
-	hours, err := reminders.ParseHours(env("REMINDER_SEND_HOURS", "00-24"))
+func reminderSendHours(getenv func(string) string) (reminders.Hours, error) {
+	hours, err := reminders.ParseHours(envValue(getenv, "REMINDER_SEND_HOURS", "00-24"))
 	if err != nil {
 		return hours, fmt.Errorf("REMINDER_SEND_HOURS: %w", err)
 	}
 	return hours, nil
 }
 
-func pollingConfig(command, token string) (bool, error) {
-	enabled, err := strconv.ParseBool(env("TELEGRAM_BOT_POLLING", "1"))
+func pollingConfig(command, token string, getenv func(string) string) (bool, error) {
+	enabled, err := strconv.ParseBool(envValue(getenv, "TELEGRAM_BOT_POLLING", "1"))
 	if err != nil {
 		return false, errors.New("TELEGRAM_BOT_POLLING must be a boolean (1 or 0)")
 	}
