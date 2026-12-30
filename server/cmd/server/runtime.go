@@ -22,9 +22,9 @@ import (
 	"checkin/server/internal/auth"
 	"checkin/server/internal/botchat"
 	"checkin/server/internal/documenttool"
-	"checkin/server/internal/emailnotify"
 	"checkin/server/internal/httpapi"
 	"checkin/server/internal/intake"
+	"checkin/server/internal/notify/email"
 	"checkin/server/internal/ops"
 	"checkin/server/internal/pilot"
 	"checkin/server/internal/processhealth"
@@ -607,9 +607,9 @@ func configureReminders(ctx context.Context, db *store.Store, sender reminders.S
 		if err != nil {
 			return nil, err
 		}
-		var emailSender emailnotify.Sender
+		var emailSender email.Sender
 		if host := strings.TrimSpace(getenv("SMTP_HOST")); host != "" {
-			smtp, err := emailnotify.New(emailnotify.Config{
+			smtp, err := email.New(email.Config{
 				Host: host, Port: getenv("SMTP_PORT"), User: getenv("SMTP_USER"),
 				Pass: getenv("SMTP_PASS"), From: getenv("SMTP_FROM"), TLSMode: getenv("SMTP_TLS_MODE"),
 			})

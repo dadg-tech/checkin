@@ -10,11 +10,11 @@ import (
 
 	"checkin/server/internal/auth"
 	"checkin/server/internal/domain"
-	"checkin/server/internal/emailnotify"
-	"checkin/server/internal/ntfy"
+	"checkin/server/internal/notify/email"
+	"checkin/server/internal/notify/ntfy"
+	"checkin/server/internal/notify/webpush"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
-	"checkin/server/internal/webpush"
 )
 
 type notificationChannelsAPI struct {
@@ -181,7 +181,7 @@ func (a *notificationChannelsAPI) requestEmail(w http.ResponseWriter, r *http.Re
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	address, err := emailnotify.Address(input.Address)
+	address, err := email.Address(input.Address)
 	if err != nil {
 		sendError(w, http.StatusBadRequest, "validation_error", "Укажите адрес электронной почты.", "address")
 		return

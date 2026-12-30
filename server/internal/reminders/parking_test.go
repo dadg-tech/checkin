@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/notify/webpush"
 	"checkin/server/internal/store"
-	"checkin/server/internal/webpush"
 )
 
 type parkingTestSender struct {

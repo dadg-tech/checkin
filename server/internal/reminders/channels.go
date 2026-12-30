@@ -19,11 +19,11 @@ import (
 
 	app "checkin/server/internal/app/reminders"
 	"checkin/server/internal/domain"
-	"checkin/server/internal/emailnotify"
-	"checkin/server/internal/ntfy"
+	"checkin/server/internal/notify/email"
+	"checkin/server/internal/notify/ntfy"
+	"checkin/server/internal/notify/webpush"
 	"checkin/server/internal/store"
 	"checkin/server/internal/webhooks"
-	"checkin/server/internal/webpush"
 )
 
 var (
@@ -35,7 +35,7 @@ var (
 type ChannelOptions struct {
 	PublicKey, PrivateKey, Subject string
 	Secret                         []byte
-	Email                          emailnotify.Sender
+	Email                          email.Sender
 }
 
 type ChannelMessage struct {
@@ -51,7 +51,7 @@ type Channels struct {
 	store           *store.GarageRepo
 	push            *webpush.Sender
 	ntfy            *ntfy.Sender
-	email           emailnotify.Sender
+	email           email.Sender
 	ntfyCipher      *webhooks.Cipher
 	pushCipher      *webhooks.Cipher
 	verificationKey []byte
@@ -302,7 +302,7 @@ func (c *Channels) send(ctx context.Context, id domain.UserID, channel domain.No
 			body += "\n\n" + msg.LinkURL
 		}
 		err = c.email.Send(ctx, state.Email.Address, msg.Title, body)
-		if errors.Is(err, emailnotify.ErrInvalid) || errors.Is(err, emailnotify.ErrRejected) {
+		if errors.Is(err, email.ErrInvalid) || errors.Is(err, email.ErrRejected) {
 			return errChannelRejected
 		}
 	default:
