@@ -1051,7 +1051,10 @@ test("service action capsules preserve separate touch targets and keep icons abo
   const done = actions.getByRole("button", { name: "Отметить выполненным", exact: true });
   await expect(done).toHaveAccessibleDescription(/Замена фильтров/);
   const later = actions.getByRole("button", { name: "Позже" });
-  // Read both targets in the same animation frame during the tab transition.
+  // A fractional animated translation rounds opposite edges differently in Chromium.
+  await page.locator("#mobile-view").evaluate(async panel => {
+    await Promise.allSettled(panel.getAnimations().map(animation => animation.finished));
+  });
   const [a, b] = await done.or(later).evaluateAll(buttons =>
     buttons.map(button => {
       const { x, y, width, height } = button.getBoundingClientRect();
@@ -1135,6 +1138,9 @@ test("composer grip cancels a small drag and dismisses on a full drag", async ({
   const panel = page.locator(".compose-sheet");
   const grip = panel.locator(".panel-grab");
   for (const distance of [20, 95]) {
+    await panel.evaluate(async sheet => {
+      await Promise.allSettled(sheet.getAnimations().map(animation => animation.finished));
+    });
     await grip.hover();
     const box = (await grip.boundingBox())!;
     await page.mouse.down();

@@ -31,6 +31,11 @@
 
 [data-platform] .mobile-month-total { padding-block: 4px; color: var(--panel-ink); }
 [data-platform] .mobile-month-total strong { @apply block; font-size: clamp(29px, 8.5vw, 38px); @apply weight-semibold; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) {
+  [data-layout="compact"] .mobile-month-total strong:has(number-flow-react) {
+    font-size: min(29px, 7.8vw);
+  }
+}
 [data-platform] .mobile-month-total p { @apply mt-[3px] text-secondary text-caption; }
 [data-platform] .mobile-journal-link { @apply min-h-[46px]; }
 [data-platform] .mobile-expenses-categories .stackbar { margin-block: 11px 4px; @apply h-[5px]; }

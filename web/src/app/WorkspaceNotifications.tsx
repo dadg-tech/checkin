@@ -1,4 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { ToastState } from "../ui/Toast.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { t } from "../lib/i18n.ts";
 import { SheetNotice } from "../ui/Sheet.tsx";
 import type { ExpenseFeedbackStore } from "../components/ExpenseFeedback.ts";
 import { currentMonthIso } from "../lib/date.ts";
@@ -6,7 +9,28 @@ import { monthlyComparison } from "../lib/monthly-norm.ts";
 import { usePushOffer } from "./usePushOffer.ts";
 import { useSummaryQuery } from "../lib/queries.ts";
 
-const Toast = lazy(() => import("../ui/Toast.tsx"));
+// A first sheet can open offline before the notification chunk has been cached.
+const Toast = lazy(async () => {
+  try {
+    return await import("../ui/Toast.tsx");
+  } catch {
+    return { default: OfflineToast };
+  }
+});
+
+function OfflineToast({ notice }: { id: string; notice: ToastState | null }) {
+  if (!notice) return null;
+  const dismiss = notice.onDismiss ?? notice.onSwipe;
+  return <div className="toast-pill" role="status">
+    <span className="toast-message">{notice.message}</span>
+    {notice.actionLabel && notice.onAction &&
+      <button type="button" className="toast-action-btn min-h-tap shrink-0" onClick={notice.onAction}>{notice.actionLabel}</button>}
+    {dismiss && <button type="button" className="toast-dismiss grid place-items-center shrink-0"
+      aria-label={t("ToastPill.dismissNotification")} onClick={dismiss}>
+      <Icon name="close" size={18} />
+    </button>}
+  </div>;
+}
 
 interface NotificationProps {
   feedback: ExpenseFeedbackStore;
