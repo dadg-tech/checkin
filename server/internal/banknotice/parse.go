@@ -186,7 +186,7 @@ func Parse(raw string, now time.Time) Notice {
 			}
 		}
 		d, err := time.Parse(layout, dates[0])
-		if err != nil {
+		if err != nil || d.Year() < 1 {
 			return uncertain
 		}
 		day = d.Format(time.DateOnly)

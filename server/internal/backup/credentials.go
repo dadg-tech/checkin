@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 
 	"checkin/server/internal/domain"
@@ -32,7 +33,7 @@ func discardCredentials(ctx context.Context, db credentialStore) error {
 				}
 				ids = append(ids, id)
 			}
-			if err := rows.Close(); err != nil {
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 				return fmt.Errorf("%s: %w", table, err)
 			}
 			now := domain.Timestamp()

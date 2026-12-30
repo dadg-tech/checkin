@@ -20,6 +20,8 @@ var (
 
 const maxReceiptKopecks int64 = 100_000_000_00
 
+const amountNumber = `(?:[0-9]{1,3}(?:[\s\x{00a0}\x{202f}]+[0-9]{3})+|[0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]+)(?:[.,][0-9]{1,2})?`
+
 // Message is the JSON payload forwarded by the Cloudflare Email Worker.
 type Message struct {
 	To        string `json:"to"`
@@ -51,8 +53,9 @@ var (
 	ruDatePattern            = regexp.MustCompile(`\b(\d{1,2})[./](\d{1,2})[./](\d{4})\b`)
 	namedDatePattern         = regexp.MustCompile(`(?i)\b(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\s+(\d{4})\b`)
 	amountLabelPattern       = regexp.MustCompile(`(?i)(?:итого(?:\s+к\s+оплате)?|итог(?:овая\s+сумма)?|к\s+оплате|сумма\s+(?:чека|покупки|заказа|оплаты|платежа)|полная\s+сумма|оплачено|оплата(?:\s+успешна)?|всего|сумма)(?:\s*:\s*([-−]\s*)?|\s+-\s+|\s+([-−])|\s+)([0-9][0-9\s\x{00a0}\x{202f}.,]*)`)
-	amountNumberPattern      = regexp.MustCompile(`^[0-9][0-9\s\x{00a0}\x{202f}.,]*`)
-	rubleAmountPattern       = regexp.MustCompile(`(?i)(?:^|[\s(:=\[])([-−]\s*)?([0-9][0-9\s\x{00a0}\x{202f}]*(?:[.,][0-9]{1,2})?)\s*(?:₽|руб(?:\.|лей|ля|ль)?)(?:[^а-яё]|$)`)
+	// Spaces join digits only as thousands groups. Other numbers on the line stay separate.
+	leadingAmountPattern  = regexp.MustCompile(`^(` + amountNumber + `)(?:$|[^0-9.,]|[.,](?:$|[^0-9]))`)
+	rubleAmountPattern = regexp.MustCompile(`(?i)(?:^|[^0-9]:|[\s(=\[])([-−]\s*)?(` + amountNumber + `)\s*(?:₽|руб(?:\.|лей|ля|ль)?)(?:[^а-яё]|$)`)
 	litersLabelPattern     = regexp.MustCompile(`(?i)(?:объ[её]м(?:\s+топлива)?|количество|отпущено|литры)\s*[:\-]?\s*([0-9]+(?:[.,][0-9]{1,3})?)\s*(?:л\.?|литр[а-яё]*|l)(?:[^a-zа-яё]|$)`)
 	litersValuePattern     = regexp.MustCompile(`(?i)(?:^|[^a-zа-яё0-9])([0-9]{1,3}(?:[.,][0-9]{1,3})?)\s*(?:л\.?|литр(?:а|ов)?|l)(?:[^a-zа-яё]|$)`)
 	fuelBrandPattern       = regexp.MustCompile(`(?i)(?:АИ[-\s]?(?:80|92|95|98|100)|ДТ|дизел[а-яё]*|солярк[а-яё]*|пропан|метан|СУГ)`)
@@ -264,24 +267,14 @@ func parseAmount(text string) (int64, bool, bool) {
 	return best, best > 0, false
 }
 
+// parseMoney reads the first number and ignores anything after it.
 func parseMoney(raw string) (int64, bool) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
+	match := leadingAmountPattern.FindStringSubmatch(strings.TrimSpace(raw))
+	if match == nil {
 		return 0, false
 	}
-	raw = amountNumberPattern.FindString(raw)
-	raw = strings.ReplaceAll(raw, "\u00a0", "")
-	raw = strings.ReplaceAll(raw, "\u202f", "")
-	raw = strings.Map(func(r rune) rune {
-		if r == ' ' || r == '\t' {
-			return -1
-		}
-		return r
-	}, raw)
-	raw = strings.TrimRight(raw, ".,")
-	if raw == "" {
-		return 0, false
-	}
+	raw = match[1]
+	raw = strings.Join(strings.Fields(raw), "")
 	// The final single/double separator is decimal; other separators group thousands.
 	whole, fraction := raw, ""
 	lastSep := strings.LastIndexAny(raw, ".,")
