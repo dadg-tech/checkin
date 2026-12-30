@@ -160,3 +160,25 @@ func TestRealPopplerReadsAndRendersPDF(t *testing.T) {
 		t.Fatalf("raster = %dx%d, %v", cfg.Width, cfg.Height, err)
 	}
 }
+
+func TestDocumentTextReportsScannedPages(t *testing.T) {
+	for _, count := range []int{1, 5} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			bin := t.TempDir()
+			t.Setenv("PATH", bin)
+			for tool, script := range map[string]string{
+				"pdftotext": "#!/bin/sh\nexit 0\n",
+				"pdftoppm":  fmt.Sprintf("#!/bin/sh\n[ \"$2\" -le %d ] && printf 'page-%%s' \"$2\"\n", count),
+			} {
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte(script), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e := NewEngine(pdfOCRFunc(func(_ context.Context, b []byte) (string, error) { return string(b), nil }), nil, nil)
+			text, pages, err := e.DocumentTextWithCoverage(t.Context(), []byte("%PDF-1.4\n"), "application/pdf")
+			if err != nil || pages != min(count, 3) || !strings.Contains(text, fmt.Sprintf("page-%d", pages)) || strings.Contains(text, "page-4") {
+				t.Fatalf("pages=%d text=%q err=%v", pages, text, err)
+			}
+		})
+	}
+}

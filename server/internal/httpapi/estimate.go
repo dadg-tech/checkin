@@ -26,6 +26,7 @@ type recognizeEstimateRequest struct {
 }
 
 type estimateDraft struct {
+	ScannedPages   int                     `json:"scannedPages,omitempty"`
 	Text           string                  `json:"text"`
 	Parser         string                  `json:"parser,omitempty"`
 	AIItems        []ai.EstimateParsedLine `json:"aiItems,omitempty"`
@@ -100,7 +101,7 @@ func (a *financeAPI) recognizeEstimate(w http.ResponseWriter, r *http.Request) {
 				sendError(w, 400, "validation_error", "Передайте текст для разбора через ИИ или укажите сохранённый файл.", "text")
 				return
 			}
-			a.sendEstimateDraft(w, r, *input.Text, true, "text")
+			a.sendEstimateDraft(w, r, *input.Text, true, "text", 0)
 			return
 		}
 	}
@@ -146,7 +147,7 @@ func (a *financeAPI) recognizeEstimate(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), ocrTimeout)
 	defer cancel()
-	text, err := intake.NewEngine(ocr, nil, nil).DocumentText(ctx, data, contentType)
+	text, pages, err := intake.NewEngine(ocr, nil, nil).DocumentTextWithCoverage(ctx, data, contentType)
 	switch {
 	case r.Context().Err() != nil:
 		return
@@ -157,7 +158,7 @@ func (a *financeAPI) recognizeEstimate(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		sendError(w, 422, "estimate_no_text", "Не удалось прочитать смету. Вставьте текст вручную.", "file")
 	default:
-		a.sendEstimateDraft(w, r, text, input.UseAI, "file")
+		a.sendEstimateDraft(w, r, text, input.UseAI, "file", pages)
 	}
 }
 
@@ -179,7 +180,7 @@ func (a *financeAPI) requireEstimateAI(w http.ResponseWriter, r *http.Request) b
 	return true
 }
 
-func (a *financeAPI) sendEstimateDraft(w http.ResponseWriter, r *http.Request, text string, useAI bool, field string) {
+func (a *financeAPI) sendEstimateDraft(w http.ResponseWriter, r *http.Request, text string, useAI bool, field string, pages int) {
 	text = strings.TrimSpace(text)
 	switch {
 	case text == "" || !utf8.ValidString(text):
@@ -193,7 +194,7 @@ func (a *financeAPI) sendEstimateDraft(w http.ResponseWriter, r *http.Request, t
 		return
 	}
 
-	draft := estimateDraft{Text: text}
+	draft := estimateDraft{Text: text, ScannedPages: pages}
 	if useAI {
 		car, err := carRequest(r).finance.Car(r.Context())
 		if err != nil {
