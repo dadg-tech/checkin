@@ -21,7 +21,7 @@ const ACCESS_STATUS = new Set(["club_member", "invited_guest", "read_only"]);
 const ACCESS_TIER = new Set(["club", "guest", "read_only"]);
 const ACCESS_SOURCE = new Set(["owner", "whitelist", "channel", "invite", "none"]);
 const ACCESS_ROLE_OPT = new Set(["club_member", "invited_guest", "read_only", "owner", "whitelist", "no_access"]);
-const CAR_ACCESS_ROLE = new Set(["owner", "editor"]);
+const CAR_ACCESS_ROLE = new Set<string>(["owner", "editor", "fuel_only", "viewer"] satisfies CarOption["accessRole"][]);
 const PHOTO_STYLE = new Set(["cover", "studio"]);
 const COVER_SOURCE = new Set(["catalog", "custom", "default"]);
 const ENVELOPE_KEYS = new Set(["version", "savedAt", "userId", "user", "access", "features", "cars", "car"]);
@@ -287,7 +287,7 @@ export function saveOfflineEnvelope(input: {
       input.cars.some((option) => option.id === existing.car?.id && (option.currency ?? "RUB") === (existing.car?.currency ?? "RUB"))) {
     car = existing.car;
   }
-  return writeEnvelope({
+  const saved = writeEnvelope({
     version: OFFLINE_ENVELOPE_VERSION,
     savedAt: input.savedAt ?? Date.now(),
     userId: input.user.id,
@@ -297,6 +297,9 @@ export function saveOfflineEnvelope(input: {
     cars: input.cars,
     car,
   });
+  // An older copy may list cars this account can no longer open.
+  if (!saved) clearOfflineEnvelope();
+  return saved;
 }
 
 export function saveOfflineSessionEnvelope(input: {

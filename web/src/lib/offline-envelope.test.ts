@@ -153,3 +153,20 @@ test("offline car details cannot relabel the stored ledger", t => {
   assert.ok(saveOfflineSessionEnvelope({ user, cars: [carOption] }));
   assert.equal(loadOfflineEnvelope()?.car, null);
 });
+
+test("offline envelope keeps cars of every family role", (t) => {
+  storage(t);
+  for (const accessRole of ["owner", "editor", "fuel_only", "viewer"] as const) {
+    assert.equal(saveOfflineSessionEnvelope({ user, cars: [{ ...carOption, accessRole }] }), true, accessRole);
+    assert.equal(saveOfflineCarEnvelope(user.id, { ...carResponse, accessRole }), true, accessRole);
+    assert.equal(loadOfflineEnvelope()?.car?.accessRole, accessRole);
+  }
+});
+
+test("a session that cannot be stored replaces the older offline copy", (t) => {
+  storage(t);
+  assert.equal(saveOfflineSessionEnvelope({ user, cars: [carOption] }), true);
+  const unknown = { ...carOption, accessRole: "future_role" } as unknown as CarOption;
+  assert.equal(saveOfflineSessionEnvelope({ user, cars: [unknown] }), false);
+  assert.equal(loadOfflineEnvelope(), null);
+});
