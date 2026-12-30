@@ -172,7 +172,7 @@ jobs:
           build_pid=$!
           npx playwright install --with-deps --only-shell chromium webkit
           wait "$build_pid"
-          npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec annual-report.spec health-index.spec service-predictions.spec ownership-comparison.spec journal-transfer.spec migration.spec passport-print.spec offline-queue.spec --project chromium-320 --workers=2 --shard="$SHARD"
+          npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec annual-report.spec health-index.spec service-predictions.spec ownership-comparison.spec journal-transfer.spec migration.spec passport-print.spec offline-queue.spec fuel-only.spec --project chromium-320 --workers=2 --shard="$SHARD"
           npx playwright test activation-goals.spec reports.spec recurring-day.spec ownership-trends.spec home-reserve.spec saved-places.spec service-visit.spec ownership.spec estimate.spec forecast-accuracy.spec composer-retry.spec quick-expense.spec login-goals.spec service-book.spec history-transfer.spec --project chromium-320 --workers=2 --shard="$SHARD"
           npx playwright test cheat-sheet.spec mcp.spec --project desktop-1280 --workers=2 --shard="$SHARD"
           npx playwright test home-reserve.spec --project desktop-1280 --workers=2 --shard="$SHARD"
