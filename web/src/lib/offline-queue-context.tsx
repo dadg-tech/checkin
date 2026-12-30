@@ -193,7 +193,8 @@ export function OfflineQueueProvider({
   }, [canSync, engine, runDrain]);
 
   useEffect(() => {
-    if (!canSync) return;
+    // A blocked drain leaves the operation due, so another timer would fire at once.
+    if (!canSync || !isCurrentBrowserAccount(userId)) return;
     const earliest = nextPendingDueAt(operations);
     if (earliest === null) return;
     const delay = Math.max(0, earliest - Date.now());
@@ -201,7 +202,7 @@ export function OfflineQueueProvider({
       void runDrain(false);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [operations, canSync, runDrain]);
+  }, [operations, canSync, runDrain, userId]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
