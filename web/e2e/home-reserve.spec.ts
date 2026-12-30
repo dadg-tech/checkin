@@ -62,7 +62,7 @@ test("Expenses reserve itemizes bills for the active car and reports missing dat
     await page.keyboard.press("Escape");
     await expect(search).toBeHidden();
   }
-  const carPicker = page.getByRole("dialog", { name: label("Автомобили", "Vehicles"), exact: true });
+  const carPicker = page.getByRole("dialog", { name: label("Мои авто", "My cars"), exact: true });
   await page.getByRole("heading", { name: /City car|Family car/ }).getByRole("button").click();
   await carPicker.getByRole("button", { name: /City car/ }).click();
   await expect(region).toHaveCount(0);

@@ -892,7 +892,8 @@ test("vehicle picker keeps large titles readable and restores focus", async ({ p
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog");
   const manage = dialog.getByRole("button", { name: /Добавление и архив машин/ });
-  for (const title of ["Автомобили", "Управление гаражом"]) {
+  const title = "Мои авто";
+  for (const managing of [false, true]) {
     const heading = dialog.getByRole("heading", { name: title, exact: true });
     await expect(heading).toBeVisible();
     expect(await heading.evaluate(el => {
@@ -900,7 +901,8 @@ test("vehicle picker keeps large titles readable and restores focus", async ({ p
       range.selectNodeContents(el);
       return range.getClientRects().length;
     })).toBeLessThanOrEqual(title.split(" ").length);
-    if (title === "Автомобили") await manage.press("Enter");
+    if (!managing) await manage.press("Enter");
+    else await expect(manage).toBeHidden();
   }
   await dialog.getByRole("button", { name: "Назад", exact: true }).press("Enter");
   await expect(manage).toBeFocused();
@@ -978,7 +980,7 @@ test("compact screens reflow at double text size", async ({ page }) => {
     data: { kind: "service", title: "Замена тормозной жидкости", dueDate: "2027-01-10", expectedAmountKopecks: 450000 },
   })).toBeOK();
   await page.reload();
-  const vehicle = page.getByRole("heading", { level: 1, name: "BMW 530i xDrive · Семейный автомобиль" }).getByRole("button");
+  const vehicle = page.getByRole("heading", { name: "BMW 530i xDrive · Семейный автомобиль" }).getByRole("button");
   await expect(vehicle).toBeVisible();
   const normalSize = await vehicle.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });

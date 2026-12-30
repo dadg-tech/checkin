@@ -321,7 +321,7 @@ test("Telegram Back retains edited car and saved place fields until explicit dis
   await page.keyboard.press("Escape");
   await confirm.getByRole("button", { name: "Не сохранять" }).click();
   await expect(car).toBeHidden();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await expect(picker.getByRole("button", { name: "Данные автомобиля" })).toBeFocused();
   await telegramBack(page);
   await expect(picker).toBeHidden();

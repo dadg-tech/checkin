@@ -1109,9 +1109,9 @@ test("гараж загружает шаблоны на обзоре, а жур�
 
 test("a changed vehicle profile guards the transition to quick facts", async ({ page }) => {
   await signIn(page, 743298000 + page.viewportSize()!.width);
-  await page.locator(".auto-id :is(h1, h2) button").click();
-  await page.getByRole("button", { name: "Паспорт машины", exact: true }).click();
+  await page.locator(".auto-head").getByRole("button", { name: "Паспорт машины", exact: true }).click();
   const card = page.getByRole("dialog", { name: "Автомобиль", exact: true });
+  await expect(card.getByRole("region", { name: "Паспорт машины" })).toBeVisible();
   const model = card.getByLabel("Модель", { exact: true });
   await model.fill("Модель в черновике");
   const quickFacts = card.getByRole("button", { name: "Шпаргалка по машине", exact: true });

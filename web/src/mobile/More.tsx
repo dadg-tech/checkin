@@ -47,24 +47,24 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
   onClose: () => void;
   onSelect: (id: number) => void;
 }) {
-  const { car, sheets, openServiceBook, openSetup } = useMobile();
+  const { car, sheets, openSetup } = useMobile();
   const [manage, setManage] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const pickerBody = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef<"garage" | "passport" | null>(null);
+  const detailsButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   useLayoutEffect(() => {
     if (detailsOpen || !returnFocus.current) return;
     const frame = requestAnimationFrame(() => {
-      pickerBody.current?.querySelector<HTMLButtonElement>(`[data-picker-return="${returnFocus.current}"]`)?.focus({ preventScroll: true });
-      returnFocus.current = null;
+      detailsButton.current?.focus({ preventScroll: true });
+      returnFocus.current = false;
     });
     return () => cancelAnimationFrame(frame);
   }, [detailsOpen]);
 
-  function openDetails(section: "garage" | "passport") {
+  function openDetails() {
     setDetailsOpen(true);
-    sheets.handleOpenCarSheet(section, () => {
-      returnFocus.current = section;
+    sheets.handleOpenCarSheet("garage", () => {
+      returnFocus.current = true;
       setDetailsOpen(false);
     }, onClose);
   }
@@ -75,12 +75,11 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
     if (manage || wasManaging.current) stageButton.current?.focus();
     wasManaging.current = manage;
   }, [manage]);
-  const manageTitle = t("More.manageGarage");
   if (detailsOpen) return null;
-  return <MobileSheet title={manage ? manageTitle : t("More.vehicles")} onClose={onClose}
+  return <MobileSheet title={t("More.myCars")} onClose={onClose}
     onBack={manage ? () => setManage(false) : onClose} className="mobile-profile-sheet more-garage-sheet"
     headerAction={manage && <BackButton ref={stageButton} className="more-picker-back" aria-label={t("More.back")} onClick={() => setManage(false)} />}>
-    {manage ? renderProfile(onClose, "garage") : <div ref={pickerBody} className="more-car-picker">
+    {manage ? renderProfile(onClose, "garage") : <div className="more-car-picker">
       <div>{cars.map(option => {
         const current = option.id === car.id;
         const detail = [
@@ -97,20 +96,11 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
         {openSetup && <button className="auto-row" type="button" onClick={() => { onClose(); openSetup(); }}>
           <Glyph name="check" /><span>{t("More.finishSetup")}</span><Glyph name="chevron-right" />
         </button>}
-        <button className="auto-row" type="button" data-picker-return="garage" onClick={() => openDetails("garage")}>
+        <button ref={detailsButton} className="auto-row" type="button" onClick={openDetails}>
           <Glyph name="sliders" /><span>{t("More.carDetails")}</span><Glyph name="chevron-right" />
         </button>
         <button ref={stageButton} className="auto-row" type="button" onClick={() => setManage(true)}>
           <Glyph name="plus" /><span>{t("More.addAndArchiveCars")}{cars.length > 1 && <small>{t("More.compareExpenses")}</small>}</span><Glyph name="chevron-right" />
-        </button>
-        <button className="auto-row" type="button" onClick={() => { onClose(); openServiceBook(); }}>
-          <Glyph name="journal" /><span>{t("More.serviceBookAndQR")}</span><Glyph name="chevron-right" />
-        </button>
-        <button className="auto-row" type="button" data-picker-return="passport" onClick={() => openDetails("passport")}>
-          <Glyph name="doc" /><span>{t("CarPassportSection.vehiclePassport")}</span><Glyph name="chevron-right" />
-        </button>
-        <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCheatSheet(); }}>
-          <Glyph name="checklist" /><span>{t("More.oilsBulbsAndTires")}</span><Glyph name="chevron-right" />
         </button>
       </div>
     </div>}

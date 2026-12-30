@@ -407,7 +407,7 @@ test("метки переживают выход и вход, но не видн
 
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.getByRole("button", { name: /^Мои авто/ }).click();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await picker.getByRole("button", { name: second.name }).click();
   await openRoad(page);
   await expect(section).toContainText("Пока нет сохранённых мест");

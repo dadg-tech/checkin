@@ -20,31 +20,30 @@ async function confirmRevoke(page: Page, name: string) {
   await dialog.getByRole("button", { name, exact: true }).click();
 }
 
-async function openBookFromPicker(page: Page, telegramId: number) {
+async function openBookFromCard(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", route => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
-  const opener = page.locator(".auto-id :is(h1, h2) button");
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  const opener = page.locator(".auto-head").getByRole("button", { name: reportTitle, exact: true });
   await opener.click();
-  await picker.getByRole("button", { name: "Сервисная книжка и QR", exact: true }).click();
-  await expect(picker).toHaveCount(0);
-  return { opener, picker };
+  return opener;
 }
 
-test("the vehicle picker returns from its service book to the active garage", async ({ page }) => {
-  const { opener, picker } = await openBookFromPicker(page, 749183025);
+test("the service book returns focus to the car card and the picker only manages cars", async ({ page }) => {
+  const opener = await openBookFromCard(page, 749183025);
   await expect(page.getByRole("heading", { name: reportTitle, exact: true })).toBeFocused();
   await expect(page.getByRole("button", { name: "Назад к Авто", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("#tab-overview")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("#garage-content")).toBeFocused();
-  await expect(opener).toBeVisible();
-  await opener.press("Enter");
+  await expect(opener).toBeFocused();
+  const switcher = page.locator(".auto-id :is(h1, h2) button");
+  await switcher.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await expect(picker).toBeVisible();
+  await expect(picker.getByRole("button", { name: /^(Сервисная книжка|Паспорт машины|Масла, лампы и шины)/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
-  await expect(opener).toBeFocused();
+  await expect(switcher).toBeFocused();
 });
 
 test("Escape returns to the active garage while the service book is loading", async ({ page }) => {
@@ -57,13 +56,12 @@ test("Escape returns to the active garage while the service book is loading", as
   }, { times: 1 });
   let loaded: ReturnType<Page["waitForResponse"]>;
   try {
-    const { opener } = await openBookFromPicker(page, 749183026);
+    const opener = await openBookFromCard(page, 749183026);
     const loading = page.getByRole("main").and(page.locator('[aria-busy="true"]'));
     await expect(loading.getByRole("button", { name: "Назад к Авто", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(loading).toHaveCount(0);
-    await expect(opener).toBeVisible();
-    await expect(page.locator("#garage-content")).toBeFocused();
+    await expect(opener).toBeFocused();
     loaded = page.waitForResponse(chunk);
   } finally {
     resume();
@@ -74,17 +72,13 @@ test("Escape returns to the active garage while the service book is loading", as
 });
 
 test("garage opens the service book and work counts appear after the first entry", async ({ page }) => {
-  test.skip(page.viewportSize()!.width >= 768, "Compact garage menu");
   await page.route("https://telegram.org/**", route => route.abort());
   const telegramId = 783973000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   const openBook = async () => {
     await page.goto("/");
-    await expect(page.locator(".auto-mileage")).toBeVisible();
-    await page.locator("#tab-more").click();
-    await page.locator(".more-grid [data-action=garage-list]").click();
-    await page.getByRole("button", { name: "Сервисная книжка и QR", exact: true }).click();
+    await page.locator(".auto-head").getByRole("button", { name: reportTitle, exact: true }).click();
     await expect(page.locator(".service-book-readiness-list")).toBeVisible();
   };
   await openBook();

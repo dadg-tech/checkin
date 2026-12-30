@@ -235,7 +235,7 @@
   "Assistant.askYourFirstQuestion": "Задать первый вопрос",
   "Assistant.assistantChat": "Диалог с помощником",
   "Assistant.cancel": "Отмена",
-  "Assistant.carsCarNameSelected": "Автомобили, выбран {{carName}}",
+  "Assistant.carsCarNameSelected": "Мои авто, выбран {{carName}}",
   "Assistant.chatHistory": "История диалогов",
   "Assistant.checkingYourRecords": "Сверяем записи…",
   "Assistant.clearConversation": "Очистить диалог",

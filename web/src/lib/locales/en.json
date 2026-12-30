@@ -235,7 +235,7 @@
   "Assistant.askYourFirstQuestion": "Ask your first question",
   "Assistant.assistantChat": "Assistant chat",
   "Assistant.cancel": "Cancel",
-  "Assistant.carsCarNameSelected": "Cars, {{carName}} selected",
+  "Assistant.carsCarNameSelected": "My cars, {{carName}} selected",
   "Assistant.chatHistory": "Chat history",
   "Assistant.checkingYourRecords": "Checking your records…",
   "Assistant.clearConversation": "Clear conversation",

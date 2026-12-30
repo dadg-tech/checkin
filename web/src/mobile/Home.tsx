@@ -43,6 +43,7 @@ import "./Home.css";
 
 const statusPanel = "auto-start home-data-status flex flex-wrap items-center justify-between gap-x-3 gap-y-2";
 const statusCopy = "home-data-status-copy flex min-w-0 flex-[1_1_180px] items-center gap-2";
+const vehicleAction = "flex min-h-tap min-w-0 flex-[1_1_5rem] flex-col items-center gap-1 rounded-control py-1 text-center text-caption leading-[1.25] text-balance wrap-anywhere text-(--sky) active:bg-(--showroom-line) md:flex-row md:justify-center md:gap-2";
 const MoneyExpenseDetails = lazy(() => import("./MoneyExpenseDetails.tsx").then(m => ({ default: m.MoneyExpenseDetails })));
 const RoadTripDetails = lazy(() => import("./RoadTripDetails.tsx").then(m => ({ default: m.RoadTripDetails })));
 
@@ -396,6 +397,17 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         <span className="min-w-0 flex-1 wrap-anywhere"><small className="block text-caption">{taskStatus === "overdue" ? t("Home.serviceOverdue") : taskStatus === "due_soon" ? t("Home.serviceDueSoon") : t("Home.nextService")}{nextDeadline && " · " + nextDeadline}</small>
           <b>{nextTask.title}</b></span><Glyph name="chevron-right" className="sm" />
       </button>}
+      <div role="group" aria-label={name} className="auto-references col-span-full mt-1 flex flex-wrap gap-1 pt-1 [border-top:1px_solid_var(--showroom-line)]">
+        <button type="button" className={vehicleAction} onClick={event => sheets.handleOpenServiceBook(event.currentTarget, "car")}>
+          <Glyph name="journal" className="sm" />{t("ServiceBook.serviceBook")}
+        </button>
+        <button type="button" className={vehicleAction} aria-haspopup="dialog" onClick={() => sheets.handleOpenCarSheet("passport")}>
+          <Glyph name="doc" className="sm" />{t("CarPassportSection.vehiclePassport")}
+        </button>
+        <button type="button" className={vehicleAction} aria-haspopup="dialog" onClick={sheets.handleOpenCheatSheet}>
+          <Glyph name="checklist" className="sm" />{t("More.oilsBulbsAndTires")}
+        </button>
+      </div>
       {canSwipe && <div className="car-position pointer-events-none absolute bottom-[7px] left-1/2 flex gap-2" aria-hidden="true">
         {activeCars.map(option => <i className="size-[5px] rounded-control" key={option.id} data-current={option.id === carId || undefined} />)}
       </div>}

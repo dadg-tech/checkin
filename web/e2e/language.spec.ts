@@ -81,7 +81,7 @@ test("language persists through login, expense entry and switching back from pro
   const profile = await openProfile(page, "garage");
   await expect(profile.getByRole("button", { name: "Archive «My car»" })).toBeVisible();
   await page.keyboard.press("Escape");
-  const vehicles = page.getByRole("dialog", { name: "Vehicles", exact: true });
+  const vehicles = page.getByRole("dialog", { name: "My cars", exact: true });
   await expect(vehicles.getByRole("button", { name: /^Add and archive cars/ })).toBeFocused();
   await closeProfile(page);
   const reminders = await openProfile(page, "reminders");

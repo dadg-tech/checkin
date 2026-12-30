@@ -149,7 +149,7 @@ test("garage search keeps the old vehicle commands and opens the intended destin
   await search.click();
   await dialog.getByRole("combobox").fill("Мои авто");
   await dialog.getByRole("option", { name: "Сменить автомобиль" }).click();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await expect(picker).toBeVisible();
   await picker.locator(".panel-close").click();
   await page.locator("#tab-maintenance").click();
@@ -178,16 +178,15 @@ test("an open issue event shows the reported date", async ({ page }) => {
   await expect(issue).not.toContainText("2026");
 });
 
-test("vehicle reference opens from the car picker and the previous search term", async ({ page }) => {
+test("vehicle reference opens from the car card and the previous search term", async ({ page }) => {
   await prepareGarage(page, 747536000);
   await page.goto("/");
-  await page.locator("#tab-more").click();
-  await page.locator("[data-action=garage-list]").click();
-  const reference = page.getByRole("button", { name: "Масла, лампы и шины", exact: true });
-  await reference.click();
+  const reference = page.locator(".auto-head").getByRole("button", { name: "Масла, лампы и шины", exact: true });
+  await reference.press("Enter");
   const sheet = page.getByRole("dialog", { name: "Шпаргалка по машине" });
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await expect(reference).toBeFocused();
   await page.getByRole("button", { name: "Поиск по приложению" }).click();
   const search = page.getByRole("dialog", { name: "Поиск по приложению" });
   await search.getByRole("combobox").fill("Шпаргалка");

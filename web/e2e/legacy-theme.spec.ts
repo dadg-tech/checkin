@@ -33,7 +33,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(dialog).toHaveCSS("color", accent);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole("dialog", { name: "Автомобили", exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Мои авто", exact: true })).toBeVisible();
     await closeProfile(page);
     for (const tab of ["overview", "maintenance", "expenses", "journal"] as const) {
       await openTools(page, tab);
