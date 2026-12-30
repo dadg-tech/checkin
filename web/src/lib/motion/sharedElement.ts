@@ -30,7 +30,14 @@ export interface MorphOptions {
 
 type RectGeometry = Pick<RectSnapshot, "left" | "top" | "width" | "height">;
 
-const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+const ease: [number, number, number, number] = [.22, 1, .36, 1];
+type AnimateElement = typeof import("motion/mini").animate;
+type MorphAnimator = (...args: Parameters<AnimateElement>) => Playback;
+let animateElement: MorphAnimator | undefined;
+
+export function setMorphAnimator(animate: typeof animateElement) {
+  animateElement = animate;
+}
 const ANCHOR_MAX_AGE_MS = 1500;
 const REDUCED_FADE_MS = 180;
 
@@ -94,19 +101,27 @@ function clearInline(target: HTMLElement): void {
   target.style.borderRadius = "";
 }
 
-function morphHandle(target: HTMLElement, animation?: Animation): SharedElementHandle {
+interface Playback {
+  finished: Promise<unknown>;
+  cancel(): void;
+}
+
+function morphHandle(target: HTMLElement, animation?: Playback, restore?: () => void): SharedElementHandle {
+  // Motion cancellation does not settle its finished promise. Always release the opener.
+  let finish: () => void;
+  const finished = new Promise<void>(resolve => { finish = resolve; });
   let settled = false;
   function settle() {
     if (settled) return;
     settled = true;
-    if (animation && animation.playState !== "idle") animation.cancel();
+    animation?.cancel();
+    restore?.();
     clearInline(target);
+    finish();
   }
-  if (!animation) settle();
-  return {
-    finished: animation ? animation.finished.then(settle, () => undefined) : Promise.resolve(),
-    cancel: settle,
-  };
+  if (animation) void animation.finished.then(settle, settle);
+  else settle();
+  return { finished, cancel: settle };
 }
 
 export function morphFromRect(
@@ -129,23 +144,31 @@ export function morphFromRect(
   if (!flip.valid) return morphHandle(target);
 
   const duration = clampTransitionDuration(options?.durationMs);
-  const frames: [Keyframe, Keyframe] = [
-    {
-      transform: `translate(${flip.dx}px, ${flip.dy}px) scale(${flip.sx}, ${flip.sy})`,
-      transformOrigin: "top left",
-      opacity: options?.initialOpacity ?? 0,
-      borderRadius: from.borderRadius || "0px",
-    },
-    {
-      transform: "translate(0px, 0px) scale(1, 1)",
-      transformOrigin: "top left",
-      opacity: 1,
-      borderRadius: borderRadiusOf(target) || "0px",
-    },
+  const transform = [
+    `translate(${flip.dx}px, ${flip.dy}px) scale(${flip.sx}, ${flip.sy})`,
+    "translate(0px, 0px) scale(1, 1)",
   ];
-  if (height < toRect.height) {
-    frames[0].clipPath = `inset(0 0 ${toRect.height - height}px 0)`;
-    frames[1].clipPath = "inset(0)";
+  const opacity = [options?.initialOpacity ?? 0, 1];
+  const borderRadius = [from.borderRadius || "0px", borderRadiusOf(target) || "0px"];
+  const clipPath = height < toRect.height ? [`inset(0 0 ${toRect.height - height}px 0)`, "inset(0)"] : undefined;
+  // Before the deferred Motion runtime is ready, use the same frames directly.
+  if (!animateElement) {
+    const frames = transform.map((value, index) => ({
+      transform: value, transformOrigin: "top left", opacity: opacity[index], borderRadius: borderRadius[index],
+      ...(clipPath && { clipPath: clipPath[index] }),
+    }));
+    return morphHandle(target, target.animate(frames, {
+      duration, easing: `cubic-bezier(${ease.join(", ")})`, fill: "forwards",
+    }));
   }
-  return morphHandle(target, target.animate(frames, { duration, easing: EASING, fill: "forwards" }));
+  const origin = target.style.transformOrigin;
+  const clip = target.style.clipPath;
+  target.style.transformOrigin = "top left";
+  const animation = animateElement(target, {
+    transform, opacity, borderRadius, ...(clipPath && { clipPath }),
+  }, { duration: duration / 1000, ease });
+  return morphHandle(target, animation, () => {
+    target.style.transformOrigin = origin;
+    if (clipPath) target.style.clipPath = clip;
+  });
 }

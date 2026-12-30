@@ -121,6 +121,9 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
   const sectionsLabel = t("App.garageSections");
   const buttons = tabs.map(({ id, page: destination, name, icon }) => {
     const selected = current === destination;
+    function prefetch() {
+      if (!selected && destination !== "garage" && navigator.onLine) void preloadTab[destination]().catch(() => {});
+    }
     return <Tabs.Tab value={destination} {...(!wide && hold)} key={id} id={"tab-" + id} ref={el => {
       if (id !== "more" && id !== "assistant") tabRefs.current[id] = el instanceof HTMLButtonElement ? el : null;
     }} className={"tab-item" + (id === "assistant" ? " tab-helper" : "") + (selected ? " on" : "")}
@@ -128,9 +131,8 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
       aria-controls={selected ? "mobile-view" : undefined} aria-current={selected ? "page" : undefined}
       aria-describedby={id === "maintenance" && urgent ? "tab-maintenance-urgency" : undefined}
       data-route={destination === "more" ? "trips" : destination}
-      onPointerDownCapture={() => {
-        if (!selected && destination !== "garage" && navigator.onLine) void preloadTab[destination]().catch(() => {});
-      }}
+      onPointerDownCapture={prefetch}
+      onTouchStartCapture={() => { if (!window.PointerEvent) prefetch(); }}
       onClick={selected ? () => select(destination) : undefined}>
       <span className="tab-glyph"><Glyph name={icon} /></span>
       <span className="tab-label">{name}</span>

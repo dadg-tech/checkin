@@ -1,4 +1,3 @@
-import { getDayOfWeek, parseDate, startOfWeek } from "@internationalized/date";
 import { isValidIsoDate } from "./date.ts";
 
 export type DateSegment = "day" | "month" | "year";
@@ -7,12 +6,6 @@ export interface DateSegments {
   day: string;
   month: string;
   year: string;
-}
-
-export interface CalendarCell {
-  iso: string;
-  day: number;
-  inMonth: boolean;
 }
 
 export const EMPTY_DATE_SEGMENTS: DateSegments = { day: "", month: "", year: "" };
@@ -59,36 +52,4 @@ export function stepSegmentValue(
   }
   const next = (((parsed - 1 + delta) % max) + max) % max + 1;
   return String(next).padStart(2, "0");
-}
-
-export function daysInMonth(month: string): number {
-  if (!isValidIsoDate(month + "-01")) return 0;
-  const start = parseDate(month + "-01");
-  return start.calendar.getDaysInMonth(start);
-}
-
-export function weekdayIndex(iso: string): number {
-  return isValidIsoDate(iso) ? getDayOfWeek(parseDate(iso), "en-GB", "mon") : 0;
-}
-
-export function shiftIsoDate(iso: string, days: number): string {
-  return isValidIsoDate(iso) ? parseDate(iso).add({ days }).toString() : iso;
-}
-
-export function shiftIsoMonths(iso: string, months: number): string {
-  return isValidIsoDate(iso) ? parseDate(iso).add({ months }).toString() : iso;
-}
-
-export function clampIsoDate(iso: string, max: string): string {
-  return iso > max ? max : iso;
-}
-
-export function monthGrid(month: string): CalendarCell[] {
-  if (!isValidIsoDate(month + "-01")) return [];
-  const first = parseDate(month + "-01");
-  const start = startOfWeek(first, "en-GB", "mon");
-  return Array.from({ length: 42 }, (_, days) => {
-    const date = start.add({ days });
-    return { iso: date.toString(), day: date.day, inMonth: date.month === first.month };
-  });
 }

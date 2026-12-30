@@ -38,10 +38,10 @@ Start with [the shared UI components](../web/src/ui/). [Tailwind utilities](../w
 | Change a setting | `ProfileSwitch`, `Checkbox`, `Disclosure` | Keep the label and control together. A pending preference update preserves the focused row. |
 | Open a panel | `Sheet`, `Dialog`, `AlertDialog`, `Popover` | Vaul handles standard grip gestures. Use the shared use-gesture binding for interrupted entrances, resizing, top panels, custom drag regions and reduced motion. The workspace owns the viewport, navigation and dismissal order. Escape closes the innermost open control first. |
 | Find an action | `CommandSearch` | cmdk handles keyboard selection. The application ranks results and scopes recent actions to the user and vehicle. |
-| Pick a date | `DateField` | The field loads the React Aria calendar on demand and keeps the existing segmented date input. |
+| Pick a date | `DatePicker` | Load the segmented input and React Aria calendar together when the form opens. |
+| Browse long histories | `VirtualRows` | Use stable record IDs. TanStack Virtual measures visible entries and keeps the focused opener mounted. Apply content visibility only to rows without a virtual index. |
 | Confirm a save | `WorkspaceToast` | The car's feedback store owns undo and timeout state. Sonner displays one glass pill per workspace. Keep car data and actions outside its global history. |
 | Display changing values | `AnimatedMoney`, `AnimatedOdometer`, `AnimatedClock` | Use [Number](../web/src/ui/Number.tsx) for rolling digits. Keep prose summaries and expired timers as plain text. |
-| Browse a long history | `VirtualRows` | Keep stable record IDs, measured heights and the focused row mounted. |
 
 Use `GlassSurface` on floating controls and sheets. The dock can add SVG refraction in Chromium. Check the blur fallback in WebKit and opaque surfaces with reduced transparency.
 
@@ -59,6 +59,8 @@ Use [the shared presets](../web/src/lib/motion/presets.ts) through the workspace
 | `sheet` | Gesture release and snap-back, preserving velocity |
 | `gentle` | Default transitions and animated amounts |
 | `bouncy` | Brief icon, recording and success feedback |
+
+Delegate pointer tracking and velocity to `@use-gesture/react`. Keep drag thresholds, edge protection and permission checks in the application. Motion Mini animates transitions between openers and portalled sheets. Before Motion loads, use the same frames through the Web Animations API.
 
 Prefer transforms and opacity. The dock and sidebar use the same Motion layout ID for their selected pill. Keep the button and glyph mounted while Motion loads. Expense category pills use equal grid tracks, so keep their column count and gap in sync with the CSS. Avoid tweening dimensions or shadows. Use the duration tokens for press (100 ms), state (160 ms), tab (220 ms), entry (250 ms) and sheet (320 ms). Apply the theme to all surfaces and browser chrome at once. Only the toggle icon and selection indicator move.
 

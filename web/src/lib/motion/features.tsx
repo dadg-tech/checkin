@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { spring } from "./presets.ts";
 
+export { animate as animateElement } from "motion/mini";
 export { AnimatePresence } from "motion/react";
 export { span, div, path } from "motion/react-m";
 export { animate, spring as generateSpring } from "motion";

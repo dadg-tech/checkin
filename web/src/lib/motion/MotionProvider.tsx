@@ -1,3 +1,4 @@
+import { setMorphAnimator } from "./sharedElement.ts";
 import { useMediaQuery } from "usehooks-ts";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
@@ -27,12 +28,15 @@ export function useWorkspaceMotion() {
     let active = true;
     function load() {
       void import("./features.tsx").then(module => {
-        if (active) setFeatures(module);
+        if (!active) return;
+        setMorphAnimator(module.animateElement);
+        setFeatures(module);
       }, () => {});
     }
     let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(load); });
     return () => {
       active = false;
+      setMorphAnimator(undefined);
       cancelAnimationFrame(frame);
     };
   }, [setFeatures, reduced]);

@@ -14,7 +14,8 @@ import { locale, t } from "../lib/i18n.ts";
 import { distanceLabel, formatKopecks, formatOdometerKm, ledgerLabel, parseOdometerKm } from "../lib/money.ts";
 import { useExpenseHistoryQuery, useTripsQuery } from "../lib/queries.ts";
 import { regional } from "../lib/regional.ts";
-import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
+import { useDrag } from "@use-gesture/react";
+import { resistance, shouldCommit } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
@@ -604,13 +605,23 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, panelRef, onDra
 }) {
   const dialog = useComposerDialog(onClose, 2);
   const panel = panelRef;
-  const swipe = useRef<{ id: number; y: number; motion: ReturnType<typeof trackMotion> } | null>(null);
-  function resetSwipe() {
-    swipe.current = null;
-    if (!panel.current) return;
-    panel.current.removeAttribute("data-dragging");
-    panel.current.style.translate = "";
-  }
+  const bindGrip = useDrag<PointerEvent>(({ event, first, last, canceled, movement: [, dy], velocity, direction }) => {
+    const node = panel.current;
+    if (!node) return;
+    if (first) {
+      onDragStart?.();
+      return;
+    }
+    if (last || canceled) {
+      node.removeAttribute("data-dragging");
+      node.style.translate = "";
+      if (!canceled && event.type === "pointerup" && shouldCommit(dy, velocity[1] * direction[1], 64)) onClose();
+      return;
+    }
+    if (prefersReducedMotion()) return;
+    node.setAttribute("data-dragging", "");
+    node.style.translate = `0 ${dy < 0 ? resistance(dy * .35, 24) : dy}px`;
+  }, { pointer: { keys: false } });
   const first = useRef(true);
   useLayoutEffect(() => {
     if (review) {
@@ -630,26 +641,7 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, panelRef, onDra
     onClose();
   }}>
     <section ref={panel} className="overlay-panel panel-sheet compose-sheet" tabIndex={-1}>
-      <div className="panel-grab" aria-hidden="true"
-        onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return;
-          onDragStart?.();
-          swipe.current = { id: event.pointerId, y: event.clientY, motion: trackMotion(event.clientY, event.timeStamp) };
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }} onPointerMove={(event) => {
-          const drag = swipe.current;
-          if (!panel.current || drag?.id !== event.pointerId) return;
-          drag.motion.move(event.clientY, event.timeStamp);
-          if (prefersReducedMotion()) return;
-          const dy = event.clientY - drag.y;
-          panel.current.setAttribute("data-dragging", "");
-          panel.current.style.translate = `0 ${dy < 0 ? resistance(dy * .35, 24) : dy}px`;
-        }} onPointerUp={(event) => {
-          const drag = swipe.current;
-          if (drag?.id !== event.pointerId) return;
-          resetSwipe();
-          if (shouldCommit(event.clientY - drag.y, drag.motion.release(event.timeStamp), 64)) onClose();
-        }} onPointerCancel={resetSwipe} onLostPointerCapture={resetSwipe} />
+      <div className="panel-grab" aria-hidden="true" {...bindGrip()} />
       {children}
     </section>
   </dialog>;

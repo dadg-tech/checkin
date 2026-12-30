@@ -1095,3 +1095,52 @@ test("service action capsules preserve separate touch targets and keep icons abo
   const notice = page.getByRole("status").filter({ hasText: "Задача отложена на 7 дней" });
   await expect(notice.getByRole("button", { name: "Отменить" })).toBeVisible();
 });
+
+test("dragging a service task allows undo in both directions", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact service list only");
+  await seedGarage(page, 749582000 + width);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/maintenance", {
+    data: { kind: "service", title: "Замена фильтров", dueDate: "2026-12-20" },
+  })).toBeOK();
+  await page.reload();
+  await page.locator("#tab-maintenance").click();
+  const row = page.locator(".task-swipe").filter({ hasText: "Замена фильтров" }).first();
+  const main = row.locator(".task-row-main");
+  for (const [distance, phase] of [[20, "idle"], [-90, "postponed"], [90, "folding"]] as const) {
+    await main.hover();
+    const box = (await main.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y, { steps: 6 });
+    await page.mouse.up();
+    await expect(row).toHaveAttribute("data-phase", phase);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    if (phase !== "idle") {
+      await page.locator(".toast-action-btn").click();
+      await expect(row).toHaveAttribute("data-phase", "idle");
+    }
+  }
+});
+
+test("composer grip cancels a small drag and dismisses on a full drag", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact composer only");
+  await seedGarage(page, 749583000 + width);
+  const trigger = page.locator(".tab-plus");
+  await trigger.click();
+  const panel = page.locator(".compose-sheet");
+  const grip = panel.locator(".panel-grab");
+  for (const distance of [20, 95]) {
+    await grip.hover();
+    const box = (await grip.boundingBox())!;
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + distance, { steps: 6 });
+    await page.mouse.up();
+    if (distance === 20) await expect(panel).toBeVisible();
+  }
+  await expect(panel).toBeHidden();
+});

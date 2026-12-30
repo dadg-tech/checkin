@@ -1,6 +1,6 @@
 import { useDrag } from "@use-gesture/react";
 import { useEffect, useRef, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
+import { resistance, shouldCommit } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { spring } from "../lib/motion/presets.ts";
@@ -18,7 +18,7 @@ export function useHorizontalSwipe(enabled: boolean, select: (step: number) => v
   const returning = useRef<(() => void) | null>(null);
   useEffect(() => () => returning.current?.(), []);
   const backGesture = mode === "back";
-  const start = useRef<{ node: HTMLElement; motion: ReturnType<typeof trackMotion>; locked: boolean; shift: number } | null>(null);
+  const start = useRef<{ node: HTMLElement; locked: boolean; shift: number } | null>(null);
   const suppressClick = useRef(false);
 
   function release(velocity = 0) {
@@ -48,12 +48,12 @@ export function useHorizontalSwipe(enabled: boolean, select: (step: number) => v
     };
   }
 
-  const bind = useDrag<PointerEvent>(({ first, last, event, movement: [dx, dy] }) => {
+  const bind = useDrag<PointerEvent>(({ first, last, event, movement: [dx, dy], velocity: [speed], direction: [direction] }) => {
     const drag = start.current;
     if (!drag || first) return;
     if (last) {
       const threshold = backGesture ? Math.min(110, window.innerWidth * .25) : 56;
-      const velocity = drag.motion.release(event.timeStamp);
+      const velocity = speed * direction;
       const commit = event.type === "pointerup" && enabled && drag.locked
         && shouldCommit(backGesture ? dx : Math.abs(dx), velocity * Math.sign(dx), threshold)
         && Math.abs(dx) > Math.abs(dy) * 1.5;
@@ -63,7 +63,6 @@ export function useHorizontalSwipe(enabled: boolean, select: (step: number) => v
       } else release(velocity);
       return;
     }
-    drag.motion.move(event.clientX, event.timeStamp);
     if (!drag.locked) {
       if (Math.hypot(dx, dy) < 8) return;
       suppressClick.current = true;
@@ -94,7 +93,7 @@ export function useHorizontalSwipe(enabled: boolean, select: (step: number) => v
         target.closest("input, textarea, select:not([data-swipeable]), [contenteditable], [role=slider], .ask-form")) return;
       if (!backGesture && event.clientX <= 42 && target.closest("[data-back-gesture]")) return;
       if (event.button !== 0 || (window.visualViewport?.scale ?? 1) > 1 || (backGesture ? event.clientX > 42 : event.clientX < 24) || event.clientX > window.innerWidth - 24) return;
-      start.current = { node: event.currentTarget, motion: trackMotion(event.clientX, event.timeStamp), locked: false, shift: 0 };
+      start.current = { node: event.currentTarget, locked: false, shift: 0 };
       events.onPointerDown?.(event);
     },
     onPointerLeave() {

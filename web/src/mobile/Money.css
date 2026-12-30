@@ -473,8 +473,9 @@
 [data-platform] .money-day-group[data-index] { display: flow-root; }
 [data-platform] .money-day-operations .journal-item:not([data-index]):nth-child(n+9) {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 56px;
+  contain-intrinsic-block-size: auto 68px;
 }
+[data-layout="wide"] .money-day-operations .journal-item:not([data-index]):nth-child(n+9) { contain-intrinsic-block-size: auto 52px; }
 [data-layout="wide"] .money-day-operations .journal-item + .journal-item { border-top: 1px solid var(--line); }
 [data-layout="compact"] .journal-item + .journal-item::before {
   content: "";

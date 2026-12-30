@@ -153,6 +153,15 @@ test("сезонные шины сохраняют комплекты, пере�
   await expect(dateGroup.getByLabel("Месяц")).toHaveValue(pickedMonth!);
   await expect(dateGroup.getByLabel("Год")).toHaveValue(pickedYear!);
 
+  await fillDate(changeSheet, "2024-02-28");
+  await calendarTrigger.click();
+  await expect(calendar.locator('[data-date="2024-02-28"]')).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(calendar.locator('[data-date="2024-02-29"]')).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(calendar).toBeHidden();
+  await expect(dateGroup.getByLabel("День")).toHaveValue("29");
+
   await fillDate(changeSheet, "2024-11-06");
   await changeSheet.getByLabel("Одометр, км").fill("82000");
   await changeSheet.getByRole("button", { name: "Сохранить" }).click();

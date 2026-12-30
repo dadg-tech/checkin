@@ -1,6 +1,6 @@
 import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
 import { t } from "../lib/i18n.ts";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import type { CarResponse, TireChangeover, TireSeason, TireSet } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -12,11 +12,12 @@ import { useExpensesQuery, useSaveTiresMutation, useTiresQuery } from "../lib/qu
 import { buildKolesaDaromTireUrl, parseTireSizes } from "../lib/shop-links.ts";
 import { PartsAppLink, ShopLink } from "./ShopLinks.tsx";
 import { tireSetUsage } from "../lib/tires.ts";
-import { DateField } from "./DateField.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { SelectField } from "./SelectField.tsx";
 import "./TireSets.css";
+
+const DatePicker = lazy(() => import("../ui/DatePicker.tsx"));
 
 const seasonLabels: Record<TireSeason, string> = { summer: t("TireSets.summer"), winter: t("TireSets.winter") };
 const seasonOptions: readonly { value: TireSeason; label: string }[] = [
@@ -302,15 +303,17 @@ function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSe
                 validate: (date) => (isValidIsoDate(date) && date <= todayIso()) || t("TireSets.chooseTodayOrAnEarlierDate"),
               }}
               render={({ field }) => (
-                <DateField
-                  {...attributes}
-                  labelId={labelId}
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  fieldRef={field.ref}
-                  max={todayIso()}
-                />
+                <Suspense fallback={<div aria-busy="true" style={{ minHeight: "var(--tap-size)" }} />}>
+                  <DatePicker
+                    {...attributes}
+                    labelId={labelId}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    fieldRef={field.ref}
+                    max={todayIso()}
+                  />
+                </Suspense>
               )}
             />
           )}

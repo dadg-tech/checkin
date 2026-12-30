@@ -1,17 +1,29 @@
-import { Fragment, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type Ref, type FocusEvent, type KeyboardEvent } from "react";
 import { parseDate } from "@internationalized/date";
 import { Button, Calendar, CalendarCell, CalendarGrid, Heading } from "react-aria-components/Calendar";
 import { I18nProvider } from "react-aria-components/I18nProvider";
-import type { DateFieldProps } from "../components/DateField.tsx";
 import { Icon } from "./Icon.tsx";
 import {
   composeIsoFromSegments, EMPTY_DATE_SEGMENTS, normalizeSegmentInput, padSegment, parseIsoSegments,
   SEGMENT_LENGTHS, stepSegmentValue, type DateSegment, type DateSegments,
-} from "../lib/calendar.ts";
+} from "../lib/dateSegments.ts";
 import { isValidIsoDate } from "../lib/date.ts";
 import { language, t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import "./DatePicker.css";
+
+interface DatePickerProps {
+  id: string;
+  labelId: string;
+  value: string;
+  onChange: (iso: string) => void;
+  onBlur?: () => void;
+  max: string;
+  disabled?: boolean;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+  fieldRef?: Ref<HTMLInputElement>;
+}
 
 const SEGMENT_DEFS: readonly { key: DateSegment; label: string; placeholder: string }[] = [
   { key: "day", label: t("DateField.day"), placeholder: t("DateField.dd") },
@@ -30,7 +42,7 @@ export default function DatePicker({
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
   fieldRef,
-}: DateFieldProps) {
+}: DatePickerProps) {
   const [pending, setPending] = useState<{ iso: string; segments: DateSegments } | null>(null);
   const [open, setOpen] = useState(false);
   const triggerEl = useRef<HTMLButtonElement>(null);

@@ -3,7 +3,7 @@ import { Tabs } from "../ui/Tabs.tsx";
 import { Popover } from "../ui/Popover.tsx";
 import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
-import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { SheetHost } from "../components/SheetHost.ts";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
@@ -12,7 +12,8 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { formatFullDateRu, todayIso } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { resistance, trackMotion } from "../lib/gesture.ts";
+import { useDrag } from "@use-gesture/react";
+import { resistance } from "../lib/gesture.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { resolveOnboardingRole } from "../lib/onboarding.ts";
@@ -357,51 +358,42 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onA
     ? formatFullDateRu(task.dueDate).replace(/\sг\.$/, "") : null;
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    motion: ReturnType<typeof trackMotion>;
-    locked: boolean;
-  } | null>(null);
+  const locked = useRef(false);
   const suppressClick = useRef(false);
 
   function resetDrag() {
-    dragRef.current = null;
+    locked.current = false;
     cardRef.current?.removeAttribute("data-dragging");
     cardRef.current?.style.removeProperty("--swipe-shift");
     rootRef.current?.removeAttribute("data-swipe-dir");
   }
 
-  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary) return;
-    suppressClick.current = false;
-    if (!swipeEnabled || event.button !== 0) return;
-    const target = event.target;
-    if (target instanceof Element && target.closest("[data-task-action], a, input, textarea, select, [contenteditable]")) return;
-    if ((window.visualViewport?.scale ?? 1) > 1) return;
-    if (isEdgeBlocked(event.clientX, window.innerWidth)) return;
-    dragRef.current = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      motion: trackMotion(event.clientX, event.timeStamp),
-      locked: false,
-    };
-  }
-
-  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    drag.motion.move(event.clientX, event.timeStamp);
-    if (!drag.locked) {
+  const bindSwipe = useDrag<PointerEvent>(({ event, first, last, cancel, canceled, movement: [dx, dy], velocity, direction }) => {
+    if (first) {
+      suppressClick.current = false;
+      const target = event.target;
+      if (!swipeEnabled || !event.isPrimary || event.button !== 0 ||
+          (target instanceof Element && target.closest("[data-task-action], a, input, textarea, select, [contenteditable]")) ||
+          (window.visualViewport?.scale ?? 1) > 1 || isEdgeBlocked(event.clientX, window.innerWidth)) {
+        cancel();
+      }
+      return;
+    }
+    if (last || canceled || !swipeEnabled) {
+      const commit = locked.current && swipeEnabled && !canceled && event.type === "pointerup" && Math.abs(dx) > Math.abs(dy);
+      resetDrag();
+      if (!commit) return;
+      const action = resolveTaskSwipe(dx, velocity[0] * direction[0]);
+      if (action === "done" && doneAllowed) onAction("done");
+      else if (action === "later" && laterAllowed) onAction("later");
+      return;
+    }
+    if (!locked.current) {
       if (Math.hypot(dx, dy) < 8) return;
       suppressClick.current = true;
-      if (Math.abs(dy) > Math.abs(dx)) { resetDrag(); return; }
-      drag.locked = true;
-      rootRef.current?.setPointerCapture(drag.id);
+      if (Math.abs(dy) > Math.abs(dx)) return cancel();
+      locked.current = true;
+      if (event.isTrusted) rootRef.current?.setPointerCapture(event.pointerId);
       cardRef.current?.setAttribute("data-dragging", "");
     }
     const distance = Math.abs(dx);
@@ -410,21 +402,7 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onA
       : Math.sign(dx) * (TASK_SWIPE_THRESHOLD_PX + resistance(distance - TASK_SWIPE_THRESHOLD_PX, 60));
     cardRef.current?.style.setProperty("--swipe-shift", `${shift}px`);
     rootRef.current?.setAttribute("data-swipe-dir", dx > 0 ? "done" : "later");
-  }
-
-  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    const velocityX = drag.motion.release(event.timeStamp);
-    const locked = drag.locked;
-    resetDrag();
-    if (!locked || Math.abs(dx) <= Math.abs(dy)) return;
-    const action = resolveTaskSwipe(dx, velocityX);
-    if (action === "done" && doneAllowed) onAction("done");
-    else if (action === "later" && laterAllowed) onAction("later");
-  }
+  }, { pointer: { capture: false, keys: false } });
 
   function onClickCapture(event: MouseEvent<HTMLDivElement>) {
     if (suppressClick.current && event.detail) {
@@ -435,10 +413,7 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onA
   }
 
   return <div className="task-swipe" ref={rootRef} data-phase={phase} data-swipe={swipeEnabled || undefined} inert={blocked}
-    onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-    onPointerCancel={resetDrag} onLostPointerCapture={event => {
-      if (event.target === event.currentTarget) resetDrag();
-    }} onClickCapture={onClickCapture}>
+    {...bindSwipe()} onClickCapture={onClickCapture}>
     <div className={`${swipeBackdrop} task-swipe-backdrop-done justify-start bg-(--success-soft) text-(--success)`} aria-hidden="true">
       <Glyph name="check" /><span>{t("Service.done")}</span>
     </div>
