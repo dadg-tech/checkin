@@ -173,7 +173,7 @@ func (a *financeAPI) requireEstimateAI(w http.ResponseWriter, r *http.Request) b
 		handleError(w, r, err)
 		return false
 	}
-	if scope.ActorID != scope.UserID || user.Access.Tier != domain.TierClub {
+	if !scope.IsOwner() || user.Access.Tier != domain.TierClub {
 		sendError(w, 403, "club_required", "Разбор через ИИ доступен владельцам машины с активной подпиской.", "")
 		return false
 	}

@@ -232,7 +232,7 @@ func (s *carCore) requireMaintenanceWrite(ctx context.Context, tx *sql.Tx, id in
 
 // Editors may complete a task assigned to them even when someone else created it.
 func (s *MaintenanceRepo) maintenanceAssignedToEditor(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
-	if s.scope.Role != string(domain.RoleEditor) || s.scope.ActorID == 0 {
+	if !s.scope.IsEditor() || s.scope.ActorID == 0 {
 		return false, nil
 	}
 	var assigned bool

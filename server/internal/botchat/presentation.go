@@ -42,7 +42,7 @@ func (s *chatSession) commands() []models.BotCommand {
 		commands = append(commands, models.BotCommand{Command: commandAdd, Description: "Записать расход"})
 	}
 	commands = append(commands, models.BotCommand{Command: commandNotifications, Description: "Уведомления"})
-	if s.active.AccessRole == domain.RoleOwner && !s.readOnly {
+	if s.active.IsOwner() && !s.readOnly {
 		commands = append(commands, models.BotCommand{Command: commandPriemka, Description: "Ссылка на приёмку в СТО"})
 	}
 	commands = append(commands, models.BotCommand{Command: commandHelp, Description: "Короткая справка"})
@@ -119,7 +119,7 @@ func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (Outgoing
 			}
 		}
 		lines = append(lines, "", "<i>"+hint+"</i>")
-		if s.active.OnboardingPending && s.active.AccessRole == domain.RoleOwner {
+		if s.active.OnboardingPending && s.active.IsOwner() {
 			if link := s.appActionLink("", "setup"); link != "" {
 				msg.Buttons = append(msg.Buttons, []InlineButton{appButton("Настроить машину", link, "primary")})
 			}
@@ -133,7 +133,7 @@ func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (Outgoing
 		} else if link := s.appLink("expenses", ""); link != "" {
 			msg.Buttons = append(msg.Buttons, []InlineButton{appButton("Открыть расходы", link, "primary")})
 		}
-		if s.active.AccessRole == domain.RoleOwner {
+		if s.active.IsOwner() {
 			msg.Buttons = append(msg.Buttons, []InlineButton{{Text: "На приёмку в СТО", CallbackData: "sto:visit"}})
 		}
 	}
@@ -208,7 +208,7 @@ func (s *chatSession) sendHelp(ctx context.Context, chatID int64) {
 	if s.canInvite() {
 		commandLines = append(commandLines, "/invite")
 	}
-	if s.active.AccessRole == domain.RoleOwner && !s.readOnly {
+	if s.active.IsOwner() && !s.readOnly {
 		commandLines = append(commandLines, "/priemka · ссылка на приёмку в СТО")
 	}
 	lines := []string{

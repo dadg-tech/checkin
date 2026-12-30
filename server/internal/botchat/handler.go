@@ -333,7 +333,7 @@ func (s *chatSession) replyMediaQuota(ctx context.Context, err error) bool {
 const fuelOnlyText = "Вам доступны только заправки на этой машине. Остальное может записать владелец."
 
 func (s *chatSession) replyFuelOnly(ctx context.Context, err error) bool {
-	if s.active.AccessRole != domain.RoleFuelOnly || !errors.Is(err, store.ErrCarForbidden) {
+	if !s.active.IsFuelOnly() || !errors.Is(err, store.ErrCarForbidden) {
 		return false
 	}
 	s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: fuelOnlyText})

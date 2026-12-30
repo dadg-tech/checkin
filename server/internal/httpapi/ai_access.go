@@ -51,7 +51,7 @@ func (a *aiAccess) aiClub(r *http.Request) (bool, error) {
 
 func (a *aiAccess) aiAvailable(r *http.Request, ownerOnly bool) bool {
 	scope := carRequest(r)
-	if !scope.WritesAllowed || (ownerOnly && scope.ActorID != scope.UserID) {
+	if !scope.WritesAllowed || (ownerOnly && !scope.IsOwner()) {
 		return false
 	}
 	allowed, err := a.aiClub(r)
@@ -118,7 +118,7 @@ func (a *aiAccess) requireDocumentAIClub(w http.ResponseWriter, r *http.Request,
 		handleError(w, r, err)
 	case !club:
 		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна по подписке.", "")
-	case ownerOnly && scope.ActorID != scope.UserID:
+	case ownerOnly && !scope.IsOwner():
 		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна владельцу автомобиля с подпиской.", "")
 	default:
 		return true

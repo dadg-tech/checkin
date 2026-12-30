@@ -56,7 +56,7 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 					return
 				}
 				if data == "week" {
-					if car.AccessRole != domain.RoleOwner {
+					if !car.IsOwner() {
 						_ = s.messenger.AnswerCallback(ctx, cb.ID, "Перенести напоминание может только владелец.")
 						return
 					}
@@ -66,7 +66,7 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 					return
 				}
 				if strings.HasPrefix(data, "insurance:") {
-					if car.AccessRole != domain.RoleOwner {
+					if !car.IsOwner() {
 						_ = s.messenger.AnswerCallback(ctx, cb.ID, "Продлить полис может только владелец.")
 						return
 					}
@@ -76,7 +76,7 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 					return
 				}
 				if strings.HasPrefix(data, "ied_save:") || strings.HasPrefix(data, "ied_hide:") {
-					if car.AccessRole != domain.RoleOwner {
+					if !car.IsOwner() {
 						_ = s.messenger.AnswerCallback(ctx, cb.ID, "Чек может обработать только владелец.")
 						return
 					}
@@ -97,7 +97,7 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 				}
 				if strings.HasPrefix(data, "rec:") {
 					if !strings.HasPrefix(data, "rec:view:") {
-						if car.AccessRole != domain.RoleOwner {
+						if !car.IsOwner() {
 							_ = s.messenger.AnswerCallback(ctx, cb.ID, "Рекомендации может менять только владелец.")
 							return
 						}

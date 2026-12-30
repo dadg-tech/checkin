@@ -19,7 +19,7 @@ const stoVisitDays = 1
 // tap replaces the previous fragment instead of resending one we cannot read.
 func (s *chatSession) sendStoVisitLink(ctx context.Context) {
 	chatID := s.state.ChatID
-	if s.active.AccessRole != domain.RoleOwner {
+	if !s.active.IsOwner() {
 		s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "🛠 <b>Приёмка в СТО</b>\n<i>Ссылку для мастера может отправить только владелец машины.</i>"})
 		return
 	}

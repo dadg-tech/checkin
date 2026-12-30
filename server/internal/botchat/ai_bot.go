@@ -38,7 +38,7 @@ func (s *chatSession) aiScope() ai.Scope {
 }
 
 func (s *chatSession) canUseClubAI() bool {
-	return s.parking != nil && !s.readOnly && s.active.AccessRole == domain.RoleOwner &&
+	return s.parking != nil && !s.readOnly && s.active.IsOwner() &&
 		s.user.Access.Tier == domain.TierClub && s.user.Access.AllowsWrite()
 }
 

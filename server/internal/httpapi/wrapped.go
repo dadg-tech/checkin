@@ -40,7 +40,7 @@ func (a *sharingAPI) shareAnnualWrapped(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	scope := carRequest(r)
-	if scope.UserID != scope.ActorID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}

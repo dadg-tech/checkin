@@ -90,7 +90,7 @@ func (s *CarRepo) beginRecallCheckWrite(ctx context.Context, campaignID string) 
 	if err != nil {
 		return nil, err
 	}
-	if err = s.requireActiveCarTx(ctx, tx); err == nil && s.scope.Role == string(domain.RoleEditor) {
+	if err = s.requireActiveCarTx(ctx, tx); err == nil && s.scope.IsMember() {
 		var author sql.NullInt64
 		err = tx.QueryRowContext(ctx, `
 			SELECT created_by_user_id FROM car_recall_checks WHERE car_id = ? AND campaign_id = ?`,

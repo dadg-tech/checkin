@@ -68,7 +68,7 @@ func (a *integrationsAPI) inboundAddress(localPart string) string {
 }
 
 func requireInboundOwner(scope domain.CarScope) error {
-	if scope.ActorID != scope.UserID {
+	if !scope.IsOwner() {
 		return store.ErrCarForbidden
 	}
 	return nil

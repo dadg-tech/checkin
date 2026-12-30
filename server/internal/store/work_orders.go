@@ -190,8 +190,8 @@ func (s *MaintenanceRepo) checkOrder(ctx context.Context, tx *sql.Tx, input *Wor
 	if err := domain.ValidateDate("paidDate", input.PaidDate); err != nil {
 		return err
 	}
-	editor := s.scope.Role == string(domain.RoleEditor)
-	if editor && input.Warranty != nil {
+	member := s.scope.IsMember()
+	if member && input.Warranty != nil {
 		return ErrCarForbidden
 	}
 	if input.EstimateID != nil {

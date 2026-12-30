@@ -11,7 +11,7 @@ import (
 
 func (a *sharingAPI) createTransferOffer(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.UserID != scope.ActorID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
@@ -29,7 +29,7 @@ func (a *sharingAPI) createTransferOffer(w http.ResponseWriter, r *http.Request)
 
 func (a *sharingAPI) listTransferOffers(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.UserID != scope.ActorID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
@@ -48,7 +48,7 @@ func (a *sharingAPI) listTransferOffers(w http.ResponseWriter, r *http.Request) 
 
 func (a *sharingAPI) revokeTransferOffer(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.UserID != scope.ActorID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}

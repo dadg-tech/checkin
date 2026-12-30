@@ -315,3 +315,66 @@ func TestAppCalendarUsesDefaultLocation(t *testing.T) {
 		t.Errorf("CurrentMonth() = %s, want the current month in %v", month, zone)
 	}
 }
+
+// Role rules live in domain and caraccess. A comparison elsewhere silently
+// misses a role that is added later, so callers ask a question instead.
+func TestRoleComparisonsStayInAccessModules(t *testing.T) {
+	t.Parallel()
+	files := token.NewFileSet()
+	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		slash := filepath.ToSlash(path)
+		if entry.IsDir() {
+			if slash == "../domain" || slash == "../app/caraccess" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(files, path, nil, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			var operands []ast.Expr
+			switch n := node.(type) {
+			case *ast.BinaryExpr:
+				if n.Op == token.EQL || n.Op == token.NEQ {
+					operands = []ast.Expr{n.X, n.Y}
+				}
+			case *ast.CaseClause:
+				operands = n.List
+			}
+			for _, operand := range operands {
+				if name := roleConstant(operand); name != "" {
+					t.Errorf("%s compares with domain.%s; use a method on CarScope, CarOption or AccessRole",
+						files.Position(operand.Pos()), name)
+				}
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func roleConstant(expr ast.Expr) string {
+	if call, ok := expr.(*ast.CallExpr); ok && len(call.Args) == 1 {
+		expr = call.Args[0]
+	}
+	selector, ok := expr.(*ast.SelectorExpr)
+	if !ok {
+		return ""
+	}
+	switch selector.Sel.Name {
+	case "RoleOwner", "RoleEditor", "RoleFuelOnly", "RoleViewer":
+		return selector.Sel.Name
+	}
+	return ""
+}

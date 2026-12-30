@@ -98,7 +98,7 @@ func (s *AccountRepo) AuthorizeCar(ctx context.Context, actorID domain.UserID, c
 	}
 	scope := domain.CarScope{
 		UserID: ownerID, CarID: carID, ActorID: actorID, Role: string(role),
-		OwnerName: ownerName, WritesAllowed: role != domain.RoleViewer && owner.Access.AllowsWrite(),
+		OwnerName: ownerName, WritesAllowed: role.CanRecord() && owner.Access.AllowsWrite(),
 	}
 	return caraccess.CheckScope(scope, perm)
 }

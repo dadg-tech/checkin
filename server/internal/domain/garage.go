@@ -16,6 +16,11 @@ const (
 	RoleViewer   AccessRole = "viewer"
 )
 
+// CanRecord reports whether the role may add any records at all.
+func (r AccessRole) CanRecord() bool {
+	return r == RoleOwner || r == RoleEditor || r == RoleFuelOnly
+}
+
 // RecordAuthor is the person who added a garage record.
 // Older rows use the car owner when created_by_user_id is null.
 type RecordAuthor struct {
@@ -42,8 +47,13 @@ func (s CarScope) IsFuelOnly() bool {
 	return s.Role == string(RoleFuelOnly)
 }
 
+func (s CarScope) IsViewer() bool {
+	return s.Role == string(RoleViewer)
+}
+
+// IsOwner requires the owner role and, when the actor is known, the owner's account.
 func (s CarScope) IsOwner() bool {
-	return s.Role == "" || s.Role == string(RoleOwner)
+	return (s.Role == "" || s.Role == string(RoleOwner)) && (s.ActorID == 0 || s.ActorID == s.UserID)
 }
 
 func (s CarScope) IsEditor() bool {
@@ -125,6 +135,22 @@ type CarOption struct {
 	OwnerDisplayName  string     `json:"ownerDisplayName,omitempty"`
 	OwnerUserID       UserID     `json:"-"`
 	WritesAllowed     bool       `json:"writesAllowed"`
+}
+
+func (c CarOption) IsOwner() bool {
+	return c.AccessRole == RoleOwner
+}
+
+func (c CarOption) IsMember() bool {
+	return ValidMemberRole(string(c.AccessRole))
+}
+
+func (c CarOption) IsFuelOnly() bool {
+	return c.AccessRole == RoleFuelOnly
+}
+
+func (c CarOption) IsViewer() bool {
+	return c.AccessRole == RoleViewer
 }
 
 type CarProfileInput struct {

@@ -9,7 +9,7 @@ import (
 
 func (a *integrationsAPI) benchmarkReport(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.ActorID != scope.UserID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}

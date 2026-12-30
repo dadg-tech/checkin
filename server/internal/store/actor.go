@@ -186,7 +186,7 @@ func (s *carCore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
 }
 
 func requireActiveFuelCarTx(ctx context.Context, s *carCore, tx *sql.Tx) error {
-	if s.scope.Role == string(domain.RoleViewer) {
+	if s.scope.IsViewer() {
 		return ErrCarForbidden
 	}
 	if err := s.lockCarForWrite(ctx, tx); err != nil {

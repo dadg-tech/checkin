@@ -435,7 +435,7 @@ func (s *MCPRepo) MCPUpdateServiceLog(ctx context.Context, id int64, patch Servi
 }
 
 func (s *MCPRepo) syncServiceReadingTx(ctx context.Context, tx *sql.Tx, logID int64, doneDate string, odometer sql.NullInt64, at string) error {
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		var forbidden bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM odometer_readings WHERE car_id=? AND service_log_id=? AND created_by_user_id IS DISTINCT FROM ?)`, s.scope.CarID, logID, s.scope.ActorID).Scan(&forbidden); err != nil {
 			return err
@@ -569,7 +569,7 @@ func (s *carCore) checkArchivePayload(recordType string, id int64, payload recor
 		if string(row["car_id"]) != carID {
 			return ErrNotFound
 		}
-		if s.scope.Role == string(domain.RoleEditor) && string(row["created_by_user_id"]) != actorID {
+		if s.scope.IsMember() && string(row["created_by_user_id"]) != actorID {
 			return ErrRecordForbidden
 		}
 		return nil

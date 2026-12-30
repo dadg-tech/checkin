@@ -295,7 +295,7 @@ func (s *MCPRepo) MCPAttachUploaded(ctx context.Context, ticketDigest, fileHash 
 			if err != nil {
 				return 0, err
 			}
-			if s.scope.Role == string(domain.RoleEditor) {
+			if s.scope.IsMember() {
 				var author int64
 				if err := tx.QueryRowContext(ctx, `SELECT COALESCE(created_by_user_id, (SELECT user_id FROM cars WHERE id=?))
 					FROM work_orders WHERE car_id=? AND expense_id=?`, carID, carID, targetID).Scan(&author); err != nil {

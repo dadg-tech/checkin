@@ -96,7 +96,7 @@ func (s *carCore) requireServiceLogDeletion(ctx context.Context, tx *sql.Tx, id 
 	if err := s.requireAuthor(ctx, tx, "service_logs", id); err != nil {
 		return err
 	}
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		// Owner-only additions must survive deletion attempts on an editor's log.
 		var protected bool
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS (

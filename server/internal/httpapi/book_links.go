@@ -14,7 +14,7 @@ type bookLink struct {
 
 func (a *sharingAPI) bookLinks(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.UserID != scope.ActorID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
@@ -52,7 +52,7 @@ func (a *sharingAPI) shareDossier(w http.ResponseWriter, r *http.Request) {
 
 func (a *sharingAPI) revokeDossier(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.UserID != scope.ActorID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
@@ -86,7 +86,7 @@ func (a *sharingAPI) createHistoryTransfer(w http.ResponseWriter, r *http.Reques
 
 func (a *sharingAPI) revokeHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.UserID != scope.ActorID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
