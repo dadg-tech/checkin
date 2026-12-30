@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -62,6 +63,28 @@ func TestOdometerIdempotency(t *testing.T) {
 	readings := response[struct{ Items []domain.Reading }](t, request(api, "GET", "/api/v1/cars/1/odometer", "", cookie), http.StatusOK)
 	if len(readings.Items) != 4 {
 		t.Fatalf("readings after duplicate requests = %d, want 4", len(readings.Items))
+	}
+}
+
+func TestOdometerRejectsFutureDateAndArchivedCar(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	cookie := devLogin(t, api)
+	post := func(km int, date, key string) *httptest.ResponseRecorder {
+		return request(api, "POST", "/api/v1/cars/1/odometer",
+			fmt.Sprintf(`{"odometerKm":%d,"recordedDate":%q}`, km, date), cookie, "Idempotency-Key", key)
+	}
+
+	// The last calendar day that exists somewhere on Earth is still accepted.
+	future := time.Now().UTC().AddDate(0, 0, 2).Format(time.DateOnly)
+	requireErrorCode(t, post(90000, future, "future"), http.StatusBadRequest, "validation_error", "recordedDate")
+	saved := response[odometerResponse](t, post(82000, domain.MaxClientToday(), "latest-day"), http.StatusCreated)
+
+	requireStatus(t, request(api, "POST", "/api/v1/cars/1/archive", "", cookie), http.StatusNoContent)
+	requireStatus(t, post(83000, "2026-12-09", "archived"), http.StatusNotFound)
+	replayed := response[odometerResponse](t, post(82000, domain.MaxClientToday(), "latest-day"), http.StatusOK)
+	if replayed.Reading.ID != saved.Reading.ID {
+		t.Fatalf("archived replay = %+v, want %+v", replayed.Reading, saved.Reading)
 	}
 }
 
