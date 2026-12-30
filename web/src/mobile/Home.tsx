@@ -29,6 +29,7 @@ import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { GarageOrder } from "./GarageOrder.tsx";
+import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { Events } from "./Events.tsx";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
 import { isMoneyRefund, moneyCategories, moneyDay, moneyOperationCount, signedMoneyAmount } from "./MoneyData.ts";
@@ -36,7 +37,6 @@ import { detectAccountingGaps } from "../lib/accounting-gaps.ts";
 import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
 import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
-import { GlassButton } from "../ui/GlassSurface.tsx";
 import { HeroImage } from "../ui/HeroImage.tsx";
 import { VehicleViewer, homeVehicleImage, useDefaultStudio } from "./VehicleViewer.tsx";
 import "./Home.css";
@@ -349,16 +349,14 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const canArrange = compactMobile && Object.values(blocks).filter(Boolean).length > 1;
 
   return <div className="home-dashboard contents grid-cols-2 content-start items-start gap-4">
-    <div className="garage-bar contents flex-wrap items-center gap-2 pt-2 pb-3">
-      <Events key={carId} sources={[records, passport, maintenance.maintenanceQuery, maintenance.issuesQuery, ...(isArchived ? [] : [parking, trips])]}
+    <Events key={carId} sources={[records, passport, maintenance.maintenanceQuery, maintenance.issuesQuery, ...(isArchived ? [] : [parking, trips])]}
         records={records.data} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={setDocumentRequest} />
-      {compactMobile && <div className="m-actions home-search-actions">
-        <GlassButton type="button" className="home-search-bar" data-route-opener="search" aria-label={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}>
-          <Glyph name="search" className="sm" /><span>{t("WorkspaceChrome.search")}</span>
-        </GlassButton>
-        <MobileAvatar />
-      </div>}
-    </div>
+    {compactMobile && <GlassSurface variant="dock" className="garage-bar">
+      <MobileAvatar />
+      <button type="button" className="home-search-bar" data-route-opener="search" aria-label={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}>
+        <Glyph name="search" /><span>{t("WorkspaceChrome.search")}</span>
+      </button>
+    </GlassSurface>}
     <header className="auto-head relative isolate grid items-center gap-x-[10px] gap-y-1 overflow-hidden px-4 py-3" {...swipe}>
       <div className="auto-id col-start-1 row-start-1 min-w-0">
         <div className="auto-id-row flex items-center justify-between gap-2">

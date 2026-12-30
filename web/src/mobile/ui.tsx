@@ -20,12 +20,13 @@ export function AvatarImage() {
 }
 
 export function MobileAvatar() {
-  const { platform, openProfile, profileRef } = useMobile();
+  const { platform, page, openProfile, profileRef } = useMobile();
   if (platform !== "mobile") return null;
+  const ProfileButton = page === "garage" ? "button" : GlassButton;
   return (
-    <GlassButton ref={profileRef} className="avatar" data-route-opener="profile" type="button" onClick={openProfile} aria-label={t("ui.profileAndSettings")}>
+    <ProfileButton ref={profileRef} className="avatar" data-route-opener="profile" type="button" onClick={openProfile} aria-label={t("ui.profileAndSettings")}>
       <AvatarImage />
-    </GlassButton>
+    </ProfileButton>
   );
 }
 
@@ -77,16 +78,16 @@ export function MobileSheet({ title, sub, onClose, onBack = onClose, children, f
   className?: string;
   footerClassName?: string;
   registered?: boolean;
-  busy?: boolean;
   medium?: boolean;
   cancelLabel?: string;
+  busy?: boolean;
   instantOpen?: boolean;
   sharedOriginKey?: string;
   sharedHeaderKey?: string;
 }) {
   const compact = useOptionalWorkspaceSession()?.platform === "mobile";
-  const save = compact && submitAction && cloneElement(submitAction, {
   const textActions = Boolean(compact && cancelLabel && submitAction);
+  const save = compact && submitAction && cloneElement(submitAction, {
     className: textActions ? "panel-confirm" : "panel-save",
     children: textActions ? submitAction.props.children : <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
   });

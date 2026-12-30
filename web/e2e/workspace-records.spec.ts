@@ -34,10 +34,8 @@ test("первая запись: заметка с файлом, права и �
   const events = page.locator(".events-trigger");
   await expect(events).toHaveAccessibleName(/Водительские права.*Непрочитанных/);
   if (page.viewportSize()!.width < 768) {
-    const search = page.getByRole("button", { name: "Поиск по приложению" });
-    expect((await events.boundingBox())!.y).toBeCloseTo((await search.boundingBox())!.y, 0);
-    await expect(page.locator(".event-banner")).toContainText("Водительские права");
-    await expect(page.locator(".event-banner")).toBeHidden({ timeout: 6000 });
+    await expect(events.locator(".events-trigger-label")).toContainText("Водительские права");
+    await expect(page.locator(".garage-bar")).toBeVisible();
   }
   await events.click();
   const markAll = page.getByRole("button", { name: "Отметить все как прочитанные" });
@@ -79,32 +77,28 @@ test("events report a partial check and retry failed sources without reloading t
   await expect(panel).toContainText("Нет новых событий");
 });
 
-test("garage event swipe keeps the badge, reload stays quiet and tapping a new date opens the document", async ({ page }) => {
+test("garage event drawer opens from a downward gesture and links to the edited expiry", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768);
   await start(page, 749501000);
-  const banner = page.locator(".event-banner");
-  const bell = page.locator(".events-trigger");
+  const drawer = page.locator(".event-drawer");
+  const bell = drawer.getByRole("button");
   const editor = page.getByRole("dialog", { name: "Водительские права" });
-  async function changeExpiry(date: string) {
-    await page.locator('[data-document-expiry="license"]').click();
-    await editor.getByLabel("Дата окончания").fill(date);
-    await editor.getByRole("button", { name: "Сохранить" }).click();
-    await expect(editor).toBeHidden();
-    await expect(banner).toBeVisible();
-  }
-  await changeExpiry("2026-12-18");
-  const box = (await banner.boundingBox())!;
-  await page.mouse.move(box.x + 30, box.y + 40);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 30, box.y + 5, { steps: 4 });
-  await page.mouse.up();
-  await expect(banner).toBeHidden();
+  await expect(drawer).toHaveAttribute("data-empty", "true");
+  await page.locator('[data-document-expiry="license"]').click();
+  await editor.getByLabel("Дата окончания").fill("2026-12-19");
+  await editor.getByRole("button", { name: "Сохранить" }).click();
   await expect(editor).toBeHidden();
   await page.reload();
   await expect(bell).toHaveAccessibleName(/Водительские права.*Непрочитанных/);
-  await expect(banner).toHaveCount(0);
-  await changeExpiry("2026-12-19");
-  await banner.click();
+  await expect(drawer).not.toHaveAttribute("data-preview");
+  const box = (await bell.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 108, { steps: 8 });
+  await page.mouse.up();
+  const item = page.locator(".events-panel .notif-item").filter({ hasText: "Водительские права" });
+  await expect(item).toBeVisible();
+  await item.click();
   await expect(editor.getByLabel("Дата окончания")).toHaveValue("2026-12-19");
   await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", true);
   await editor.getByRole("button", { name: "Закрыть" }).click();
@@ -489,7 +483,7 @@ test("Mini App: системные отступы, тема, ввод и воз�
   await expect(page.locator("html")).toHaveAttribute("data-telegram-bottom", "#000000");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-header", "#000000");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-background", "#000000");
-  expect((await page.locator(".events-trigger").boundingBox())!.y).toBeGreaterThanOrEqual(42);
+  expect((await page.locator(".garage-bar").boundingBox())!.y).toBeGreaterThanOrEqual(42);
   const dock = (await page.locator(".tabbar").boundingBox())!;
   expect(dock.y + dock.height).toBeLessThanOrEqual(page.viewportSize()!.height - 30);
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
