@@ -106,27 +106,24 @@ func (s *MaintenanceRepo) CreateWorkshop(ctx context.Context, input domain.Works
 	if err := input.Validate(); err != nil {
 		return domain.WorkshopSummary{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.WorkshopSummary{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.WorkshopSummary{}, err
-	}
-	author := s.scope.ActorID
-	if author == 0 {
-		author = s.scope.UserID
-	}
-	now := domain.Timestamp()
-	record, err := scanWorkshop(tx.QueryRowContext(ctx, `
+	var summary domain.WorkshopSummary
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		author := s.scope.ActorID
+		if author == 0 {
+			author = s.scope.UserID
+		}
+		now := domain.Timestamp()
+		record, err := scanWorkshop(tx.QueryRowContext(ctx, `
 		INSERT INTO car_workshops (car_id, name, master_name, phone, address, notes, rating, created_by_user_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+workshopColumns,
-		s.scope.CarID, input.Name, input.MasterName, input.Phone, input.Address, input.Notes, input.Rating, author, now, now))
-	if err != nil {
-		return domain.WorkshopSummary{}, err
-	}
-	return finishWorkshopWrite(ctx, tx, s.isPG(), s.scope.CarID, record)
+			s.scope.CarID, input.Name, input.MasterName, input.Phone, input.Address, input.Notes, input.Rating, author, now, now))
+		if err != nil {
+			return err
+		}
+		summary, err = summarizeWorkshopWrite(ctx, tx, s.isPG(), s.scope.CarID, record)
+		return err
+	})
+	return summary, err
 }
 
 func (s *MaintenanceRepo) UpdateWorkshop(ctx context.Context, id int64, input domain.WorkshopInput) (domain.WorkshopSummary, error) {
@@ -159,15 +156,19 @@ func (s *MaintenanceRepo) PatchWorkshop(ctx context.Context, id int64, apply fun
 	if err != nil {
 		return domain.WorkshopSummary{}, err
 	}
-	return finishWorkshopWrite(ctx, tx, s.isPG(), s.scope.CarID, record)
+	summary, err := summarizeWorkshopWrite(ctx, tx, s.isPG(), s.scope.CarID, record)
+	if err != nil {
+		return domain.WorkshopSummary{}, err
+	}
+	return summary, tx.Commit()
 }
 
-func finishWorkshopWrite(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, record domain.WorkshopRecord) (domain.WorkshopSummary, error) {
+func summarizeWorkshopWrite(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, record domain.WorkshopRecord) (domain.WorkshopSummary, error) {
 	items, err := summarizeCarWorkshops(ctx, tx, pg, carID, []domain.WorkshopRecord{record}, domain.Today())
 	if err != nil {
 		return domain.WorkshopSummary{}, err
 	}
-	return items[0], tx.Commit()
+	return items[0], nil
 }
 
 func (s *MaintenanceRepo) DeleteWorkshop(ctx context.Context, id int64) error {

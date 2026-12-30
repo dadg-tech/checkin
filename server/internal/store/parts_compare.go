@@ -48,56 +48,53 @@ func (s *MaintenanceRepo) CreatePartQuote(ctx context.Context, input domain.Part
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.PartPriceQuote{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.PartPriceQuote{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.PartPriceQuote{}, err
-	}
-	if err := input.Normalize(domain.Today()); err != nil {
-		return domain.PartPriceQuote{}, err
-	}
-	currency, err := s.currency(ctx, tx)
-	if err != nil {
-		return domain.PartPriceQuote{}, err
-	}
-	if input.Currency == "" {
-		input.Currency = domain.LedgerCurrency(currency)
-	}
-	if input.Currency != domain.LedgerCurrency(currency) {
-		return domain.PartPriceQuote{}, &domain.ValidationError{Field: "currency", Message: "Валюта котировки должна совпадать с валютой автомобиля."}
-	}
-	if input.PartPlanID != nil {
-		var exists bool
-		if err := tx.QueryRowContext(ctx, `
+	var quote domain.PartPriceQuote
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		if err := input.Normalize(domain.Today()); err != nil {
+			return err
+		}
+		currency, err := s.currency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if input.Currency == "" {
+			input.Currency = domain.LedgerCurrency(currency)
+		}
+		if input.Currency != domain.LedgerCurrency(currency) {
+			return &domain.ValidationError{Field: "currency", Message: "Валюта котировки должна совпадать с валютой автомобиля."}
+		}
+		if input.PartPlanID != nil {
+			var exists bool
+			if err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS (SELECT 1 FROM part_candidates WHERE car_id = ? AND id = ?)`,
-			s.scope.CarID, *input.PartPlanID).Scan(&exists); err != nil {
-			return domain.PartPriceQuote{}, err
+				s.scope.CarID, *input.PartPlanID).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				return &domain.ValidationError{Field: "partPlanId", Message: "Деталь не найдена в плане закупок этого автомобиля."}
+			}
 		}
-		if !exists {
-			return domain.PartPriceQuote{}, &domain.ValidationError{Field: "partPlanId", Message: "Деталь не найдена в плане закупок этого автомобиля."}
+		saved := domain.PartPriceQuote{
+			PartPlanID: input.PartPlanID, OEMNumber: input.OEMNumber, Brand: input.Brand,
+			PartNumber: input.PartNumber, Kind: input.Kind, Seller: input.Seller,
+			PriceKopecks: input.PriceKopecks, Currency: input.Currency, URL: input.URL,
+			QuotedOn: input.QuotedOn, CreatedAt: domain.Timestamp(),
 		}
-	}
-	quote := domain.PartPriceQuote{
-		PartPlanID: input.PartPlanID, OEMNumber: input.OEMNumber, Brand: input.Brand,
-		PartNumber: input.PartNumber, Kind: input.Kind, Seller: input.Seller,
-		PriceKopecks: input.PriceKopecks, Currency: input.Currency, URL: input.URL,
-		QuotedOn: input.QuotedOn, CreatedAt: domain.Timestamp(),
-	}
-	err = tx.QueryRowContext(ctx, `
+		err = tx.QueryRowContext(ctx, `
 		INSERT INTO part_price_quotes (
 			car_id, part_plan_id, oem_number, brand, part_number, kind, seller,
 			price_kopecks, currency, url, quoted_on, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		s.scope.CarID, quote.PartPlanID, quote.OEMNumber, quote.Brand, quote.PartNumber,
-		quote.Kind, quote.Seller, quote.PriceKopecks, quote.Currency, quote.URL,
-		quote.QuotedOn, quote.CreatedAt).Scan(&quote.ID)
-	if err != nil {
-		return domain.PartPriceQuote{}, err
-	}
-	return quote, tx.Commit()
+			s.scope.CarID, saved.PartPlanID, saved.OEMNumber, saved.Brand, saved.PartNumber,
+			saved.Kind, saved.Seller, saved.PriceKopecks, saved.Currency, saved.URL,
+			saved.QuotedOn, saved.CreatedAt).Scan(&saved.ID)
+		if err != nil {
+			return err
+		}
+		quote = saved
+		return nil
+	})
+	return quote, err
 }
 
 func (s *MaintenanceRepo) DeletePartQuote(ctx context.Context, id int64) error {
@@ -115,34 +112,31 @@ func (s *MaintenanceRepo) CreatePartCrossRef(ctx context.Context, input domain.P
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.PartCrossRef{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.PartCrossRef{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.PartCrossRef{}, err
-	}
-	if err := input.Normalize(); err != nil {
-		return domain.PartCrossRef{}, err
-	}
-	ref := domain.PartCrossRef{
-		OEMNumber: input.OEMNumber, AnalogBrand: input.AnalogBrand,
-		AnalogNumber: input.AnalogNumber, Note: input.Note, CreatedAt: domain.Timestamp(),
-	}
-	err = tx.QueryRowContext(ctx, `
+	var ref domain.PartCrossRef
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		if err := input.Normalize(); err != nil {
+			return err
+		}
+		saved := domain.PartCrossRef{
+			OEMNumber: input.OEMNumber, AnalogBrand: input.AnalogBrand,
+			AnalogNumber: input.AnalogNumber, Note: input.Note, CreatedAt: domain.Timestamp(),
+		}
+		err := tx.QueryRowContext(ctx, `
 		INSERT INTO part_cross_refs (car_id, oem_number, analog_brand, analog_number, note, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (car_id, oem_number, analog_brand, analog_number) DO NOTHING
 		RETURNING id`,
-		s.scope.CarID, ref.OEMNumber, ref.AnalogBrand, ref.AnalogNumber, ref.Note, ref.CreatedAt).Scan(&ref.ID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.PartCrossRef{}, &domain.ValidationError{Field: "analogNumber", Message: "Такая кросс-ссылка уже есть для этого OEM-номера."}
-	}
-	if err != nil {
-		return domain.PartCrossRef{}, err
-	}
-	return ref, tx.Commit()
+			s.scope.CarID, saved.OEMNumber, saved.AnalogBrand, saved.AnalogNumber, saved.Note, saved.CreatedAt).Scan(&saved.ID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return &domain.ValidationError{Field: "analogNumber", Message: "Такая кросс-ссылка уже есть для этого OEM-номера."}
+		}
+		if err != nil {
+			return err
+		}
+		ref = saved
+		return nil
+	})
+	return ref, err
 }
 
 func (s *MaintenanceRepo) DeletePartCrossRef(ctx context.Context, id int64) error {
@@ -153,19 +147,10 @@ func (s *MaintenanceRepo) deleteOwnedPartRow(ctx context.Context, table string, 
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	result, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE car_id = ? AND id = ?", s.scope.CarID, id)
-	if err := checkDeleted(result, err); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE car_id = ? AND id = ?", s.scope.CarID, id)
+		return checkDeleted(result, err)
+	})
 }
 
 func (s *MaintenanceRepo) ComparePartQuotes(ctx context.Context, oemNumber string) (domain.PartQuoteComparison, error) {
@@ -195,54 +180,52 @@ func (s *MaintenanceRepo) ComparePartQuotes(ctx context.Context, oemNumber strin
 // ApplyMaintenanceTemplate resolves and inserts template items inside one
 // locked per-car transaction so concurrent requests cannot duplicate titles.
 func (s *MaintenanceRepo) ApplyMaintenanceTemplate(ctx context.Context, makeName string, severe bool, today string) ([]domain.MaintenanceItem, []string, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return nil, nil, err
-	}
-	rows, err := tx.QueryContext(ctx, "SELECT title FROM maintenance_items WHERE car_id = ?", s.scope.CarID)
-	if err != nil {
-		return nil, nil, err
-	}
-	titles := make([]string, 0)
-	for rows.Next() {
-		var title string
-		if err := rows.Scan(&title); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
-		titles = append(titles, title)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
-	}
-	planned, skipped, err := domain.ApplyMaintenanceTemplate(makeName, severe, titles)
-	if err != nil {
-		return nil, nil, err
-	}
-	car, err := queryCar(ctx, tx, s.scope.CarID)
-	if err != nil {
-		return nil, nil, err
-	}
-	created := make([]domain.MaintenanceItem, 0, len(planned))
-	for _, item := range planned {
-		if car.OdometerKm <= 0 && item.IntervalKm != nil && item.DueOdometerKm == nil {
-			next := *item.IntervalKm
-			item.DueOdometerKm = &next
-		}
-		saved, err := s.createMaintenanceTx(ctx, tx, item, today, nil)
+	var created []domain.MaintenanceItem
+	var skipped []string
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, "SELECT title FROM maintenance_items WHERE car_id = ?", s.scope.CarID)
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
-		created = append(created, saved)
-	}
-	if err := tx.Commit(); err != nil {
+		titles := make([]string, 0)
+		for rows.Next() {
+			var title string
+			if err := rows.Scan(&title); err != nil {
+				rows.Close()
+				return err
+			}
+			titles = append(titles, title)
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		planned, skippedResult, err := domain.ApplyMaintenanceTemplate(makeName, severe, titles)
+		if err != nil {
+			return err
+		}
+		car, err := queryCar(ctx, tx, s.scope.CarID)
+		if err != nil {
+			return err
+		}
+		created = make([]domain.MaintenanceItem, 0, len(planned))
+		for _, item := range planned {
+			if car.OdometerKm <= 0 && item.IntervalKm != nil && item.DueOdometerKm == nil {
+				next := *item.IntervalKm
+				item.DueOdometerKm = &next
+			}
+			saved, err := s.createMaintenanceTx(ctx, tx, item, today, nil)
+			if err != nil {
+				return err
+			}
+			created = append(created, saved)
+		}
+		skipped = skippedResult
+		return nil
+	})
+	if err != nil {
 		return nil, nil, err
 	}
 	return created, skipped, nil

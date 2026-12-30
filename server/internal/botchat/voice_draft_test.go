@@ -87,7 +87,7 @@ func TestVoiceAIMultiFieldConfirmationCard(t *testing.T) {
 		BaseURL: provider.URL + "/v1", APIKey: "test-key", AssistantModel: "fast-test", FastModel: "fast-test",
 		HTTPClient: provider.Client(), TextMonthlyLimit: 5, Now: svc.clock,
 	}, db.account, db.account)
-	remote, err := intake.NewOpenAI(intake.OpenAIConfig{
+	remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{
 		BaseURL: provider.URL + "/v1", TranscribeModel: "whisper-1", APIKey: "test-key", HTTPClient: provider.Client(),
 	})
 	if err != nil {
@@ -180,7 +180,7 @@ func TestVoicePIIFallbackStaysLocalAndCancelDiscards(t *testing.T) {
 		BaseURL: provider.URL + "/v1", APIKey: "test-key", AssistantModel: "fast-test", FastModel: "fast-test",
 		HTTPClient: provider.Client(), TextMonthlyLimit: 5, Now: svc.clock,
 	}, db.account, db.account)
-	remote, err := intake.NewOpenAI(intake.OpenAIConfig{
+	remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{
 		BaseURL: provider.URL + "/v1", TranscribeModel: "whisper-1", APIKey: "test-key", HTTPClient: provider.Client(),
 	})
 	if err != nil {
@@ -231,7 +231,7 @@ func voiceAITestProvider(t *testing.T, svc *Service, db botTestGarage, transcrip
 		BaseURL: provider.URL + "/v1", APIKey: "test-key", AssistantModel: "fast-test", FastModel: "fast-test",
 		HTTPClient: provider.Client(), TextMonthlyLimit: 5, Now: svc.clock,
 	}, db.account, db.account)
-	remote, err := intake.NewOpenAI(intake.OpenAIConfig{
+	remote, err := ai.NewAudioTranscriber(ai.TranscribeConfig{
 		BaseURL: provider.URL + "/v1", TranscribeModel: "whisper-1", APIKey: "test-key", HTTPClient: provider.Client(),
 	})
 	if err != nil {

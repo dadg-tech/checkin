@@ -9,10 +9,10 @@ import (
 	"checkin/server/internal/ai"
 )
 
-func (a *aiAPI) registerAssistant(registerCar func(string, ...route)) {
-	registerCar("/assistant", route{"GET", a.assistantStatus}, route{"POST", a.askAssistant})
-	registerCar("/assistant/scenarios", route{"GET", a.assistantScenarios})
-	registerCar("/assistant/scenarios/{scenarioId}/run", route{"POST", a.runAssistantScenario})
+func (a *aiAPI) registerAssistant(registerCar func(string, ...carRoute)) {
+	registerCar("/assistant", carRead("GET", a.assistantStatus), carManage("POST", a.askAssistant))
+	registerCar("/assistant/scenarios", carRead("GET", a.assistantScenarios))
+	registerCar("/assistant/scenarios/{scenarioId}/run", carRead("POST", a.runAssistantScenario))
 }
 
 func (a *aiAPI) assistantStatus(w http.ResponseWriter, r *http.Request) {
@@ -65,7 +65,6 @@ func (a *aiAPI) askAssistant(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		sendJSON(w, 200, answer)
-	case sendAIQuotaError(w, err):
 	case errors.Is(err, ai.ErrAssistantHistory):
 		sendError(w, 400, "validation_error", "В истории можно передать до четырёх пар вопроса и ответа, до 1200 символов в каждом поле.", "history")
 	case errors.Is(err, ai.ErrPIIRejected):
@@ -76,7 +75,7 @@ func (a *aiAPI) askAssistant(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "60")
 		sendError(w, 429, "assistant_limit", "Слишком много вопросов. Подождите минуту.", "")
 	default:
-		sendError(w, 502, "assistant_unavailable", "ИИ не ответил. Сводка гаража доступна.", "")
+		handleAIError(w, err, "assistant_unavailable", "ИИ не ответил. Сводка гаража доступна.")
 	}
 }
 

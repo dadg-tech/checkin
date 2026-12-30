@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/caraccess"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/garagemcp"
 	"checkin/server/internal/photopreview"
@@ -112,7 +113,7 @@ func (a *integrationsAPI) authorizeMCPUpload(w http.ResponseWriter, r *http.Requ
 	var scope domain.CarScope
 	err := a.ensureWritable(ctx, userID)
 	if err == nil {
-		scope, err = a.store.AuthorizeCar(ctx, userID, carID, permission)
+		scope, err = caraccess.Authorize(ctx, a.store, a.accessGate.refresh(), userID, carID, permission)
 	}
 	if err != nil {
 		handleError(w, r, err)

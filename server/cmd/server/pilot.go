@@ -11,10 +11,12 @@ import (
 	"sync"
 	"time"
 
+	"checkin/server/internal/ops"
 	"checkin/server/internal/partnerbot"
 	"checkin/server/internal/pilot"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
+	"checkin/server/internal/weather"
 )
 
 type pilotRuntime struct {
@@ -72,12 +74,7 @@ func pilotStatus(ctx context.Context, db *store.Store, w io.Writer, getenv func(
 	}
 	var available bool
 	for _, p := range cfg.partners {
-		var accepting bool
-		var pending int
-		err := db.DB.QueryRowContext(ctx, `SELECT accepting,
-  (SELECT count(*) FROM pilot_notifications WHERE partner_id=? AND retries>0)
-  FROM pilot_recipients WHERE partner_id=? AND kind=? AND telegram_id=? AND bot_id=?`,
-			p.ID, p.ID, p.Kind, p.TelegramID, cfg.botID).Scan(&accepting, &pending)
+		accepting, pending, err := db.PilotRecipientStatus(ctx, p.ID, p.Kind, p.TelegramID, cfg.botID)
 		if err != nil {
 			return fmt.Errorf("check pilot binding for %s after server start: %w", p.ID, err)
 		}
@@ -96,7 +93,7 @@ func pilotStatus(ctx context.Context, db *store.Store, w io.Writer, getenv func(
 	return nil
 }
 
-func startPilot(ctx context.Context, db *store.Store, ownerToken string, sender reminders.Sender, mode processMode, getenv func(string) string) (*pilotRuntime, error) {
+func startPilot(ctx context.Context, db *store.Store, ownerToken string, sender reminders.Sender, mode processMode, weatherClient *weather.Client, watchdog *ops.Watchdog, errorTracker *ops.ErrorTracker, getenv func(string) string) (*pilotRuntime, error) {
 	runtime := &pilotRuntime{}
 	cfg, err := readPilotConfig(ownerToken, getenv)
 	if err != nil {
@@ -119,13 +116,30 @@ func startPilot(ctx context.Context, db *store.Store, ownerToken string, sender 
 	runtime.partners = partners
 	ctx, runtime.stop = context.WithCancel(ctx)
 	if mode.polling {
-		runtime.workers.Go(func() { b.Start(ctx) })
+		startSupervisedWorker(ctx, &runtime.workers, watchdog, errorTracker, workerSpec{
+			Name: "partner_bot",
+			Run: func(runCtx context.Context) {
+				b.Start(runCtx)
+			},
+		})
 	}
 	if mode.jobs {
-		runtime.workers.Go(func() { runPilotNotices(ctx, db, partners, b.Send, sender) })
+		startSupervisedWorker(ctx, &runtime.workers, watchdog, errorTracker, workerSpec{
+			Name: "pilot_notices",
+			Run: func(runCtx context.Context) {
+				runPilotNotices(runCtx, db, partners, b.Send, sender)
+			},
+		})
 	}
-	if key := strings.TrimSpace(getenv("OPEN_METEO_API_KEY")); mode.http && key != "" {
-		runtime.workers.Go(func() { runtime.forecast.Run(ctx, key) })
+	if mode.http && weatherClient != nil && weatherClient.Enabled() {
+		// Shares one Open-Meteo client with the weather cache, but polls the
+		// distinct precipitation_probability_max field used for WashDay.
+		startSupervisedWorker(ctx, &runtime.workers, watchdog, errorTracker, workerSpec{
+			Name: "pilot_weather_forecast",
+			Run: func(runCtx context.Context) {
+				runtime.forecast.Run(runCtx, weatherClient)
+			},
+		})
 	}
 	return runtime, nil
 }

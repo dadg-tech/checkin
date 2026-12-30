@@ -75,16 +75,9 @@ func validateDocumentAIText(w http.ResponseWriter, consent bool, text, field str
 }
 
 func sendDocumentAIError(w http.ResponseWriter, err error, field string) {
-	switch {
-	case sendAIQuotaError(w, err):
-	case errors.Is(err, ai.ErrPIIRejected):
+	if errors.Is(err, ai.ErrPIIRejected) {
 		sendError(w, http.StatusBadRequest, "validation_error", "Удалите VIN, госномер, контакты и ссылки перед отправкой.", field)
-	case errors.Is(err, ai.ErrRateLimited):
-		w.Header().Set("Retry-After", "60")
-		sendError(w, http.StatusTooManyRequests, "ai_rate_limit", "Слишком много запросов. Подождите минуту.", "")
-	case errors.Is(err, ai.ErrBusy):
-		sendError(w, http.StatusTooManyRequests, "ai_busy", "Сервис занят. Повторите позже.", "")
-	default:
-		sendError(w, http.StatusBadGateway, "ai_unavailable", "ИИ не смог обработать текст. Повторите позже.", "")
+		return
 	}
+	handleAIError(w, err, "ai_unavailable", "ИИ не смог обработать текст. Повторите позже.")
 }

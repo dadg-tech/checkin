@@ -2,6 +2,7 @@ package intake
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"mime"
 	"net/http"
@@ -198,21 +199,17 @@ func TestLocalVoiceTakesPriorityWithoutExternalConsent(t *testing.T) {
 		_, _ = io.WriteString(w, `{"text":"залил 45 литров"}`)
 	}))
 	defer localService.Close()
-	remoteService := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		remoteCalls.Add(1)
-		_, _ = io.WriteString(w, `{"text":"remote"}`)
-	}))
-	defer remoteService.Close()
 
 	local, err := NewLocalHTTPTranscriber(localService.URL, localService.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
-	remote, err := NewOpenAI(OpenAIConfig{
-		BaseURL: remoteService.URL, TranscribeModel: "whisper-1", HTTPClient: remoteService.Client(),
-	})
-	if err != nil {
-		t.Fatal(err)
+	remote := fakeExternalTranscriber{
+		configured: true,
+		transcribe: func(context.Context, []byte, string) (string, error) {
+			remoteCalls.Add(1)
+			return "remote", nil
+		},
 	}
 	engine := NewEngine(nil, local, remote)
 	host, consentKey := engine.VoiceDisclosure()
@@ -226,8 +223,9 @@ func TestLocalVoiceTakesPriorityWithoutExternalConsent(t *testing.T) {
 	if text != "залил 45 литров" || localCalls.Load() != 1 || remoteCalls.Load() != 0 {
 		t.Fatalf("text=%q local=%d remote=%d", text, localCalls.Load(), remoteCalls.Load())
 	}
-	if _, err := engine.TranscribeExternalVoice(t.Context(), "", oggAudio(), "audio/ogg", ""); err == nil {
-		t.Fatal("external voice accepted missing consent")
+	_, remoteConsent := remote.VoiceDisclosure()
+	if _, err := engine.TranscribeExternalVoice(t.Context(), remoteConsent, oggAudio(), "audio/ogg", ""); err == nil {
+		t.Fatal("remote voice overrode local transcription")
 	}
 	if remoteCalls.Load() != 0 {
 		t.Fatalf("remote called %d times", remoteCalls.Load())

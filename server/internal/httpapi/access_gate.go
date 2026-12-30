@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"checkin/server/internal/app/caraccess"
 	"checkin/server/internal/auth"
@@ -31,14 +30,14 @@ func (a *accessGate) requestScope(scope domain.CarScope) carRequestScope {
 	return newCarRequestScope(scope, a.forCar(scope))
 }
 
-func (a *accessGate) withCarScope(next http.HandlerFunc) http.HandlerFunc {
+func (a *accessGate) withCarPerm(perm store.CarPerm, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseInt(r.PathValue("carId"), 10, 64)
 		if err != nil || id <= 0 {
 			handleError(w, r, store.ErrNotFound)
 			return
 		}
-		a.withAuthorizedCar(w, r, domain.CarID(id), carPerm(r), next)
+		a.withAuthorizedCar(w, r, domain.CarID(id), perm, next)
 	}
 }
 
@@ -67,40 +66,4 @@ func (a *accessGate) refresh() caraccess.Refresh {
 		return gate.EnsureFresh
 	}
 	return nil
-}
-
-func carPerm(r *http.Request) store.CarPerm {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead ||
-		(r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/analytics/events")) {
-		return store.PermRead
-	}
-	rest := strings.TrimPrefix(r.URL.Path, prefix+"/cars/")
-	_, rest, ok := strings.Cut(rest, "/")
-	if !ok {
-		return store.PermManage
-	}
-	rest = "/" + rest
-	// Running a read-only proactive scenario is a read action: family editors
-	// and read-only owners can use the local deterministic fallback.
-	if r.Method == http.MethodPost && strings.HasPrefix(rest, "/assistant/scenarios/") && strings.HasSuffix(rest, "/run") {
-		return store.PermRead
-	}
-	// Owners can still revoke external access after their subscription ends.
-	// The handlers also check ownership, as PermRead includes family editors.
-	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || strings.HasPrefix(rest, "/transfer-offers/") || rest == "/sto-link" ||
-		rest == "/inbound-email" || rest == "/benchmarks" ||
-		strings.HasPrefix(rest, "/family/members/") || strings.HasPrefix(rest, "/automation-tokens/")) {
-		return store.PermRead
-	}
-	if (rest == "/saved-places" && r.Method == http.MethodPut) ||
-		(rest == "/expenses" && r.Method == http.MethodPost) ||
-		(rest == "/receipts/expenses" && r.Method == http.MethodPost) ||
-		(strings.HasPrefix(rest, "/expenses/") && !strings.Contains(rest, "/csv/") &&
-			(r.Method == http.MethodPatch || r.Method == http.MethodDelete)) {
-		return store.PermRecordFuel
-	}
-	if isRecordPath(r.Method, rest) {
-		return store.PermRecord
-	}
-	return store.PermManage
 }

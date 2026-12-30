@@ -10,9 +10,9 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *aiAPI) registerVisionAI(registerCar func(string, ...route)) {
-	registerCar("/estimates/recognize-vision", route{"POST", a.recognizeEstimateVision})
-	registerCar("/odometer/recognize-vision", route{"POST", a.recognizeOdometerVision})
+func (a *aiAPI) registerVisionAI(registerCar func(string, ...carRoute)) {
+	registerCar("/estimates/recognize-vision", carRecord("POST", a.recognizeEstimateVision))
+	registerCar("/odometer/recognize-vision", carRecord("POST", a.recognizeOdometerVision))
 }
 
 func (a *aiAPI) recognizeEstimateVision(w http.ResponseWriter, r *http.Request) {
@@ -109,12 +109,9 @@ func visionPhotoTooLarge(w http.ResponseWriter) {
 }
 
 func sendVisionAIError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, ai.ErrVisionPhoto):
+	if errors.Is(err, ai.ErrVisionPhoto) {
 		sendError(w, http.StatusUnsupportedMediaType, "invalid_photo", "Выберите читаемую фотографию в формате JPEG, PNG или WebP.", "file")
-	case errors.Is(err, ai.ErrQuotaExceeded), errors.Is(err, ai.ErrBusy), errors.Is(err, ai.ErrRateLimited):
-		sendDocumentAIError(w, err, "")
-	default:
-		sendError(w, http.StatusBadGateway, "ai_unavailable", "ИИ не смог распознать фотографию. Повторите позже.", "")
+		return
 	}
+	handleAIError(w, err, "ai_unavailable", "ИИ не смог распознать фотографию. Повторите позже.")
 }

@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"checkin/server/internal/app/caraccess"
 	"checkin/server/internal/banknotice"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
@@ -191,7 +192,7 @@ func (a *integrationsAPI) withAutomationScope(required domain.AutomationScope, n
 			handleError(w, r, err)
 			return
 		}
-		scope, err := a.store.AuthorizeCar(r.Context(), auth.Scope.UserID, auth.Scope.CarID, store.PermRecord)
+		scope, err := caraccess.Authorize(r.Context(), a.store, a.accessGate.refresh(), auth.Scope.UserID, auth.Scope.CarID, store.PermRecord)
 		if err != nil {
 			handleError(w, r, err)
 			return

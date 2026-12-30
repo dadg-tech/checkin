@@ -96,30 +96,27 @@ func (s *CarRepo) CreateCarNote(ctx context.Context, input CarNoteInput, key str
 	if file != nil {
 		fileName, mimeType, filePath, fileDigest = file.OriginalName, file.ContentType, &file.FilePath, file.FileDigest
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return note, false, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return note, false, err
-	}
-	id, created, err := s.recordActionTx(ctx, tx, "http:car-note:"+key, []any{input, fileName, fileDigest}, func(tx *sql.Tx) (int64, error) {
-		var id int64
-		err := tx.QueryRowContext(ctx, `
+	var created bool
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		id, createdResult, err := s.recordActionTx(ctx, tx, "http:car-note:"+key, []any{input, fileName, fileDigest}, func(tx *sql.Tx) (int64, error) {
+			var id int64
+			err := tx.QueryRowContext(ctx, `
 			INSERT INTO car_notes (car_id, created_by_user_id, kind, body, created_at, file_path, file_name, mime_type)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			s.scope.CarID, s.mobileActor(), input.Kind, input.Text, domain.Timestamp(), filePath, fileName, mimeType).Scan(&id)
-		return id, err
+				s.scope.CarID, s.mobileActor(), input.Kind, input.Text, domain.Timestamp(), filePath, fileName, mimeType).Scan(&id)
+			return id, err
+		})
+		if err != nil {
+			return err
+		}
+		note, err = scanCarNote(tx.QueryRowContext(ctx, "SELECT "+carNoteColumns+" FROM car_notes WHERE car_id = ? AND id = ?", s.scope.CarID, id))
+		if err != nil {
+			return err
+		}
+		created = createdResult
+		return nil
 	})
 	if err != nil {
-		return note, false, err
-	}
-	note, err = scanCarNote(tx.QueryRowContext(ctx, "SELECT "+carNoteColumns+" FROM car_notes WHERE car_id = ? AND id = ?", s.scope.CarID, id))
-	if err != nil {
-		return CarNote{}, false, err
-	}
-	if err := tx.Commit(); err != nil {
 		return CarNote{}, false, err
 	}
 	return note, created, nil
@@ -156,23 +153,15 @@ func (s *CarRepo) SaveDocumentExpiry(ctx context.Context, kind string, expiry *s
 	default:
 		return &domain.ValidationError{Field: "kind", Message: "Выберите водительские права или ОСАГО."}
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		if expiry == nil {
+			_, err = tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE "+column+" = ?", id)
+		} else {
+			_, err = tx.ExecContext(ctx, "INSERT INTO "+table+" ("+column+", expiry) VALUES (?, ?) ON CONFLICT ("+column+") DO UPDATE SET expiry = excluded.expiry", id, *expiry)
+		}
 		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	if expiry == nil {
-		_, err = tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE "+column+" = ?", id)
-	} else {
-		_, err = tx.ExecContext(ctx, "INSERT INTO "+table+" ("+column+", expiry) VALUES (?, ?) ON CONFLICT ("+column+") DO UPDATE SET expiry = excluded.expiry", id, *expiry)
-	}
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
 func (s *CarRepo) MarkCarEventsRead(ctx context.Context, keys []string) error {

@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/ntfy"
-	"checkin/server/internal/webpush"
+	"checkin/server/internal/notify/ntfy"
+	"checkin/server/internal/notify/webpush"
 )
 
 type channelTestEmail struct {

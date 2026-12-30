@@ -99,7 +99,7 @@ func checkSplitCheckout(t *testing.T, client *bot.Bot) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer workers.Wait()
 	defer cancel()
-	ready := monitorCheckout(ctx, client, clubSettings{tributeURL: "https://web.tribute.tg/s/test", chatIDs: []int64{-101}}, remote, &workers)
+	ready := monitorCheckout(ctx, client, clubSettings{tributeURL: "https://web.tribute.tg/s/test", chatIDs: []int64{-101}}, remote, nil, nil, &workers)
 	for _, running := range []bool{true, false, true} {
 		state := processhealth.Snapshot{}
 		if running {
@@ -133,7 +133,7 @@ func TestCheckoutRequiresPollingAndChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	disabled := ops.NewPollerMonitor(false, 0, nil, nil, nil, nil)
-	if monitorCheckout(t.Context(), client, clubSettings{tributeURL: url, chatIDs: []int64{-101}}, disabled, nil)() {
+	if monitorCheckout(t.Context(), client, clubSettings{tributeURL: url, chatIDs: []int64{-101}}, disabled, nil, nil, nil)() {
 		t.Fatal("checkout without poller")
 	}
 }

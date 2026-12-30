@@ -12,9 +12,9 @@ import (
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/httpapi"
+	"checkin/server/internal/notify/webpush"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/storetest"
-	"checkin/server/internal/webpush"
 )
 
 type capturedNotificationEmail struct {

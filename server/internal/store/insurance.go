@@ -64,19 +64,16 @@ func (s *MaintenanceRepo) CreateInsurancePolicy(ctx context.Context, input domai
 	if err := input.Normalize(); err != nil {
 		return domain.InsurancePolicy{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.InsurancePolicy{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.InsurancePolicy{}, err
-	}
-	policy, err := insertInsurancePolicyTx(ctx, tx, s.scope.CarID, input)
-	if err != nil {
-		return domain.InsurancePolicy{}, err
-	}
-	return policy, tx.Commit()
+	var policy domain.InsurancePolicy
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		saved, err := insertInsurancePolicyTx(ctx, tx, s.scope.CarID, input)
+		if err != nil {
+			return err
+		}
+		policy = saved
+		return nil
+	})
+	return policy, err
 }
 
 func (s *MaintenanceRepo) UpdateInsurancePolicy(ctx context.Context, id int64, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error) {
@@ -86,19 +83,16 @@ func (s *MaintenanceRepo) UpdateInsurancePolicy(ctx context.Context, id int64, i
 	if err := input.Normalize(); err != nil {
 		return domain.InsurancePolicy{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.InsurancePolicy{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.InsurancePolicy{}, err
-	}
-	policy, err := updateInsurancePolicyTx(ctx, tx, s.scope.CarID, id, input)
-	if err != nil {
-		return domain.InsurancePolicy{}, err
-	}
-	return policy, tx.Commit()
+	var policy domain.InsurancePolicy
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		saved, err := updateInsurancePolicyTx(ctx, tx, s.scope.CarID, id, input)
+		if err != nil {
+			return err
+		}
+		policy = saved
+		return nil
+	})
+	return policy, err
 }
 
 // RenewInsurancePolicy moves the end date forward one year when the caller
@@ -167,18 +161,9 @@ func (s *MaintenanceRepo) SaveOwnershipDetails(ctx context.Context, ownership do
 	if err := domain.NormalizeCarOwnership(&ownership); err != nil {
 		return err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	if err := s.updateOwnershipDetailsTx(ctx, tx, ownership); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		return s.updateOwnershipDetailsTx(ctx, tx, ownership)
+	})
 }
 
 func (s *MaintenanceRepo) updateOwnershipDetailsTx(ctx context.Context, tx *sql.Tx, ownership domain.CarOwnership) error {

@@ -46,19 +46,14 @@ func (s *CarRepo) IngestTelemetry(ctx context.Context, event domain.TelemetryEve
 	if err := event.NormalizeAndValidate(); err != nil {
 		return nil, false, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
+	var stored *domain.StoredTelemetryEvent
+	var created bool
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		stored, created, err = s.ingestTelemetryTx(ctx, tx, event)
+		return err
+	})
 	if err != nil {
-		return nil, false, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return nil, false, err
-	}
-	stored, created, err := s.ingestTelemetryTx(ctx, tx, event)
-	if err != nil {
-		return nil, false, err
-	}
-	if err := tx.Commit(); err != nil {
 		return nil, false, err
 	}
 	return stored, created, nil

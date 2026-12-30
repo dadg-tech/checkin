@@ -196,41 +196,37 @@ func (s *MaintenanceRepo) CreateRetrofitProject(ctx context.Context, input Retro
 	if err := input.validate(); err != nil {
 		return project, false, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return project, false, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return project, false, err
-	}
-	actor := actorArg(ctx)
-	id, created, err := s.recordActionTx(ctx, tx, "http:retrofit:"+key, []any{actor, input}, func(tx *sql.Tx) (int64, error) {
-		items, err := json.Marshal(input.Items)
-		if err != nil {
-			return 0, err
-		}
-		var id int64
-		err = tx.QueryRowContext(ctx, `
+	var created bool
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		actor := actorArg(ctx)
+		id, createdResult, err := s.recordActionTx(ctx, tx, "http:retrofit:"+key, []any{actor, input}, func(tx *sql.Tx) (int64, error) {
+			items, err := json.Marshal(input.Items)
+			if err != nil {
+				return 0, err
+			}
+			var id int64
+			err = tx.QueryRowContext(ctx, `
 			INSERT INTO retrofit_projects (car_id, created_by_user_id, title, status, budget_kopecks, notes, items)
 			VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`, s.scope.CarID, actor, input.Title, input.Status,
-			input.BudgetKopecks, input.Notes, string(items)).Scan(&id)
+				input.BudgetKopecks, input.Notes, string(items)).Scan(&id)
+			if err != nil {
+				return 0, err
+			}
+			return id, s.setRetrofitExpenses(ctx, tx, id, input.ExpenseIDs)
+		})
 		if err != nil {
-			return 0, err
+			return err
 		}
-		return id, s.setRetrofitExpenses(ctx, tx, id, input.ExpenseIDs)
+		project, err = s.retrofitProjectTx(ctx, tx, id)
+		if !createdResult && errors.Is(err, ErrNotFound) {
+			return ErrIdempotencyConflict
+		}
+		if err != nil {
+			return err
+		}
+		created = createdResult
+		return nil
 	})
-	if err != nil {
-		return project, false, err
-	}
-	project, err = s.retrofitProjectTx(ctx, tx, id)
-	if !created && errors.Is(err, ErrNotFound) {
-		return project, false, ErrIdempotencyConflict
-	}
-	if err != nil {
-		return project, false, err
-	}
-	err = tx.Commit()
 	return project, created && err == nil, err
 }
 
@@ -246,64 +242,48 @@ func (s *MaintenanceRepo) UpdateRetrofitProject(ctx context.Context, id int64, i
 	if err != nil {
 		return project, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return project, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return project, err
-	}
-	if err := s.requireAuthor(ctx, tx, "retrofit_projects", id); err != nil {
-		return project, err
-	}
-	var current int64
-	err = tx.QueryRowContext(ctx, `SELECT version FROM retrofit_projects WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&current)
-	if errors.Is(err, sql.ErrNoRows) {
-		return project, ErrNotFound
-	}
-	if err != nil {
-		return project, err
-	}
-	if current != version {
-		return project, ErrRetrofitConflict
-	}
-	_, err = tx.ExecContext(ctx, `
+	err = withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		if err := s.requireAuthor(ctx, tx, "retrofit_projects", id); err != nil {
+			return err
+		}
+		var current int64
+		err = tx.QueryRowContext(ctx, `SELECT version FROM retrofit_projects WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&current)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if current != version {
+			return ErrRetrofitConflict
+		}
+		_, err = tx.ExecContext(ctx, `
 		UPDATE retrofit_projects SET title = ?, status = ?, budget_kopecks = ?, notes = ?, items = ?, version = version + 1
 		WHERE car_id = ? AND id = ?`, input.Title, input.Status, input.BudgetKopecks, input.Notes, string(items), s.scope.CarID, id)
-	if err != nil {
-		return project, err
-	}
-	if err := s.setRetrofitExpenses(ctx, tx, id, input.ExpenseIDs); err != nil {
-		return project, err
-	}
-	project, err = s.retrofitProjectTx(ctx, tx, id)
-	if err != nil {
-		return project, err
-	}
-	return project, tx.Commit()
+		if err != nil {
+			return err
+		}
+		if err := s.setRetrofitExpenses(ctx, tx, id, input.ExpenseIDs); err != nil {
+			return err
+		}
+		project, err = s.retrofitProjectTx(ctx, tx, id)
+		return err
+	})
+	return project, err
 }
 
 func (s *MaintenanceRepo) DeleteRetrofitProject(ctx context.Context, id int64) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	if err := s.requireAuthor(ctx, tx, "retrofit_projects", id); err != nil {
-		return err
-	}
-	if err := s.setRetrofitExpenses(ctx, tx, id, nil); err != nil {
-		return err
-	}
-	result, err := tx.ExecContext(ctx, `DELETE FROM retrofit_projects WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
-	if err := checkDeleted(result, err); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		if err := s.requireAuthor(ctx, tx, "retrofit_projects", id); err != nil {
+			return err
+		}
+		if err := s.setRetrofitExpenses(ctx, tx, id, nil); err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(ctx, `DELETE FROM retrofit_projects WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
+		return checkDeleted(result, err)
+	})
 }
 
 // Only changed links require expense authorship. An editor may keep a payment

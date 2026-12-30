@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata"
@@ -40,8 +41,15 @@ func main() {
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Getenv); err != nil {
 		slog.Error("checkin server", "error", err)
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
+}
+
+func exitCode(err error) int {
+	if errors.Is(err, errFatalHang) {
+		return 2
+	}
+	return 1
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string) error {
@@ -136,7 +144,7 @@ func mediaQuotaLimit(raw string) int64 {
 	return value
 }
 
-func serve(ctx context.Context, server *http.Server) error {
+func serve(ctx context.Context, server *http.Server, fatalHang *atomic.Bool) error {
 	result := make(chan error, 1)
 	go func() {
 		slog.Info("checkin server listening", "addr", server.Addr)
@@ -146,7 +154,11 @@ func serve(ctx context.Context, server *http.Server) error {
 	case err := <-result:
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		timeout := 10 * time.Second
+		if fatalHang != nil && fatalHang.Load() {
+			timeout = 5 * time.Second
+		}
+		shutdown, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		if err := server.Shutdown(shutdown); err != nil {
 			_ = server.Close()
@@ -310,48 +322,6 @@ func syncBotProfile(ctx context.Context, skipPhoto bool, getenv func(string) str
 		slog.Warn("telegram bot profile sync warning", "detail", w)
 	}
 	return nil
-}
-
-func superviseWorker(ctx context.Context, wd *ops.Watchdog, tracker *ops.ErrorTracker, name string, fn func(context.Context)) {
-	backoff := 2 * time.Second
-	for ctx.Err() == nil {
-		iterCtx, cancel := context.WithCancel(ctx)
-		wd.SetCancel(name, cancel)
-		panicked := false
-		func() {
-			defer cancel()
-			defer func() {
-				if recovered := recover(); recovered != nil {
-					panicked = true
-					slog.Error("background worker panic recovered", "worker", name)
-					if tracker != nil {
-						_, _ = tracker.Capture(ctx, ops.ErrorEvent{
-							Source: "server_panic", Level: "fatal", Code: "worker_panic", Route: "worker/" + name,
-						})
-					}
-				}
-			}()
-			fn(iterCtx)
-		}()
-		if ctx.Err() != nil {
-			wd.MarkExited(name, true)
-			return
-		}
-		if !panicked {
-			slog.Warn("background worker stopped unexpectedly; restarting", "worker", name, "backoffSeconds", int(backoff.Seconds()))
-		}
-		wd.MarkExited(name, false)
-		timer := time.NewTimer(backoff)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			wd.MarkExited(name, true)
-			return
-		case <-timer.C:
-		}
-		wd.RecordRestart(name)
-		backoff = min(backoff*2, 30*time.Second)
-	}
 }
 
 func env(key, fallback string) string {

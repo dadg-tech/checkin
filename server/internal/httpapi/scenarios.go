@@ -62,16 +62,10 @@ func (a *aiAPI) runAssistantScenario(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 	case errors.Is(err, ai.ErrPIIRejected):
 		sendError(w, http.StatusBadRequest, "validation_error", "Удалите VIN, госномер, контакты и ссылки перед отправкой.", "")
-	case sendAIQuotaError(w, err):
-	case errors.Is(err, ai.ErrRateLimited):
-		w.Header().Set("Retry-After", "60")
-		sendError(w, http.StatusTooManyRequests, "ai_rate_limit", "Слишком много запросов. Подождите минуту.", "")
-	case errors.Is(err, ai.ErrBusy):
-		sendError(w, http.StatusTooManyRequests, "ai_busy", "Сервис занят. Повторите позже.", "")
 	case errors.Is(err, ai.ErrDisabled):
 		sendError(w, http.StatusServiceUnavailable, "ai_disabled", "ИИ не подключён.", "")
 	default:
-		sendError(w, http.StatusBadGateway, "ai_unavailable", "ИИ не ответил. Попробуйте позже.", "")
+		handleAIError(w, err, "ai_unavailable", "ИИ не ответил. Попробуйте позже.")
 	}
 }
 

@@ -1,4 +1,4 @@
-package emailnotify
+package email
 
 import (
 	"bytes"

@@ -42,6 +42,25 @@ func (s CarScope) IsFuelOnly() bool {
 	return s.Role == string(RoleFuelOnly)
 }
 
+func (s CarScope) IsOwner() bool {
+	return s.Role == "" || s.Role == string(RoleOwner)
+}
+
+func (s CarScope) IsEditor() bool {
+	return s.Role == string(RoleEditor)
+}
+
+// CanMutateBy reports whether the actor may change a record authored by createdBy.
+func (s CarScope) CanMutateBy(createdBy *RecordAuthor) bool {
+	if s.IsOwner() {
+		return true
+	}
+	if s.IsEditor() || s.IsFuelOnly() {
+		return createdBy != nil && createdBy.ID == s.ActorID
+	}
+	return false
+}
+
 type User struct {
 	ID                   UserID               `json:"id"`
 	TelegramID           int64                `json:"telegramId"`

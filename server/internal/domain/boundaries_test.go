@@ -6,30 +6,61 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-// Inspect production imports without loading dependencies or opening a DB.
+// Inspect backend imports without loading dependencies or opening a DB.
 // HTTP mounts the MCP endpoint, so that adapter edge is intentional.
 func TestBackendImportBoundaries(t *testing.T) {
 	t.Parallel()
 	adapters := map[string]bool{"httpapi": true, "garagemcp": true, "botchat": true, "partnerbot": true}
 	noSQL := map[string]bool{"domain": true, "app": true, "auth": true, "reminders": true, "webhooks": true}
+	// Retire these inverted dependencies as store callers move out of app.
+	storeAppImports := map[string][]string{
+		"store/expense_details.go": {"app/expenses"},
+		"store/expense_mcp.go":     {"app/expenses"},
+		"store/expenses.go":        {"app/expenses"},
+		"store/family.go":          {"app/caraccess", "app/invitations"},
+		"store/garage.go":          {"app/garage"},
+		"store/handoff.go":         {"app/maintenance"},
+		"store/intake.go":          {"app/maintenance"},
+		"store/invites.go":         {"app/invitations"},
+		"store/issues.go":          {"app/maintenance"},
+		"store/maintenance.go":     {"app/maintenance"},
+		"store/mcp_actions.go":     {"app/maintenance"},
+		"store/mcp_car.go":         {"app/garage"},
+		"store/mcp_management.go":  {"app/maintenance"},
+		"store/onboarding.go":      {"app/maintenance"},
+		"store/pilot_confirm.go":   {"app/maintenance"},
+		"store/pilot_payments.go":  {"app/maintenance"},
+		"store/reminder_outbox.go": {"app/reminders"},
+		"store/reminders.go":       {"app/reminders"},
+		"store/service_logs.go":    {"app/maintenance"},
+		"store/work_orders.go":     {"app/maintenance"},
+	}
+	seenStoreAppImports := make(map[string][]string, len(storeAppImports))
 	files := token.NewFileSet()
 	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return nil
 		}
 		rel, err := filepath.Rel("..", path)
 		if err != nil {
 			return err
 		}
-		from, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
+		rel = filepath.ToSlash(rel)
+		from, _, _ := strings.Cut(rel, "/")
+		fromOwnership := strings.HasPrefix(rel, "app/ownership/")
+		isTest := strings.HasSuffix(rel, "_test.go")
+		if isTest && from != "store" && !fromOwnership {
+			return nil
+		}
 		mode := parser.ImportsOnly
 		if from == "ops" {
 			mode = 0
@@ -44,6 +75,17 @@ func TestBackendImportBoundaries(t *testing.T) {
 				return err
 			}
 			local, ok := strings.CutPrefix(name, "checkin/server/internal/")
+			to, _, _ := strings.Cut(local, "/")
+			if from == "store" && ok && to == "app" {
+				if !slices.Contains(storeAppImports[rel], local) {
+					t.Errorf("%s: forbidden store dependency %s", files.Position(spec.Pos()), name)
+				} else {
+					seenStoreAppImports[rel] = append(seenStoreAppImports[rel], local)
+				}
+			}
+			if isTest && from == "store" {
+				continue
+			}
 			if noSQL[from] && (name == "database/sql" || strings.HasPrefix(name, "database/sql/")) {
 				t.Errorf("%s: forbidden %s dependency %s", files.Position(spec.Pos()), from, name)
 			}
@@ -59,10 +101,13 @@ func TestBackendImportBoundaries(t *testing.T) {
 					t.Errorf("%s: forbidden %s dependency %s", files.Position(spec.Pos()), from, name)
 				}
 			}
+			if fromOwnership && ((ok && local != "domain") || name == "C") {
+				t.Errorf("%s: forbidden ownership dependency %s", files.Position(spec.Pos()), name)
+				continue
+			}
 			if !ok {
 				continue
 			}
-			to, _, _ := strings.Cut(local, "/")
 			if from == to || (from == "httpapi" && to == "garagemcp") {
 				continue
 			}
@@ -89,5 +134,12 @@ func TestBackendImportBoundaries(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	for path, allowed := range storeAppImports {
+		for _, name := range allowed {
+			if !slices.Contains(seenStoreAppImports[path], name) {
+				t.Errorf("%s: remove stale store import %s from the allowlist", path, name)
+			}
+		}
 	}
 }

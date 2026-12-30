@@ -110,41 +110,35 @@ func (s *MaintenanceRepo) CreateIncidentCase(ctx context.Context, input domain.I
 	if err != nil {
 		return domain.IncidentCase{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.IncidentCase{}, err
-	}
-	defer tx.Rollback()
-	if err = s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.IncidentCase{}, err
-	}
-	carID := s.scope.CarID
-	if err = validateIncidentLinks(ctx, tx, input, carID); err != nil {
-		return domain.IncidentCase{}, err
-	}
-	now := domain.Timestamp()
-	c := domain.IncidentCase{
-		CarID: int64(carID), UserID: int64(s.scope.UserID),
-		IncidentDate: input.IncidentDate, IncidentType: input.IncidentType, Title: input.Title,
-		LocationNote: input.LocationNote, InsurancePolicyID: input.InsurancePolicyID,
-		ClaimNumber: input.ClaimNumber, ClaimStatus: input.ClaimStatus,
-		EstimatedDamageMinor: input.EstimatedDamageMinor, PayoutMinor: input.PayoutMinor,
-		Checklist: input.Checklist, Notes: input.Notes,
-		LinkedExpenseID: input.LinkedExpenseID, LinkedServiceLogID: input.LinkedServiceLogID,
-		CreatedAt: now, UpdatedAt: now,
-	}
-	err = tx.QueryRowContext(ctx, `
+	var c domain.IncidentCase
+	err = withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		carID := s.scope.CarID
+		if err = validateIncidentLinks(ctx, tx, input, carID); err != nil {
+			return err
+		}
+		now := domain.Timestamp()
+		c = domain.IncidentCase{
+			CarID: int64(carID), UserID: int64(s.scope.UserID),
+			IncidentDate: input.IncidentDate, IncidentType: input.IncidentType, Title: input.Title,
+			LocationNote: input.LocationNote, InsurancePolicyID: input.InsurancePolicyID,
+			ClaimNumber: input.ClaimNumber, ClaimStatus: input.ClaimStatus,
+			EstimatedDamageMinor: input.EstimatedDamageMinor, PayoutMinor: input.PayoutMinor,
+			Checklist: input.Checklist, Notes: input.Notes,
+			LinkedExpenseID: input.LinkedExpenseID, LinkedServiceLogID: input.LinkedServiceLogID,
+			CreatedAt: now, UpdatedAt: now,
+		}
+		err = tx.QueryRowContext(ctx, `
 		INSERT INTO incident_cases (car_id, user_id, incident_date, incident_type, title, location_note,
 			insurance_policy_id, claim_number, claim_status, estimated_damage_minor, payout_minor,
 			checklist_json, notes, linked_expense_id, linked_service_log_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		c.CarID, c.UserID, c.IncidentDate, c.IncidentType, c.Title, c.LocationNote,
-		c.InsurancePolicyID, c.ClaimNumber, c.ClaimStatus, c.EstimatedDamageMinor, c.PayoutMinor,
-		checklist, c.Notes, c.LinkedExpenseID, c.LinkedServiceLogID, c.CreatedAt, c.UpdatedAt).Scan(&c.ID)
+			c.CarID, c.UserID, c.IncidentDate, c.IncidentType, c.Title, c.LocationNote,
+			c.InsurancePolicyID, c.ClaimNumber, c.ClaimStatus, c.EstimatedDamageMinor, c.PayoutMinor,
+			checklist, c.Notes, c.LinkedExpenseID, c.LinkedServiceLogID, c.CreatedAt, c.UpdatedAt).Scan(&c.ID)
+		return err
+	})
 	if err != nil {
-		return domain.IncidentCase{}, err
-	}
-	if err = tx.Commit(); err != nil {
 		return domain.IncidentCase{}, err
 	}
 	return c, nil
@@ -161,51 +155,45 @@ func (s *MaintenanceRepo) UpdateIncidentCase(ctx context.Context, id int64, inpu
 	if err != nil {
 		return domain.IncidentCase{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.IncidentCase{}, err
-	}
-	defer tx.Rollback()
-	if err = s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.IncidentCase{}, err
-	}
-	carID := s.scope.CarID
-	if err = validateIncidentLinks(ctx, tx, input, carID); err != nil {
-		return domain.IncidentCase{}, err
-	}
-	var createdAt string
-	err = tx.QueryRowContext(ctx, `
+	var c domain.IncidentCase
+	err = withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		carID := s.scope.CarID
+		if err = validateIncidentLinks(ctx, tx, input, carID); err != nil {
+			return err
+		}
+		var createdAt string
+		err = tx.QueryRowContext(ctx, `
 		SELECT created_at FROM incident_cases WHERE id = ? AND car_id = ? AND user_id = ?`,
-		id, carID, s.scope.UserID).Scan(&createdAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.IncidentCase{}, ErrNotFound
-	}
-	if err != nil {
-		return domain.IncidentCase{}, err
-	}
-	now := domain.Timestamp()
-	c := domain.IncidentCase{
-		ID: id, CarID: int64(carID), UserID: int64(s.scope.UserID), IncidentDate: input.IncidentDate,
-		IncidentType: input.IncidentType, Title: input.Title, LocationNote: input.LocationNote,
-		InsurancePolicyID: input.InsurancePolicyID, ClaimNumber: input.ClaimNumber,
-		ClaimStatus: input.ClaimStatus, EstimatedDamageMinor: input.EstimatedDamageMinor,
-		PayoutMinor: input.PayoutMinor, Checklist: input.Checklist, Notes: input.Notes,
-		LinkedExpenseID: input.LinkedExpenseID, LinkedServiceLogID: input.LinkedServiceLogID,
-		CreatedAt: createdAt, UpdatedAt: now,
-	}
-	_, err = tx.ExecContext(ctx, `
+			id, carID, s.scope.UserID).Scan(&createdAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		now := domain.Timestamp()
+		c = domain.IncidentCase{
+			ID: id, CarID: int64(carID), UserID: int64(s.scope.UserID), IncidentDate: input.IncidentDate,
+			IncidentType: input.IncidentType, Title: input.Title, LocationNote: input.LocationNote,
+			InsurancePolicyID: input.InsurancePolicyID, ClaimNumber: input.ClaimNumber,
+			ClaimStatus: input.ClaimStatus, EstimatedDamageMinor: input.EstimatedDamageMinor,
+			PayoutMinor: input.PayoutMinor, Checklist: input.Checklist, Notes: input.Notes,
+			LinkedExpenseID: input.LinkedExpenseID, LinkedServiceLogID: input.LinkedServiceLogID,
+			CreatedAt: createdAt, UpdatedAt: now,
+		}
+		_, err = tx.ExecContext(ctx, `
 		UPDATE incident_cases SET incident_date = ?, incident_type = ?, title = ?, location_note = ?,
 			insurance_policy_id = ?, claim_number = ?, claim_status = ?, estimated_damage_minor = ?,
 			payout_minor = ?, checklist_json = ?, notes = ?, linked_expense_id = ?,
 			linked_service_log_id = ?, updated_at = ?
 		WHERE id = ? AND car_id = ? AND user_id = ?`,
-		c.IncidentDate, c.IncidentType, c.Title, c.LocationNote, c.InsurancePolicyID,
-		c.ClaimNumber, c.ClaimStatus, c.EstimatedDamageMinor, c.PayoutMinor, checklist,
-		c.Notes, c.LinkedExpenseID, c.LinkedServiceLogID, c.UpdatedAt, id, carID, s.scope.UserID)
+			c.IncidentDate, c.IncidentType, c.Title, c.LocationNote, c.InsurancePolicyID,
+			c.ClaimNumber, c.ClaimStatus, c.EstimatedDamageMinor, c.PayoutMinor, checklist,
+			c.Notes, c.LinkedExpenseID, c.LinkedServiceLogID, c.UpdatedAt, id, carID, s.scope.UserID)
+		return err
+	})
 	if err != nil {
-		return domain.IncidentCase{}, err
-	}
-	if err = tx.Commit(); err != nil {
 		return domain.IncidentCase{}, err
 	}
 	return c, nil
@@ -298,33 +286,26 @@ func (s *MaintenanceRepo) AddIncidentCaseFile(ctx context.Context, caseID int64,
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.IncidentCaseFile{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.IncidentCaseFile{}, err
-	}
-	defer tx.Rollback()
-	if err = s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.IncidentCaseFile{}, err
-	}
-	carID := s.scope.CarID
-	if err = requireIncidentCase(ctx, tx, carID, s.scope.UserID, caseID); err != nil {
-		return domain.IncidentCaseFile{}, err
-	}
-	if err := s.checkMediaQuota(ctx, tx, file.SizeBytes, 1, false); err != nil {
-		return domain.IncidentCaseFile{}, err
-	}
-	file.CaseID = caseID
-	file.CarID = int64(carID)
-	file.CreatedAt = domain.Timestamp()
-	err = tx.QueryRowContext(ctx, `
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		carID := s.scope.CarID
+		if err = requireIncidentCase(ctx, tx, carID, s.scope.UserID, caseID); err != nil {
+			return err
+		}
+		if err := s.checkMediaQuota(ctx, tx, file.SizeBytes, 1, false); err != nil {
+			return err
+		}
+		file.CaseID = caseID
+		file.CarID = int64(carID)
+		file.CreatedAt = domain.Timestamp()
+		err = tx.QueryRowContext(ctx, `
 		INSERT INTO incident_case_files (case_id, car_id, file_path, original_name, mime_type, size_bytes, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		file.CaseID, file.CarID, file.FilePath, file.OriginalName, file.MimeType, file.SizeBytes, file.CreatedAt).
-		Scan(&file.ID)
+			file.CaseID, file.CarID, file.FilePath, file.OriginalName, file.MimeType, file.SizeBytes, file.CreatedAt).
+			Scan(&file.ID)
+		return err
+	})
 	if err != nil {
-		return domain.IncidentCaseFile{}, err
-	}
-	if err = tx.Commit(); err != nil {
 		return domain.IncidentCaseFile{}, err
 	}
 	return file, nil

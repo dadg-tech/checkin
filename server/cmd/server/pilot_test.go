@@ -88,7 +88,7 @@ func TestPilotStatus(t *testing.T) {
 	}
 
 	env["ENABLE_PILOT"] = "false"
-	rt, err := startPilot(ctx, db, "42:main", nil, processModes["serve"], env.get)
+	rt, err := startPilot(ctx, db, "42:main", nil, processModes["serve"], nil, nil, nil, env.get)
 	if err != nil || len(rt.partners) != 0 || rt.stop != nil {
 		t.Fatalf("disabled pilot started: %+v, %v", rt, err)
 	}
@@ -110,14 +110,14 @@ func TestPilotRequiresBothSettings(t *testing.T) {
 	} {
 		env["PARTNER_BOT_TOKEN"] = cfg.token
 		env["PILOT_PARTNERS"] = cfg.partners
-		rt, err := startPilot(t.Context(), db, "", nil, processModes["serve"], env.get)
+		rt, err := startPilot(t.Context(), db, "", nil, processModes["serve"], nil, nil, nil, env.get)
 		if err != nil || len(rt.partners) != 0 || rt.stop != nil {
 			t.Fatalf("partial settings must leave the pilot off: %+v, %v", rt, err)
 		}
 	}
 	env["PARTNER_BOT_TOKEN"] = "123:replacement"
 	env["PILOT_PARTNERS"] = `[{"id":"svc","kind":"service","telegramId":123,"name":"СТО","address":"Казань"}]`
-	if _, err := startPilot(t.Context(), db, "123:original", nil, processModes["serve"], env.get); err == nil {
+	if _, err := startPilot(t.Context(), db, "123:original", nil, processModes["serve"], nil, nil, nil, env.get); err == nil {
 		t.Fatal("shared bot token accepted")
 	}
 }

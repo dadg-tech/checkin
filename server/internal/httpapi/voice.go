@@ -49,9 +49,9 @@ type voiceParseResponse struct {
 	Warnings   []string                  `json:"warnings"`
 }
 
-func (a *aiAPI) registerVoice(registerCar func(string, ...route)) {
-	registerCar("/voice/status", route{"GET", a.voiceStatus})
-	registerCar("/voice/parse", route{"POST", a.voiceParse})
+func (a *aiAPI) registerVoice(registerCar func(string, ...carRoute)) {
+	registerCar("/voice/status", carRead("GET", a.voiceStatus))
+	registerCar("/voice/parse", carRecord("POST", a.voiceParse))
 }
 
 func (a *aiAPI) voiceStatus(w http.ResponseWriter, r *http.Request) {

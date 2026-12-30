@@ -31,7 +31,7 @@ test("HTTP contract matches registered methods and paths", () => {
     const source = read(new URL(name, dir));
     for (const [, call, path, routes] of source.matchAll(/^\s*(registerCar\(|register\(\w+, prefix\+)"([^"]*)",([\s\S]*?)\)\s*$/gm)) {
       const base = call === "registerCar(" ? car : "/api/v1";
-      for (const [, method] of routes.matchAll(/route\{"([A-Z]+)"/g)) {
+      for (const [, method] of routes.matchAll(/(?:route\{|car(?:Read|Fuel|Record|Manage)\()"([A-Z]+)"/g)) {
         registered.add(method + " " + base + path);
       }
     }

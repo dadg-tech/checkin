@@ -120,9 +120,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	oauth := mcpOAuth{authAPI: a.authAPI, store: db, issuer: issuer, sitesRedirect: sitesRedirect}
 	oauthPublic := oauth.publicEndpoints()
 	register(mux, prefix+"/auth/mcp/authorize", route{"GET", oauth.authorize}, route{"POST", oauth.authorize})
-	mcpHandler := garagemcp.NewHTTPHandler(db, oauth.issuer, func(ctx context.Context, userID domain.UserID) error {
+	mcpHandler := garagemcp.NewHTTPHandlerWithRefresh(db, oauth.issuer, func(ctx context.Context, userID domain.UserID) error {
 		return a.ensureWritable(ctx, userID)
-	})
+	}, a.accessGate.refresh())
 	registerAccountRoutes(a, mux, authService, config.Invitations)
 	registerCarRoutes(a, mux, config.PublicURL, config.Features == nil || a.integrationsAPI.features.Pilot)
 	hooksHandler, opsHandler := registerHookAndOpsRoutes(a)

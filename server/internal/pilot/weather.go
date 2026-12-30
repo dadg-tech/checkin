@@ -23,10 +23,12 @@ func (f *Forecast) WashDay() string {
 	return f.day
 }
 
-func (f *Forecast) Run(ctx context.Context, key string) {
+func (f *Forecast) Run(ctx context.Context, client *weather.Client) {
+	if client == nil || !client.Enabled() {
+		return
+	}
 	ticker := time.NewTicker(3 * time.Hour)
 	defer ticker.Stop()
-	client := weather.NewClient(key)
 	city, _ := weather.Lookup("kazan")
 	for {
 		day := ""
