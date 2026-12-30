@@ -53,7 +53,7 @@ func (s *chatSession) handleOdometerPhoto(ctx context.Context, messageID int, te
 	reading, car, err := s.telegram.SaveTelegramPhotoReading(ctx, chatID, messageID, km, s.clock().Format(time.DateOnly), !explicit)
 	var validation *domain.ValidationError
 	switch {
-	case errors.Is(err, store.ErrTelegramMessageProcessed):
+	case errors.Is(err, store.ErrTelegramMessageProcessed), s.replyFuelOnly(ctx, err):
 	case errors.As(err, &validation):
 		s.reply(ctx, chatID, OutgoingMessage{Text: validation.Message})
 	case err != nil:
@@ -130,6 +130,9 @@ func (s *chatSession) confirmAIOdometer(ctx context.Context, cb *models.Callback
 	_ = s.messenger.AnswerCallback(ctx, cb.ID, "")
 	reading, car, err := s.telegram.SaveTelegramReading(ctx, s.state.ChatID, 0, entry.km, entry.date)
 	if err != nil {
+		if s.replyFuelOnly(ctx, err) {
+			return
+		}
 		s.reply(ctx, s.state.ChatID, s.odometerManualPrompt())
 		return
 	}

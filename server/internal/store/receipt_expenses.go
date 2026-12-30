@@ -18,7 +18,7 @@ func (s *ExpenseRepo) CreateReceiptExpenses(ctx context.Context, key string, dig
 		return nil, false, err
 	}
 	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+	if err := requireActiveFuelCarTx(ctx, s.carCore, tx); err != nil {
 		return nil, false, err
 	}
 	if err := s.checkCurrency(ctx, tx, "RUB"); err != nil {

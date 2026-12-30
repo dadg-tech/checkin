@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"checkin/server/internal/app/maintenance"
@@ -45,12 +46,19 @@ func (s *TelegramRepo) SaveTelegramIntake(ctx context.Context, chatID int64, mes
 		}
 	}
 
-	err = s.telegramCarWrite(ctx, chatID, messageID, func(tx *sql.Tx) error {
+	if s.scope.IsFuelOnly() && !isFuelIntake(expenses, data) {
+		return result, ErrCarForbidden
+	}
+
+	err = telegramFuelWrite(ctx, s.carCore, chatID, messageID, func(tx *sql.Tx) error {
 		items, err := maintenanceItemsTx(ctx, tx, s.scope.CarID)
 		if err != nil {
 			return err
 		}
 		matched := domain.MatchMaintenanceItems(items, data)
+		if s.scope.IsFuelOnly() {
+			matched = nil
+		}
 
 		additionalIDs := []int64{}
 		ctx := withImportWebhooks(ctx)
@@ -288,6 +296,11 @@ func maintenanceSnapshot(item domain.MaintenanceItem) domain.MaintenanceSnapshot
 	}
 }
 
+func isFuelIntake(expenses []domain.Expense, data domain.IntakeData) bool {
+	return len(expenses) > 0 && len(data.Works) == 0 && len(data.Parts) == 0 &&
+		!slices.ContainsFunc(expenses, func(e domain.Expense) bool { return e.Category != domain.Fuel })
+}
+
 func rememberTelegramIntake(ctx context.Context, tx *sql.Tx, scope domain.CarScope, chatID int64, expenseID, attachmentID, batchID *int64) error {
 	st, err := telegramState(ctx, tx, chatID)
 	if err != nil {
@@ -307,7 +320,7 @@ func rememberTelegramIntake(ctx context.Context, tx *sql.Tx, scope domain.CarSco
 
 func (s *TelegramRepo) UndoTelegramIntake(ctx context.Context, chatID, batchID int64) (domain.UndoIntakeResult, error) {
 	var result domain.UndoIntakeResult
-	err := s.telegramCarWrite(ctx, chatID, 0, func(tx *sql.Tx) error {
+	err := telegramFuelWrite(ctx, s.carCore, chatID, 0, func(tx *sql.Tx) error {
 		undone, err := s.undoTelegramIntakeTx(ctx, tx, chatID, batchID)
 		result = undone
 		return err
@@ -499,7 +512,7 @@ func (s *TelegramRepo) checkIntakeRow(ctx context.Context, tx *sql.Tx, query str
 	if carID != s.scope.CarID {
 		return ErrNotFound
 	}
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		return authorize(ctx, tx, id)
 	}
 	return nil

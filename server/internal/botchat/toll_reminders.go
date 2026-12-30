@@ -66,7 +66,7 @@ func (s *chatSession) createTollReminder(ctx context.Context, toll freeFlowToll,
 		msg.Text = "🛣 <b>Напомню оплатить проезд · " + escapeHTML(toll.Name) + "</b>\n<i>" + escapeHTML(s.active.Name) + "</i>\n" +
 			quoteBlock("Для поездки сегодня оплата без штрафа до <b>"+dateLabel(deadlineDate)+"</b> ("+strconv.FormatInt(toll.DeadlineDays, 10)+" дн.). Напомню <b>"+dateLabel(remindDate)+"</b>.")
 		msg.Buttons = [][]InlineButton{{{Text: "Проверить и оплатить", URL: toll.PayURL}}}
-	case errors.Is(err, store.ErrTelegramMessageProcessed):
+	case errors.Is(err, store.ErrTelegramMessageProcessed), s.replyFuelOnly(ctx, err):
 		return
 	case errors.As(err, &validation):
 		msg.Text = "🛣 <b>Напоминание не создано</b>\n<i>" + escapeHTML(validation.Message) + "</i>"

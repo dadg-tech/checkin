@@ -37,6 +37,9 @@ func (s *chatSession) saveIntake(ctx context.Context, chatID int64, messageID in
 		if flow != "" && !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
 		}
+		if s.replyFuelOnly(ctx, err) {
+			return false
+		}
 		if s.replyMediaQuota(ctx, err) {
 			return false
 		}

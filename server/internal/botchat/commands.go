@@ -116,6 +116,9 @@ func (s *chatSession) handleOdometer(ctx context.Context, chatID int64, raw stri
 	}
 	reading, car, err := s.telegram.SaveTelegramReading(ctx, chatID, messageID, km, today)
 	if err != nil {
+		if s.replyFuelOnly(ctx, err) {
+			return
+		}
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			slog.Error("create reading from telegram", "error", err)
 			s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "🛠 <b>Пробег</b>\n<i>Не удалось записать пробег. Попробуйте ещё раз.</i>"})

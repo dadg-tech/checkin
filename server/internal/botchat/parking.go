@@ -213,6 +213,8 @@ func parkingBotError(err error) string {
 		return validation.Message
 	case errors.Is(err, domain.ErrAccessReadOnly):
 		return "Машина доступна только для просмотра."
+	case errors.Is(err, store.ErrCarForbidden):
+		return fuelOnlyText
 	case errors.Is(err, store.ErrRecordForbidden):
 		return "Эту парковку может изменить её автор или владелец машины."
 	case errors.Is(err, store.ErrNotFound):

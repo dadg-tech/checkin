@@ -214,6 +214,9 @@ func (s *chatSession) symptomRecurrence(ctx context.Context, entry domain.Sympto
 }
 
 func (s *chatSession) symptomError(ctx context.Context, err error) {
+	if s.replyFuelOnly(ctx, err) {
+		return
+	}
 	if s.replyMediaQuota(ctx, err) {
 		return
 	}

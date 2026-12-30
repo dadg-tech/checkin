@@ -86,7 +86,11 @@ func (s *carCore) requireOwner(ctx context.Context) error {
 }
 
 func (s *carCore) requireAuthor(ctx context.Context, db *sql.Tx, table string, id int64) error {
-	if err := s.requireActiveCarTx(ctx, db); err != nil {
+	check := s.requireActiveCarTx
+	if table == "expenses" || table == "odometer_readings" {
+		check = func(ctx context.Context, tx *sql.Tx) error { return requireActiveFuelCarTx(ctx, s, tx) }
+	}
+	if err := check(ctx, db); err != nil {
 		return err
 	}
 	switch table {
@@ -172,7 +176,16 @@ func withCarWriteTx(ctx context.Context, s *carCore, fn func(*sql.Tx) error) err
 	return tx.Commit()
 }
 
+// requireActiveCarTx rejects fuel-only members by default. Writes they may make
+// use requireActiveFuelCarTx and check the category themselves.
 func (s *carCore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
+	if s.scope.IsFuelOnly() {
+		return ErrCarForbidden
+	}
+	return requireActiveFuelCarTx(ctx, s, tx)
+}
+
+func requireActiveFuelCarTx(ctx context.Context, s *carCore, tx *sql.Tx) error {
 	if s.scope.Role == string(domain.RoleViewer) {
 		return ErrCarForbidden
 	}
