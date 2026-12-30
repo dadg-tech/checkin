@@ -176,13 +176,16 @@ export async function openCarSettings(page: Page) {
 export async function openTools(page: Page, tab: "overview" | "maintenance" | "journal" | "expenses") {
   const panel = page.locator(`.mobile-tools .tab-panel[data-tab="${tab}"]`);
   if (await panel.isVisible()) return;
-  await page.evaluate(tools => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("tools", tools);
-    window.history.replaceState(window.history.state, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
-  }, tab);
-  await expect(panel).toBeVisible();
+  // A launch link can still be switching tabs, which closes tools opened too early.
+  await expect(async () => {
+    await page.evaluate(tools => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tools", tools);
+      window.history.replaceState(window.history.state, "", url);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+    }, tab);
+    await expect(panel).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 export const openJournal = (page: Page) => openTools(page, "journal");
