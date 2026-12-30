@@ -7,7 +7,7 @@ async function settings(page: Page, telegramId: number) {
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.patch(path, { data: { name: "Migration car" } })).toBeOK();
   await page.goto("/");
-  const car = await openProfile(page, "backup");
+  const car = await openProfile(page, "export");
   const guide = car.locator(".recovery-guide");
   await guide.locator("summary").click();
   return { guide, path };

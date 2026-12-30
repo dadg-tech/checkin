@@ -92,7 +92,11 @@ test("goal selection, skip, resume after expense and reload, and vehicle isolati
   await expect(page.getByLabel("Не помню прошлую историю обслуживания")).toBeChecked();
 
   await page.getByRole("tab", { name: "Ещё" }).click();
-  await page.locator('[data-action="choose-goal"]').click();
+  await expect(page.locator('[data-action="choose-goal"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Поиск по приложению" }).first().click();
+  const search = page.getByRole("dialog", { name: "Поиск по приложению" });
+  await search.getByRole("combobox").fill("Цель");
+  await search.getByRole("option", { name: "Выбрать цель", exact: true }).click();
   const goalSheet = page.getByRole("dialog", { name: "Выбрать цель", exact: true });
   await expect(goalSheet.getByRole("button", { name: "Начать план с сегодня" })).toBeVisible();
   await goalSheet.getByRole("button", { name: "Сменить цель" }).click();
@@ -263,8 +267,8 @@ test("Service empty states preserve mileage template intervals, clear hidden due
   // Offline with no cached history data shows unavailable status, NOT empty-history copy.
   // Switch to the second car in-app so the Service JS chunk is already loaded while its queries are uncached.
   await page.getByRole("tab", { name: "Авто", exact: true }).click();
-  await page.locator(".auto-id button").click();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  await page.locator(".auto-id :is(h1, h2) button").click();
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await expect(picker).toBeVisible();
   await picker.getByRole("button", { name: /Audi A4/ }).click();
   await expect(page.locator(".auto-id")).toContainText("Audi A4");

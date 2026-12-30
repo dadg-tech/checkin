@@ -10,7 +10,7 @@ const date = "2026-11-16";
 async function openCarPicker(page: Page) {
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.getByRole("button", { name: /^Мои авто/ }).click();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await expect(picker).toBeVisible();
   return picker;
 }
@@ -64,9 +64,9 @@ test("гараж показывает лимит и сохраняет дост�
   const security = await openProfile(page, "security");
   await expect(security).toContainText("По приглашению");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Резервная копия", exact: true }).click();
-  const backup = page.getByRole("dialog", { name: "Резервная копия", exact: true });
-  await expect(backup.getByText(/Полную резервную копию с вложениями создаёт администратор/)).toBeVisible();
+  await page.getByRole("button", { name: /^Перенос данных/ }).click();
+  const backup = page.getByRole("dialog", { name: "Перенос данных", exact: true });
+  await expect(backup.getByRole("link", { name: /CSV/ })).toBeVisible();
   await expect(backup.locator('a[href="/api/v1/backup"]')).toHaveCount(0);
   const garage = await openProfile(page, "garage");
   const limitHint = garage.getByText("Достигнут лимит активных машин.", { exact: false });

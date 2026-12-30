@@ -5,6 +5,7 @@ import { useState } from "react";
 import { sections } from "../app/WorkspaceChrome.tsx";
 import { t } from "../lib/i18n.ts";
 import { useMobile } from "../mobile/context.ts";
+import { useSettingsConnections } from "../mobile/useSettingsConnections.ts";
 import { Glyph } from "../mobile/ui.tsx";
 import { moneyCategories, moneyDay, signedMoneyAmount } from "../mobile/MoneyData.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -33,9 +34,10 @@ export default function CommandSearchResults({ query, focusInput, openInbox, clo
   close: () => void;
 }) {
   const { navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, canAddExpense, isArchived,
-    sheets, forms, openServiceBook, openEstimate, openBank, isOnline, car, maintenance, expenses, openSetting, selectedCar,
+    sheets, forms, openServiceBook, openEstimate, openBank, isOnline, car, maintenance, expenses, openSetting,
     billingEnabled, showInstall, canChooseGoal, goalActivation } = useMobile();
   const support = useSupportUrl("profile");
+  const { owner, showMail, showTelegram } = useSettingsConnections();
   const { currency, userId, carId } = useCarScope();
   const recentKey = `checkin.search.actions.${userId}.${carId}`;
   const [recentActionIds] = useState(() => {
@@ -78,15 +80,13 @@ export default function CommandSearchResults({ query, focusInput, openInbox, clo
       keywords: "Pro DADG Pay", run: () => openSetting("subscription") }] : []),
     ...(support ? [{ id: "support", name: t("TelegramLink.contactSupport") + " · Telegram", icon: "send",
       keywords: t("WorkspaceChrome.supportKeywords"), run: () => openExternalUrl(support) }] : []),
-    { id: "export", name: t("More.export"), keywords: "CSV Excel", icon: "export", run: () => openSetting("export") },
-    { id: "backup", name: t("More.backup"), icon: "shield", run: () => openSetting("backup") },
-    { id: "telegram", name: t("More.telegramBot"), icon: "send", run: () => openSetting("telegram") },
+    { id: "export", name: t("More.transferData"), keywords: ["CSV", "Excel", t("More.export"), t("More.backup")].join(" "),
+      icon: "sort", run: () => openSetting("export") },
+    ...(showTelegram ? [{ id: "telegram", name: t("More.telegramBot"), icon: "send", run: () => openSetting("telegram") }] : []),
     ...(showInstall ? [{ id: "install", name: t("More.installationAndOfflineMode"), icon: "download", run: () => openSetting("install") }] : []),
     { id: "mcp", name: t("More.mcpAndAPI"), icon: "link", keywords: "MCP", run: () => openSetting("mcp") },
-    ...(!isArchived && selectedCar.accessRole === "owner" ? [
-      { id: "mail", name: t("More.receiptEmail"), icon: "mail", run: () => openSetting("mail") },
-      { id: "shortcuts", name: t("More.shortcutsWatchAndSmartHome"), icon: "sliders", run: () => openSetting("shortcuts") },
-    ] : []),
+    ...(showMail ? [{ id: "mail", name: t("More.receiptEmail"), icon: "mail", run: () => openSetting("mail") }] : []),
+    ...(owner ? [{ id: "shortcuts", name: t("More.shortcutsWatchAndSmartHome"), icon: "sliders", run: () => openSetting("shortcuts") }] : []),
     { id: "passport", name: t("CarPassportSection.vehiclePassport"), icon: "doc", run: () => sheets.handleOpenCarSheet("passport") },
     { id: "cheat-sheet", name: t("More.oilsBulbsAndTires"), icon: "checklist", keywords: t("More.cheatSheet"), run: sheets.handleOpenCheatSheet },
     { id: "service-book", name: t("App.serviceBook"), icon: "journal", run: openServiceBook },

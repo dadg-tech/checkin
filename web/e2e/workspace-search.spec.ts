@@ -73,8 +73,8 @@ test("search opens family, goals, data and connection settings on both layouts",
   const search = page.getByRole("dialog", { name: "Поиск по приложению" });
   const input = search.getByRole("combobox");
   for (const [query, name] of [
-    ["Семья", "Семья"], ["Экспорт", "Экспорт"], ["Резервная копия", "Резервная копия"],
-    ["Цель", "Выбрать цель"], ["Установка", "Установка и офлайн-режим"], ["Telegram", "Telegram-бот"],
+    ["Семья", "Семья"], ["CSV", "Перенос данных"], ["Excel", "Перенос данных"],
+    ["Цель", "Выбрать цель"], ["Установка", "Установка и офлайн-режим"], ["Календарь", "Календарь"],
   ] as const) {
     await page.goto("/");
     await page.getByRole("button", { name: "Поиск по приложению" }).first().click();
@@ -86,7 +86,7 @@ test("search opens family, goals, data and connection settings on both layouts",
   }
   await page.goto("/");
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
-  await page.locator(".more-grid").getByRole("button", { name: /^Выбрать цель/ }).click();
+  await page.locator(".more-grid").getByRole("button", { name: "С чего начать", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Выбрать цель" })).toBeVisible();
 });
 

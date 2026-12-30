@@ -8,6 +8,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { locale, t } from "../lib/i18n.ts";
 import { checkPreview, openJournal, packJournal, TransferError, type JournalPayload } from "../lib/journal-transfer.ts";
 import { formatKopecks } from "../lib/money.ts";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { useImportExpensesCsvMutation } from "../lib/queries.ts";
 import "./JournalTransfer.css";
 
@@ -78,8 +79,14 @@ type Review = {
   decisions: CsvConfirmation["decisions"];
 };
 
-function TransferPanel({ onOpenJournal }: { onOpenJournal: (month: string) => void }) {
+interface JournalTransferProps {
+  expanded?: boolean;
+  onOpenJournal: (month: string) => void;
+}
+
+function TransferPanel({ expanded, onOpenJournal }: JournalTransferProps) {
   const { userId, carId, currency, api } = useCarScope();
+  const { isOnline } = useOfflineQueue();
   const save = useImportExpensesCsvMutation();
   const controller = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,7 +99,7 @@ function TransferPanel({ onOpenJournal }: { onOpenJournal: (month: string) => vo
   useEffect(() => () => controller.current?.abort(), []);
 
   async function run(operation: (signal: AbortSignal) => Promise<void>, confirming = false) {
-    if (controller.current) return;
+    if (!isOnline || controller.current) return;
     const request = controller.current = new AbortController();
     setBusy(true);
     setImported(null);
@@ -134,11 +141,10 @@ function TransferPanel({ onOpenJournal }: { onOpenJournal: (month: string) => vo
 
   const selection = review && csvSelection(review.preview, review.decisions);
   const marked = selection?.months ?? [];
-  return <details className="journal-transfer">
-    <summary>{t("JournalTransfer.transferACheckInJournal")}</summary>
+  const content = <>
     <p>{t("JournalTransfer.onlyYourSavedExpensesForThisCarIncluding")}</p>
     <p>{t("JournalTransfer.theFileIsUnencryptedAChecksumDetectsCorruption")}</p>
-    <button disabled={busy || recovery === "retry"} type="button" onClick={() => void run(async signal => {
+    <button disabled={!isOnline || busy || recovery === "retry"} type="button" onClick={() => void run(async signal => {
       const data = await api.getAllExpenses(signal);
       const packet = await packJournal(data.items, userId, currency);
       if (signal.aborted) return;
@@ -153,7 +159,7 @@ function TransferPanel({ onOpenJournal }: { onOpenJournal: (month: string) => vo
         <button type="button" onClick={() => download(prepared.file)}>{t("JournalTransfer.downloadJournalJSON")}</button>}
     </>}
     <label>{t("JournalTransfer.checkAFileForThisCar")} · {currency}
-      <input type="file" accept=".json,application/json" disabled={busy || recovery === "retry"} onChange={event => {
+      <input type="file" accept=".json,application/json" disabled={!isOnline || busy || recovery === "retry"} onChange={event => {
         const file = event.target.files?.[0];
         event.target.value = "";
         if (!file) return;
@@ -190,9 +196,9 @@ function TransferPanel({ onOpenJournal }: { onOpenJournal: (month: string) => vo
         <input type="checkbox" disabled={busy || !!recovery} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
         {t("JournalTransfer.removeReconciliationMarks")} · {marked.join(", ")}
       </label>}
-      {recovery === "stale" ? <button type="button" disabled={busy}
+      {recovery === "stale" ? <button type="button" disabled={!isOnline || busy}
         onClick={() => void run(signal => check(review.file, review.payload, signal))}>{t("HistoryTransfer.checkAgain")}</button>
-      : selection.count > 0 && <button type="button" disabled={busy || (marked.length > 0 && !confirmed)}
+      : selection.count > 0 && <button type="button" disabled={!isOnline || busy || (marked.length > 0 && !confirmed)}
         onClick={() => void run(async signal => {
           const result = await save.mutateAsync({ file: review.file, mode: "journal-transfer", confirmation: {
             token: review.preview.token, decisions: review.decisions, unitsConfirmed: false,
@@ -212,12 +218,16 @@ function TransferPanel({ onOpenJournal }: { onOpenJournal: (month: string) => vo
       <p role="status">{`${t("JournalTransfer.entriesAdded")} · ${imported.count}`}</p>
       <button type="button" onClick={() => onOpenJournal(imported.lastMonth)}>{t("JournalTransfer.openTransactions")}</button>
     </>}
-  </details>;
+  </>;
+  const title = t("JournalTransfer.transferACheckInJournal");
+  return expanded
+    ? <section className="journal-transfer"><h3 className="text-content text-ui-body">{title}</h3>{content}</section>
+    : <details className="journal-transfer"><summary>{title}</summary>{content}</details>;
 }
 
-export function JournalTransfer({ onOpenJournal }: { onOpenJournal: (month: string) => void }) {
+export function JournalTransfer(props: JournalTransferProps) {
   const access = useGarageAccess();
   const { userId, carId, currency } = useCarScope();
   if (!access.manageCar || access.editor || access.readOnly || access.userId !== userId) return null;
-  return <TransferPanel key={[userId, carId, currency].join(":")} onOpenJournal={onOpenJournal} />;
+  return <TransferPanel key={[userId, carId, currency].join(":")} {...props} />;
 }

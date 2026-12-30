@@ -248,16 +248,18 @@ export function CarWorkspace({
     openSearchAction, notify,
   ]);
 
+  const showGoalPrompt = onboarding.checklist.visible && onboarding.checklist.completedCount === 0;
   const workspaceFeatures: WorkspaceFeatures | null = useMemo(() => car ? {
     billingEnabled,
     showInstall: installState.kind !== "telegram",
     canChooseGoal: !readOnly && !isArchived && goalActivation.options.length > 0,
+    showGoalPrompt,
     journal, expenses: expenseForms, maintenance, forms: maintenanceForms, sheets,
     goalActivation,
     runOnboardingAction: actions.handleOnboardingAction,
   } : null, [
     car, journal, expenseForms, maintenance, maintenanceForms, sheets,
-    goalActivation, actions.handleOnboardingAction, billingEnabled, installState.kind, readOnly, isArchived,
+    goalActivation, showGoalPrompt, actions.handleOnboardingAction, billingEnabled, installState.kind, readOnly, isArchived,
   ]);
 
   const hasWorkspace = Boolean(workspaceSession && workspaceNavigation && workspaceFeatures);

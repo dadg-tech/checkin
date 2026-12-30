@@ -12,8 +12,10 @@ async function prepare(page: Page, telegramId: number) {
 
 async function openTransfer(page: Page) {
   await page.goto("/");
-  const settings = await openProfile(page, "backup");
-  await settings.getByText("Transfer a Check-in journal", { exact: true }).click();
+  const settings = await openProfile(page, "export");
+  await expect(settings).toHaveAccessibleName("Transfer data");
+  await expect(settings.getByRole("link", { name: /Download expense spreadsheet.*CSV/ })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Prepare journal" })).toBeVisible();
 }
 
 test("owner journal moves between independent servers with preflight and safe replay", async ({ page, browser, isMobile }, info) => {

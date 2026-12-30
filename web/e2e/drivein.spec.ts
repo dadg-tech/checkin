@@ -47,10 +47,8 @@ for (const communityUrl of [channel, undefined]) {
     await expect(page.getByRole("button", { name: "BMW Club", exact: true })).toHaveCount(0);
 
     const profile = await openProfile(page);
-    await expect(profile.getByRole("region", { name: "Аккаунт и помощь" })).toBeVisible();
-    const profileLink = profile.getByRole("link", { name: "Канал Check-in", exact: true });
-    if (communityUrl) await expect(profileLink).toHaveAttribute("href", communityUrl);
-    else await expect(profileLink).toHaveCount(0);
+    await expect(profile.getByRole("region", { name: "Вход и сессии" })).toBeVisible();
+    await expect(profile.getByRole("link", { name: "Канал Check-in", exact: true })).toHaveCount(0);
 
     await profile.getByRole("button", { name: "Закрыть", exact: true }).click();
     await expect(profile).toBeHidden();
@@ -195,7 +193,7 @@ test("режим просмотра сохраняет все машины и э
   await readings.getByRole("button", { name: page.viewportSize()!.width < 768 ? "Закрыть без сохранения" : "Готово" }).click();
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.getByRole("button", { name: /^Мои авто/ }).click();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   for (const car of session.cars!) await expect(picker.getByRole("button").filter({ hasText: car.name })).toBeVisible();
   await picker.getByRole("button", { name: /^Второй автомобиль/ }).click();
   await expect(page.getByRole("heading", { name: "Второй автомобиль", exact: true })).toBeVisible();
@@ -215,8 +213,8 @@ test("режим просмотра сохраняет все машины и э
   await expect(invite.getByRole("region", { name: "Пригласить друга" })).toHaveCount(0);
   await closeProfile(page);
   await page.getByRole("button", { name: "Профиль и настройки", exact: true }).click();
-  await page.getByRole("button", { name: /^Экспорт/ }).click();
-  const settings = page.getByRole("dialog", { name: "Экспорт", exact: true });
+  await page.getByRole("button", { name: /^Перенос данных/ }).click();
+  const settings = page.getByRole("dialog", { name: "Перенос данных", exact: true });
   await expect(settings.getByRole("link", { name: /Скачать расходы таблицей/ })).toHaveAttribute("href", /\/expenses\/csv\/export$/);
   await expect(settings.getByRole("button", { name: /Загрузить расходы из таблицы/ })).toHaveCount(0);
   await closeProfile(page);

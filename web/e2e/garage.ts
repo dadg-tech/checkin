@@ -129,7 +129,7 @@ export async function isMobileGarage(page: Page) {
   return await viewport.getAttribute("data-platform") === "mobile";
 }
 
-type Section = "subscription" | "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
+type Section = "data" | "subscription" | "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
 
 async function dismissGaragePicker(page: Page) {
   const picker = page.getByRole("dialog").and(page.locator(".more-garage-sheet"));
@@ -154,12 +154,19 @@ export async function openProfile(page: Page, section: Section = "security") {
   await openMobileMore(page);
   if (section === "family") {
     await page.getByRole("button", { name: /^(Семья|Family)/ }).click();
+  } else if (section === "reminders") {
+    await page.locator('.more-grid [data-report="reminders"]').click();
   } else if (section === "garage") {
     await page.getByRole("button", { name: /^(Мои авто|My cars)/ }).click();
     await page.getByRole("button", { name: /^(Добавление и архив машин|Add and archive cars)/ }).click();
   } else {
     await page.locator(".more-grid").getByRole("button", { name: /^(Настройки|Settings)/ }).click();
-    await page.locator('button[data-report="' + section + '"]').click();
+    if (section === "data") {
+      const group = page.locator('.settings-group').filter({ has: page.locator('[data-report="export"]') });
+      await expect(group).toBeVisible();
+      return group;
+    }
+    await page.locator('button[data-report="' + (section === "backup" ? "export" : section) + '"]').click();
   }
   const dialog = page.getByRole("dialog").and(page.locator(".mobile-profile-sheet"));
   await expect(dialog).toBeVisible();
@@ -167,7 +174,7 @@ export async function openProfile(page: Page, section: Section = "security") {
 }
 
 export async function closeProfile(page: Page) {
-  if (!await dismissGaragePicker(page)) await page.keyboard.press("Escape");
+  if (!await dismissGaragePicker(page) && await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   if (await page.locator('.app-viewport[data-route="profile"]').isVisible()) {
     await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();

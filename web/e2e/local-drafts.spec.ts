@@ -20,10 +20,11 @@ async function setup(page: Page, account: number, enabled = true) {
   const note = form.getByLabel("Комментарий", { exact: true });
   const odometer = form.getByLabel("Пробег, км");
   const save = expenseSave(page);
-  const toggle = page.getByRole("switch", { name: /Сохранять незавершённые расходы на этом устройстве в течение 30 минут/ });
   if (enabled) {
-    await openProfile(page);
+    const data = await openProfile(page, "data");
+    const toggle = data.getByRole("switch", { name: "Хранить незавершённые расходы 30 минут", exact: true });
     await toggle.click();
+    await expect(toggle).toBeChecked();
     await closeProfile(page);
   }
   async function fuel() {
@@ -50,7 +51,7 @@ test("незавершённая запись возвращается толь�
   async function selectCar(name: string) {
     await page.getByRole("tab", { name: "Ещё", exact: true }).click();
     await page.getByRole("button", { name: /^Мои авто/ }).click();
-    await page.getByRole("dialog", { name: "Автомобили" }).getByRole("button", { name }).click();
+    await page.getByRole("dialog", { name: "Мои авто", exact: true }).getByRole("button", { name }).click();
   }
   await selectCar(car.name);
   const resume = form.getByRole("button", { name: /Вернуть черновик/ });

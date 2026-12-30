@@ -50,6 +50,11 @@ test("профиль сохраняет настройки аккаунта, п�
   const reminders = page.getByRole("button", { name: /^Напоминания(?: |$)/ });
   const security = page.getByRole("dialog", { name: "Вход и сессии", exact: true });
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+  const groups = page.locator(".settings-groups");
+  await expect(groups.getByRole("heading", { level: 2 })).toHaveText(["Приложение", "Подключения", "Данные", "Вход"]);
+  await expect(groups.getByRole("button", { name: "Поделиться приложением" })).toBeVisible();
+  await expect(groups.getByRole("button", { name: /^Перенос данных/ })).toBeVisible();
+  await expect(groups.getByRole("button", { name: /^(Резервная копия|Экспорт|Напоминания)/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Приложения и помощники/ })).toBeVisible();
   await page.getByRole("button", { name: "Вход и сессии", exact: true }).press("Enter");
   await expect(security).toBeFocused();
@@ -64,7 +69,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(garage.getByRole("region", { name: "Машины в гараже" })).toBeVisible();
   await closeProfile(page);
   await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
-  await opener.press("Enter");
+  await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await reminders.press("Enter");
   await expect(profile).toBeFocused();
   expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -98,6 +103,10 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(missedFuel).not.toBeChecked();
   await page.keyboard.press("Escape");
   await expect(reminders).toBeFocused();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await expect(page.locator(".auto-head")).toBeVisible();
+  await opener.press("Enter");
+  await expect(groups).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(opener).toBeVisible();
   await expect(opener).toBeFocused();
@@ -128,14 +137,39 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(monthly).not.toBeChecked();
 });
 
+test("settings hide unconfigured connections and give an administrator receipt email setup steps", async ({ page }) => {
+  const telegramId = 743219000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  let isAdmin = false;
+  await page.route("**/api/v1/auth/session", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), isAdmin, botUsername: "" } });
+  });
+  await page.route("**/api/v1/cars/*/inbound-email", route => route.fulfill({
+    json: { available: false, address: "", pendingDrafts: [], lastReceivedAt: null },
+  }));
+  await page.goto("/");
+  const loaded = page.waitForResponse("**/api/v1/cars/*/inbound-email");
+  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).click();
+  await loaded;
+  const groups = page.locator(".settings-groups");
+  await expect(groups.getByRole("button", { name: /^Календарь/ })).toBeVisible();
+  await expect(groups.getByRole("button", { name: /^(Почта для чеков|Telegram-бот)/ })).toHaveCount(0);
+  isAdmin = true;
+  await page.reload();
+  const sheet = await openProfile(page, "mail");
+  await expect(sheet).toContainText("INBOUND_EMAIL_DOMAIN");
+  await expect(sheet).toContainText("INBOUND_EMAIL_WEBHOOK_SECRET");
+  await expect(sheet).toContainText("/api/v1/hooks/inbound-email");
+});
+
 test("в Mini App без сети переключатели недоступны, кнопка Telegram возвращает в гараж", async ({ page }) => {
   await installTelegramBackButton(page);
   await expect(await page.request.post("/api/v1/auth/dev-login", {
     data: { telegramId: 743210003, displayName: "Александр Константинопольский" },
   })).toBeOK();
   await page.goto("/");
-  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
-  await expect(page.getByRole("button", { name: /^Приложения и помощники/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.getByRole("button", { name: /^Напоминания(?: |$)/ }).press("Enter");
   const profile = page.getByRole("dialog", { name: "Напоминания", exact: true });
   const soon = profile.getByRole("switch", { name: "Ближайшие сроки" });
@@ -150,6 +184,9 @@ test("в Mini App без сети переключатели недоступн�
   const telegramBack = () => page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
   await telegramBack();
   await expect(profile).toBeHidden();
+  await expect(page.getByRole("tab", { name: "Ещё", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
   await telegramBack();
   await expect(page.getByRole("tab", { name: "Авто", exact: true })).toHaveAttribute("aria-selected", "true");

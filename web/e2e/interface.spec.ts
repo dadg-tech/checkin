@@ -162,8 +162,14 @@ for (const size of sizes) {
         await capture(name === "Настройки" ? "profile" : name);
         await page.getByRole("button", { name: "Назад", exact: true }).click();
       }
+      const moreUrl = page.url();
       await marketplace.click();
-      await expect(page).toHaveURL(/\/parts\/\?car=\d+/);
+      await expect(page.getByRole("heading", { name: "Запчасти", exact: true })).toBeVisible();
+      await expect(page).toHaveURL(moreUrl);
+      await expect(tab("Ещё")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("button", { name: "Запчасти · Autodoc", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Назад", exact: true }).click();
+      await expect(marketplace).toBeFocused();
     });
   }
 }
@@ -539,12 +545,6 @@ test("mobile expense requires a positive amount and keeps it visible over receip
   await page.getByRole("button", { name: "Новый расход", exact: true }).click();
   const amount = expenseAmount(page);
   const save = page.locator("#rec-submit");
-  await expect(save).toBeDisabled();
-  await amount.fill("0");
-  await expect(save).toBeDisabled();
-  const muted = await save.evaluate(el => getComputedStyle(el).color);
-  await amount.fill("0,01");
-  await expect(save).toBeEnabled();
   const sheet = page.locator(".mobile-record-sheet");
   const grip = sheet.getByRole("button", { name: /^(Развернуть|Свернуть) форму$/ });
   await expect(sheet).toHaveAttribute("data-medium", "");
@@ -556,6 +556,12 @@ test("mobile expense requires a positive amount and keeps it visible over receip
   await expect(sheet).not.toHaveAttribute("data-medium");
   await grip.press("Enter");
   await expect(sheet).toHaveAttribute("data-medium", "");
+  await expect(save).toBeDisabled();
+  await amount.fill("0");
+  await expect(save).toBeDisabled();
+  const muted = await save.evaluate(el => getComputedStyle(el).color);
+  await amount.fill("0,01");
+  await expect(save).toBeEnabled();
   await expect(save).not.toHaveCSS("color", muted);
   await amount.fill("2080");
   await page.getByRole("button", { name: "Добавить чек или комментарий" }).click();

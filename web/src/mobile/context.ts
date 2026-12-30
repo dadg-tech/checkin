@@ -68,6 +68,7 @@ export interface WorkspaceFeatures {
   billingEnabled: boolean;
   showInstall: boolean;
   canChooseGoal: boolean;
+  showGoalPrompt: boolean;
   journal: ReturnType<typeof useExpenseJournal>;
   expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense" | "showToast">;
   maintenance: ReturnType<typeof useGarageMaintenance>;
