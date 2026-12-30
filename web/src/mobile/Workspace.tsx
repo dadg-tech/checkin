@@ -69,7 +69,7 @@ function PullToRefresh() {
 }
 
 function Pencil({ disabled }: { disabled: boolean }) {
-  const { page, user, expenses, isOnline, openComposer, openExpense } = useMobile();
+  const { page, platform, user, expenses, isOnline, openComposer, openExpense } = useMobile();
   const feedbackVisible = useFeedbackVisible(expenses.feedback);
   const [serviceMenu, setServiceMenu] = useState(false);
   const closeMenu = useCallback(() => setServiceMenu(false), []);
@@ -87,7 +87,7 @@ function Pencil({ disabled }: { disabled: boolean }) {
     else openExpense(page === "road" ? trip?.id : undefined);
   }
   return <>
-    <RecordButton label={label} service={page === "service"} expense={page === "expenses" || page === "journal" || (page === "road" && !!trip)} userId={user.id}
+    <RecordButton compact={platform === "mobile"} label={label} service={page === "service"} expense={page === "expenses" || page === "journal" || (page === "road" && !!trip)} userId={user.id}
       disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline}
       freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer} />
     <Suspense fallback={null}>

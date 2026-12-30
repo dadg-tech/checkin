@@ -1,3 +1,4 @@
+import { GlassButton } from "../ui/GlassSurface.tsx";
 import { memo, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Glyph } from "../mobile/Glyph.tsx";
 import { t } from "../lib/i18n.ts";
@@ -14,6 +15,7 @@ const diagonal = radius / Math.SQRT2;
 const centers = { camera: [-radius, 0], voice: [-diagonal, -diagonal], file: [0, -radius] } as const;
 
 interface RecordButtonProps {
+  compact: boolean;
   disabled: boolean;
   allowSources: boolean;
   freshId: number | null;
@@ -26,7 +28,8 @@ interface RecordButtonProps {
   onSource: (source: Source) => void;
 }
 
-export function RecordButton({ disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, label, service, expense }: RecordButtonProps) {
+export function RecordButton({ compact, disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, label, service, expense }: RecordButtonProps) {
+  const ToolButton = compact ? GlassButton : "button";
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -163,7 +166,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
     }}>
       {showHint && <button type="button" className="record-hint" onClick={reveal}>{t("App.recordHint")}</button>}
       {open && <div aria-hidden="true" className="record-scrim" onClick={closeMenu} />}
-      <button
+      <ToolButton
         type="button" className="tab-plus" ref={button} data-service-pencil={service || undefined}
         title={allowSources ? label + t("RecordButton.holdToChoose") : label} disabled={disabled}
         aria-label={label} aria-haspopup={allowSources ? "menu" : undefined}
@@ -195,7 +198,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
           }
         }}>
         <RecordFace freshId={freshId} icon={service ? "wrench" : expense ? "plus" : "compose"} />
-      </button>
+      </ToolButton>
       {open && <div className="record-menu" role="menu" ref={menu} id={id} aria-label={label}>
         {sources.map(source => (
           <button key={source} type="button" role="menuitem" tabIndex={-1} aria-label={labels[source]}

@@ -1,3 +1,4 @@
+import { GlassButton } from "../ui/GlassSurface.tsx";
 import { AnimatedMoney, AnimatedOdometer } from "../lib/motion/AnimatedNumber.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
@@ -272,8 +273,8 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       <Events key={carId} sourcesLoading={[passport, parking, trips, maintenance.maintenanceQuery, maintenance.issuesQuery].some(query => query.isLoading)}
         records={records.data} recordsFailed={records.isError && !records.data} recordsPending={records.isPending} retryRecords={() => void records.refetch()} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={kind => setDocumentRequest({ kind })} />
       {mobile.platform === "mobile" && <div className="m-actions">
-        <button type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
-          title={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}><Glyph name="search" /></button>
+        <GlassButton type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
+          title={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}><Glyph name="search" /></GlassButton>
         <MobileAvatar />
       </div>}
     </div>

@@ -52,6 +52,22 @@ Use the same harness for both builds. The Expenses tab has its own 350 ms sample
 
 Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
+## Phase 0 verification
+
+The production build after the glass control changes passed all three gzip budgets. The entry uses 1,108 bytes, SessionGate 10,937 and App 126,707. WebKit and Chromium requested a single AVIF for the test BMW. The active catalog stayed available on the first offline reload for both languages.
+
+Compared with the pre-migration build, the two initial catalogs previously used 845,172 uncompressed bytes in total. The Russian core and its import facade use 456,492 bytes, saving 388,680 bytes. The English pair uses 320,214 bytes. Including the rest of the migrated frontend, cold browser JavaScript under `/assets/` at p75 fell from 1,799,999 to 1,708,637 uncompressed bytes (548.2 to 523.4 kB compressed). The net reduction of 91,362 bytes falls short of the projected 370–496 kB for the entire startup payload.
+
+The same harness ran eight cold and repeat pairs for each mode. The table shows p75 in milliseconds and total slow Expenses tab intervals, in cold / repeat order.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 643.5 / 274.1 | 87.1 / 89.7 | 3 / 1 |
+| PWA | 648.9 / 168.5 | 86.2 / 63.9 | 5 / 0 |
+| Mini App | 772.9 / 319.7 | 83.0 / 84.4 | 0 / 0 |
+
+The performance gate still fails for amount entry in every scenario, Mini App cold readiness and slow tab intervals on both browser launches and cold PWA launch. The measurements below describe the earlier migration build.
+
 ## React UI migration
 
 Each row compares the local production build immediately before the headless migration with the migrated build. Both include the earlier mobile UI changes. The harness collected eight cold and warm pairs per mode at 390 × 844 with 3× CPU throttling. Some local tests overlapped with sampling, so use these numbers as a diagnostic comparison. The acceptance thresholds above remain unchanged.

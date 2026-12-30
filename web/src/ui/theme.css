@@ -14,7 +14,19 @@
   --color-secondary: var(--ink-2);
   --color-action: var(--brand);
   --color-divider: var(--line);
+  --color-group: var(--surface-2);
+  --color-muted: var(--ink-3);
+  --color-glass: var(--glass-fill);
+  --color-on-action: var(--on-accent);
   --spacing: var(--space-1);
+  --spacing-gutter: var(--page-gutter);
+  --radius-field: var(--radius-small);
+  --radius-drawer: var(--radius-sheet);
+  --shadow-control: var(--control-shadow);
+  --shadow-panel: var(--elev-2);
+  --shadow-drawer: var(--elev-3);
+  --text-title: var(--fs-20);
+  --text-label-copy: var(--fs-15);
   --spacing-tap: var(--tap-size);
   --radius-control: var(--radius-pill);
   --radius-card: var(--radius-group);
@@ -34,6 +46,17 @@
   --glass-optics: blur(24px) saturate(155%) brightness(.97);
 }
 .glass-dock, .glass-button { position: relative; }
+.app-viewport[data-platform] button.glass-button:not(.tab-plus) {
+  background-color: var(--glass-fill);
+}
+.app-viewport[data-platform] button.glass-surface.glass-button {
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-specular), inset 0 -1px 1px var(--glass-border), var(--elev-1);
+}
+[data-platform] .glass-pill.selection-pill {
+  border: 0;
+  background-color: var(--selection-fill, var(--glass-fill));
+}
 .glass-surface::before {
   content: "";
   position: absolute;
@@ -46,25 +69,33 @@
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .glass-surface:not(.glass-sheet):active::after {
+  .glass-dock:active::after, .glass-pill:active::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: radial-gradient(circle 70px at var(--press-x) var(--press-y), var(--glass-hi), transparent);
+    background: radial-gradient(circle 70px at var(--press-x, 50%) var(--press-y, 50%), var(--glass-hi), transparent);
     opacity: .22;
     pointer-events: none;
   }
   .glass-button { transition: scale var(--duration-press) var(--ease-out); }
-  .glass-button:active { scale: .96; }
+  .app-viewport[data-platform] button.glass-button:enabled:active {
+    scale: .96;
+    background-image: radial-gradient(circle 36px at var(--press-x, 50%) var(--press-y, 50%), color-mix(in srgb, var(--glass-hi) 45%, transparent), transparent);
+  }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .glass-surface.glass-surface {
-    background: var(--surface-sheet);
+  .glass-surface,
+  .app-viewport[data-platform] .glass-surface:is(.glass-button, .glass-dock, .glass-pill, .glass-sheet) {
+    background: var(--surface-sheet) !important;
     border-color: var(--line-strong);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     box-shadow: none;
   }
-  .glass-surface::before, .glass-surface::after { display: none; }
+  .glass-surface::before, .glass-dock::after, .glass-pill::after { display: none; }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-surface { background-color: var(--surface-sheet) !important; }
 }

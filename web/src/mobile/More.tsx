@@ -1,3 +1,4 @@
+import { GlassButton } from "../ui/GlassSurface.tsx";
 import { GroupedList, ListRow } from "../ui/GroupedList.tsx";
 import { Menu } from "../ui/Menu.tsx";
 import { useResolvedTheme } from "../lib/theme.ts";
@@ -52,9 +53,9 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
   }, [manage]);
   const manageTitle = t("More.manageGarage");
   return <MobileSheet title={manage ? manageTitle : t("More.vehicles")} onClose={onClose} className="mobile-profile-sheet more-garage-sheet"
-    headerAction={manage && <button ref={stageButton} className="panel-close more-picker-back" type="button" aria-label={t("More.back")} onClick={() => setManage(false)}>
+    headerAction={manage && <GlassButton ref={stageButton} className="panel-close more-picker-back" type="button" aria-label={t("More.back")} onClick={() => setManage(false)}>
       <Glyph name="back" className="sm" />
-    </button>}>
+    </GlassButton>}>
     {manage ? renderProfile(onClose, "garage") : <div className="more-car-picker">
       <div>{cars.map(option => {
         const current = option.id === car.id;

@@ -1,3 +1,4 @@
+import { GlassButton } from "../ui/GlassSurface.tsx";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -168,13 +169,14 @@ export function Events({ sourcesLoading, records, recordsFailed, recordsPending,
   });
   const banner = !open && bannerKey && unread.has(bannerKey) ? events.find(event => event.key === bannerKey) : undefined;
   const title = events.find(event => unread.has(event.key))?.title ?? (recordsFailed ? t("Events.couldnTLoad") : recordsPending ? isOnline ? t("Events.loading") : t("Events.offline") : t("Events.noNewEvents"));
-  const trigger = <button type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
+  const ToolButton = toolbar ? "button" : GlassButton;
+  const trigger = <ToolButton type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
     title={title} aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
     onClick={event => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } setOpen(true); }}>
     <Glyph name="bell" />
     <span className="sr-only">{t("Events.events")} {title}</span>
     {unread.size > 0 && <span className="events-trigger-count"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
-  </button>;
+  </ToolButton>;
   return <>{toolbar ? createPortal(trigger, toolbar) : trigger}
   {banner && <EventBanner key={banner.key} event={banner} dismiss={dismiss} activate={() => {
     dismiss();

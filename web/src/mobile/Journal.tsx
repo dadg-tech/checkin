@@ -1,3 +1,4 @@
+import { GlassButton } from "../ui/GlassSurface.tsx";
 import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatedMoney } from "../lib/motion/AnimatedNumber.tsx";
@@ -569,9 +570,9 @@ export default function Journal() {
   }}>{t("Journal.done")}</button>;
   return <>
     <MobileHead title={t("Journal.operations")} onBack={back} action={compact && <div className="m-actions">
-      {selectionMode ? done : <button className="m-icon" type="button" aria-label={t("Journal.journalTools")} title={t("Journal.journalTools")} aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>
+      {selectionMode ? done : <GlassButton className="m-icon" type="button" aria-label={t("Journal.journalTools")} title={t("Journal.journalTools")} aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>
         <Glyph name="ellipsis" />
-      </button>}
+      </GlassButton>}
     </div>} />
     {toolsVisible && <MobileSheet title={t("Journal.journalTools")} onClose={() => setToolsVisible(false)}>
       <div className="car-actions">

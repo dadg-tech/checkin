@@ -1,5 +1,6 @@
 import { Menu as Base } from "@base-ui/react/menu";
 import { useRef, type ReactNode } from "react";
+import { GlassButton } from "./GlassSurface.tsx";
 import { Icon } from "./Icon.tsx";
 
 export function Menu<T extends string>({ label, trigger, value, onChange, items }: {
@@ -12,7 +13,7 @@ export function Menu<T extends string>({ label, trigger, value, onChange, items 
   const host = useRef<HTMLDivElement>(null);
   return <div className="m-actions" ref={host}>
     <Base.Root modal={false}>
-      <Base.Trigger className="m-icon theme-toggle" aria-label={label}>{trigger}</Base.Trigger>
+      <Base.Trigger render={<GlassButton />} className="m-icon theme-toggle" aria-label={label}>{trigger}</Base.Trigger>
       <Base.Portal container={host} className="appearance-portal">
         <Base.Positioner align="end" sideOffset={8} collisionPadding={12} className="appearance-anchor">
           <Base.Popup className="appearance" aria-label={label}>

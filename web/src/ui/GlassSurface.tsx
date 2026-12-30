@@ -1,8 +1,8 @@
 import lens from "./lens.svg?inline";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useId, type ComponentPropsWithRef } from "react";
+import { useId, type PointerEvent, type ComponentPropsWithRef } from "react";
 
-const surface = cva("glass-surface", {
+export const glassSurface = cva("glass-surface", {
   variants: {
     variant: {
       dock: "glass-dock rounded-control",
@@ -13,7 +13,7 @@ const surface = cva("glass-surface", {
   },
 });
 
-type GlassVariant = NonNullable<VariantProps<typeof surface>["variant"]>;
+type GlassVariant = NonNullable<VariantProps<typeof glassSurface>["variant"]>;
 type Props = ComponentPropsWithRef<"div"> & { variant: GlassVariant };
 
 function supportsRefraction() {
@@ -21,18 +21,30 @@ function supportsRefraction() {
     typeof SVGFEDisplacementMapElement !== "undefined" && /(?:Chrome|Chromium)\//.test(navigator.userAgent);
 }
 
+function highlight(event: PointerEvent<HTMLElement>) {
+  if (!event.isPrimary) return;
+  const node = event.currentTarget;
+  const bounds = node.getBoundingClientRect();
+  node.style.setProperty("--press-x", event.clientX - bounds.left + "px");
+  node.style.setProperty("--press-y", event.clientY - bounds.top + "px");
+}
+
+export function GlassButton({ className, onPointerDown, ...props }: ComponentPropsWithRef<"button">) {
+  return <button type="button" {...props} className={glassSurface({ variant: "button", className })}
+    onPointerDown={event => {
+      onPointerDown?.(event);
+      highlight(event);
+    }} />;
+}
+
 export function GlassSurface({ variant, className, children, onPointerDown, style, ...props }: Props) {
   const filter = "lens-" + useId().replaceAll(":", "");
   const refract = variant === "dock" && supportsRefraction();
-  return <div {...props} className={surface({ variant, className })}
+  return <div {...props} className={glassSurface({ variant, className })}
     style={refract ? { ...style, ...{ "--lens": `url("#${filter}")` } } : style}
     onPointerDown={event => {
       onPointerDown?.(event);
-      if (variant === "sheet" || !event.isPrimary) return;
-      const node = event.currentTarget;
-      const bounds = node.getBoundingClientRect();
-      node.style.setProperty("--press-x", event.clientX - bounds.left + "px");
-      node.style.setProperty("--press-y", event.clientY - bounds.top + "px");
+      if (variant !== "sheet") highlight(event);
     }}>
     {children}
     {refract && <svg aria-hidden="true" width="0" height="0" className="absolute pointer-events-none">
