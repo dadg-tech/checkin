@@ -31,6 +31,7 @@ func FuzzEmailAmountNotations(f *testing.F) {
 		for _, amount := range []string{
 			fmt.Sprint(rubles) + "." + cents, fmt.Sprint(rubles) + "," + cents,
 			grouped(rubles, " ") + "," + cents, grouped(rubles, "\u00a0") + "." + cents,
+			grouped(rubles, "  ") + "," + cents, grouped(rubles, "\t") + "," + cents,
 			grouped(rubles, ".") + "," + cents, grouped(rubles, ",") + "." + cents,
 		} {
 			// Text after the total must not become part of it.
@@ -89,6 +90,8 @@ func TestEmailTotalIgnoresNeighbouringNumbers(t *testing.T) {
 		"Итого: 1500.":            150000,
 		"Итого 1.500":             150000,
 		"Карта 1234 1 500 ₽":      150000,
+		"Итого: 1  500,00 ₽":      150000,
+		"Итого: 1\t500,00 ₽":      150000,
 		"12:30 100 000,00 ₽":      10000000,
 		"Сумма:500₽":              50000,
 		"Итого: 1500.000 12:30":   0,

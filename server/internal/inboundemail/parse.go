@@ -20,7 +20,7 @@ var (
 
 const maxReceiptKopecks int64 = 100_000_000_00
 
-const amountNumber = `(?:[0-9]{1,3}(?:[ \x{00a0}\x{202f}][0-9]{3})+|[0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]+)(?:[.,][0-9]{1,2})?`
+const amountNumber = `(?:[0-9]{1,3}(?:[\s\x{00a0}\x{202f}]+[0-9]{3})+|[0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]+)(?:[.,][0-9]{1,2})?`
 
 // Message is the JSON payload forwarded by the Cloudflare Email Worker.
 type Message struct {
@@ -274,9 +274,7 @@ func parseMoney(raw string) (int64, bool) {
 		return 0, false
 	}
 	raw = match[1]
-	raw = strings.ReplaceAll(raw, "\u00a0", "")
-	raw = strings.ReplaceAll(raw, "\u202f", "")
-	raw = strings.ReplaceAll(raw, " ", "")
+	raw = strings.Join(strings.Fields(raw), "")
 	// The final single/double separator is decimal; other separators group thousands.
 	whole, fraction := raw, ""
 	lastSep := strings.LastIndexAny(raw, ".,")
