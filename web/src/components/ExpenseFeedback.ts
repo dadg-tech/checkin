@@ -53,7 +53,7 @@ export function useExpenseFeedback(edit: (expense: Expense) => void) {
   const showToast = useCallback((next: ToastState | null, duration = 2600) => {
     revision.current++;
     window.clearTimeout(timer.current);
-    feedback.set("toast", next);
+    feedback.set("toast", next && { ...next, onSwipe: () => showToast(null) });
     if (next) timer.current = window.setTimeout(() => feedback.set("toast", null), duration);
   }, [feedback]);
   const [jobs, setJobs] = useState<AttachmentJob[]>([]);

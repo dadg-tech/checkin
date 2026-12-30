@@ -5,6 +5,7 @@
   line-height: 1.45;
 }
 
+.ios-sheet:has(.ownership[data-section="estimate"]) { --sheet-glass: var(--surface-sheet); }
 .ownership [hidden] { display: none; }
 .ownership :where(h3, p) { margin: 0; }
 .ownership h3 { font-size: var(--text-title); letter-spacing: var(--tracking-title); }

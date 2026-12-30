@@ -16,13 +16,6 @@
   border-radius: var(--r-card);
   background: var(--grouped-row);
 }
-[data-layout="wide"] .view .home-dashboard .home-reserve { grid-column: 1 / -1; }
-[data-platform] .home-reserve-fallback-text {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--fs-13);
-  line-height: 1.4;
-}
 [data-platform] .home-reserve-head {
   display: flex;
   align-items: flex-start;
@@ -130,9 +123,8 @@ button.home-reserve-row { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 [data-platform] .home-reserve-row-main small {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: flex;
+  align-items: baseline;
   gap: var(--space-1);
   color: var(--ink-2);
   font-size: var(--fs-13);
@@ -204,8 +196,7 @@ button.home-reserve-row { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   [data-platform] .home-reserve-link:hover { color: var(--brand-hover); }
   [data-platform] .home-reserve-inline-link:hover { opacity: .78; }
-  [data-platform] button.home-reserve-row:hover { background: var(--surface-2); }
-  [data-layout="compact"] button.home-reserve-row:hover { background: var(--selection-track); }
+  [data-layout="wide"] button.home-reserve-row:hover { background: var(--surface-2); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -228,4 +219,36 @@ button.home-reserve-row { cursor: pointer; }
     max-width: 100%;
     text-align: start;
   }
+}
+[data-platform] .home-reserve-item[data-editable-price] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+}
+[data-platform] .home-reserve-item[data-editable-price] .home-reserve-row {
+  min-width: 0;
+  flex: 1;
+}
+[data-platform] .home-reserve-price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+  padding-bottom: var(--space-2);
+}
+[data-platform] .home-reserve-price input {
+  flex: 1 1 7rem;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-size: 1rem;
+}
+[data-platform] .home-reserve-price [role="alert"] {
+  width: 100%;
+  font-size: var(--fs-13);
+  color: var(--danger);
 }

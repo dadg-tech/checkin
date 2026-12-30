@@ -28,7 +28,7 @@ import {
   type VoicePendingAudio,
   type VoiceRowPatch,
 } from "../lib/voice.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { MicIcon, PlusIcon, StopIcon } from "./Icons.tsx";
 import { VoiceRowEditor } from "../features/expenses/voice/VoiceRowEditor.tsx";
 import { METER_BARS, voiceErrorMessage, voiceWarning } from "../features/expenses/voice/voiceHelpers.ts";
@@ -342,7 +342,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
   }
 
   return (
-    <DraggableSheet
+    <Sheet
       open
       formLayout
       focusOnOpen
@@ -542,6 +542,6 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
           </section>
         )}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

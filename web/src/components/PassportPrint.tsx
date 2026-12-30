@@ -136,24 +136,28 @@ export function PassportPrintActions({ report, passport }: { report: ServiceBook
     const yearly = Boolean(session && !session.billingEnabled) || Date.parse(billing.data?.premiumUntil ?? "") > Date.now();
     setBlocked(!openPreview(data, yearly));
   }
+  const personal = privateCopy && passport;
   return <div className="service-book-toolbar">
+    <h3 className="passport-export-title">
+      {personal ? t("PassportPrint.privateVehiclePassport") : t("PassportPrint.buyerPDF")}
+    </h3>
+    {passport && <label className="passport-export-mode">
+      <input type="checkbox" checked={privateCopy} onChange={event => {
+        setBlocked(false);
+        setPrivateCopy(event.target.checked);
+      }} />
+      {t("PassportPrint.privateCopy")}
+    </label>}
     <div className="service-book-toolbar-row">
-      <button type="button" className="service-book-btn primary" onClick={() => show(resalePrint(report))}>
-        {t("PassportPrint.buyerVehiclePassport")}
-      </button>
-      <p className="service-book-screen-note">
-        {t("PassportPrint.pdfWithMileageAndMonthlyWorkTypesNo")}
+      <p className="service-book-screen-note" aria-live="polite">
+        {personal
+          ? t("PassportPrint.mileageVehicleDetailsVINPlatePurchaseInformationWork")
+          : t("PassportPrint.pdfWithMileageAndMonthlyWorkTypesNo")}
       </p>
+      <button type="button" className="service-book-btn primary" onClick={() => show(personal ? ownerPrint(report, personal) : resalePrint(report))}>
+        {personal ? t("PassportPrint.openPrivateCopy") : t("PassportPrint.buyerVehiclePassport")}
+      </button>
     </div>
-    {passport && <div className="service-book-toolbar-row">
-      <label className="service-book-screen-note">
-        <input type="checkbox" checked={privateCopy} onChange={event => setPrivateCopy(event.target.checked)} />{" "}
-        {t("PassportPrint.includeVehicleDetailsVINPlatePurchaseDetailsWork")}
-      </label>
-      {privateCopy && <button type="button" className="service-book-btn" onClick={() => show(ownerPrint(report, passport))}>
-        {t("PassportPrint.openPrivateCopy")}
-      </button>}
-    </div>}
     {blocked && <p role="alert">{t("PassportPrint.openCheckInInABrowserAndAllow")}</p>}
   </div>;
 }

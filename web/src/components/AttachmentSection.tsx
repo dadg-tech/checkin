@@ -1,6 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
-import { createPortal } from "react-dom";
+import { Dialog } from "../ui/Dialog.tsx";
 import type { Attachment } from "@shared/types";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { formatDateRu } from "../lib/date.ts";
@@ -35,7 +35,6 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const failed = failedUrl === attachment.fileUrl;
   const closeButton = useRef<HTMLButtonElement>(null);
-  const downloadLink = useRef<HTMLAnchorElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const historyToken = useRef<number | null>(null);
@@ -101,35 +100,12 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
 
   useEffect(() => syncTelegramBackButton(true, dismiss, 1), [dismiss]);
 
-  useLayoutEffect(() => {
-    const opener = document.activeElement;
-    const close = closeButton.current;
-    const download = downloadLink.current;
-    close?.focus({ preventScroll: true });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        dismiss();
-      } else if (event.key === "Tab") {
-        event.preventDefault();
-        event.stopPropagation();
-        (document.activeElement === close ? download : close)?.focus({ preventScroll: true });
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, [dismiss]);
-
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="att-lightbox" role="dialog" aria-modal="true" aria-label={attachment.originalName} onClick={dismiss}>
-      <div className="att-lightbox-bar" onClick={(event) => event.stopPropagation()}>
+  return (
+    <Dialog className="att-lightbox" aria-label={attachment.originalName} initialFocus={closeButton}
+      onDismiss={dismiss} onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
+      <div className="att-lightbox-bar">
         <span className="att-lightbox-title">{attachment.originalName}</span>
-        <a ref={downloadLink} href={attachment.fileUrl + "?download=1"} className="att-lightbox-action" download>
+        <a href={attachment.fileUrl + "?download=1"} tabIndex={0} className="att-lightbox-action" download>
           {t("AttachmentSection.downloadOriginal")}
         </a>
         <button type="button" ref={closeButton} className="att-lightbox-action" onClick={dismiss}>{t("AttachmentSection.close")}</button>
@@ -138,10 +114,9 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
         <p className="att-lightbox-status" role="status">{t("AttachmentSection.previewUnavailable")}</p>
       ) : (
         <img src={attachment.fileUrl} alt={attachment.originalName} className="att-lightbox-img"
-          onClick={(event) => event.stopPropagation()} onError={() => setFailedUrl(attachment.fileUrl)} />
+          onError={() => setFailedUrl(attachment.fileUrl)} />
       )}
-    </div>,
-    document.body,
+    </Dialog>
   );
 }
 

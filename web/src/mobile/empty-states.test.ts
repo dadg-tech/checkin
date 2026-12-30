@@ -180,6 +180,17 @@ test("resolveServiceEmptyState separates offline with no data from loaded empty 
   assert.ok(templates.every((item) => item.title.length > 0 && item.intervalMonths >= 6));
 });
 
+test("a one-time task can have a first deadline without a recurring interval", () => {
+  const input = {
+    title: "Wipers", isEdit: false, period: "once" as const, months: "", km: "",
+    unknownHistory: false, carOdometerKm: 0, dueDate: "2027-06-15",
+  };
+  const task = { kind: "service", title: input.title };
+  assert.deepEqual(buildServicePlanSubmission(input), { ok: true, body: { ...task, dueDate: input.dueDate } });
+  assert.deepEqual(buildServicePlanSubmission({ ...input, dueDate: "" }), { ok: true, body: { ...task, unscheduled: true } });
+  assert.equal(buildServicePlanSubmission({ ...input, dueDate: "2027-02-30" }).ok, false);
+});
+
 test("service plan presets preserve mileage intervals and omit custom dueDate unless unknownHistory is active", () => {
   const oil = getServicePlanTemplates().find((item) => item.id === "oil_change")!;
   const withOdo = buildServicePlanPreset(oil, 52_000, true);

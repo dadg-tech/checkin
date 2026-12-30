@@ -1,3 +1,5 @@
+import { ChoiceGroup } from "../../ui/ChoiceGroup.tsx";
+import { Icon } from "../Icons.tsx";
 import { displayCarName } from "../../lib/car-name.ts";
 import { ledgerLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
@@ -24,7 +26,6 @@ import { PartFitment } from "./PartFitment.tsx";
 import { PartPositionFields } from "./PartPositionFields.tsx";
 import { CopySku, PartSummary, type InstallationProps } from "./PartSummary.tsx";
 import { PartsPlan } from "./PartsPlan.tsx";
-import "./Parts.css";
 
 type Editor = { zone: ServiceZone; initial?: InstalledPart; repeat?: boolean; candidate?: PartCandidate };
 
@@ -107,7 +108,7 @@ function PartEditor({ editor, logs, onClose, onDone, onVisit }: {
         onVisit({ title: (t("Parts.install") + part.name).slice(0, 120), zones: [zone], parts: [part] });
       } else update.mutate({ ...part, serviceLogId: Number(work) });
     }}>
-      <h3>{editing ? t("Parts.editPart") : candidate ? t("Parts.installationFromPlan") : repeat ? t("Parts.nextReplacement") : t("Parts.addPart")}</h3>
+      <h3>{editing ? t("Parts.editPart") : candidate ? t("Parts.installationFromPlan") : repeat ? t("Parts.nextReplacement") : t("Parts.recordInstallation")}</h3>
       <PositionFields position={position} onChange={setPosition} busy={busy} />
       <label>{t("Parts.completedJob")}
         <select required disabled={busy} value={work} onChange={(e) => setWork(e.target.value)}>
@@ -272,7 +273,7 @@ export function Parts({ car, zone, focusPartId, onVisit, onOpenServiceLog, stand
   }
   const select = (item: PartPosition) => navigate(positionOf(item));
 
-  return <div ref={container} className="parts-view own-stack">
+  return <div ref={container} className="parts-view own-stack [&_select]:text-ellipsis">
     {manageCar && editor ? <PartEditor onVisit={onVisit} editor={editor} logs={logs} onClose={() => setEditor(null)}
       onDone={(z, id) => {
         setEditor(null);
@@ -282,16 +283,14 @@ export function Parts({ car, zone, focusPartId, onVisit, onOpenServiceLog, stand
         setAttentionOnly(false);
         setNotice(id ? t("Parts.partSaved") : t("Parts.installationDeleted"));
       }} /> : <>
-      {typeof view === "string" && <strong>{displayCarName(car.name)}</strong>}
+      {!standalone && typeof view === "string" && <strong>{displayCarName(car.name)}</strong>}
       {view === "history" || view === "plan" ? !familyEditor && (
-        <div className="own-switch" role="group" aria-label={t("Parts.carParts")}>
-          <button type="button" disabled={busy} aria-pressed={view === "history"} onClick={() => navigate("history")}>{t("Parts.history")}</button>
-          <button type="button" disabled={busy} aria-pressed={view === "plan"} onClick={() => navigate("plan")}>
-            {t("Parts.purchasePlan")}{saved.length > 0 && " · " + saved.length}
-          </button>
-        </div>
+        <ChoiceGroup className="own-switch" label={t("Parts.carParts")} disabled={busy}
+          choices={["history", "plan"]} value={view} onChange={navigate}>
+          {item => item === "history" ? t("Parts.history") : <>{t("Parts.purchasePlan")}{saved.length > 0 && " · " + saved.length}</>}
+        </ChoiceGroup>
       ) : <div className="own-row">
-        <button type="button" disabled={busy} onClick={() => navigate("history")}>{t("Parts.backToPositions")}</button>
+        <button type="button" disabled={busy} onClick={() => navigate("history")}><Icon name="back" size={16} /> {t("Parts.backToPositions")}</button>
         {!familyEditor && <button type="button" disabled={busy} onClick={() => navigate("plan")}>{t("Parts.purchasePlan")}</button>}
       </div>}
       {notice && <p className="own-note" role="status">{notice}</p>}
@@ -322,11 +321,11 @@ export function Parts({ car, zone, focusPartId, onVisit, onOpenServiceLog, stand
           </button>
         </div>}
         <div className="own-actions">
-          <button type="button" className="own-primary" onClick={() => navigate("new")}>{t("Parts.newPosition")}</button>
-          {manageCar && <button type="button" onClick={() => edit({ zone: filter || "engine" })}>{t("Parts.addPart")}</button>}
+          <button type="button" className="own-primary" onClick={() => navigate("new")}>{manageCar ? t("Parts.planAPurchase") : t("Parts.findAPart")}</button>
+          {manageCar && <button type="button" onClick={() => edit({ zone: filter || "engine" })}>{t("Parts.recordInstallation")}</button>}
         </div>
         {warranties.isError && <p className="own-error" role="alert">{t("Parts.warrantiesUnavailable")} <button type="button" onClick={() => void warranties.refetch()}>{t("Parts.retry")}</button></p>}
-        {!entries.length && <p className="own-note">{needle || attentionActive ? t("Parts.noMatches") : t("Parts.noInstallationsYetCreateANewPositionTo")}</p>}
+        {!entries.length && <p className="own-note">{needle || attentionActive ? t("Parts.noMatches") : t("Parts.onlyInstalledPartsAppearInHistory")}</p>}
         {entries.map(({ current, distanceKm, previous }) => (
           <article className="own-card own-stack" key={current.id} data-part-id={current.id} data-focused={current.id === focusPartId ? "" : undefined}>
             <header>

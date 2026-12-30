@@ -268,7 +268,9 @@ export function ExpenseFuelInsight({
       ) : null}
       {insight.anomalyPercent !== null && (
         <p className="expense-fuel-insight__anomaly">
-          {t("ExpenseSheet.consumptionUp")}{insight.anomalyPercent}{t("ExpenseSheet.vs90DayAverage")}
+          {parsedDraftLiters === null
+            ? t("ExpenseReadingsFields.fuelUseOnPreviousFillUpsWasAnomalyPercent", { anomalyPercent: insight.anomalyPercent })
+            : <>{t("ExpenseSheet.consumptionUp")}{insight.anomalyPercent}{t("ExpenseSheet.vs90DayAverage")}</>}
         </p>
       )}
     </div>

@@ -19,7 +19,7 @@ import {
   useTiresQuery,
 } from "../lib/queries.ts";
 import { currentSeason, seasonalPresets, seasons, tirePreparation, type Season } from "../lib/seasonal-preparation.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import "./InspectionsSheet.css";
@@ -59,13 +59,13 @@ export function InspectionsSheet({ onClose, onSaved, draft }: SheetProps & { dra
     return <TemplateEditor draft={view.draft} onClose={toList} onStart={start} />;
   }
   return (
-    <DraggableSheet open formLayout focusOnOpen title={t("InspectionsSheet.inspections")} onClose={onClose}
+    <Sheet open formLayout focusOnOpen title={t("InspectionsSheet.inspections")} onClose={onClose}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("InspectionsSheet.close")}</button>}
       rightAction={<button className="sheet-nav-btn right" type="button" onClick={() => edit({ name: "", items: [] })}>{t("InspectionsSheet.new")}</button>}>
       <SeasonalPreparation season={season} onSelect={setSeason} onEdit={edit} onStart={start} />
       <InspectionTemplates onEdit={edit} onStart={start} />
       <InspectionHistory />
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -255,7 +255,7 @@ function RunInspection({ template, onClose, onSaved }: SheetProps & { template: 
   }
 
   return (
-    <DraggableSheet open formLayout focusOnOpen title={t("InspectionsSheet.inspection")} onClose={onClose} dismissDisabled={create.isPending}
+    <Sheet open formLayout focusOnOpen title={t("InspectionsSheet.inspection")} onClose={onClose} dismissDisabled={create.isPending}
       leftAction={<button className="sheet-nav-btn left" type="button" disabled={create.isPending} onClick={onClose}>{t("InspectionsSheet.back")}</button>}
       bottomAction={
         <div className="inspection-footer">
@@ -288,7 +288,7 @@ function RunInspection({ template, onClose, onSaved }: SheetProps & { template: 
           </div>
         ))}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }
 

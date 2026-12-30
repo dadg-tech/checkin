@@ -1,3 +1,4 @@
+import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { useFeedbackVisible } from "../app/WorkspaceNotifications.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -5,7 +6,6 @@ import { usePull } from "./usePull.ts";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMotion, useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx";
-import { useGridPill } from "../lib/motion/useGridPill.ts";
 import { consumeAnchor, morphFromRect } from "../lib/motion/sharedElement.ts";
 import { spring } from "../lib/motion/presets.ts";
 import "./mobile.css";
@@ -15,6 +15,7 @@ import type { CarOption } from "@shared/types";
 import { RecordButton } from "../app/RecordButton.tsx";
 import { sections as tabs, sectionFor, WorkspaceSidebar, WorkspaceToolbar, type PrimaryTabId } from "../app/WorkspaceChrome.tsx";
 import { loadingShell } from "../app/GarageEmptyState.tsx";
+import type { PwaInstallState } from "../lib/pwa.ts";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { t } from "../lib/i18n.ts";
 import { useTripsQuery } from "../lib/queries.ts";
@@ -27,15 +28,18 @@ import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import Home from "./Home.tsx";
 
 const Composer = lazy(() => import("./Composer.tsx"));
-const Expenses = lazy(() => import("./Expenses.tsx"));
+const loadExpenses = () => import("./Expenses.tsx");
+const Expenses = lazy(loadExpenses);
 const Journal = lazy(() => import("./Journal.tsx"));
-const Service = lazy(() => import("./Service.tsx"));
+const loadService = () => import("./Service.tsx");
+const Service = lazy(loadService);
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
 const ServiceTools = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceTools })));
-const Assistant = lazy(() => import("./Assistant.tsx"));
+const loadAssistant = () => import("./Assistant.tsx");
+const Assistant = lazy(loadAssistant);
 const Road = lazy(() => import("./Road.tsx"));
-const TripStart = lazy(() => import("./Road.tsx").then(m => ({ default: m.TripStart })));
-const More = lazy(() => import("./More.tsx"));
+const loadMore = () => import("./More.tsx");
+const More = lazy(loadMore);
 const CarPicker = lazy(() => import("./More.tsx").then(m => ({ default: m.CarPicker })));
 
 type TabRefs = RefObject<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>;
@@ -67,51 +71,46 @@ function PullToRefresh() {
 function Pencil({ disabled }: { disabled: boolean }) {
   const { page, user, expenses, isOnline, openComposer, openExpense } = useMobile();
   const feedbackVisible = useFeedbackVisible(expenses.feedback);
-  const [menu, setMenu] = useState<"service" | "start" | null>(null);
-  const closeMenu = useCallback(() => setMenu(null), []);
+  const [serviceMenu, setServiceMenu] = useState(false);
+  const closeMenu = useCallback(() => setServiceMenu(false), []);
   const trips = useTripsQuery(false, page === "road");
   const trip = trips.data?.items.find(item => !item.endDate);
+  const compose = page === "garage" || (page === "road" && !trip);
   const label = page === "service" ? t("Workspace.logWorkOrAddATask")
-    : page === "garage" ? t("Workspace.newRecord")
-    : page === "road" ? trip ? t("Workspace.tripExpense") : t("Workspace.startATrip")
+    : compose ? t("Workspace.newRecord")
+    : page === "road" ? t("Workspace.tripExpense")
     : t("Workspace.newExpense");
   function add() {
     telegramHaptic("light");
-    if (page === "garage") openComposer();
-    else if (page === "service") setMenu("service");
-    else if (page === "road" && !trip) setMenu("start");
+    if (compose) openComposer();
+    else if (page === "service") setServiceMenu(true);
     else openExpense(page === "road" ? trip?.id : undefined);
   }
   return <>
-    <RecordButton label={label} service={page === "service"} userId={user.id}
+    <RecordButton label={label} service={page === "service"} expense={page === "expenses" || page === "journal" || (page === "road" && !!trip)} userId={user.id}
       disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline}
       freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer} />
     <Suspense fallback={null}>
-      {menu === "service" && <ServiceMenu onClose={closeMenu} />}
-      {menu === "start" && <TripStart onClose={closeMenu} />}
+      {serviceMenu && <ServiceMenu onClose={closeMenu} />}
     </Suspense>
   </>;
 }
 
 // Keep unrelated garage updates out of Motion's layout measurements.
-const TabFace = memo(function TabFace({ icon, selected, dockPill }: {
+const TabFace = memo(function TabFace({ icon, selected }: {
   icon: typeof tabs[number]["icon"];
   selected: boolean;
-  dockPill?: RefObject<HTMLSpanElement | null>;
 }) {
   const m = useMotion();
-  const glyph = <Glyph name={icon} />;
-  const indicator = selected && <span ref={dockPill} className="tab-pill" aria-hidden="true" />;
-  if (!m) return <>{indicator}<span className="tab-glyph">{glyph}</span></>;
-  return <m.Layer>
-    {dockPill ? indicator : selected && <m.span className="tab-pill" aria-hidden="true"
-      layoutId="rail-pill" transition={spring.snappy} />}
-    <m.span className="tab-glyph" initial={false} transition={spring.bouncy}
-      whileHover={{ y: -1 }} whileTap={{ scale: .9 }}>
-      {glyph}
-    </m.span>
-  </m.Layer>;
+  return <>
+    {selected && (m ? <m.Layer layout>
+      <m.span className="tab-pill" aria-hidden="true" layoutId="primary-navigation" transition={spring.snappy} />
+    </m.Layer> : <span className="tab-pill" aria-hidden="true" />)}
+    <span className="tab-glyph"><Glyph name={icon} /></span>
+  </>;
 });
+
+const preloadTab = { expenses: loadExpenses, assistant: loadAssistant, service: loadService, more: loadMore };
 
 function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const mobile = useMobile();
@@ -128,7 +127,6 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
-  const { pill, prepare } = useGridPill(wide ? -1 : tabs.findIndex(item => item.page === current), refs);
   const selection = useRef(0);
   function select(index: number) {
     const tab = tabs[index];
@@ -140,7 +138,6 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
       return;
     }
     const request = ++selection.current;
-    if (!wide) prepare(index);
     if (tab.page !== page) selectionHaptic();
     const root = document.documentElement;
     // Compact tabs use the panel animation below. Capturing the scroll surface
@@ -170,24 +167,29 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
     select(next);
     refs.current[next]?.focus({ preventScroll: true });
   }
-  return <><div className={wide ? "rail-tabs" : "tabs"} role="tablist" aria-label={t("App.garageSections")}
-      aria-orientation={wide ? "vertical" : "horizontal"}>
-      {tabs.map(({ id, page: destination, name, icon }, index) => {
-        const selected = current === destination;
-        return <button {...(!wide && hold)} key={id} id={"tab-" + id} ref={el => {
-          refs.current[index] = el;
-          if (id !== "more" && id !== "assistant") tabRefs.current[id] = el;
-        }} className={"tab-item" + (id === "assistant" ? " tab-helper" : "") + (selected ? " on" : "")}
-          type="button" role="tab" title={name} aria-label={name} aria-selected={selected}
-          aria-controls={selected ? "mobile-view" : undefined} aria-current={selected ? "page" : undefined}
-          aria-describedby={id === "maintenance" && maintenance.maintenanceUrgency ? "tab-maintenance-urgency" : undefined}
-          data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
-          onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
-          <TabFace icon={icon} selected={selected} dockPill={wide ? undefined : pill} />
-          <span className="tab-label">{name}</span>
-        </button>;
-      })}
-    </div>
+  const sectionsLabel = t("App.garageSections");
+  const buttons = tabs.map(({ id, page: destination, name, icon }, index) => {
+    const selected = current === destination;
+    return <button {...(!wide && hold)} key={id} id={"tab-" + id} ref={el => {
+      refs.current[index] = el;
+      if (id !== "more" && id !== "assistant") tabRefs.current[id] = el;
+    }} className={"tab-item" + (id === "assistant" ? " tab-helper" : "") + (selected ? " on" : "")}
+      type="button" role="tab" title={name} aria-label={name} aria-selected={selected}
+      aria-controls={selected ? "mobile-view" : undefined} aria-current={selected ? "page" : undefined}
+      aria-describedby={id === "maintenance" && maintenance.maintenanceUrgency ? "tab-maintenance-urgency" : undefined}
+      data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
+      onPointerDownCapture={() => {
+        if (!selected && destination !== "garage" && navigator.onLine) void preloadTab[destination]().catch(() => {});
+      }}
+      onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
+      <TabFace icon={icon} selected={selected} />
+      <span className="tab-label">{name}</span>
+    </button>;
+  });
+  return <>
+    {wide
+      ? <div className="rail-tabs" role="tablist" aria-label={sectionsLabel} aria-orientation="vertical">{buttons}</div>
+      : <GlassSurface variant="dock" className="tabs" role="tablist" aria-label={sectionsLabel} aria-orientation="horizontal">{buttons}</GlassSurface>}
     {quick && <MobileSheet title={quick.name} onClose={() => setQuick(null)}>
       <div className="car-actions">
         {quick.page === "garage" && <>
@@ -224,6 +226,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
 }
 
 interface WorkspaceProps {
+  installState: PwaInstallState;
   sheetOpen: boolean;
   tabRefs: TabRefs;
   renderProfile: (onClose: () => void, section?: ProfileSection) => ReactNode;
@@ -245,7 +248,7 @@ interface WorkspaceProps {
   toolsHaveHeader: boolean;
 }
 
-function Page({ renderProfile, botUsername, canInvite, onImportCsv, cars, onSelectCar }: WorkspaceProps) {
+function Page({ installState, renderProfile, botUsername, canInvite, onImportCsv, cars, onSelectCar }: WorkspaceProps) {
   const { page } = useMobile();
   switch (page) {
     case "garage": return <Home cars={cars} onSelectCar={onSelectCar} />;
@@ -254,7 +257,7 @@ function Page({ renderProfile, botUsername, canInvite, onImportCsv, cars, onSele
     case "expenses": return <Expenses />;
     case "journal": return <Journal />;
     case "road": return <Road />;
-    default: return <More renderProfile={renderProfile} botUsername={botUsername} canInvite={canInvite} onImportCsv={onImportCsv} />;
+    default: return <More installState={installState} renderProfile={renderProfile} botUsername={botUsername} canInvite={canInvite} onImportCsv={onImportCsv} />;
   }
 }
 

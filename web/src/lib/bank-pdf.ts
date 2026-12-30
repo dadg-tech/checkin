@@ -405,7 +405,7 @@ function pageLines(items: { x: number; y: number; text: string }[]): string[] {
   return lines;
 }
 
-async function readPdfLines(data: Uint8Array, mode: "statement" | "first-page"): Promise<string[]> {
+async function readPdfLines(data: Uint8Array, mode: "statement" | "first-page", onPages?: (count: number) => void): Promise<string[]> {
   if (data.byteLength > 10 * 1024 * 1024) throw new Error(t("bank-pdf.selectAPDFUpTo10MB"));
   const decoder = new TextDecoder();
   if (decoder.decode(data.subarray(0, 5)) !== "%PDF-") throw new Error(unsupported);
@@ -426,6 +426,7 @@ async function readPdfLines(data: Uint8Array, mode: "statement" | "first-page"):
   const protectedPdf = new Error(encrypted);
   try {
     const pdf = await task.promise;
+    onPages?.(pdf.numPages);
     const pageCount = mode === "first-page" ? 1 : pdf.numPages;
     if (pageCount > 200) throw tooLarge;
     if (mode === "statement" && await pdf.getPermissions()) throw protectedPdf;
@@ -485,9 +486,9 @@ export function isBankStatementLines(lines: string[]): boolean {
   return false;
 }
 
-export async function inspectReceiptPdf(data: Uint8Array): Promise<"statement" | "other" | "unreadable"> {
+export async function inspectReceiptPdf(data: Uint8Array, onPages?: (count: number) => void): Promise<"statement" | "other" | "unreadable"> {
   try {
-    const lines = await readPdfLines(data, "first-page");
+    const lines = await readPdfLines(data, "first-page", onPages);
     return isBankStatementLines(lines) ? "statement" : "other";
   } catch {
     return "unreadable";

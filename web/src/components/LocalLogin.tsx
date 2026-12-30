@@ -28,7 +28,7 @@ export function LocalLogin() {
   }
 
   return (
-    <form className="auth-actions" onSubmit={login}>
+    <form className="auth-actions flex flex-col gap-3" onSubmit={login}>
       <label htmlFor="local-key">{t("LocalLogin.signInKey")}</label>
       <input id="local-key" type="password" autoComplete="current-password" required disabled={pending} />
       {error && <div className="auth-error" role="alert">{error}</div>}

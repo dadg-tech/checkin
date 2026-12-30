@@ -1,3 +1,5 @@
+import { Select } from "../ui/Select.tsx";
+import { ProfileSwitch } from "../ui/Switch.tsx";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
@@ -11,7 +13,7 @@ import { draftConsent, observeExpenseDrafts, setDraftConsent } from "../lib/expe
 import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
 import { LazyPanel } from "./ChunkBoundary.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { ChevronRightIcon, Icon, SlidersIcon } from "./Icons.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 import "./UserProfile.css";
@@ -100,7 +102,7 @@ export function UserProfile(props: UserProfileProps) {
   const content = <ProfileContent {...props} />;
   if (!onClose || props.section) return content;
   return (
-    <DraggableSheet
+    <Sheet
       open
       title={t("UserProfile.profile")}
       formLayout
@@ -109,7 +111,7 @@ export function UserProfile(props: UserProfileProps) {
       bottomAction={<button type="button" className="sheet-primary-btn" onClick={onClose}>{t("UserProfile.done")}</button>}
     >
       {content}
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -135,14 +137,11 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
     <section className="profile-notifications" aria-labelledby="expense-drafts-heading">
       <h3 className="form-group-label" id="expense-drafts-heading">{t("UserProfile.expenseDrafts")}</h3>
       <div className="form-group">
-        <button type="button" className="form-cell profile-switch" role="switch"
-          aria-checked={enabled === true} aria-disabled={enabled === null} aria-describedby="expense-drafts-note"
-          onClick={() => {
-            if (enabled !== null) setFailed(!setDraftConsent(userId, !enabled));
-          }}>
+        <ProfileSwitch
+          checked={enabled === true} locked={enabled === null} describedBy="expense-drafts-note"
+          onChange={next => setFailed(!setDraftConsent(userId, next))}>
           {t("UserProfile.saveUnfinishedExpensesOnThisDeviceFor30")}
-          <span aria-hidden="true" />
-        </button>
+        </ProfileSwitch>
       </div>
       <p className="sheet-section-note" id="expense-drafts-note" role="status">
         {enabled === null || failed ? t("UserProfile.deviceStorageUnavailableSettingUnchanged")
@@ -237,9 +236,11 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
 
       {onClose && show("garage") && children}
       {(show("family") || section === "invite") && <section className="profile-access">
-        <h2 className="form-group-label">{t("UserProfile.garageAccess")}</h2>
+        {!section && <h2 className="form-group-label">{t("UserProfile.garageAccess")}</h2>}
         <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingAccess")}</div>}>
           {show("family") && <FamilyAccessSection
+            key={`${user.id}:${activeCar?.id}`}
+            initiallyOpen={section === "family"}
             userId={user.id}
             cars={cars}
             activeCarId={activeCar?.id}
@@ -247,50 +248,33 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             canInvite={!readOnly}
             isOnline={isOnline}
           />}
-          {canInviteFriends && <InviteSection userId={user.id} isOnline={isOnline} />}
+          {canInviteFriends && show("invite") && <InviteSection userId={user.id} isOnline={isOnline} />}
         </Suspense>
       </section>}
       {(show("reminders") || section === "calendar") && <ProfileGroup title={t("UserProfile.reminders")}>
+        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
+          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly}
+            topicCount={notifications && switches.filter(([key]) => key !== "aiInsights" && notifications[key]).length} />
+        </Suspense>}
         {show("reminders") && <section className="profile-notifications" aria-labelledby="notifications-heading">
           <h3 className="form-group-label" id="notifications-heading">{t("UserProfile.notificationTypes")}</h3>
           {notifications ? (
             <div className="form-group" aria-busy={update.isPending}>
               {typeof notifications.weatherAlerts === "boolean" && (
-                <label className="form-cell profile-weather-city">
-                  {t("UserProfile.forecastCity")}
-                  <select
-                    value={cityCode}
-                    disabled={locked}
-                    onChange={(event) => update.mutate({ cityCode: event.currentTarget.value })}
-                  >
-                    <option value="">{t("UserProfile.none")}</option>
-                    {weatherCities.map(([code]) => <option key={code} value={code}>{t(`weatherCity.${code}`)}</option>)}
-                  </select>
-                </label>
+                <Select label={t("UserProfile.forecastCity")} value={cityCode} disabled={locked}
+                  onChange={cityCode => update.mutate({ cityCode })}
+                  items={[{ value: "", label: t("UserProfile.none") },
+                    ...weatherCities.map(([code]) => ({ value: code, label: t(`weatherCity.${code}`) }))]} />
               )}
               {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
-                <button
-                  className="form-cell profile-switch"
-                  key={key}
-                  type="button"
-                  role="switch"
-                  aria-checked={notifications[key]}
-                  aria-disabled={locked || (key === "weatherAlerts" && !notifications.weatherAlerts && !cityCode)}
-                  aria-describedby={locked ? "notification-status" : undefined}
-                  onClick={() => {
-                    if (locked) return;
-                    if (key === "weatherAlerts") {
-                      if (cityCode || notifications.weatherAlerts) {
-                        update.mutate({ weatherAlerts: !notifications.weatherAlerts });
-                      }
-                    } else {
-                      update.mutate({ [key]: !notifications[key] });
-                    }
-                  }}
+                <ProfileSwitch key={key}
+                  checked={notifications[key]}
+                  locked={locked || (key === "weatherAlerts" && !notifications.weatherAlerts && !cityCode)}
+                  describedBy={locked ? "notification-status" : undefined}
+                  onChange={next => update.mutate({ [key]: next })}
                 >
                   {label}
-                  <span aria-hidden="true" />
-                </button>
+                </ProfileSwitch>
               ))}
             </div>
           ) : null}
@@ -311,9 +295,6 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           </p>
           {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
         </section>}
-        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
-          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly} />
-        </Suspense>}
         {show("calendar") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
           <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} initiallyOpen={!!section} />
         </Suspense>}
@@ -323,7 +304,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           {show("language") && <LanguageSwitch className="disclosure-btn" />}
           {show("region") && <LazyPanel
             load={loadRegionalSettings}
-            componentProps={{}}
+            componentProps={{ initiallyOpen: section === "region" }}
             loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
             errorMessage={t("UserProfile.couldNotLoadRegionalSettings")}
           />}

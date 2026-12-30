@@ -1,3 +1,4 @@
+import { Icon } from "../Icons.tsx";
 import { t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useRef, useState } from "react";
@@ -73,7 +74,7 @@ export function AssistantConsentFields({ review, history, busy, truncated, onCha
             onClick={() => removeFactLine(idx)}
           >
             <span>{line}</span>
-            <span className="own-fact-remove" aria-hidden="true">×</span>
+            <span className="own-fact-remove" aria-hidden="true"><Icon name="close" size={16} /></span>
           </button>
         ))}
       </div>

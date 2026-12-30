@@ -191,6 +191,7 @@ export function useUpdateCarMutation() {
       if (!isActiveUser(qc, userId)) return;
       qc.setQueryData(key(queryKeys.car), car);
       void qc.invalidateQueries({ queryKey: carsKey(userId) });
+      void qc.invalidateQueries({ queryKey: key(queryKeys.carPassport) });
     },
   });
 }

@@ -1,4 +1,4 @@
-import { BrandMark } from "../components/Icons.tsx";
+import { BrandMark, Icon } from "../components/Icons.tsx";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CarsResponse } from "@shared/types";
@@ -47,7 +47,7 @@ export function SessionOfflineView({ isOnline, onRetryConnection, onRetry }: Ses
           />
           <main className="auth-screen">
             <div className="auth-card">
-              <div className="auth-brand">
+              <div className="auth-brand grid gap-2">
                 <BrandMark />
                 <h1 className="auth-title">{t("SessionGate.checkIn")}</h1>
                 <p className="auth-subtitle">
@@ -97,7 +97,7 @@ export function DadgNoticeBanner({ notice, onDismiss }: DadgNoticeBannerProps) {
         onClick={onDismiss}
         aria-label={t("SessionGate.dismiss")}
       >
-        ×
+        <Icon name="close" size={18} />
       </button>
     </div>
   );

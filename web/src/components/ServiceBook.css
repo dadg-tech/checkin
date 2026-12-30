@@ -33,6 +33,26 @@ body:has(.service-book-page) {
   margin-top: var(--space-4);
 }
 
+.passport-export-title {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.passport-export-mode {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+  cursor: pointer;
+}
+
+.passport-export-mode input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+
 .service-book-toolbar-row {
   display: flex;
   flex-wrap: wrap;
@@ -488,6 +508,49 @@ body:has(.service-book-page) {
   margin-top: 2px;
 }
 
+.service-book-vin-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+  width: 100%;
+  margin-block: -6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  text-align: start;
+  cursor: pointer;
+}
+
+.service-book-vin-action svg:last-child {
+  margin-inline-start: auto;
+  color: var(--ink-2);
+}
+
+@media screen {
+  .service-book-page[data-layout="compact"] .service-book-readiness-list li:has(.service-book-vin-action) {
+    grid-column: 1 / -1;
+    padding-block: var(--space-1);
+  }
+
+  .service-book-page[data-layout="compact"] .service-book-vin-action {
+    margin: 0;
+  }
+
+  .service-book-page[data-layout="compact"] .service-book-vin-action .service-book-readiness-badge-copy {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    font-size: var(--text-row);
+  }
+
+  .service-book-page[data-layout="compact"] .service-book-vin-action strong {
+    color: inherit;
+    font: inherit;
+  }
+}
+
 .service-book-readiness-list li[data-ready="true"] svg {
   color: var(--success);
 }
@@ -794,7 +857,11 @@ body:has(.service-book-page) {
 }
 
 .service-book-passport-section .car-passport > h3.form-group-label {
-  padding-inline: 4px;
+  display: none;
+}
+
+.service-book-passport-section input[name="vin"] {
+  scroll-margin-top: calc(100px + var(--safe-top));
 }
 
 .service-book-passport-section .car-passport .form-group {

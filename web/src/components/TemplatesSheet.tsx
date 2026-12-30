@@ -24,7 +24,7 @@ import {
   type TemplateDraft,
   type TemplateValidationResult,
 } from "../lib/templates.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { CategoryIcon } from "./Icons.tsx";
 
 type ViewMode =
@@ -231,7 +231,7 @@ export function TemplatesSheet({
         : t("TemplatesSheet.editTemplate");
 
   return (
-    <DraggableSheet
+    <Sheet
       open={open}
       title={title}
       formLayout
@@ -552,6 +552,6 @@ export function TemplatesSheet({
           ) : null}
         </form>
       )}
-    </DraggableSheet>
+    </Sheet>
   );
 }

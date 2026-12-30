@@ -1,3 +1,4 @@
+import "./styles/trips.css";
 import { useState } from "react";
 import type { Expense } from "@shared/types";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -13,14 +14,14 @@ import SavedPlacesSection from "./SavedPlaces.tsx";
 import { Glyph, MobileHead } from "./ui.tsx";
 import { MobileParkingClock } from "./ParkingTools.tsx";
 
-export { RoadTripDetails, TripStart };
+export { RoadTripDetails };
 
 type Overlay = { kind: "start" }
   | { kind: "trip" | "finish" | "split"; id: number }
   | { kind: "expense"; id: number; expense: Expense; standalone?: boolean };
 
 export default function Road() {
-  const { back, car, user, isArchived, isOnline, notify, openExpense, openParking, sheets } = useMobile();
+  const { back, car, user, isArchived, isOnline, notify, platform, openExpense, openParking, sheets } = useMobile();
   const { readOnly, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const { data: parking } = useParkingQuery(car.id);
@@ -44,8 +45,8 @@ export default function Road() {
 
   return <>
     <MobileHead title={t("Road.onTheRoad")} onBack={back} action={null} />
-    <div className="road-overview">
-      <div className="road-primary">
+    <div className="road-overview contents">
+      <div className="road-primary contents">
         {(writable || parked) && <button type="button" className="auto-row road-trip road-parking-action" data-action="parking" aria-haspopup="dialog" onClick={openParking}>
           <Glyph name="parking" />
           <span>{parked ? <>{t("Road.manageParking")}<small>{t("Road.extendTheTimerOrFinish")}</small></>
@@ -59,8 +60,8 @@ export default function Road() {
           <section className="mobile-trip-current" aria-labelledby="active-trip-title">
             <p className="mobile-trip-status">{t("Road.currentTrip")}</p>
             <h2 id="active-trip-title">{active.name}</h2>
-            <p className="mobile-trip-meta">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
-            <div className="mobile-trip-budget" data-over={balance !== null && balance < 0 ? "" : undefined}>
+            <p className="mobile-trip-meta tabular-nums">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
+            <div className="mobile-trip-budget tabular-nums" data-over={balance !== null && balance < 0 ? "" : undefined}>
               <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> <span>{t("Road.of")} {money(budget)}</span></>}</span>
               {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
                 aria-label={t("Road.budgetUsed")} />}
@@ -69,13 +70,13 @@ export default function Road() {
               {balance !== null && <div><dt>{balance < 0 ? t("Road.overBudget") : t("Road.remaining")}</dt><dd>{money(Math.abs(balance))}</dd></div>}
               <div><dt>{tripCostLabel()}</dt><dd>{tripCostPerDistance(active)}</dd></div>
             </dl>
-            {writable && <div className="mobile-trip-actions">
-              <button className="btn-primary" type="button" data-action="add-expense" disabled={disabled}
-                onClick={() => openExpense(active.id)}>{t("Road.addExpense")}</button>
+            {writable && (canFinish || platform !== "mobile") && <div className="mobile-trip-actions">
+              {platform !== "mobile" && <button className="btn-primary" type="button" data-action="add-expense" disabled={disabled}
+                onClick={() => openExpense(active.id)}>{t("Road.addExpense")}</button>}
               {canFinish && <button className="mobile-text-button" type="button" data-action="end-trip" aria-haspopup="dialog" disabled={disabled}
                 onClick={() => setOverlay({ kind: "finish", id: active.id })}>{t("Road.finish")}</button>}
             </div>}
-            {writable && !canFinish && <p className="mobile-trip-meta">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>}
+            {writable && !canFinish && <p className="mobile-trip-meta tabular-nums">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>}
           </section>
           <section className="auto-section road-expenses" aria-labelledby="active-trip-expenses-title">
             <div className="auto-section-title"><h2 id="active-trip-expenses-title">{t("Road.tripExpenses")}</h2></div>
@@ -91,8 +92,8 @@ export default function Road() {
         </> : trips.data && writable && <section className="mobile-trip-current">
           <button type="button" className="road-new" data-trip-new="" aria-haspopup="dialog" disabled={disabled}
             onClick={() => setOverlay({ kind: "start" })}>
-            <span><Glyph name="map" /> {t("Road.newTrip")}</span>
-            <b>{t("Road.whereAreWeGoing")}</b><small>{t("Road.enterARouteAndBudget")}</small>
+            <b>{t("Road.newTrip")}</b>
+            <small>{t("Road.enterARouteTheBudgetIsOptional")}</small>
             <Glyph name="plus" />
           </button>
         </section>}
@@ -100,16 +101,16 @@ export default function Road() {
         <SavedPlacesSection key={`${user.id}:${car.id}`} parking={parked}
           onOpenExpense={expense => setOverlay({ kind: "expense", id: 0, expense, standalone: true })} />
       </div>
-      {past && <section className="auto-section road-history" aria-labelledby="past-trips-title">
+      {past && past.length > 0 && <section className="auto-section road-history" aria-labelledby="past-trips-title">
         <div className="auto-section-title"><h2 id="past-trips-title">{t("Road.pastTrips")}</h2></div>
         <div className="r-list mobile-flat-list trip-list">
-          {past.length > 0 ? past.map(trip => <button key={trip.id} type="button" className="r-row" data-action="trip-past" aria-haspopup="dialog"
+          {past.map(trip => <button key={trip.id} type="button" className="r-row" data-action="trip-past" aria-haspopup="dialog"
             onClick={() => setOverlay({ kind: "trip", id: trip.id })}>
             <span className="op-ico tint-teal"><Glyph name="map" /></span>
             <span className="r-main"><span className="r-title">{trip.name}</span><span className="r-meta">{tripDates(trip)} · {formatOdometerKm(trip.distanceKm)}</span></span>
             <span className="r-val">{money(trip.totalKopecks)}</span>
             <Glyph name="chevron-right" className="sm chev" />
-          </button>) : <p className="mobile-empty">{t("Road.completedTripsAppearHere")}</p>}
+          </button>)}
         </div>
       </section>}
     </div>

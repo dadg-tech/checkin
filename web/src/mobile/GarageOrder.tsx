@@ -89,11 +89,11 @@ export function GarageOrder({ blocks, editing, onEdit }: {
   }
 
   return <>
-    {visible.map(id => <div key={id} className="garage-block" {...hold}>{blocks[id]}</div>)}
+    {visible.map(id => <div key={id} className="garage-block flow-root select-none" {...hold}>{blocks[id]}</div>)}
     {editing && <MobileSheet title={t("Home.arrange")} onClose={() => { finishDrag(); onEdit(false); }}>
       <div ref={listRef} className="garage-order" role="list">
-        {visible.map((id, index) => <div key={id} data-block={id} data-dragging={dragging === id ? "" : undefined} role="listitem">
-          <span>{labels[id]}</span>
+        {visible.map((id, index) => <div key={id} className="flex min-h-[52px] items-center gap-1 px-2 py-1" data-block={id} data-dragging={dragging === id ? "" : undefined} role="listitem">
+          <span className="min-w-0 flex-1 wrap-anywhere">{labels[id]}</span>
           <button type="button" disabled={!index} aria-label={labels[id] + " · " + t("Home.up")} onClick={() => move(id, visible[index - 1])}><Glyph name="chevron-down" /></button>
           <button type="button" disabled={index === visible.length - 1} aria-label={labels[id] + " · " + t("Home.down")} onClick={() => move(id, visible[index + 1])}><Glyph name="chevron-down" /></button>
           <span className="garage-grip" aria-hidden="true" onPointerDown={event => {

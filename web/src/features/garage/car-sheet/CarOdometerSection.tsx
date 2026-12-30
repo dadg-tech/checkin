@@ -1,15 +1,16 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { CarResponse, OdometerListResponse } from "@shared/types";
+import type { CarResponse, Expense, OdometerListResponse, OdometerReading, ServiceLog } from "@shared/types";
 import { getErrorMessage, isRetryableWriteError } from "../../../lib/api.ts";
 import { useCarScope } from "../../../lib/car-scope.ts";
 import { formatDateRu, todayIso } from "../../../lib/date.ts";
+import { useGarageAccess } from "../../../lib/garage-access.tsx";
 import { generateIdempotencyKey } from "../../../lib/draft.ts";
 import { locale, t } from "../../../lib/i18n.ts";
 import { formatOdometerKm, parseOdometerKm } from "../../../lib/money.ts";
 import { useOfflineQueue } from "../../../lib/offline-queue-context.tsx";
-import { useCreateOdometerMutation, useLatestMileageCapture } from "../../../lib/queries.ts";
+import { useCreateOdometerMutation, useExpenseHistoryQuery, useLatestMileageCapture, useServiceLogsQuery } from "../../../lib/queries.ts";
 import { regional } from "../../../lib/regional.ts";
 import type { CarSheetFocus } from "../useCarDetails.ts";
 import { Icon } from "../../../components/Icons.tsx";
@@ -17,9 +18,65 @@ import { ReadingInput } from "../../../components/ReadingInput.tsx";
 
 const DashboardMileageScan = lazy(() => import("../../../components/DashboardMileageScan.tsx").then(m => ({ default: m.DashboardMileageScan })));
 
+export interface ReadingLinks {
+  openExpense: (expense: Expense) => void;
+  openService: (log: ServiceLog) => void;
+}
+
+function ReadingHistory({ readings, currentYear, links }: {
+  readings: OdometerReading[];
+  currentYear: number;
+  links?: ReadingLinks;
+}) {
+  const { canChangeRecord } = useGarageAccess();
+  const { data: service } = useServiceLogsQuery(false);
+  const { data: expenses } = useExpenseHistoryQuery(false);
+  const groups = new Map<string, OdometerReading[]>();
+  for (const reading of readings) {
+    const key = reading.recordedDate + "/" + reading.odometerKm;
+    const group = groups.get(key);
+    if (group) group.push(reading);
+    else if (groups.size < 5) groups.set(key, [reading]);
+  }
+
+  function source(reading: OdometerReading, expanded = false) {
+    const expense = reading.source === "expense" && expenses?.items.find(item => item.id === reading.expenseId);
+    const label = reading.captureSource === "home_assistant" ? "Home Assistant"
+      : expense && expense.category === "fuel" ? t("ExpenseSheet.fillUp")
+        : { expense: t("CarSheet.fromExpense"), service: t("CarSheet.fromService"), manual: t("CarSheet.manual") }[reading.source];
+    const content = <>{label}{reading.observedAt && <> · <time dateTime={reading.observedAt}>{new Date(reading.observedAt).toLocaleTimeString(locale)}</time></>}</>;
+    if (!expanded || !links) return content;
+    const log = reading.source === "service" && service?.items.find(item => item.id === reading.serviceLogId);
+    const open = expense && canChangeRecord(expense.createdBy) ? () => links.openExpense(expense)
+      : log && canChangeRecord(log.createdBy) ? () => links.openService(log) : undefined;
+    return open ? <button type="button" className="odo-source-link" onClick={open}>
+      {content}<Icon name="chevron-right" size={14} />
+    </button> : content;
+  }
+
+  return Array.from(groups, ([key, group]) => {
+    const first = group[0]!;
+    const distance = <strong className="tnum">{formatOdometerKm(first.odometerKm)}</strong>;
+    const date = formatDateRu(first.recordedDate, currentYear);
+    if (group.length === 1) return <div key={key} className="odo-history-row">
+      {distance}
+      <span className="odo-history-meta">{date} · {source(first)}</span>
+    </div>;
+    return <details key={key} className="odo-history-row">
+      <summary>
+        {distance}
+        <span className="odo-history-meta">{date} · {t("CarOdometerSection.records")} {group.length}</span>
+        <Icon name="chevron-down" size={16} />
+      </summary>
+      <ul>{group.map(reading => <li key={reading.id}>{source(reading, true)}</li>)}</ul>
+    </details>;
+  });
+}
+
 interface CarOdometerSectionProps {
   open: boolean;
   focusSection: CarSheetFocus;
+  readingLinks?: ReadingLinks;
   car: CarResponse;
   odometerQuery: UseQueryResult<OdometerListResponse>;
   readOnly: boolean;
@@ -33,6 +90,7 @@ interface CarOdometerSectionProps {
 export function CarOdometerSection({
   open,
   focusSection,
+  readingLinks,
   car,
   odometerQuery,
   readOnly,
@@ -183,19 +241,8 @@ export function CarOdometerSection({
               : queue.isOnline ? "CarSheet.loadingMileageHistory" : "CarSheet.mileageHistoryOffline")}
           </p>
         )}
-        {readings?.slice(0, 5).map((reading) => (
-          <div key={reading.id} className="odo-history-row">
-            <span className="tnum" style={{ fontWeight: 600 }}>
-              {formatOdometerKm(reading.odometerKm)}
-            </span>
-            <span className="odo-history-meta">
-              {formatDateRu(reading.recordedDate, currentYear)} ·{" "}
-              {reading.captureSource === "home_assistant" ? "Home Assistant"
-                : { expense: t("CarSheet.fromExpense"), service: t("CarSheet.fromService"), manual: t("CarSheet.manual") }[reading.source]}
-              {reading.observedAt && <> · <time dateTime={reading.observedAt}>{new Date(reading.observedAt).toLocaleTimeString(locale)}</time></>}
-            </span>
-          </div>
-        ))}
+        {readings?.length ? <ReadingHistory readings={readings} currentYear={currentYear}
+          links={!readOnly && !odometerSaving && (draftMileage === null || parsedOdo === car.odometerKm) ? readingLinks : undefined} /> : null}
       </div>
     </div>
   );

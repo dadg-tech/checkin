@@ -1,10 +1,13 @@
-import { Fragment, useId, useMemo } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import type { MaintenanceItem } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
+import { getErrorMessage } from "../lib/api.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { optionalCostRubles } from "../lib/maintenance.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { t } from "../lib/i18n.ts";
-import { formatWrappableKopecks as money } from "../lib/money.ts";
-import { useOdometerQuery, type useTemplatesQuery } from "../lib/queries.ts";
+import { formatWrappableKopecks as money, ledgerLabel } from "../lib/money.ts";
+import { useOdometerQuery, useUpdateMaintenanceItemMutation, type useTemplatesQuery } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
 import { buildHomeReserve, type HomeReserveEntry, type HomeReserveInput } from "./home-reserve.ts";
 import { Glyph } from "./ui.tsx";
@@ -18,8 +21,36 @@ interface HomeReserveProps {
   today: string;
   hasMileage: boolean;
   staleMileage: boolean;
-  /** The home screen already prompts for a plan, so an empty reserve adds nothing. */
-  hideWhenEmpty?: boolean;
+}
+
+function ReservePrice({ item }: { item: MaintenanceItem }) {
+  const update = useUpdateMaintenanceItemMutation();
+  const [value, setValue] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const label = t("HomeReserve.setPrice");
+  if (value == null) {
+    return <button className="home-reserve-link" type="button" aria-label={`${label} · ${item.title}`}
+      onClick={() => setValue("")}>{label}</button>;
+  }
+  return <form className="home-reserve-price" onSubmit={event => {
+    event.preventDefault();
+    if (update.isPending) return;
+    const result = optionalCostRubles.safeParse(value);
+    if (!result.success || result.data == null) {
+      setError(t("maintenance.enterAnAmountWithUpToTwoDecimal"));
+      return;
+    }
+    update.mutate({ id: item.id, body: { expectedAmountKopecks: result.data } }, {
+      onSuccess: () => setValue(null),
+      onError: err => setError(getErrorMessage(err)),
+    });
+  }}>
+    <input aria-label={ledgerLabel(t("MaintenanceItemSheet.expectedCost"))} placeholder={ledgerLabel(t("HomeReserve.price"))}
+      inputMode="decimal" value={value} disabled={update.isPending} onChange={event => { setValue(event.target.value); setError(null); }} />
+    <button className="home-reserve-link" type="submit" disabled={update.isPending}>{t("CarSheet.save")}</button>
+    <button className="home-reserve-link" type="button" disabled={update.isPending} onClick={() => { setValue(null); setError(null); }}>{t("CarSheet.cancel")}</button>
+    {error && <span role="alert">{error}</span>}
+  </form>;
 }
 
 export function HomeReserve({
@@ -30,10 +61,10 @@ export function HomeReserve({
   today,
   hasMileage,
   staleMileage,
-  hideWhenEmpty = false,
 }: HomeReserveProps) {
   const { maintenance, forms, sheets, journal, navigate, readOnly, isArchived, isOnline } = useMobile();
   const { carId, currency } = useCarScope();
+  const { canAssignMaintenance, canChangeRecord } = useGarageAccess();
   const odometer = useOdometerQuery(true);
   const items = maintenance.maintenanceQuery.data?.items;
   const readings = odometer.data?.items;
@@ -107,17 +138,15 @@ export function HomeReserve({
       : t("HomeReserve.through", { date: formatDateRu(model.until, year) }));
   }
   if (!model.partialCoverage && !model.hasOverlaps && model.monthlyReserveKopecks > 0) {
-    captions.push(t("HomeReserve.monthly", { amount: money(model.monthlyReserveKopecks, { currency }) }));
+    captions.push(t("HomeReserve.monthly", { amount: money(model.monthlyReserveKopecks, { currency }).replaceAll(" ", "\u00a0") }));
   }
-  if (model.unknownCount > 0) {
+  if (model.unknownCount > 0 && model.pricedCount > 0) {
     captions.push(t("HomeReserve.excludedUnknown", { count: model.unknownCount }));
   }
   const staleText = hasMileage ? t("Home.mileageIsOutOfDate") : t("HomeReserve.mileageNotSet");
   const staleAction = canWrite
     ? hasMileage ? t("CarHeroCard.updateMileage") : t("Home.setMileage")
     : t("CarHeroCard.mileageHistory");
-
-  if (hideWhenEmpty && (planEmpty || (!model.hasData && status === "loading"))) return null;
 
   return (
     <section className="home-reserve" aria-labelledby={headingId}>
@@ -180,21 +209,22 @@ export function HomeReserve({
                 const item = entry.source === "recurring" ? undefined : itemById.get(entry.itemId);
                 const overdue = entry.source !== "recurring" && entry.reason === "overdue";
                 const unpriced = entry.amountKopecks == null;
+                const canPrice = item && unpriced && canWrite && isOnline && canAssignMaintenance && canChangeRecord(item.createdBy);
                 const template = entry.source === "recurring" ? templateById.get(entry.templateId) : undefined;
                 const content = (
                   <>
                     <span className="home-reserve-row-main">
                       <strong>{entry.title}</strong>
-                      <small>{overdue && <Glyph name="alert" className="xs" />}{dateLabel(entry)} · {sourceLabel(entry)}</small>
+                      <small>{overdue && <Glyph name="alert" className="xs" />}{dateLabel(entry)}{!unpriced && <> · {sourceLabel(entry)}</>}</small>
                     </span>
-                    <span className="home-reserve-row-amount tnum" data-unpriced={unpriced ? "" : undefined}>
+                    {!canPrice && <span className="home-reserve-row-amount tnum" data-unpriced={unpriced ? "" : undefined}>
                       {entry.amountKopecks == null ? t("Forecast.noPrice") : money(entry.amountKopecks, { currency })}
-                    </span>
+                    </span>}
                     {(item || template) && <Glyph name="chevron-right" className="sm" />}
                   </>
                 );
                 return (
-                  <li key={`${carId}:${entry.key}`} className="home-reserve-item">
+                  <li key={`${carId}:${entry.key}`} className="home-reserve-item" data-editable-price={canPrice || undefined}>
                     {template
                       ? <button type="button" className="home-reserve-row" onClick={() => journal.openTemplates(template.canManage === false ? undefined : template.id)}>
                           {content}
@@ -204,6 +234,7 @@ export function HomeReserve({
                             {content}
                           </button>
                         : <div className="home-reserve-row" data-overdue={overdue ? "" : undefined}>{content}</div>}
+                    {canPrice && <ReservePrice item={item} />}
                   </li>
                 );
               })}

@@ -12,7 +12,7 @@ import { getTelegramWebApp, isTelegramMiniApp, syncTelegramBackButton } from "..
 import { VehicleMigration, sources } from "./VehicleMigration.tsx";
 import type { MigrationOptions } from "../lib/vehicle-migration.ts";
 import { CsvOriginalError, CsvPreview } from "./CsvPreview.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { DownloadIcon, Icon } from "./Icons.tsx";
 import "./CsvImportSheet.css";
 
@@ -197,7 +197,7 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
   const canImport = !!selected && (selected.count > 0 || selected.pending > 0);
   const title = report ? t("CsvImportSheet.done") : review ? t("CsvImportSheet.reviewSpreadsheet") : t("CsvImportSheet.importSpreadsheet");
   return (
-    <DraggableSheet key={title} open formLayout focusOnOpen dismissDisabled={busy} onClose={close} title={title}
+    <Sheet key={title} open formLayout focusOnOpen dismissDisabled={busy} onClose={close} title={title}
       leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={close}>{report ? t("CsvImportSheet.close") : t("CsvImportSheet.cancel")}</button>}
       bottomAction={<div className="csv-footer">
         {errorMessage && <div role="alert" className="sheet-error-box">
@@ -262,6 +262,6 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
           {source ? <VehicleMigration key={source} source={source} currency={currency} preview={file => void check(file)} /> : <Instructions />}
         </>}
       </fieldset>
-    </DraggableSheet>
+    </Sheet>
   );
 }

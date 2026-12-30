@@ -1,3 +1,4 @@
+import type { RowMeasurement } from "../ui/VirtualRows.tsx";
 import { exchangeLabel } from "../lib/exchange.ts";
 import { t } from "../lib/i18n.ts";
 import { memo, useContext } from "react";
@@ -19,6 +20,7 @@ function warrantyLabel(items?: Warranty[]) {
 }
 
 interface RowProps {
+  measurement?: RowMeasurement;
   referenceYear: number;
   groupedByDate?: boolean;
 }
@@ -67,6 +69,7 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
 
   return (
     <button
+      {...props.measurement}
       type="button"
       className="ios-row operation-row"
       data-just-saved={("expense" in props && props.fresh) || undefined}

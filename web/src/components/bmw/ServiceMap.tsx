@@ -157,6 +157,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
   const setChosen = garage?.onSelect ?? setLocalZone;
   const [filter, setFilter] = useState<"visit" | "unassigned" | null>(null);
   const lastZone = chosen ?? zoneIds.find((zone) => data.stats[zone].status === "urgent") ??
+    zoneIds.find((zone) => data.stats[zone].status === "issue") ??
     zoneIds.find((zone) => data.stats[zone].status === "soon") ??
     zoneIds.find((zone) => data.byZone[zone].length) ?? "engine";
   const summary = useRef<HTMLDivElement>(null);
@@ -370,7 +371,8 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
         <div className="map-heading" ref={summary} tabIndex={-1}>
           <div aria-live="polite" aria-atomic="true">
             <h3>{title}</h3>
-            {rows.length > 0 && <span>
+            {garage && zoneSummaryInfo?.nextAction && <span className="map-next-preview">{zoneSummaryInfo.nextAction.title}</span>}
+            {rows.length > 0 && <span className="map-heading-total">
               {garage || total === null ? recordCount(rows.length) : null}
               {total !== null && (garage ? " · " + formatKopecks(total) : formatKopecks(total) + t("ServiceMap.bySystem"))}
             </span>}
@@ -423,7 +425,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
                 <dd>
                   {zoneSummaryInfo.nextAction ? (
                     <>
-                      <strong>{zoneSummaryInfo.nextAction.title}</strong>
+                      <strong className="map-next-title">{zoneSummaryInfo.nextAction.title}</strong>
                       <span>{followUpStatus(zoneSummaryInfo.nextAction)}</span>
                     </>
                   ) : t("ServiceMap.noOpenTasks")}
@@ -540,7 +542,7 @@ function Entry({ item, controls, readOnly, quickZone, onQuickAssign }: {
     <article className="map-entry" aria-label={title}>
       <button type="button" className="map-record" onClick={open}>
         <span>
-          {item.target === "issue" && <small className="map-problem">{t("ServiceMap.openIssue")}{formatDateRu(item.issue.reportedDate, 0)}</small>}
+          {item.target === "issue" && <small className="map-problem" data-severity={item.issue.severity}>{t("ServiceMap.openIssue")}{formatDateRu(item.issue.reportedDate, 0)}</small>}
           {item.target === "maintenance" && <small data-due={item.item.status}>{t("ServiceMap.maintenance")}{formatMaintenanceRemaining(item.item)}</small>}
           {item.target === "symptom" && <small>{t("ServiceMap.symptom")}{formatDateRu(item.symptom.date, 0)}</small>}
           {work && <small>{target === "log" ? t("ServiceMap.work") : t("ServiceMap.expense")} · {formatDateRu(work.date, 0)}

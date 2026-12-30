@@ -2,6 +2,7 @@ import { useId, useRef, useState, type SubmitEvent } from "react";
 import type { StartTripRequest, Trip } from "@shared/types";
 import { ReadingInput } from "../components/ReadingInput.tsx";
 import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
+import { displayCarName } from "../lib/car-name.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
@@ -51,7 +52,8 @@ export function RoadTripForm({ trip, offline, blocked, onRetry, onClose, onSaved
       if (!trip && (!name || name.length > ROUTE_LIMIT)) {
         return invalid("route", t("RoadTripForm.enterARouteUpTo72Characters"));
       }
-      const budgetKopecks = trip ? undefined : parseRublesToKopecks(field("budget").value);
+      const budget = trip ? "" : field("budget").value.trim();
+      const budgetKopecks = budget ? parseRublesToKopecks(budget) : undefined;
       if (budgetKopecks === null) return invalid("budget", ledgerLabel(t("trips.enter001To100000000With")));
       const odometerKm = parseOdometerKm(kmReading);
       if (odometerKm === null || odometerKm < kmMin) {
@@ -88,15 +90,19 @@ export function RoadTripForm({ trip, offline, blocked, onRetry, onClose, onSaved
           <input className="input" id="trip-route" name="route" required maxLength={ROUTE_LIMIT}
             placeholder={t("RoadTripForm.moscowKazan")} autoComplete="off" disabled={save.isPending || !!retryStart} onChange={() => clearError("route")} {...hints("route")} />
         </label>
-        <label>{ledgerLabel(t("RoadTripForm.budget"))}
-          <input className="input" name="budget" inputMode="decimal" autoComplete="off" required placeholder="12 000" disabled={save.isPending || !!retryStart} onChange={() => clearError("budget")} {...hints("budget")} />
+        <label><span>{ledgerLabel(t("RoadTripForm.budget"))} · {t("RoadTripForm.optional")}</span>
+          <input className="input" name="budget" inputMode="decimal" autoComplete="off" placeholder={t("RoadTripForm.forExample12000")} disabled={save.isPending || !!retryStart} onChange={() => clearError("budget")} {...hints("budget")} />
         </label>
       </>}
-      <label>{distanceLabel(trip ? t("RoadTripForm.finalOdometerKm") : t("RoadTripForm.startingOdometerKm"))}
-        <ReadingInput className="input" name="km" unit={regional.distance} autoComplete="off" required value={kmReading}
+      <label>
+        <span className="trip-odometer-label flex flex-wrap justify-between gap-x-2 gap-y-0.5 wrap-anywhere">
+          <span>{distanceLabel(trip ? t("RoadTripForm.finalOdometerKm") : t("RoadTripForm.startingOdometerKm"))}</span>
+          {!trip && <span>{displayCarName(car.name)}</span>}
+        </span>
+        <ReadingInput className="input" name="km" unit={regional.distance} groupKilometers autoComplete="off" required value={kmReading}
           onReading={value => { setOdometer(value); clearError("km"); }} disabled={save.isPending || !!retryStart} {...hints("km")} />
       </label>
-      {!trip && <p>{t("RoadTripForm.selectThisTripWhenRecordingAnExpenseTo")}</p>}
+      {!trip && <p>{t("RoadTripForm.selectThisTripWhenRecordingAnExpense")}</p>}
       {offline && <p role="status">{t("TripsSheet.connectToUpdateTrips")}</p>}
       {blocked && !retryStart && !save.isPending && <p role="status">{blocked}</p>}
       {onRetry && !offline && !retryStart && <button className="btn-ghost" type="button" onClick={onRetry}>{t("TripsSheet.retry")}</button>}
@@ -110,7 +116,7 @@ export function RoadTripForm({ trip, offline, blocked, onRetry, onClose, onSaved
 }
 
 export function TripStart({ onClose }: { onClose: () => void }) {
-  const { isArchived, isOnline, navigate, notify } = useMobile();
+  const { car, isArchived, isOnline, navigate, notify } = useMobile();
   const { readOnly } = useGarageAccess();
   const query = useTripsQuery(true);
   if (readOnly || isArchived) {
@@ -123,7 +129,7 @@ export function TripStart({ onClose }: { onClose: () => void }) {
     ? t("RoadTripForm.finishTheCurrentTripFirst")
     : query.isError ? getErrorMessage(query.error)
       : !query.data && !offline ? t("TripsSheet.loadingTrips") : undefined;
-  return <RoadTripForm offline={offline} blocked={blocked} onRetry={query.isError && !query.isFetching ? () => void query.refetch() : undefined}
+  return <RoadTripForm key={car.id} offline={offline} blocked={blocked} onRetry={query.isError && !query.isFetching ? () => void query.refetch() : undefined}
     onClose={onClose} onSaved={() => {
     onClose();
     navigate("road");

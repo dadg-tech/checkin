@@ -1,28 +1,35 @@
-import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
+import { GroupedList, ListRow } from "../ui/GroupedList.tsx";
+import { Menu } from "../ui/Menu.tsx";
+import { useResolvedTheme } from "../lib/theme.ts";
 import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CarOption } from "@shared/types";
+import type { PwaInstallState } from "../lib/pwa.ts";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { TelegramLink } from "../components/TelegramLink.tsx";
-import { useResolvedTheme } from "../lib/theme.ts";
 import { api, getErrorMessage } from "../lib/api.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { carChoiceLabel } from "../lib/garage-access.tsx";
 import { navigateToApp } from "../lib/host-bridge.ts";
 import { language, t } from "../lib/i18n.ts";
 import { ledgerLabel, formatOdometerKm } from "../lib/money.ts";
-import { useCalendarFeedQuery, useInboundEmailQuery } from "../lib/queries.ts";
+import { useCalendarFeedQuery, useInboundEmailQuery, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
 import { deliveryStatus, useNotificationChannels } from "../lib/notification-channels.ts";
 import { regional } from "../lib/regional.ts";
+import { shareLink } from "../lib/share-link.ts";
 import { buildPartsAppHref } from "../lib/shop-links.ts";
+import { isTelegramMiniApp } from "../lib/telegram.ts";
 import { useMobile } from "./context.ts";
 import { AvatarImage, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { MobileParkingClock } from "./ParkingTools.tsx";
 import "./More.css";
 
+const PwaPanel = lazy(() => import("../components/PwaPanel.tsx").then(m => ({ default: m.PwaPanel })));
 const CarDataSection = lazy(() => import("../features/garage/car-sheet/CarDataSection.tsx").then(m => ({ default: m.CarDataSection })));
 
 type RenderProfile = (onClose: () => void, section?: ProfileSection) => ReactNode;
 interface MoreProps {
+  installState: PwaInstallState;
   renderProfile: RenderProfile;
   botUsername?: string;
   canInvite: boolean;
@@ -46,7 +53,7 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
   const manageTitle = t("More.manageGarage");
   return <MobileSheet title={manage ? manageTitle : t("More.vehicles")} onClose={onClose} className="mobile-profile-sheet more-garage-sheet"
     headerAction={manage && <button ref={stageButton} className="panel-close more-picker-back" type="button" aria-label={t("More.back")} onClick={() => setManage(false)}>
-      <Glyph name="chevron-left" className="sm" />
+      <Glyph name="back" className="sm" />
     </button>}>
     {manage ? renderProfile(onClose, "garage") : <div className="more-car-picker">
       <div>{cars.map(option => {
@@ -66,26 +73,26 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
           <Glyph name="check" /><span>{t("More.finishSetup")}</span><Glyph name="chevron-right" />
         </button>}
         <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCarSheet("garage"); }}>
-          <Glyph name="sliders" /><span>{t("App.garageSettings")}</span><Glyph name="chevron-right" />
+          <Glyph name="sliders" /><span>{t("More.carDetails")}</span><Glyph name="chevron-right" />
         </button>
         <button ref={stageButton} className="auto-row" type="button" onClick={() => setManage(true)}>
-          <Glyph name="plus" /><span>{manageTitle}<small>{t("More.addArchiveAndCompareVehicles")}</small></span><Glyph name="chevron-right" />
+          <Glyph name="plus" /><span>{t("More.addAndArchiveCars")}{cars.length > 1 && <small>{t("More.compareExpenses")}</small>}</span><Glyph name="chevron-right" />
         </button>
         <button className="auto-row" type="button" onClick={() => { onClose(); openServiceBook(); }}>
-          <Glyph name="journal" /><span>{t("Service.serviceBookAndBuyerQr")}</span><Glyph name="chevron-right" />
+          <Glyph name="journal" /><span>{t("More.serviceBookAndQR")}</span><Glyph name="chevron-right" />
         </button>
         <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCarSheet("passport"); }}>
           <Glyph name="doc" /><span>{t("CarPassportSection.vehiclePassport")}</span><Glyph name="chevron-right" />
         </button>
         <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCheatSheet(); }}>
-          <Glyph name="checklist" /><span>{t("More.cheatSheet")}</span><Glyph name="chevron-right" />
+          <Glyph name="checklist" /><span>{t("More.oilsBulbsAndTires")}</span><Glyph name="chevron-right" />
         </button>
       </div>
     </div>}
   </MobileSheet>;
 }
 
-type Setting = Exclude<ProfileSection, "garage" | "family"> | "telegram" | "export" | "backup";
+type Setting = Exclude<ProfileSection, "garage" | "family"> | "telegram" | "export" | "backup" | "install";
 interface Row {
   id: Setting;
   icon: string;
@@ -99,7 +106,19 @@ function tokenCount(count: number) {
   return count + (category === "one" ? " токен" : category === "few" ? " токена" : " токенов");
 }
 
-function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MoreProps) {
+function ShareApp({ botUsername }: { botUsername?: string }) {
+  const [status, setStatus] = useState("");
+  const url = botUsername ? "https://t.me/" + encodeURIComponent(botUsername.replace(/^@/, "")) : window.location.origin;
+  return <div className="mobile-info">
+    <p>{t("More.appInvitationsAreUnavailableForThisAccountYou2")}</p>
+    <button type="button" className="auto-row" onClick={() => {
+      void shareLink(url, isTelegramMiniApp(), t("FriendInvitePrompt.checkIn"), t("More.linkCopied")).then(setStatus);
+    }}><Glyph name="export" /><span>{t("More.shareLink")}<small>{url}</small></span></button>
+    {status && <p role="status">{status}</p>}
+  </div>;
+}
+
+function Settings({ installState, renderProfile, botUsername, canInvite, onImportCsv }: MoreProps) {
   const { user, selectedCar, isOnline, isArchived, car, manageCar, back, platform, themePref, onChangeTheme } = useMobile();
   const [section, setSection] = useState<Row>();
   const communityUrl = useAppInfo()?.communityUrl;
@@ -108,30 +127,32 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
   const calendar = useCalendarFeedQuery(isOnline);
   const { channels, loadError } = useNotificationChannels(user.id, isOnline);
   const reminderStatusId = useId();
+  const dark = useResolvedTheme(themePref) === "dark";
   const mcp = useQuery({
     queryKey: ["mobile-mcp-count", user.id],
     queryFn: async ({ signal }) => (await api.getMcpTokens(signal)).items.filter(item => Date.parse(item.expiresAt) > Date.now()).length,
     enabled: isOnline && section?.id !== "mcp", gcTime: 0, retry: false,
   });
-  const resolvedTheme = useResolvedTheme(themePref);
-  const dark = resolvedTheme === "dark";
   const connected = t("More.connected");
   const unavailable = t("More.unavailable");
   const offline = t("More.offline");
+  const noEvents = user.notifications && !Object.entries(user.notifications).some(([key, active]) => key !== "aiInsights" && active);
+  const channelStatus = !isOnline ? offline : loadError ? unavailable : undefined;
   const groups: [string, Row[]][] = [
     [t("More.app"), [
       { id: "reminders", icon: "bell", title: t("More.reminders"),
-        right: !isOnline ? offline : loadError ? unavailable : channels ? deliveryStatus(channels) : undefined },
+        right: channelStatus ?? (!channels ? undefined : noEvents ? t("More.noEventsSelected") : deliveryStatus(channels, t("More.noChannel"))) },
       { id: "language", icon: "globe", title: t("More.language"), right: language === "ru" ? "Русский" : "English" },
-      { id: "region", icon: "sliders", title: t("More.currencyAndUnits"), right: ledgerLabel("₽") + " · " + (regional.distance === "mi" ? t("More.mi") : t("More.km")) },
+      { id: "region", icon: "ruler", title: t("More.currencyAndUnits"), right: ledgerLabel("₽") + " · " + (regional.distance === "mi" ? t("More.mi") : t("More.km")) },
+      ...(installState.kind === "telegram" ? [] : [{ id: "install" as const, icon: "download", title: t("More.installationAndOfflineMode") }]),
     ]],
-    [t("More.sharing"), [{ id: "invite", icon: "person", title: t("More.inviteAFriend") }]],
+    [t("More.sharing"), [{ id: "invite", icon: "export", title: t("More.shareTheApp") }]],
     [t("More.connections"), [
-      { id: "telegram", icon: "send", title: t("More.telegramBot"), right: user.telegramId ? connected : t("More.notConnected") },
+      { id: "telegram", icon: "send", title: t("More.telegramBot"), right: channelStatus ?? (!channels ? undefined : !channels.telegram.available ? unavailable : channels.telegram.enabled ? connected : t("NotificationChannelsSection.off")) },
       { id: "mail", icon: "mail", title: t("More.receiptEmail"), right: !owner || mail.isError ? unavailable : !isOnline ? offline : mail.data ? !mail.data.available ? unavailable : mail.data.address ? t("More.connected2") : t("More.notConnected2") : undefined },
       { id: "calendar", icon: "calendar", title: t("More.calendar"), right: !isOnline ? offline : calendar.isError ? unavailable : calendar.data ? calendar.data.active ? connected : t("More.notConnected") : undefined },
       { id: "shortcuts", icon: "sliders", title: t("More.shortcutsWatchAndSmartHome") },
-      { id: "mcp", icon: "link", title: t("More.mcpAndAPI"), right: !isOnline ? offline : mcp.data != null ? tokenCount(mcp.data) : undefined },
+      { id: "mcp", icon: "link", title: t("More.mcpAndAPI"), right: !isOnline ? offline : mcp.data ? tokenCount(mcp.data) : undefined },
     ]],
     [t("More.securityAndData"), [
       { id: "security", icon: "lock", title: t("More.signInAndSessions") },
@@ -141,6 +162,8 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
   ];
   const close = () => setSection(undefined);
   function content(id: Setting) {
+    if (id === "invite" && !canInvite) return <ShareApp botUsername={botUsername} />;
+    if (id === "install") return <PwaPanel install={installState} online={isOnline} />;
     if (id === "telegram") return <div className="mobile-info">
       {user.telegramId > 0 && <p>Telegram ID · {user.telegramId}</p>}
       {botUsername ? <TelegramLink className="auto-row" href={"https://t.me/" + encodeURIComponent(botUsername.replace(/^@/, ""))}>
@@ -161,53 +184,54 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
     return <>
       {id === "region" && <p className="mobile-info">{t("More.vehicleCurrency")} · {selectedCar.currency ?? "RUB"}</p>}
       {id === "language" && <p className="mobile-info">{t("More.currentLanguageEnglishSwitchTo")}</p>}
-      {id === "invite" && !canInvite && <p className="mobile-info">{t("More.appInvitationsAreUnavailableForThisAccountYou")}</p>}
-      {renderProfile(close, id === "invite" && !canInvite ? "family" : id)}
+      {renderProfile(close, id)}
       {platform !== "mobile" && id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
         <Glyph name="sliders" /><span>{t("More.useSystemAppearance")}</span>{themePref === "system" && <Glyph name="check" />}
       </button>}
     </>;
   }
   return <>
-    <MobileHead title={t("More.settings")} onBack={back} action={<div className="m-actions">
-      <button className="m-icon theme-toggle" type="button" onClick={() => onChangeTheme(dark ? "light" : "dark")}
-        aria-label={dark ? t("More.switchToLightTheme") : t("More.switchToDarkTheme")}>
-        <Glyph key={String(dark)} name={dark ? "sun" : "moon"} />
-      </button>
-    </div>} />
+    <MobileHead title={t("More.settings")} onBack={back} action={<Menu
+      label={t("More.appearance")} trigger={<Glyph name={dark ? "sun" : "moon"} />}
+      value={themePref} onChange={onChangeTheme}
+      items={[["system", t("More.system")], ["light", t("App.light")], ["dark", t("App.dark")]] as const}
+    />} />
     <div className="mobile-profile-id">
       <div className="avatar" aria-hidden="true"><AvatarImage /></div>
       <div><strong dir="auto">{user.displayName.trim() || t("UserProfile.telegramAccount")}</strong><p>{user.telegramId ? "Telegram ID · " + user.telegramId : t("UserProfile.account")}</p></div>
     </div>
-    <div className="appearance" role="group" aria-label={t("More.appearance")}>
-      {(["system", "light", "dark"] as const).map(pref => <button key={pref} type="button"
-        aria-pressed={themePref === pref} onClick={() => onChangeTheme(pref)}>
-        {themePref === pref && <SelectionPill id="appearance" />}
-        {pref === "system" ? t("More.system") : pref === "light" ? t("App.light") : t("App.dark")}
-      </button>)}
-    </div>
     <div className="settings-groups">
       {groups.map(([name, rows]) => <section key={name} className="settings-group">
         <h2>{name}</h2>
-        <div className="r-list mobile-flat-list">{rows.map(row => <Fragment key={row.id}><button type="button" data-report={row.id} className="r-row" aria-haspopup="dialog"
+        <GroupedList>{rows.map(row => <Fragment key={row.id}><ListRow data-report={row.id} aria-haspopup="dialog"
           aria-label={row.id === "reminders" ? row.title : undefined}
           aria-describedby={row.id === "reminders" && row.right ? reminderStatusId : undefined} onClick={() => setSection(row)}>
           <span className="op-ico tint-fuel"><Glyph name={row.icon} /></span>
           <span className="r-main"><span className="r-title">{row.title}</span></span>
           {row.right && <span className="r-val soft" id={row.id === "reminders" ? reminderStatusId : undefined}>{row.right}</span>}
           <Glyph name="chevron-right" className="sm chev" />
-        </button>
+        </ListRow>
           {row.id === "telegram" && communityUrl && <TelegramLink href={communityUrl} className="r-row">
             <span className="op-ico tint-fuel"><Glyph name="send" /></span>
             <span className="r-main"><span className="r-title">{t("UserProfile.checkInChannel")}</span></span>
             <Glyph name="arrow-up-right" className="sm chev" />
           </TelegramLink>}
-        </Fragment>)}</div>
+        </Fragment>)}</GroupedList>
       </section>)}
     </div>
     {section && <MobileSheet title={section.title} className="mobile-profile-sheet" onClose={close}>
       <Suspense fallback={<p role="status">{t("More.loading")}</p>}>{content(section.id)}</Suspense>
     </MobileSheet>}
+  </>;
+}
+
+function RoadSummary({ carId }: { carId: number }) {
+  const parking = useParkingQuery(carId).data?.active;
+  const trip = useTripsQuery(true).data?.items.find(item => !item.endDate);
+  if (!parking && !trip) return <small>{t("More.parkingAndTrips")}</small>;
+  return <>
+    {parking && <small>{parking.expiresAt && <>{t("ParkingSheet.parking")} · </>}<MobileParkingClock session={parking} showUnits /></small>}
+    {trip && <small>{trip.name}</small>}
   </>;
 }
 
@@ -225,7 +249,7 @@ export default function More(props: MoreProps) {
     <MobileHead title={t("More.more")} />
     <div className="more-grid">
       <button type="button" className="more-road" onClick={() => navigate("road")}>
-        <Glyph name="map" /><b>{t("More.onTheRoad")}</b><small>{t("More.parkingAndTrips")}</small><Glyph name="chevron-right" className="sm" />
+        <Glyph name="map" /><b>{t("More.onTheRoad")}</b><RoadSummary carId={car.id} /><Glyph name="chevron-right" className="sm" />
       </button>
       <button type="button" onClick={() => navigateToApp(partsHref)}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
       <button type="button" data-action="garage-list" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>

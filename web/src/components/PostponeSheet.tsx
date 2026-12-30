@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 import type { MaintenanceItem } from "@shared/types";
+import { t } from "../lib/i18n.ts";
 import { formatMaintenanceRemaining, postponeSchema } from "../lib/maintenance.ts";
 import { formatOdometerKm } from "../lib/money.ts";
 import { usePostponeMaintenanceItemMutation } from "../lib/queries.ts";
@@ -44,7 +45,7 @@ export function PostponeSheet({
   });
 
   return (
-    <MaintenanceFormSheet title="Отложить дело" busy={isSubmitting} error={error} onClose={onClose} onSubmit={save}>
+    <MaintenanceFormSheet title={t("MaintenanceSheets.postponeTask")} busy={isSubmitting} error={error} onClose={onClose} onSubmit={save}>
       <div className="form-group maintenance-sheet-summary">
         <strong>{item.title}</strong>
         <span className="maintenance-meta">{formatMaintenanceRemaining(item)}</span>

@@ -110,6 +110,10 @@
 }
 
 .bmw-symbol [data-status="urgent"] { color: var(--danger); }
+.bmw-callout .bmw-symbol [data-status="issue"] {
+  color: var(--brand);
+  box-shadow: none;
+}
 
 .bmw-count {
   font-size: clamp(.75rem, 3.4cqi, .8125rem);

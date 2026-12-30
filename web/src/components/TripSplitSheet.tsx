@@ -9,7 +9,7 @@ import { formatDateRu } from "../lib/date.ts";
 import { formatWrappableKopecks as money } from "../lib/money.ts";
 import { queryKeys } from "../lib/queries.ts";
 import { settlementText, settleTrip, withoutParticipant } from "../lib/trip-split.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import "./TripSplitSheet.css";
 
 function Entry({ expense, people, payment, onChange }: {
@@ -249,7 +249,7 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
     }
   };
   return (
-    <DraggableSheet key={draft ? "edit" : "result"} open formLayout focusOnOpen focusableBody
+    <Sheet key={draft ? "edit" : "result"} open formLayout focusOnOpen focusableBody
       title={t("TripSplitSheet.sharedExpenses2")} onClose={close} dismissDisabled={save.isPending}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={close} disabled={save.isPending}>{t("TripSplitSheet.back")}</button>}
       bottomAction={current && writable && (confirm ? <>
@@ -288,6 +288,6 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
         ) : report && <Result key={report.revision} data={report} name={trip.name} />}
         {!writable && <p className="maintenance-meta">{t("TripSplitSheet.thisSplitIsReadOnly")}</p>}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

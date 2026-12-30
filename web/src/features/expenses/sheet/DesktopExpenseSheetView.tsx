@@ -2,7 +2,7 @@ import type { FormEvent, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseTemplate, FuelCompletion } from "@shared/types";
 import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
-import { DraggableSheet } from "../../../components/DraggableSheet.tsx";
+import { Sheet } from "../../../ui/Sheet.tsx";
 import { ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
 import { CategoryIcon, ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
@@ -129,7 +129,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
   const morePanelId = `${formId}-more`;
 
   return (
-    <DraggableSheet
+    <Sheet
       open={open}
       title={title}
       sharedOriginKey={sharedOriginKey}
@@ -323,7 +323,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
                 <span>{t("ExpenseSheet.restoreDraft")} {getCategoryMeta(paused.category).label}</span>
               </button>
               <button type="button" aria-label={t("ExpenseSheet.deleteDraft")} onClick={() => setPaused(null)}>
-                <Icon name="close" size={18} />
+                <Icon name="trash" size={18} />
               </button>
             </div>
           )}
@@ -463,6 +463,6 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
         )}
 
       </form>
-    </DraggableSheet>
+    </Sheet>
   );
 }

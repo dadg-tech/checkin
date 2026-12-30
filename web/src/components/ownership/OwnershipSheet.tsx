@@ -6,7 +6,7 @@ import { getErrorMessage } from "../../lib/api.ts";
 import { currentMonthIso, todayIso } from "../../lib/date.ts";
 import { GarageAccessProvider, useGarageAccess } from "../../lib/garage-access.tsx";
 import { useMaintenanceQuery, useOdometerQuery, useSummaryQuery } from "../../lib/queries.ts";
-import { DraggableSheet } from "../DraggableSheet.tsx";
+import { Sheet } from "../../ui/Sheet.tsx";
 import type { OwnershipAction } from "./OwnershipEntry.tsx";
 import type { VisitPayment } from "./ServicePayment.tsx";
 import type { WorkOrderPrefill } from "../../lib/work-order-prefill.ts";
@@ -61,13 +61,13 @@ export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpen
   }, [section, payment]);
 
   return (
-    <DraggableSheet open title={ownershipTitles[section]} onClose={onClose} dismissDisabled={busy}
+    <Sheet open title={ownershipTitles[section]} onClose={onClose} dismissDisabled={busy}
       leftAction={section !== action.section && !payment && (
         <button type="button" className="sheet-nav-btn left" disabled={busy} onClick={() => select(action.section)}>{t("OwnershipSheet.back")}</button>
       )}
       rightAction={<button type="button" className="sheet-nav-btn right" disabled={busy} onClick={onClose}>{t("OwnershipSheet.close")}</button>}>
       <GarageAccessProvider value={car.archivedAt ? { ...access, manageCar: false, readOnly: true } : access}>
-        <div className="ownership" ref={content}>
+        <div className="ownership" data-section={section} ref={content}>
           <Suspense fallback={<p role="status">{t("OwnershipSheet.loading")}</p>}>
             {section === "forecast" && <SpendingPlan initial={action.forecast} />}
             {section === "workshops" && <MyWorkshops onBusy={setBusy} />}
@@ -117,6 +117,6 @@ export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpen
           </Suspense>
         </div>
       </GarageAccessProvider>
-    </DraggableSheet>
+    </Sheet>
   );
 }

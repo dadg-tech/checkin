@@ -7,7 +7,7 @@ import { useContext, useId, useLayoutEffect, useRef, type ComponentProps, type F
 import { useController, type UseFormRegisterReturn, type FieldValues, type FieldPath, type UseControllerProps } from "react-hook-form";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { getErrorMessage } from "../lib/api.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 
 interface MaintenanceFormSheetProps {
   title: string;
@@ -49,12 +49,13 @@ export function MaintenanceFormSheet({
     {t("MaintenanceFormSheet.cancel")}
   </button>;
   const save = !hideSave && <button className={footerSave ? "sheet-primary-btn" : "sheet-nav-btn right"}
-    type="submit" form={formId} disabled={busy || saveDisabled || readOnly}>
-    {busy ? t("MaintenanceFormSheet.saving") : saveLabel}
+    type="submit" form={formId} disabled={busy || saveDisabled || readOnly}
+    aria-busy={busy} aria-label={busy && iconSave ? t("MaintenanceFormSheet.saving") : undefined}>
+    {busy && !iconSave ? t("MaintenanceFormSheet.saving") : saveLabel}
   </button>;
 
   return (
-    <DraggableSheet
+    <Sheet
       open
       title={title}
       formLayout
@@ -69,7 +70,7 @@ export function MaintenanceFormSheet({
         {shownError ? <div ref={errorRef} className="sheet-error-box" role="alert">{shownError}</div> : null}
         {children}
       </form>
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -116,7 +117,7 @@ export function MaintenanceInput({ label, error, registration, ...props }: Maint
 
 export function DistanceInput<T extends FieldValues, Output>({
   label, error, control, name, rules, placeholder, ...props
-}: Omit<MaintenanceInputProps, "registration"> & UseControllerProps<T, FieldPath<T>, Output>) {
+}: Omit<MaintenanceInputProps, "registration"> & UseControllerProps<T, FieldPath<T>, Output> & { groupKilometers?: boolean }) {
   const { field } = useController({ control, name, rules });
   return (
     <MaintenanceField label={distanceLabel(label)} error={error}>

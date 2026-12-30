@@ -1,9 +1,12 @@
+import { DisclosureList, Disclosure } from "../ui/Accordion.tsx";
+import { Checkbox } from "../ui/Checkbox.tsx";
+import { ProfileSwitch } from "../ui/Switch.tsx";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { NtfyChannelRequest } from "@shared/types";
 import { api } from "../lib/api.ts";
 import { locale, t } from "../lib/i18n.ts";
-import { channelError, connectPushDevice, useNotificationChannels, usePushDevice } from "../lib/notification-channels.ts";
-import { unsubscribeBrowserPush } from "../lib/web-push.ts";
+import { channelError, connectPushDevice, deliveryStatus, useNotificationChannels, usePushDevice } from "../lib/notification-channels.ts";
+import { isIosDevice, unsubscribeBrowserPush } from "../lib/web-push.ts";
 import "./NotificationChannelsSection.css";
 
 const dayFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
@@ -18,9 +21,10 @@ interface Props {
   userId: number;
   isOnline: boolean;
   readOnly: boolean;
+  topicCount?: number;
 }
 
-export function NotificationChannelsSection({ userId, isOnline, readOnly }: Props) {
+export function NotificationChannelsSection({ userId, isOnline, readOnly, topicCount }: Props) {
   const headingId = useId();
   const { channels, setChannels, loading, loadError } = useNotificationChannels(userId, isOnline);
   const { support, currentDevice, canConnect, refresh } = usePushDevice(userId, isOnline, channels?.webPush);
@@ -178,11 +182,21 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
   }
 
   const denied = support?.permission === "denied";
+  const ios = isIosDevice(navigator);
   const message = error || (loadError ? channelError(loadError) : "");
+  const delivery = channels && deliveryStatus(channels);
 
   return (
     <section className="profile-notifications notification-channels" aria-labelledby={headingId}>
       <h3 className="form-group-label" id={headingId}>{t("NotificationChannelsSection.title")}</h3>
+      {delivery && !loadError && isOnline && <div className="sheet-section-note" role="status">
+        <strong>{delivery === t("NotificationChannelsSection.off")
+          ? t("NotificationChannelsSection.chooseADeliveryMethodToReceiveNotifications")
+          : delivery}</strong>
+        {topicCount != null && <div>{topicCount
+          ? t("NotificationChannelsSection.selected") + " — " + topicCount
+          : t("NotificationChannelsSection.chooseWhatToBeRemindedAbout")}</div>}
+      </div>}
       {!isOnline && <p className="sheet-section-note" role="status">{t("NotificationChannelsSection.offline")}</p>}
       {readOnly && <p className="sheet-section-note">{t("NotificationChannelsSection.readOnly")}</p>}
       {!channels && loading && <p className="sheet-section-note" role="status">{t("App.loading")}</p>}
@@ -194,17 +208,13 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
             <div className="auto-section-title"><h4>Telegram</h4></div>
             {channels.telegram.available ? (
               <div className="form-group">
-                <button
-                  type="button"
-                  className="form-cell profile-switch"
-                  role="switch"
-                  aria-checked={channels.telegram.enabled}
-                  aria-disabled={locked}
-                  onClick={() => patchChannel("telegram", !channels.telegram.enabled)}
+                <ProfileSwitch
+                  checked={channels.telegram.enabled}
+                  locked={locked}
+                  onChange={next => patchChannel("telegram", next)}
                 >
                   {t("NotificationChannelsSection.telegramToggle")}
-                  <span aria-hidden="true" />
-                </button>
+                </ProfileSwitch>
               </div>
             ) : (
               <p className="sheet-section-note">{t("NotificationChannelsSection.telegramUnavailable")}</p>
@@ -218,27 +228,28 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
             ) : (
               <>
                 {denied && (
-                  <p className="sheet-section-note" role="status">{t("NotificationChannelsSection.browserPermissionDenied")}</p>
+                  <p className="sheet-section-note" role="status">{ios
+                    ? t("NotificationChannelsSection.notificationsAreBlockedGoToSettingsNotificationsCheck")
+                    : t("NotificationChannelsSection.browserPermissionDenied")}</p>
                 )}
                 {support && !support.supported && !support.needsIosInstall && !denied && (
                   <p className="sheet-section-note">{t("NotificationChannelsSection.webPushUnsupported")}</p>
                 )}
                 {support?.needsIosInstall && !denied && (
-                  <p className="sheet-section-note">{t("NotificationChannelsSection.iosInstallHint")}</p>
+                  <p className="sheet-section-note">{t("NotificationChannelsSection.addCheckInToYourHomeScreenThen")}</p>
+                )}
+                {ios && canConnect && support?.permission === "default" && (
+                  <p className="sheet-section-note">{t("NotificationChannelsSection.tapConnectThisDeviceThenAllow")}</p>
                 )}
                 {channels.webPush.subscriptions.length > 0 && (
                   <div className="form-group">
-                    <button
-                      type="button"
-                      className="form-cell profile-switch"
-                      role="switch"
-                      aria-checked={channels.webPush.enabled}
-                      aria-disabled={locked}
-                      onClick={() => patchChannel("webPush", !channels.webPush.enabled)}
+                    <ProfileSwitch
+                      checked={channels.webPush.enabled}
+                      locked={locked}
+                      onChange={next => patchChannel("webPush", next)}
                     >
                       {t("NotificationChannelsSection.webPushToggle")}
-                      <span aria-hidden="true" />
-                    </button>
+                    </ProfileSwitch>
                   </div>
                 )}
                 {(canConnect || channels.webPush.subscriptions.length > 0) && (
@@ -305,25 +316,19 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
             )}
           </div>
 
-          <details className="form-group notification-channel">
-            <summary className="form-cell">
-              <strong>ntfy</strong>
-              <span>{channels.ntfy.available && channels.ntfy.enabled && channels.ntfy.topic ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}</span>
-            </summary>
+          <DisclosureList>
+          <Disclosure className="form-group notification-channel" title="ntfy"
+            status={channels.ntfy.available && channels.ntfy.enabled && channels.ntfy.topic ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}>
             <div className="notification-channel-body">
               <p className="sheet-section-note">{t("NotificationChannelsSection.ntfyDescription")}</p>
               {channels.ntfy.topic && (
-                <button
-                  type="button"
-                  className="form-cell profile-switch"
-                  role="switch"
-                  aria-checked={channels.ntfy.enabled}
-                  aria-disabled={locked}
-                  onClick={() => patchChannel("ntfy", !channels.ntfy.enabled)}
+                <ProfileSwitch
+                  checked={channels.ntfy.enabled}
+                  locked={locked}
+                  onChange={next => patchChannel("ntfy", next)}
                 >
                   {t("NotificationChannelsSection.ntfyToggle")}
-                  <span aria-hidden="true" />
-                </button>
+                </ProfileSwitch>
               )}
               <form className="notification-channel-form" onSubmit={saveNtfy}>
                 <label className="form-cell notification-field">
@@ -369,11 +374,10 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                   <>
                     <p className="sheet-section-note">{t("NotificationChannelsSection.ntfyTokenSaved")}</p>
                     <label className="form-cell notification-check">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={ntfyClearToken}
                         disabled={locked}
-                        onChange={(event) => setNtfyClearToken(event.currentTarget.checked)}
+                        onChange={setNtfyClearToken}
                       />
                       <span>{t("NotificationChannelsSection.ntfyClearToken")}</span>
                     </label>
@@ -402,13 +406,10 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                 </div>
               </form>
             </div>
-          </details>
+          </Disclosure>
 
-          <details className="form-group notification-channel">
-            <summary className="form-cell">
-              <strong>{t("NotificationChannelsSection.emailTitle")}</strong>
-              <span>{channels.email.available && channels.email.enabled && channels.email.verified && channels.email.address ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}</span>
-            </summary>
+          <Disclosure className="form-group notification-channel" title={t("NotificationChannelsSection.emailTitle")}
+            status={channels.email.available && channels.email.enabled && channels.email.verified && channels.email.address ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}>
             <div className="notification-channel-body">
               {!channels.email.available ? (
                 <p className="sheet-section-note">{t("NotificationChannelsSection.emailUnavailable")}</p>
@@ -417,17 +418,13 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                   <div className="form-cell notification-channel-address">
                     <strong dir="auto">{channels.email.address}</strong>
                   </div>
-                  <button
-                    type="button"
-                    className="form-cell profile-switch"
-                    role="switch"
-                    aria-checked={channels.email.enabled}
-                    aria-disabled={locked}
-                    onClick={() => patchChannel("email", !channels.email.enabled)}
+                  <ProfileSwitch
+                    checked={channels.email.enabled}
+                    locked={locked}
+                    onChange={next => patchChannel("email", next)}
                   >
                     {t("NotificationChannelsSection.emailToggle")}
-                    <span aria-hidden="true" />
-                  </button>
+                  </ProfileSwitch>
                   <div className="notification-channel-actions">
                     <button
                       type="button"
@@ -515,7 +512,8 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                 </>
               )}
             </div>
-          </details>
+          </Disclosure>
+          </DisclosureList>
         </>
       )}
     </section>

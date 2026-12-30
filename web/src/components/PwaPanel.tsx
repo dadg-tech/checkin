@@ -22,7 +22,6 @@ export function PwaPanel({ install, online }: { install: PwaInstallState; online
   }, []);
 
   if (install.kind === "telegram") return null;
-  if (install.kind === "unavailable" && !controlled && !dismissed) return null;
 
   async function check() {
     if (!online || checking || !controlled) return;

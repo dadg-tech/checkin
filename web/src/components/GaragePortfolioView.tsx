@@ -1,3 +1,4 @@
+import { Icon } from "./Icons.tsx";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
 import "./GaragePortfolioView.css";
@@ -208,7 +209,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
       <header className="gp-header">
         <div className="gp-header-top">
           <button type="button" className="gp-back-btn" onClick={onBack}>
-            {t("GaragePortfolioView.backToCar")}
+            <Icon name="back" size={16} /> {t("GaragePortfolioView.backToCar")}
           </button>
           <div className="gp-month-nav" aria-label={t("GaragePortfolioView.selectMonth")}>
             <button
@@ -217,7 +218,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
               onClick={() => handleStepMonth(-1)}
               aria-label={t("GaragePortfolioView.previousMonth")}
             >
-              ‹
+              <Icon name="previous" size={18} />
             </button>
             <span className="gp-month-label">{formatMonthRu(month)}</span>
             <button
@@ -227,7 +228,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
               disabled={month >= maxMonth}
               aria-label={t("GaragePortfolioView.nextMonth")}
             >
-              ›
+              <Icon name="next" size={18} />
             </button>
           </div>
         </div>

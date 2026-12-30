@@ -1,3 +1,16 @@
+/* Only the grab area owns touch gestures. Body scroll and pinch zoom stay native. */
+.glass-sheet[data-vaul-drawer] {
+  touch-action: auto;
+  transition: none;
+  will-change: auto;
+}
+
+.glass-sheet .panel-grab[data-vaul-handle] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* Sibling scrim and sheet surfaces fade independently. */
 .sheet-scrim {
   position: absolute;

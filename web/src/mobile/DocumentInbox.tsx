@@ -7,14 +7,14 @@ import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
-import { formatKopecks } from "../lib/money.ts";
+import { formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
 import { useEstimatesQuery, useServiceMapQuery, useWarrantiesQuery } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { Glyph } from "./ui.tsx";
 import type { useInboundDraftReview } from "./useInboundDraftReview.ts";
 
-type Review = { key: string; title: string; detail: string; open: () => void };
+type Review = { key: string; title: string; detail: string; amountKopecks?: number | null; open: () => void };
 
 type InboundReview = ReturnType<typeof useInboundDraftReview>;
 
@@ -103,12 +103,14 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
     rows.push({
       key: "inbox:file:" + attachmentId,
       title: expense.comment || getCategoryMeta(expense.category).label,
+      amountKopecks: expense.amountKopecks,
       detail: (visit ? t("DocumentInbox.reviewOrder") : t("DocumentInbox.receipt")) + " · " + formatDateRu(expense.date, 0),
       open: () => visit ? mobile.forms.openMaintenanceSheet({ kind: "ownership", section: "visit", expense }) : mobile.expenses.handleOpenEditExpense(expense),
     });
   }
   for (const { serviceLog, attachmentId } of inbox.data?.serviceLogs ?? []) {
     rows.push({ key: "inbox:file:" + attachmentId, title: serviceLog.title,
+      amountKopecks: serviceLog.amountKopecks,
       detail: t("DocumentInbox.service") + " · " + formatDateRu(serviceLog.doneDate, 0), open: () => mobile.sheets.handleOpenServiceLog(serviceLog) });
   }
   for (const note of records.notes) {
@@ -122,6 +124,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
       open: () => mobile.forms.openMaintenanceSheet({ kind: "ownership", section: "estimate", estimateId: estimate.id }) });
   }
   const read = new Set(records.readEvents);
+  const hasReviewed = rows.some(row => read.has(row.key));
   const visible = rows.filter(row => read.has(row.key) === history);
   const page = visible.slice(0, limit);
   const owner = mobile.selectedCar.accessRole === "owner";
@@ -131,12 +134,15 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
   const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading || (owner && inbound.query.isLoading);
   const empty = !loading && failures.length === 0 && page.length === 0 && (history || due.length === 0);
   const emptyState = empty && <p className="mobile-inbox-empty" role="status">
-    {history ? t("DocumentInbox.noReviewedRecordsYet") : t("DocumentInbox.youReAllCaughtUp")}
+    {history ? t("DocumentInbox.noReviewedRecordsYet")
+      : hasReviewed || (owner && inbound.undoEntries.length > 0) ? t("DocumentInbox.youReAllCaughtUp")
+      : t("DocumentInbox.noDocumentsYet")}
   </p>;
   function button(item: Review, titleId?: string) {
     return <button key={item.key} type="button" className="r-row" onClick={() => { close(); item.open(); }}>
       <span className="op-ico tint-teal"><Glyph name="doc" /></span>
       <span className="r-main"><span id={titleId} className="r-title">{item.title}</span><span className="r-meta">{item.detail}</span></span>
+      {item.amountKopecks != null && <span className="r-val">{formatWrappableKopecks(item.amountKopecks)}</span>}
       <Glyph name="chevron-right" className="sm chev" />
     </button>;
   }
@@ -176,7 +182,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
         return <div key={row.key} className="mobile-inbox-item">
           {button(row, titleId)}
           {!history && canReview && <button type="button" disabled={mark.isPending} className="section-action"
-            aria-describedby={titleId} onClick={() => mark.mutate([row.key])}>{t("DocumentInbox.done")}</button>}
+            aria-describedby={titleId} onClick={() => mark.mutate([row.key])}>{t("DocumentInbox.markAsReviewed")}</button>}
         </div>;
       })}
       {visible.length > limit && <button className="r-row" type="button" onClick={() => setLimit(limit + 10)}>{t("DocumentInbox.more")} · {visible.length - limit}</button>}
@@ -184,12 +190,17 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
         {t("DocumentInbox.reviewed")} · {Math.min(200, page.length)}
       </button>}
       {mark.isError && <p className="mobile-inbox-error" role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
-      {(history || rows.some(row => read.has(row.key))) && <button type="button" className="r-row" onClick={() => { setHistory(!history); setLimit(5); }}>
+      {(history || hasReviewed) && <button type="button" className="r-row" onClick={() => { setHistory(!history); setLimit(5); }}>
         {history ? t("DocumentInbox.pending") : t("DocumentInbox.history")}
       </button>}
-      {!history && canReview && <button className="r-row" type="button" onClick={() => { close(); mobile.openComposer("file"); }}>
-        <span className="op-ico tint-violet"><Glyph name="plus" /></span>{t("DocumentInbox.add")}
-      </button>}
+      {!history && canReview && <>
+        <button className="r-row" type="button" onClick={() => { close(); mobile.openComposer("camera"); }}>
+          <span className="op-ico tint-teal"><Glyph name="camera" /></span>{t("Composer.photographAReceipt")}
+        </button>
+        <button className="r-row" type="button" onClick={() => { close(); mobile.openComposer("file"); }}>
+          <span className="op-ico tint-violet"><Glyph name="clip" /></span>{t("MobileExpenseReceiptActions.chooseFile")}
+        </button>
+      </>}
     </div>
   </section>;
 }

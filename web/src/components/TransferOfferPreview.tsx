@@ -128,7 +128,7 @@ export function TransferOfferPreview(props: TransferScreenProps) {
   const receiving = confirming || recovering;
   return (
     <TransferScreen>
-      <div className="auth-brand">
+      <div className="auth-brand grid gap-2">
         <h1 className="auth-title">{t(closed ? "HistoryTransfer.linkUnavailable" : "OwnershipTransfer.title")}</h1>
         {closed ? <p role="alert">{t("OwnershipTransfer.unavailable")}</p>
           : preview.data ? <OfferSummary offer={preview.data} />
@@ -136,7 +136,7 @@ export function TransferOfferPreview(props: TransferScreenProps) {
           : isOnline && preview.isPending && <p role="status">{t("HistoryTransfer.checkingTheLink")}</p>}
       </div>
       {!closed && (
-        <div className="auth-actions">
+        <div className="auth-actions flex flex-col gap-3">
           {!isOnline && <p role="status">{t("OwnershipTransfer.offline")}</p>}
           {preview.isError && !recovering && !pending && (
             <>

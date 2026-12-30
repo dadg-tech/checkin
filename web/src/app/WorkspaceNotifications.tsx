@@ -1,11 +1,19 @@
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
-import { SheetNotice } from "../components/DraggableSheet.tsx";
+import { lazy, Suspense, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { SheetNotice } from "../ui/Sheet.tsx";
 import type { ExpenseFeedbackStore } from "../components/ExpenseFeedback.ts";
-import { ToastPill } from "../components/ToastPill.tsx";
 import { currentMonthIso } from "../lib/date.ts";
 import { monthlyComparison } from "../lib/monthly-norm.ts";
 import { usePushOffer } from "./usePushOffer.ts";
 import { useSummaryQuery } from "../lib/queries.ts";
+
+// Resolve Sonner while editing so the first save does not wait for a Suspense reveal.
+const ToastPill = lazy(async () => {
+  const { default: Pill } = await import("../components/ToastPill.tsx");
+  return {
+    default: ({ notice }: { notice: import("../components/ToastPill.tsx").ToastState | null }) =>
+      notice ? <Pill key={notice.message} notice={notice} /> : null,
+  };
+});
 
 interface NotificationProps {
   feedback: ExpenseFeedbackStore;
@@ -39,7 +47,7 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
       if (event.defaultPrevented || event.isComposing || event.key !== "Escape") return;
       if (document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"], :popover-open')) return;
       const active = document.activeElement;
-      if (!(active instanceof Element) || !active.closest(".toast-pill")) return;
+      if (!(active instanceof Element) || !active.closest(".workspace-toasts")) return;
       event.preventDefault();
       onDismiss();
     };
@@ -54,5 +62,8 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
     (!summary.isStale || summary.data.recentExpenses?.some(row => row.id === feedbackToast?.saved?.id))
     ? monthlyComparison(summary.data) : null;
   const visible = toast && comparison ? { ...toast, message: `${toast.message} · ${comparison}` } : toast;
-  return <ToastPill toast={sheetOpen ? null : visible} />;
+  if (!sheetOpen && !visible) return null;
+  return <Suspense fallback={null}>
+    <ToastPill notice={sheetOpen ? null : visible} />
+  </Suspense>;
 }

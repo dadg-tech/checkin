@@ -109,11 +109,15 @@ function PassportRow({
   );
 }
 
-export function CarPassportSection({ open, save, profileBusy, readOnly }: {
+export function CarPassportSection({ open, save, profileBusy, readOnly, profilePlate, onEditingChange, onPlateSaved, vinTarget }: {
   open: boolean;
   save: ReturnType<typeof useSaveCarPassportMutation>;
   profileBusy: boolean;
   readOnly: boolean;
+  profilePlate?: string;
+  onEditingChange?: (editing: boolean) => void;
+  onPlateSaved?: (plate: string) => void;
+  vinTarget?: (element: HTMLButtonElement | HTMLInputElement | null) => void;
 }) {
   const { bmw } = useModuleFeatures();
   const passport = useCarPassportQuery(open);
@@ -159,7 +163,9 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
 
   useLayoutEffect(() => {
     if (pendingFocus.current !== null) {
-      document.getElementById(pendingFocus.current)?.focus();
+      const target = document.getElementById(pendingFocus.current);
+      target?.focus();
+      if (vinTarget && pendingFocus.current === vinId) target?.scrollIntoView({ block: "start" });
       pendingFocus.current = null;
     }
   });
@@ -174,6 +180,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
   }
 
   function startEditing(snapshot: CarPassport) {
+    onEditingChange?.(true);
     pendingFocus.current = vinId;
     setCopyStatus(null);
     setSaveNotice("");
@@ -181,7 +188,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
     setPolicyError(null);
     updateDraft({
       vin: snapshot.vin,
-      plate: snapshot.plate,
+      plate: profilePlate ?? snapshot.plate,
       engine: snapshot.engine,
       engineNumber: snapshot.engineNumber,
       trim: snapshot.trim,
@@ -197,6 +204,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
   }
 
   function stopEditing() {
+    onEditingChange?.(false);
     pendingFocus.current = editId;
     updateDraft(null);
   }
@@ -257,7 +265,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
     }
     setSaveError(null);
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         vin: current.vin,
         profile: current.profile,
         plate: current.plate,
@@ -275,6 +283,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
         },
         items: current.items.map(({ key, value }) => ({ key, value })),
       });
+      onPlateSaved?.(saved.plate);
       stopEditing();
       setSaveNotice(current.profile ? t("CarPassportSection.passportAndProfileSaved") : t("CarPassportSection.passportSaved"));
     } catch (error) {
@@ -421,6 +430,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
             <input
               {...fieldAttributes(vinId, vinHintId)}
               name="vin"
+              ref={vinTarget}
               value={draft.vin}
               autoComplete="off"
               autoCapitalize="characters"
@@ -521,6 +531,16 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
         <div className="form-group">
           {snapshot ? (
             <>
+              <button
+                id={editId}
+                ref={policyDraft || readOnly ? undefined : vinTarget}
+                type="button"
+                className="pwa-install-row passport-action"
+                disabled={readOnly || !!policyDraft}
+                onClick={() => startEditing(snapshot)}
+              >
+                {hasPassportData ? t("CarPassportSection.editPassport") : t("CarPassportSection.fillInPassport")}
+              </button>
               {hasPassportData ? (
                 <dl className="passport-values">
                   {snapshot.vin ? (
@@ -620,15 +640,6 @@ export function CarPassportSection({ open, save, profileBusy, readOnly }: {
                   </div>
                 </form>
               )}
-              <button
-                id={editId}
-                type="button"
-                className="pwa-install-row passport-action"
-                disabled={readOnly}
-                onClick={() => startEditing(snapshot)}
-              >
-                {t("CarPassportSection.editPassport")}
-              </button>
             </>
           ) : null}
           {passport.isError ? (

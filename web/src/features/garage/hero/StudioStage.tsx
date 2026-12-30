@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import type { StudioLight } from "@shared/types";
-import studioCar from "/bmw-g30-studio.webp?url";
+import { HeroImage, studioCar } from "../../../ui/HeroImage.tsx";
 import { sampleStudioDrive, studioDrive } from "../../../lib/garage-motion.ts";
 import { t } from "../../../lib/i18n.ts";
 import { prefersReducedMotion } from "../../../lib/motion.ts";
@@ -259,7 +259,7 @@ export function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspo
           <span className="hero-motion" ref={shot}>
             <span className="studio-frame" ref={drive}>
               <StudioFloor />
-              <img className="car-hero-img" width="1220" height="555" fetchPriority="high" draggable={false} alt=""
+              <HeroImage className="car-hero-img" width="1220" height="555" draggable={false}
                 src={custom || studioCar} style={custom ? { objectFit: "contain" } : undefined} />
               {custom ? (lights && lights.length > 0 ? <StudioLights lights={lights} /> : null) : <StudioLights />}
               {hotspots && studioPins.map(pin => (

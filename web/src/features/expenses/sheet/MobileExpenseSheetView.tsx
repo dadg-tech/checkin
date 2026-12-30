@@ -1,4 +1,4 @@
-import type { FormEvent, MouseEvent, MutableRefObject, ReactNode, RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseCategory, ExpenseTemplate } from "@shared/types";
 import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
@@ -13,7 +13,7 @@ import type { ExpenseAnomalyWarning, FuelRefuelInsight } from "../../../lib/expe
 import { removeExpenseDraft, type StoredExpenseDraft } from "../../../lib/expense-drafts.ts";
 import { t } from "../../../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm, volumeUnit } from "../../../lib/money.ts";
-import { AnimatedNumber } from "../../../lib/motion/AnimatedNumber.tsx";
+import { AnimatedMoney } from "../../../lib/motion/AnimatedNumber.tsx";
 import { fromMetric, toMetric, type regional } from "../../../lib/regional.ts";
 import { Dictation } from "../../../mobile/Dictation.tsx";
 import { Glyph, MobileSheet } from "../../../mobile/ui.tsx";
@@ -180,6 +180,24 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
   const action = isEdit ? t("ExpenseSheet.save") : t("ExpenseSheet.record");
   const receiptAttached = !!(pendingFile || receipt.status.kind === "unverified" || editingExpense?.attachmentCount);
   const detailsOpen = recordPanel === "details";
+  const amountLabel = useRef<HTMLLabelElement>(null);
+  const [amountScrolled, setAmountScrolled] = useState(false);
+  useLayoutEffect(() => {
+    const label = amountLabel.current;
+    const root = label?.closest(".panel-body");
+    if (!label || !root || platform !== "mobile") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.rootBounds) setAmountScrolled(entry.boundingClientRect.top < entry.rootBounds.top);
+    }, { root, threshold: 1 });
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [platform]);
+  const detailsRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!detailsOpen || !isAdd) return;
+    const target = receiptAttached ? ".record-receipt-selection" : ".record-receipt-actions";
+    detailsRef.current?.querySelector(target)?.scrollIntoView({ block: "nearest" });
+  }, [detailsOpen, isAdd, receiptAttached]);
   const templatesOpen = recordPanel === "templates" && !workLinked;
   const displayedLiters = litersEdit?.metric === draft.litersInput && litersEdit.unit === volume
     ? litersEdit.raw
@@ -226,18 +244,19 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
     disabled={isBusy || canRetry} onClick={startDictating}><Glyph name="mic" className="sm" /></button>;
 
   return <MobileSheet title={isEdit ? t("ExpenseSheet.editExpense") : t("ExpenseSheet.newExpense")}
+    sub={amountScrolled && parsedAmount !== null ? formatKopecks(parsedAmount) : undefined}
     registered className="mobile-record-sheet" footerClassName="stack" onClose={onRequestClose} busy={isBusy}
     sharedOriginKey={sharedOriginKey} headerAction={microphone} footer={feedback}
     submitAction={<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
       disabled={!canSubmit} aria-busy={saving} onMouseDown={onKeepFocusUntilValidation}>
-      {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> <AnimatedNumber value={parsedAmount} format={formatKopecks} /></>}</>}
+      {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> {platform === "mobile" ? formatKopecks(parsedAmount) : <AnimatedMoney kopecks={parsedAmount} currency={currency} />}</>}</>}
     </button>}>
     <form id={formId} className="record-form" autoComplete="off" onSubmit={onFormSubmit} noValidate>
-      <fieldset className="record-fields" disabled={isBusy || (canRetry && isAdd)}>
+      <fieldset className="record-fields contents" disabled={isBusy || (canRetry && isAdd)}>
         <input type="hidden" name="cat" id="rec-cat" value={draft.category} />
         <div className="field" id="rec-manual">
-          <div className="record-amount-head">
-            <label htmlFor={mobileFieldIds.amount}>{t("ExpenseSheet.amount")}</label>
+          <div className="record-amount-head flex items-center justify-between gap-3">
+            <label ref={amountLabel} htmlFor={mobileFieldIds.amount}>{t("ExpenseSheet.amount")}</label>
             <div className="chat-context" id={carLabelId}>
               <span className="ci"><Glyph name="car" className="sm" /></span><b>{carName}</b>
               {carOdometerKm > 0 && <span>· {formatOdometerKm(carOdometerKm)}</span>}
@@ -252,14 +271,14 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
               onFocus={(e) => { if (priceDriven) e.currentTarget.select(); }} />
             <span aria-hidden="true">{symbol}</span>
           </div>
-          {amountRecognized && <span className="record-template-feedback" role="status">{t("ExpenseSheet.receiptTotal")}</span>}
-          {draft.exchange && <div className="record-template-feedback">{exchangeLabel(draft.exchange, currency)}{" "}
+          {amountRecognized && <span className="record-template-feedback text-secondary text-caption" role="status">{t("ExpenseSheet.receiptTotal")}</span>}
+          {draft.exchange && <div className="record-template-feedback text-secondary text-caption">{exchangeLabel(draft.exchange, currency)}{" "}
             <button type="button" className="record-template-link" onClick={() => setDraft(prev => ({ ...prev, exchange: undefined }))}>
               {t("ExpenseSheet.removeConversion")}
             </button>
           </div>}
         </div>
-        <div className="record-context">
+        <div className="record-context grid grid-cols-2 gap-1.5">
           <div className="field"><label htmlFor={mobileFieldIds.date}>{t("ExpenseSheet.expenseDate")}</label>
             <input className="input" {...fieldProps("date")} type="date" name="day" max={today} required
               value={draft.date} onChange={(e) => changeDate(e.target.value)} />
@@ -292,16 +311,16 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
           ))}
           {draft.category === "tires" && <span className="cat-pick on" aria-current="true">{selectedCategory.label}</span>}
         </div></div>}
-        {mobileFuel && <div className="record-fuel" id="rec-fuel">
-          <div className="record-fuel-fields">
+        {mobileFuel && <div className="record-fuel grid gap-1.25" id="rec-fuel">
+          <div className="record-fuel-fields grid grid-cols-2 gap-2">
             <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
-              <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder="0"
+              <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder={t("MobileExpenseSheetView.eG31")}
                 aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
                 className="input"
                 inputMode="decimal" enterKeyHint="next" onChange={(e) => onChangeMobileLiters(e.target.value)} />
             </div>
             <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
-              <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder="0"
+              <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder={t("MobileExpenseSheetView.eG6710")}
                 aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
                 className="input"
                 readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => onChangePrice(e.target.value)}
@@ -320,7 +339,7 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
             if (removeExpenseDraft(entry)) onCancelStoredDraft(entry.idempotencyKey);
             else setErrorText(t("ExpenseSheet.couldNotRemoveDraftFromThisDevice"));
           }} />}
-        <div className="record-shortcuts">
+        <div className="record-shortcuts grid grid-cols-2 gap-1.5">
           <button type="button" id="rec-presets-toggle" hidden={!!workLinked} aria-expanded={templatesOpen} aria-controls="rec-presets"
             onClick={() => setRecordPanel(templatesOpen ? null : "templates")}>{t("ExpenseSheet.templates")}</button>
           <button type="button" id="rec-details-toggle" aria-expanded={detailsOpen} aria-controls="rec-details"
@@ -329,7 +348,7 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
             {receiptAttached ? t("ExpenseSheet.receiptAttached") : t("ExpenseSheet.commentAndReceipt")}
           </button>
         </div>
-        <section className="record-presets" id="rec-presets" aria-labelledby="rec-presets-toggle" hidden={!templatesOpen}>
+        <section className="record-presets grid gap-2" id="rec-presets" aria-labelledby="rec-presets-toggle" hidden={!templatesOpen}>
           {templatesOpen && <MobileExpenseTemplates currency={currency} items={templates.data?.items ?? []}
             error={templates.isError} loading={templates.isLoading} retry={() => void templates.refetch()}
             categoryLabel={recordCategories.find(item => item.id === draft.category)?.label ?? selectedCategory.label}
@@ -337,7 +356,7 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
             apply={onApplyTemplate} validate={onValidateRecordTemplate} onValidateMouseDown={onKeepFocusUntilValidation}
             onDeleted={onDiscardTemplateSession} />}
         </section>
-        <section className="record-details" id="rec-details" aria-labelledby="rec-details-toggle" hidden={!detailsOpen}>
+        <section ref={detailsRef} className="record-details grid gap-2" id="rec-details" aria-labelledby="rec-details-toggle" hidden={!detailsOpen}>
           {detailsMounted && <>
             <div className="field">
               <label htmlFor={mobileFieldIds.comment}>{t("ExpenseSheet.comment")}</label>
@@ -359,7 +378,7 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
             {editingExpense && <AttachmentSection mobileRecord target={{ expenseId: editingExpense.id }}
               label={t("ExpenseSheet.receiptOrFile")} onNotify={onNotify}
               comparison={{ title: editingExpense.comment || t("ExpenseSheet.expense"), date: editingExpense.date }} />}
-            <details className="record-extra" open={issue?.field === "odometer" || undefined}>
+            <details className="record-extra open:grid open:gap-1.5" open={issue?.field === "odometer" || undefined}>
               <summary>{t("ExpenseSheet.moreOptions")}</summary>
               {odometerField}
               {!workLinked && draft.category !== "tires" && <button className="record-template-link" type="button"
@@ -376,15 +395,15 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
           <button type="button" onClick={() => { onOpen(paused); setPaused(null); }}>
             <Icon name="history" size={18} /><span>{t("ExpenseSheet.restoreDraft")} {getCategoryMeta(paused.category).label}</span>
           </button>
-          <button type="button" aria-label={t("ExpenseSheet.deleteDraft")} onClick={() => setPaused(null)}><Icon name="close" size={18} /></button>
+          <button type="button" aria-label={t("ExpenseSheet.deleteDraft")} onClick={() => setPaused(null)}><Icon name="trash" size={18} /></button>
         </div>}
-        {isAdd && localFailed && <div className="record-template-feedback" role="status">{t("ExpenseSheet.couldNotSaveDraftOnThisDevice")}</div>}
-        {editingExpense && <details className="record-extra">
+        {isAdd && localFailed && <div className="record-template-feedback text-secondary text-caption" role="status">{t("ExpenseSheet.couldNotSaveDraftOnThisDevice")}</div>}
+        {editingExpense && <details className="record-extra open:grid open:gap-1.5">
           <summary>{t("ExpenseSheet.expenseActions")}</summary>
           {editingExpense.category === "service" && (matchesExpense(draft, editingExpense) && !tripChanged
             ? <button type="button" className="record-template-link" onClick={() => onVisit(editingExpense)}>{t("ExpenseSheet.workOrderAndService")}</button>
-            : <p className="record-template-feedback">{t("ExpenseSheet.saveChangesToOpenTheWorkOrder")}</p>)}
-          {editingExpense.isRefund && <p className="record-template-feedback">
+            : <p className="record-template-feedback text-secondary text-caption">{t("ExpenseSheet.saveChangesToOpenTheWorkOrder")}</p>)}
+          {editingExpense.isRefund && <p className="record-template-feedback text-secondary text-caption">
             {t("ExpenseSheet.refund")}{editingExpense.refundReason ? ` · ${editingExpense.refundReason}` : ""}
           </p>}
           {editingExpense.lineItems?.map((item, index) => <div className="form-cell" key={`${item.kind}-${index}`}>

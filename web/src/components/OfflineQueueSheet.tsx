@@ -5,7 +5,7 @@ import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 
 function operationDetails(operation: OfflineOperation): string {
   const { payload } = operation;
@@ -48,7 +48,7 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
   const ordered = [...operations].sort((a, b) => a.seq - b.seq);
 
   return (
-    <DraggableSheet
+    <Sheet
       open={open}
       title={t("OfflineQueueSheet.syncQueue")}
       formLayout
@@ -125,6 +125,6 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
           </ul>
         ) : null}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

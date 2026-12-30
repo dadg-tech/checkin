@@ -1,3 +1,4 @@
+import { ProfileSwitch } from "../ui/Switch.tsx";
 import { language, t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CalendarFeedFilters, CalendarFeedState } from "@shared/types";
@@ -238,18 +239,13 @@ function CalendarFeedPanel({
       {!isOnline && <p role="status">{t("CalendarFeedSection.youAreOfflineReconnectToManageCalendarSync")}</p>}
       <div className="form-group" aria-busy={busy.startsWith("filter-")}>
         {CALENDAR_FEED_CATEGORIES.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            className="form-cell profile-switch"
-            role="switch"
-            aria-checked={draft.filters[key]}
-            aria-disabled={filterLocked}
-            onClick={() => void toggleFilter(key)}
+          <ProfileSwitch key={key}
+            checked={draft.filters[key]}
+            locked={filterLocked}
+            onChange={() => void toggleFilter(key)}
           >
             {label}
-            <span aria-hidden="true" />
-          </button>
+          </ProfileSwitch>
         ))}
       </div>
       {draft.active ? (

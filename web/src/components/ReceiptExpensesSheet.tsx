@@ -12,7 +12,7 @@ import { useCreateReceiptExpensesMutation } from "../lib/queries.ts";
 import { receiptExpenses, receiptRow, receiptTotals, type ReceiptRow } from "../lib/receipt.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { PlusIcon } from "./Icons.tsx";
 import type { RecognizedReceiptFields } from "./ReceiptFilePicker.tsx";
 import "./ReceiptExpensesSheet.css";
@@ -116,7 +116,7 @@ export function ReceiptExpensesSheet({
   }
 
   return (
-    <DraggableSheet
+    <Sheet
       open
       formLayout
       swipeToDismiss
@@ -261,6 +261,6 @@ export function ReceiptExpensesSheet({
         </fieldset>
         {file && <p className="receipt-note">{t("ReceiptExpensesSheet.theFullReceiptWillBeAttachedToThe")}</p>}
       </form>
-    </DraggableSheet>
+    </Sheet>
   );
 }

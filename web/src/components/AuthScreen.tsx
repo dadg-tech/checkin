@@ -4,7 +4,7 @@ import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { LoginGoals } from "./LoginGoals.tsx";
 import { LocalLogin } from "./LocalLogin.tsx";
 import { useAppInfo } from "../lib/app-info.ts";
-import garageCover from "../assets/garage.webp";
+import { garageCover, HeroImage } from "../ui/HeroImage.tsx";
 import type { SessionResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { currentAdminSection } from "../lib/admin-navigation.ts";
@@ -23,7 +23,7 @@ interface AuthScreenProps {
   canSubscribe: boolean;
   error: unknown;
   onMiniAppLogin: () => void;
-  onDevLogin: () => void;
+  onDevLogin: (demo: boolean) => void;
 }
 
 export function AuthScreen({
@@ -40,8 +40,9 @@ export function AuthScreen({
   onDevLogin,
 }: AuthScreenProps) {
   const communityUrl = useAppInfo()?.communityUrl;
-  const showGoals = !isMiniApp && !accessRequired && !closedBeta && !currentAdminSection() &&
-    allowLoginGoal(new URLSearchParams(window.location.search));
+  const publicLogin = !isMiniApp && !accessRequired && !closedBeta && !currentAdminSection();
+  const showGoals = publicLogin && allowLoginGoal(new URLSearchParams(window.location.search));
+  const demo = publicLogin && authModes.devBypass && !authModes.telegramOidc && !authModes.dadgId && !authModes.localKey;
 
   function handleTelegramOidcLogin() {
     const section = currentAdminSection();
@@ -67,19 +68,21 @@ export function AuthScreen({
     <main className="auth-screen">
       <div className="auth-card auth-garage">
         <div className="auth-cover">
-          <img src={garageCover} alt="" />
-          <div className="auth-cover-header">
-            <div className="auth-wordmark"><BrandMark />{t("AuthScreen.checkIn")}</div>
+          <HeroImage src={garageCover} width="1536" height="1024" />
+          <div className="auth-cover-header relative z-2 flex items-center justify-between gap-2 flex-wrap">
+            <div className="auth-wordmark flex items-center gap-2"><BrandMark />{t("AuthScreen.checkIn")}</div>
             <LanguageSwitch className="auth-language" compact />
           </div>
         </div>
-        <div className="auth-body">
-          <div className="auth-brand">
-            <h1 className="auth-title">{t("AuthScreen.myGarage")}</h1>
+        <div className="auth-body grid content-center grid-cols-1">
+          <div className="auth-brand grid gap-2">
+            <h1 className="auth-title">{demo ? t("AuthScreen.exploreTheGarage") : t("AuthScreen.myGarage")}</h1>
             <p className="auth-subtitle" role="status">
               {isMiniAppLoggingIn
                 ? t("AuthScreen.checkingTelegramData")
-                : t("AuthScreen.addReceiptsAndTrackHowMuchYouSpend")}
+                : demo
+                  ? t("AuthScreen.tryAddingAnExpenseOrSchedulingServiceWith")
+                  : t("AuthScreen.addReceiptsAndTrackHowMuchYouSpend")}
             </p>
           </div>
 
@@ -110,7 +113,7 @@ export function AuthScreen({
 
           {authModes.localKey && <LocalLogin />}
           {canUseMiniApp || showOidcLogin || showDadgLogin || authModes.devBypass ? (
-            <div className="auth-actions">
+            <div className="auth-actions flex flex-col gap-3">
               {canUseMiniApp ? (
                 <button
                   type="button"
@@ -149,16 +152,16 @@ export function AuthScreen({
                   className={
                     canUseMiniApp || showOidcLogin || showDadgLogin ? "auth-secondary-btn" : "auth-primary-btn"
                   }
-                  onClick={onDevLogin}
+                  onClick={() => onDevLogin(demo)}
                   disabled={isDevLoggingIn || isMiniAppLoggingIn}
                 >
-                  {isDevLoggingIn ? t("AuthScreen.signingIn") : t("AuthScreen.localSignInDev")}
+                  {isDevLoggingIn ? t("AuthScreen.signingIn") : demo ? t("AuthScreen.openDemoGarage") : t("AuthScreen.localSignInDev")}
                   <Icon name="forward" size={19} />
                 </button>
               ) : null}
             </div>
           ) : null}
-          <div className="auth-links">
+          <div className="auth-links flex flex-wrap gap-x-2 justify-center pt-2">
             {showGoals && <LoginGoals />}
             {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>{t("AuthScreen.checkInChannel")}</TelegramLink>}
             <SupportLink source="login" />

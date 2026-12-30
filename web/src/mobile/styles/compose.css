@@ -90,6 +90,7 @@
 [data-platform] .compose-review label { display: flex; align-items: center; justify-content: space-between; min-width: 0; min-height: 54px; gap: 8px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: var(--fs-15); }
 [data-platform] .compose-review :is(input, select, textarea) { min-width: 0; color: var(--ink-1); font-size: var(--fs-15); }
 [data-platform] .compose-review :is(input, select) { flex: 1; width: 50%; text-align: right; text-align-last: right; height: var(--tap-size); }
+[data-layout="compact"] .compose-review input[type="date"] { flex: none; width: auto; margin-inline-start: auto; }
 [data-platform] .compose-review .compose-trip input { flex: 0 0 auto; width: 20px; height: 20px; accent-color: var(--accent); }
 [data-platform] .compose-review .compose-trip { color: var(--ink-1); cursor: pointer; }
 [data-platform] .compose-review .compose-comment { display: grid; padding: 12px 0 6px; grid-template-columns: minmax(0,1fr); }

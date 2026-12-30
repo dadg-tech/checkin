@@ -125,6 +125,14 @@
   font-weight: var(--fw-medium);
 }
 
+[data-layout="compact"] .profile-content .regional-save {
+  width: 100%;
+  min-height: var(--tap-size);
+  margin-top: var(--space-2);
+  color: var(--brand);
+  border-top: 1px solid var(--line);
+}
+
 .profile-actions .disclosure-btn {
   justify-content: flex-start;
   gap: var(--space-3);
@@ -142,6 +150,14 @@
   color: var(--ink-3);
 }
 
+.profile-actions details[open] > summary svg:last-child {
+  transform: rotate(90deg);
+}
+
+.profile-actions details > .sheet-section-note {
+  padding-inline: 14px;
+}
+
 .profile-content :is(.disclosure-btn, .profile-switch, .garage-car-row button):focus-visible {
   outline-offset: -3px;
   border-radius: var(--control-radius);
@@ -151,7 +167,7 @@
   margin-top: var(--space-2);
 }
 
-.profile-weather-city select {
+.profile-weather-city > button {
   min-width: 0;
   max-width: 55%;
   font-size: var(--text-body);
@@ -231,9 +247,39 @@
 
 .profile-content .garage-car-action {
   margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--line-strong);
+  color: var(--brand);
   max-width: 100%;
   font-size: var(--text-label);
   overflow-wrap: anywhere;
+}
+
+.garage-archive-confirm {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--line-strong);
+}
+
+.garage-archive-confirm p {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.garage-car-row .garage-archive-confirm button {
+  background: var(--surface-1);
+  border-radius: var(--radius-small);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.garage-car-row .garage-archive-confirm button:last-child {
+  color: var(--brand);
 }
 
 .profile-content .garage-create-form {
@@ -293,11 +339,13 @@
 
 .profile-access .family-count {
   margin-inline-start: auto;
-  flex: none;
+  text-align: end;
+  flex: 0 1 auto;
 }
 
 .family-card:not([hidden]),
 .family-list,
+.family-create,
 .family-redeem {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -312,6 +360,17 @@
 
 .family-card .sheet-section-note {
   padding: 0;
+}
+
+.family-card h4 {
+  margin: 0;
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+}
+
+.family-create label {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .family-list {
@@ -405,6 +464,7 @@
 }
 
 .family-redeem {
+  scroll-margin-block: var(--space-3);
   margin-top: var(--space-2);
   padding-top: var(--space-3);
   border-top: 1px solid var(--line-strong);
@@ -419,6 +479,20 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-small);
   background: var(--surface-3);
+}
+
+.family-code { position: relative; }
+.family-card .family-redeem .family-code:has(button) input {
+  padding-inline-end: var(--tap-size);
+}
+.family-code button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: var(--tap-size);
+  color: var(--ink-2);
 }
 
 .calendar-feed-link {
@@ -453,7 +527,7 @@
     flex-wrap: wrap;
   }
 
-  .profile-content .profile-weather-city select {
+  .profile-content .profile-weather-city > button {
     width: 100%;
     max-width: 100%;
   }
@@ -485,23 +559,19 @@
   }
 }
 
-.notification-channel summary {
+.notification-channel [aria-expanded] {
   cursor: pointer;
   font-size: var(--text-row);
   list-style: none;
 }
 
-.notification-channel summary::-webkit-details-marker {
-  display: none;
-}
-
-.notification-channel summary span {
+.notification-channel [aria-expanded] span {
   margin-inline-start: auto;
   font-size: var(--text-meta);
   color: var(--ink-2);
 }
 
-.notification-channel summary::after {
+.notification-channel [aria-expanded]::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -510,7 +580,7 @@
   transform: rotate(-45deg);
 }
 
-.notification-channel[open] summary::after {
+.notification-channel [aria-expanded="true"]::after {
   transform: rotate(45deg);
 }
 

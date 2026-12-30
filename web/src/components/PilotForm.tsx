@@ -1,3 +1,4 @@
+import { Icon } from "./Icons.tsx";
 import { distanceFactor } from "../lib/regional.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { useState, type FormEvent } from "react";
@@ -289,7 +290,7 @@ function PartsEditor({ rows, supplies, onChange }: {
               <input value={row.name} maxLength={120} aria-label={t("PilotForm.supplyValue", { value: index + 1 })} placeholder={t("PilotForm.nameOrPartNumber")} required
                 onChange={(e) => update({ name: e.target.value, supplyId: undefined })} />
               <button type="button" className="maintenance-action" aria-label={t(`Удалить ${row.name || "позицию"}`, `Remove ${row.name || "item"}`)}
-                onClick={() => onChange(rows.filter((_, i) => i !== index))}>×</button>
+                onClick={() => onChange(rows.filter((_, i) => i !== index))}><Icon name="trash" size={16} /></button>
             </div>
             <div className="pilot-line-quantity">
               <input value={row.amount} required placeholder={t("PilotForm.quantityNeeded")} aria-label={t("PilotForm.quantityName", { name: row.name })} inputMode={row.unit === "ml" ? "decimal" : "numeric"}

@@ -166,7 +166,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
     sub={viewing ? undefined : finished ? parkingDate(finished) : active ? active.spotNote || active.zoneCode || undefined : displayCarName(car.name)} onClose={close} busy={mutation.isPending}
     footer={viewing && <button type="button" className="btn-ghost wide" onClick={close}>{t("ParkingSheet.back")}</button>}>
     {viewing && <img className="parking-full-photo" src={photo.url} alt={t("ParkingSheet.parkingSpotPhoto2")} />}
-    <div className="mobile-parking-content" hidden={viewing}>
+    <div className={viewing ? "mobile-parking-content" : "mobile-parking-content grid gap-3"} hidden={viewing}>
       {!isOnline && <p role="status">{t("Parking.youAreOffline")}</p>}
       {mutation.error && <p role="alert" className="sheet-error-box">
         {forbidden && editor && session ? t("ParkingSheet.onlyThePersonWhoCreatedThisEntryOr") : getErrorMessage(mutation.error)}

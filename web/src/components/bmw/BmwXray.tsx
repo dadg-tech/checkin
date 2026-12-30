@@ -29,7 +29,7 @@ function eventTime(event: PointerEvent) {
   return Number.isFinite(event.timeStamp) ? event.timeStamp : performance.now();
 }
 
-const statusText = { none: "", soon: t("BmwXray.serviceDueSoon"), urgent: t("BmwXray.needsAttention") };
+const statusText = { none: "", issue: t("Events.openIssue"), soon: t("BmwXray.serviceDueSoon"), urgent: t("BmwXray.needsAttention") };
 const defaultXray = 76;
 const doubleTapMs = 240;
 

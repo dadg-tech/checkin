@@ -30,6 +30,7 @@
 [data-platform] .market-picks button { max-width: 100%; overflow-wrap: anywhere; }
 [data-layout="compact"] .market-search .btn-primary { width: 100%; }
 
+[data-platform] .more-road .road-time { font-size: inherit; letter-spacing: inherit; }
 [data-layout="wide"] .view .more-grid { gap: 14px; }
 [data-layout="wide"] .view .more-grid button { padding: 20px; }
 [data-layout="wide"] .view .more-grid button:not(.more-road) { min-height: 138px; }

@@ -21,7 +21,7 @@ import { ActivationGoalPanel, type GoalActivationProps } from "./ProgressiveOnbo
 import { useMarkInterfaceTourMutation, useOnboardingMutation } from "../lib/queries.ts";
 import { isTelegramMiniApp, syncTelegramBackButton } from "../lib/telegram.ts";
 import { normalizeVin } from "../lib/vin.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { Icon, TelegramIcon } from "./Icons.tsx";
 import { StsScan } from "./StsScan.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
@@ -217,7 +217,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
     );
 
   return (
-    <DraggableSheet
+    <Sheet
       open
       formLayout
       focusOnOpen
@@ -489,6 +489,6 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
           )}
         </div>
       )}
-    </DraggableSheet>
+    </Sheet>
   );
 }

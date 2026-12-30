@@ -17,7 +17,7 @@ export const zoneNames: Record<ServiceZone, string> = {
 };
 
 export const zoneIds = Object.keys(zoneNames) as ServiceZone[];
-export const zoneStatus = { soon: t("service-map.serviceDueSoon"), urgent: t("service-map.needsAttention") };
+export const zoneStatus = { issue: t("Events.openIssue"), soon: t("service-map.serviceDueSoon"), urgent: t("service-map.needsAttention") };
 
 const plural = new Intl.PluralRules("ru");
 
@@ -30,13 +30,13 @@ export function recordCount(count: number) {
 export type ZoneViewProps = {
   selected: ServiceZone;
   onSelect: (zone: ServiceZone) => void;
-  stats: Record<ServiceZone, { count: number; status: "none" | "soon" | "urgent" }>;
+  stats: Record<ServiceZone, { count: number; status: "none" | keyof typeof zoneStatus }>;
 };
 
 export type ZoneSummaryStatus = ZoneViewProps["stats"][ServiceZone]["status"] | SubsystemStatus;
 
 export interface ZoneSummary {
-  status: SubsystemStatus;
+  status: Exclude<ZoneSummaryStatus, "none">;
   lastWork: (ZoneEntry & Work) | null;
   nextAction: (ZoneEntry & FollowUp) | null;
   spendKopecks: number | null;
@@ -124,10 +124,12 @@ export function buildServiceMap(
   const stats = {} as ZoneViewProps["stats"];
   for (const zone of zoneIds) {
     const rows = entries.filter((row) => row.zones.includes(zone));
-    const urgent = rows.some((row) => row.target === "issue" || (row.target === "maintenance" && row.item.status === "overdue"));
+    const urgent = rows.some((row) => (row.target === "issue" && row.issue.severity === "high") ||
+      (row.target === "maintenance" && row.item.status === "overdue"));
+    const issue = rows.some((row) => row.target === "issue");
     const soon = rows.some((row) => row.target === "maintenance" && row.item.status === "due_soon");
     byZone[zone] = rows;
-    stats[zone] = { count: rows.length, status: urgent ? "urgent" : soon ? "soon" : "none" };
+    stats[zone] = { count: rows.length, status: urgent ? "urgent" : issue ? "issue" : soon ? "soon" : "none" };
   }
   const visit = [
     ...followUps.filter((entry) => entry.target !== "maintenance" || entry.item.status !== "ok"),
@@ -186,7 +188,7 @@ export function zoneSummary(entries: ZoneEntry[], status: ZoneSummaryStatus): Zo
     // Unobserved subsystems are never presented as healthy.
     return { status: "no_data", lastWork: null, nextAction: null, spendKopecks: null, recordCount: 0 };
   }
-  const resolved: SubsystemStatus = status === "urgent" ? "urgent" : status === "soon" ? "soon" : "ok";
+  const resolved = status === "none" || status === "no_data" ? "ok" : status;
   let lastWork: (ZoneEntry & Work) | null = null;
   const followUps: (ZoneEntry & FollowUp)[] = [];
   for (const entry of entries) {

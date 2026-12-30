@@ -1,8 +1,4 @@
-[data-platform] .home-dashboard { display: contents; }
-[data-platform] .home-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-platform] .auto-id h1 > button {
-  max-width: 100%;
-  min-height: var(--tap-size);
   padding: 0;
   border: 0;
   border-radius: var(--radius-xs);
@@ -11,20 +7,13 @@
   font: inherit;
   letter-spacing: inherit;
   text-align: inherit;
-  overflow-wrap: anywhere;
 }
-[data-platform] .home-dashboard .auto-fact {
-  min-height: 18px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+[data-platform] .auto-setup-link {
+  color: var(--sky);
+  font-size: var(--fs-15);
+  font-weight: var(--weight-medium);
 }
-[data-platform] .home-dashboard .home-access { line-height: 1.35; margin-top: 3px; }
 [data-platform] .auto-photo > .ic { width: 66px; height: 66px; color: var(--sky); }
-[data-platform] .garage-bar { display: contents; }
 [data-layout="compact"] .garage-bar {
   display: flex;
   flex-wrap: wrap;
@@ -33,65 +22,22 @@
   gap: var(--space-2);
   padding: var(--space-2) 0 var(--space-3);
 }
-[data-platform] .garage-bar .m-title { margin-inline-end: auto; min-width: 0; overflow-wrap: anywhere; }
-[data-platform] .garage-bar :is(.events-trigger, .avatar, .m-icon) {
-  width: var(--tap-size);
-  min-height: var(--tap-size);
-  margin: 0;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--glass-border);
-  background: var(--grouped-row);
-  color: var(--ink-1);
-  box-shadow: var(--control-shadow);
-}
 [data-platform] .garage-bar .events-trigger .selection-pill { display: none; }
-[data-platform] .garage-bar .ic { width: 22px; height: 22px; }
-[data-platform] .garage-bar .avatar { height: var(--tap-size); }
 [data-platform] .garage-bar .events-trigger::after { display: none; }
-[data-platform] .garage-bar .events-trigger:has(.events-trigger-summary) {
-  width: auto;
-  min-width: var(--tap-size);
-  max-width: 45%;
-  flex: 0 1 auto;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-control);
-  text-align: start;
-}
 @container garage-header (width < 11rem) {
   [data-layout="compact"] .garage-bar .m-title { flex-basis: 100%; }
   [data-layout="compact"] .garage-bar .m-actions { margin-inline-start: auto; }
-}
-@container garage-header (width < 16rem) {
-  [data-layout="compact"] .garage-bar .events-trigger:has(.events-trigger-summary) {
-    width: var(--tap-size);
-    padding: 0;
-    border-radius: 50%;
-  }
-  [data-layout="compact"] .garage-bar .events-trigger-summary {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 }
 [data-platform] .garage-bar .events-trigger-count {
   position: absolute;
   top: -5px;
   right: -4px;
-  background: var(--brand);
-  color: var(--on-accent);
+  background: var(--ink-1);
+  color: var(--bg);
 }
 [data-platform] .home-dashboard .auto-head {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) min(39%, 190px);
-  align-items: center;
   padding: var(--space-3) var(--space-4);
-  gap: 4px 10px;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   color: var(--porcelain);
   background: var(--graphite);
   border: 1px solid var(--showroom-line);
@@ -100,48 +46,29 @@
 }
 [data-platform] .auto-head[data-swipe] { touch-action: pan-y pinch-zoom; user-select: none; padding-bottom: var(--space-5); }
 [data-platform] .car-position {
-  position: absolute;
-  bottom: 7px;
-  left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  gap: 8px;
-  pointer-events: none;
 }
 [data-platform] .car-position i { width: 5px; height: 5px; background: var(--showroom-label); opacity: .5; border-radius: var(--radius-pill); transform: scaleX(1); }
 [data-platform] .car-position [data-current] { background: var(--sky); opacity: 1; transform: scaleX(2.8); }
-[data-platform] .auto-id { grid-area: 1 / 1; min-width: 0; }
+[data-platform] .auto-id { grid-area: 1 / 1; }
 [data-platform] .auto-id h1 { font-size: clamp(1.375rem, 6.2vw, 1.75rem); font-weight: var(--weight-semibold); line-height: 1.2; letter-spacing: -.025em; }
 [data-platform] .auto-id p { font-size: var(--fs-13); color: var(--showroom-label); font-weight: var(--fw-medium); }
 [data-platform] .auto-fact:empty { display: none; }
 [data-platform] .auto-mileage {
   grid-area: 2 / 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  text-align: start;
-  align-items: center;
-  align-content: center;
-  min-height: var(--tap-size);
-  gap: 2px;
   border-radius: var(--radius-xs);
   color: var(--showroom-label);
   font-size: var(--fs-13);
   font-weight: var(--fw-medium);
-  overflow-wrap: anywhere;
 }
-[data-platform] .auto-mileage .mileage-label { display: flex; align-items: center; gap: 6px; font-size: var(--fs-11); }
+[data-platform] .auto-mileage .mileage-label { font-size: var(--fs-11); }
+[data-platform] .home-first .home-goal-start { margin-top: var(--space-2); border-top: 1px solid var(--line); }
 [data-platform] .auto-mileage strong {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
   color: var(--porcelain);
   font-size: var(--fs-17);
   line-height: 1.2;
   font-weight: var(--weight-semibold);
   letter-spacing: -.025em;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
 }
 [data-platform] .auto-mileage small { font-size: var(--fs-13); margin-inline: 5px; color: var(--showroom-label); font-weight: var(--fw-medium); }
 [data-platform] .auto-mileage .ic { color: var(--sky); }
@@ -153,15 +80,10 @@
 [data-platform] .auto-photo {
   grid-area: 1 / 2 / 3;
   -webkit-touch-callout: none;
-  user-select: none;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  width: 100%;
   height: clamp(64px, 18vw, 100px);
   border-radius: var(--r-control);
 }
-[data-platform] .auto-photo::before {
+[data-layout="wide"] .auto-photo::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -169,7 +91,6 @@
   background: radial-gradient(ellipse 43% 67% at 77% 53%, var(--showroom-light), transparent);
   pointer-events: none;
 }
-[data-platform] .auto-photo img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 [data-platform] .auto-photo img:not([data-custom]) { filter: brightness(1.16); }
 [data-platform] .auto-photo img[data-custom] { border-radius: var(--r-control); }
 [data-platform] .car-actions .auto-row { font-size: var(--fs-17); font-weight: var(--fw-medium); }
@@ -189,10 +110,9 @@
   --showroom-alert: var(--warning);
   --sky: var(--brand);
   --porcelain: var(--ink-1);
-  --showroom-light: var(--garage-light);
   margin-bottom: var(--space-3);
   grid-template-columns: minmax(0, 1fr) 46%;
-  padding: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-3);
   border: 0;
   border-radius: var(--radius-lg);
   color: var(--ink-1);
@@ -210,14 +130,15 @@
   [data-layout="compact"] .auto-mileage { grid-column: 1 / -1; }
   [data-layout="compact"] .auto-photo { grid-area: 3 / 1 / 4 / -1; height: 100px; }
 }
-[data-layout="compact"] .auto-id h1 { font-weight: var(--weight-bold); font-size: clamp(1.25rem, 6vw, 1.75rem); }
-[data-layout="compact"] .auto-mileage .mileage-label { font-size: var(--fs-13); }
-[data-layout="compact"] .auto-mileage strong { font-size: clamp(var(--fs-20), 6vw, var(--fs-24)); }
-[data-layout="compact"] .auto-mileage strong[data-long] { font-size: var(--fs-20); }
-[data-layout="compact"] .auto-photo::before {
-  background: radial-gradient(ellipse 22% 7% at 76% 86%, color-mix(in srgb, var(--n-1000) 20%, transparent), transparent);
+[data-layout="compact"] .auto-id h1,
+[data-layout="compact"] .auto-mileage strong {
+  font-size: var(--fs-20);
+  font-weight: var(--weight-semibold);
 }
-[data-layout="compact"] .auto-photo:has([data-custom])::before { display: none; }
+[data-layout="compact"] .auto-mileage :is(.mileage-label, .mileage-month, .home-stale-mileage, small) {
+  font-size: var(--fs-13);
+  font-weight: var(--fw-regular);
+}
 [data-layout="compact"] .auto-photo img:not([data-custom]) {
   scale: 1.1;
   filter: brightness(1.12) drop-shadow(0 5px 4px color-mix(in srgb, var(--n-1000) 22%, transparent));
@@ -255,6 +176,9 @@
   margin-top: var(--space-1);
 }
 [data-layout="compact"] .home-first p { margin-top: var(--space-1); text-wrap: pretty; }
+[data-layout="compact"] .mobile-scroll:has([data-first-record-visible]) + .tabbar .record-trigger:not(:has(.record-menu)) {
+  display: none;
+}
 [data-layout="compact"] .home-first .home-start-actions {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
@@ -273,17 +197,7 @@
   font-weight: var(--fw-medium);
 }
 [data-platform] .home-start-actions {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  max-width: 440px;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-[data-platform] .home-start-actions .home-capture-actions {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1);
 }
 [data-platform] .home-capture-actions button {
   min-width: 0;
@@ -313,6 +227,38 @@
   padding-block: var(--space-3);
   border: 0;
   background: var(--grouped-row);
+}
+[data-layout="compact"] .home-dashboard {
+  & .auto-highlights:has(+ .home-coverage) { border-radius: var(--r-card) var(--r-card) 0 0; }
+  & .auto-highlights + .home-coverage {
+    position: relative;
+    margin-top: 0;
+    border-radius: 0 0 var(--r-card) var(--r-card);
+  }
+  & .auto-highlights + .home-coverage::before {
+    content: "";
+    position: absolute;
+    inset: 0 var(--space-4) auto calc(var(--space-4) + var(--space-8));
+    height: 1px;
+    background: var(--line);
+    transform: scaleY(.5);
+  }
+  & .auto-highlights button, & .home-coverage { padding-block: var(--space-2); }
+  & .home-coverage { gap: var(--space-2); }
+  & .home-coverage > .ic:first-child { margin-right: 0; }
+  @container highlights (width >= 15rem) {
+    & .auto-highlights button > strong { grid-row: 1; }
+    & .auto-highlights button > small { grid-column: 1 / -1; }
+  }
+  & :is(.auto-highlights button > span, .auto-row > span, .home-attention-row b, .auto-next b, .mobile-doc-card strong) {
+    font-size: var(--fs-15);
+    font-weight: var(--fw-regular);
+  }
+  & .auto-highlights button > strong { font-size: var(--fs-15); }
+  & .auto-section-title h2 {
+    font-size: var(--fs-17);
+    font-weight: var(--weight-semibold);
+  }
 }
 [data-platform] .home-coverage > .ic:first-child { color: var(--brand); }
 [data-platform] .home-coverage[data-tone="warning"] > .ic:first-child { color: var(--warning); }
@@ -368,7 +314,6 @@
 }
 [data-platform] .road-parking-actions button:not(:disabled):active { background: color-mix(in srgb, var(--n-0) 22%, transparent); }
 [data-platform] .road-parking-actions button:disabled { opacity: .5; }
-[data-platform] .home-attention { display: grid; gap: 8px; margin-bottom: 8px; }
 [data-platform] .home-attention .home-attention-row { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-1); }
 [data-layout="compact"] .home-attention { margin-bottom: var(--space-3); }
 [data-layout="compact"] .home-attention .home-attention-row {
@@ -415,13 +360,6 @@
   background: var(--danger-soft);
   border-color: color-mix(in srgb, var(--danger) 28%, var(--line));
 }
-[data-platform] .home-data-status-copy {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1 1 180px;
-  min-width: 0;
-}
 [data-platform] .home-data-status-copy > .ic { flex: none; color: var(--ink-2); }
 [data-platform] .home-data-status[data-status="error"] .home-data-status-copy > .ic { color: var(--danger); }
 [data-platform] .home-dashboard .home-data-status p {
@@ -443,28 +381,7 @@
   font-size: var(--fs-13);
   font-weight: var(--fw-regular);
 }
-[data-platform] .home-telemetry-readings { display: grid; gap: var(--space-1); min-height: 0; }
-[data-platform] .home-telemetry-values {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-3);
-  row-gap: var(--space-1);
-  font-size: var(--fs-13);
-  color: var(--ink-2);
-}
-[data-platform] .home-telemetry-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
 [data-platform] .home-telemetry-dtc {
-  align-items: center;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
   background: var(--danger-soft);
   color: var(--danger);
 }
@@ -608,7 +525,7 @@
   [data-platform] .home-start-actions > button:nth-child(2) { animation-delay: .1s; }
   @keyframes fact-in { from { opacity: 0; transform: translateY(7px); } }
   [data-platform] .auto-photo > * { animation: car-arrive .32s var(--ease-out); }
-  [data-platform] .auto-photo::before { animation: showroom-on .36s var(--ease-out) backwards; }
+  [data-layout="wide"] .auto-photo::before { animation: showroom-on .36s var(--ease-out) backwards; }
   @keyframes car-arrive { from { opacity: .45; transform: scale(.98); } }
   @keyframes showroom-on { from { opacity: 0; transform: scale(.86); } }
   [data-platform] .mobile-doc-card[data-empty] .mobile-doc-arrow { transition: transform .2s var(--ease-spring); }
@@ -621,10 +538,9 @@
   align-items: center;
   min-height: var(--tap-size);
   gap: var(--space-3);
-  padding-top: var(--space-3);
-  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  margin-top: var(--space-1);
   border-top: .5px solid var(--line);
-  border-radius: var(--radius-xs);
   text-align: start;
   color: var(--brand);
 }
@@ -636,18 +552,12 @@
 [data-layout="compact"] .auto-next b { font-size: var(--fs-15); color: var(--ink-1); font-weight: var(--fw-medium); }
 [data-layout="compact"] .garage-block > :is(.auto-section, .home-attention) { padding-block: 0; margin: 0; }
 .garage-block + .garage-block { margin-top: var(--space-3); }
-.garage-block { display: flow-root; -webkit-touch-callout: none; user-select: none; }
+.garage-block { -webkit-touch-callout: none; }
 .garage-order > div {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 52px;
-  padding: var(--space-1) var(--space-2);
   border-bottom: .5px solid var(--line);
   border-radius: var(--radius-sm);
 }
 .garage-order > div:last-child { border-bottom: 0; }
-.garage-order > div > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .garage-order :is(button, .garage-grip) {
   display: grid;
   place-items: center;
@@ -666,16 +576,37 @@
 
 @media (hover: hover) and (pointer: fine) {
   [data-platform] .auto-id h1 > button:hover,
-  [data-platform] .auto-mileage:hover { opacity: .82; }
-  [data-platform] .auto-highlights > button:hover,
-  [data-platform] .home-attention .home-attention-row:not([data-tone]):hover {
+  [data-platform] .auto-mileage:is(:hover, :active) { background: var(--line); }
+  [data-layout="wide"] .auto-highlights > button:hover,
+  [data-layout="wide"] .home-attention .home-attention-row:not([data-tone]):hover {
     background: var(--surface-2);
     border-color: var(--line-strong);
   }
-  [data-layout="compact"] .auto-highlights > button:hover,
-  [data-layout="compact"] .home-attention .home-attention-row:not([data-tone]):hover {
-    background: var(--selection-track);
-    border-color: transparent;
+  [data-layout="compact"] :is(.auto-highlights > button, button.home-reserve-row, .mobile-doc-card, .home-coverage, .home-attention-row, .notif-item) {
+    position: relative;
+    isolation: isolate;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 2px 3px;
+      z-index: -1;
+      border-radius: var(--radius-sm);
+      background: var(--ink-1);
+      pointer-events: none;
+      opacity: 0;
+      @media (prefers-reduced-motion: no-preference) {
+        transition: opacity var(--duration-press) var(--ease-out);
+      }
+    }
+    &:hover:not(:disabled, :active)::after { opacity: .075; }
+  }
+  [data-layout="compact"] :is(.auto-highlights > button, button.home-reserve-row) {
+    width: calc(100% + 2 * var(--space-4));
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+  }
+  [data-layout="compact"] .auto-highlights button + button::before {
+    inset-inline: calc(var(--space-8) + var(--space-4)) var(--space-4);
   }
   [data-platform] .home-notes .auto-row:hover,
   [data-platform] .car-actions .auto-row:hover,
@@ -692,13 +623,6 @@
   [data-platform] .home-viewer-actions button,
   [data-platform] .home-attention .home-attention-row {
     transition: background-color var(--duration-press) var(--ease-out), border-color var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-out);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  [data-platform] .garage-bar :is(.events-trigger, .avatar) {
-    background: var(--surface-sheet);
-    border-color: var(--line-strong);
   }
 }
 

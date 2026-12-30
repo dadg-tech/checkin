@@ -314,6 +314,9 @@ test("morphFromRect under reduced motion fades opacity for 180ms without spatial
     await handle.finished;
     assert.deepEqual(fake.style, { transform: "", opacity: "", borderRadius: "" });
     assert.equal(fake.created[0]?.cancelCount(), 1);
+    fake.style.transform = "translateY(12px)";
+    handle.cancel();
+    assert.equal(fake.style.transform, "translateY(12px)");
   } finally {
     restore();
   }

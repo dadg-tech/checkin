@@ -1,3 +1,4 @@
+import { Icon } from "./Icons.tsx";
 import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { beforeAfterPhotoAspect, computeBeforeAfterLayout, renderBeforeAfterCard } from "../lib/before-after-card.ts";
@@ -170,7 +171,7 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
           {split >= 24 && <span className="before-after-pill">{t("BeforeAfterSlider.before")}</span>}
           {split <= 70 && <span className="before-after-pill before-after-pill-end">{t("BeforeAfterSlider.after")}</span>}
           <div className="before-after-handle" aria-hidden="true" style={{ left: `${handleX}%`, transform: "translateX(-50%)" }}>
-            <span>‹ ›</span>
+            <span><Icon name="previous" size={14} /><Icon name="next" size={14} /></span>
           </div>
           <input className="before-after-range" type="range" min={0} max={100} value={split}
             aria-label={t("BeforeAfterSlider.beforeAndAfterComparison")} aria-valuetext={t("BeforeAfterSlider.beforeSplitAfterValue", { split: split, value: 100 - split })}

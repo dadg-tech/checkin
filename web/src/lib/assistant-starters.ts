@@ -1,7 +1,7 @@
 import type { AgreedEstimate, MaintenanceItem, MonthlySummaryResponse, Warranty } from "@shared/types";
 import { useCarScope } from "./car-scope.ts";
 import { currentMonthIso, daysBetweenIsoDates, formatDateRu, todayIso } from "./date.ts";
-import { t } from "./i18n.ts";
+import { language, t } from "./i18n.ts";
 import { formatKopecks } from "./money.ts";
 import { useCarQuery, useEstimatesQuery, useMaintenanceQuery, useMobileRecordsQuery, useSummaryQuery, useWarrantiesQuery } from "./queries.ts";
 
@@ -47,10 +47,11 @@ function statusRank(status: MaintenanceItem["status"]): number {
   return status === "overdue" ? 0 : status === "due_soon" ? 1 : 2;
 }
 
-function fallbackStarters(): AssistantStarter[] {
+function fallbackStarters(month: string): AssistantStarter[] {
+  const monthly = t("assistant-starters.whatDidISpendInMonth", { month: month });
   return [
     { id: "maintenance", icon: "wrench", label: t("Assistant.whatMaintenanceIsDue"), prompt: t("Assistant.whatMaintenanceIsDue") },
-    { id: "monthly", icon: "chart", label: t("Assistant.monthlyExpenses"), prompt: t("Assistant.monthlyExpenses") },
+    { id: "monthly", icon: "chart", label: monthly, prompt: monthly },
     { id: "mileage", icon: "gauge", label: t("Assistant.whatSMyMileage"), prompt: t("Assistant.whatSMyMileage") },
     { id: "yearly", icon: "receipt", label: t("Assistant.yearlyExpenses"), prompt: t("Assistant.yearlyExpenses") },
   ];
@@ -66,32 +67,21 @@ export function buildAssistantStarters(input: AssistantStarterInput): AssistantS
   }
 
   const year = Number(input.today.slice(0, 4));
+  const month = new Date(input.today).toLocaleDateString(language, { month: "long", timeZone: "UTC" });
   const tasks = [...(input.tasks ?? [])].sort((a, b) =>
     statusRank(a.status) - statusRank(b.status) ||
     (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31") ||
     a.id - b.id);
   const serviceTask = tasks.find(task => task.kind === "service");
   if (serviceTask) {
-    const title = shorten(serviceTask.title);
-    if (serviceTask.status === "overdue") {
-      add({
-        id: "task:" + serviceTask.id, icon: "wrench",
-        label: t("Assistant.starterOverdueLabel", { title }),
-        prompt: t("Assistant.starterOverduePrompt", { title: serviceTask.title }),
-      });
-    } else if (serviceTask.status === "due_soon") {
-      add({
-        id: "task:" + serviceTask.id, icon: "wrench",
-        label: t("Assistant.starterDueSoonLabel", { title }),
-        prompt: t("Assistant.starterDueSoonPrompt", { title: serviceTask.title }),
-      });
-    } else {
-      add({
-        id: "task:" + serviceTask.id, icon: "wrench",
-        label: t("Assistant.starterNextTaskLabel", { title }),
-        prompt: t("Assistant.starterNextTaskPrompt", { title: serviceTask.title }),
-      });
-    }
+    const question = (title: string) => serviceTask.status === "overdue"
+      ? t("assistant-starters.isTitleOverdue", { title: title })
+      : t("assistant-starters.whenIsTheNextServiceForTitle", { title: title });
+    add({
+      id: "task:" + serviceTask.id, icon: "wrench",
+      label: question(shorten(serviceTask.title)), prompt: question(serviceTask.title),
+    });
+    seen.add("maintenance");
   }
 
   const warranty = [...(input.warranties ?? [])]
@@ -133,18 +123,15 @@ export function buildAssistantStarters(input: AssistantStarterInput): AssistantS
 
   if (input.summary?.entryCount) {
     const amount = formatKopecks(input.summary.totalKopecks, { currency: input.currency });
-    add({
-      id: "monthly", icon: "chart",
-      label: t("Assistant.starterSpendingLabel", { amount }),
-      prompt: t("Assistant.monthlyExpenses"),
-    });
+    const question = t("assistant-starters.howDidISpendAmountInMonth", { amount: amount, month: month });
+    add({ id: "monthly", icon: "chart", label: question, prompt: question });
   }
 
   if (input.mileage && (input.mileage.odometerKm > 0 || input.mileage.updatedAt)) {
     add({ id: "mileage", icon: "gauge", label: t("Assistant.whatSMyMileage"), prompt: t("Assistant.whatSMyMileage") });
   }
 
-  for (const fallback of fallbackStarters()) add(fallback);
+  for (const fallback of fallbackStarters(month)) add(fallback);
   return starters;
 }
 

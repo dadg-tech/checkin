@@ -1,3 +1,4 @@
+import { ChoiceGroup } from "../../ui/ChoiceGroup.tsx";
 import { t } from '../../lib/i18n.ts';
 import { useMemo, useState } from "react";
 import type { ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
@@ -42,11 +43,10 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
   const year = Number(today.slice(0, 4));
   return (
     <div className="own-stack">
-      <div role="group" aria-label={t("Forecast.forecastPeriod")} className="own-switch">
-        {([3, 6, 12] as const).map(n => (
-          <button type="button" key={n} aria-pressed={months === n} onClick={() => setMonths(n)}>{n} {t("Forecast.mo")}</button>
-        ))}
-      </div>
+      <ChoiceGroup className="own-switch" label={t("Forecast.forecastPeriod")}
+        choices={[3, 6, 12]} value={months} onChange={setMonths}>
+        {n => <>{n} {t("Forecast.mo")}</>}
+      </ChoiceGroup>
       <div className="own-card own-stack" role="status" aria-atomic="true">
         <div>
           <div className="own-note">{t("Forecast.maintenanceAndDocuments")} {formatDateRu(today)} — {formatDateRu(plan.until, year)}</div>

@@ -72,6 +72,12 @@ export function SessionGate() {
     installState,
   } = useAppEnvironment();
   const [loggedOutManually, setLoggedOutManually] = useState(false);
+  const [demoUserId, setDemoUserId] = useState<number>();
+  useEffect(() => {
+    if (demoUserId == null) return;
+    const timer = window.setTimeout(() => setDemoUserId(undefined), 4500);
+    return () => window.clearTimeout(timer);
+  }, [demoUserId]);
   const [miniAppAuth, setMiniAppAuth] = useState<MiniAppAuthState>({ status: "idle" });
   const [refreshingAccess, setRefreshingAccess] = useState(false);
   const [accessNotice, setAccessNotice] = useState<{ userId: number; text: string; unavailable?: boolean }>();
@@ -234,9 +240,10 @@ export function SessionGate() {
   }
 
   const authError = miniAppError ?? devLoginMutation.error ?? browserLoginError;
-  function devLogin() {
+  function devLogin(demo = false) {
     devLoginMutation.mutate(undefined, {
       onSuccess: (session) => {
+        setDemoUserId(demo ? session.user?.id : undefined);
         setLoggedOutManually(false);
         setMiniAppAuth({ status: "authenticated", initData: miniAppInitData, userId: session.user?.id });
       },
@@ -260,7 +267,7 @@ export function SessionGate() {
           busy: miniAppAuth.status === "authenticating" || devLoginMutation.isPending,
           error: authError,
           onMiniAppLogin: () => void runMiniAppLogin(getMiniAppInitData()),
-          onDevLogin: devLogin,
+          onDevLogin: () => devLogin(),
         }}
       />
     );
@@ -330,6 +337,9 @@ export function SessionGate() {
     <ModuleFeaturesContext.Provider value={sessionData.features}>
     <OfflineQueueProvider key={user.id} userId={user.id} isOnline={isOnline} canSync={canSyncOfflineQueue}>
     <GarageAccessProvider value={accessValue}>
+      {demoUserId === user.id && sessionData.authModes.devBypass && (
+        <div role="status" className="toast-pill demo-notice">{t("SessionGate.demoGarageSampleData")}</div>
+      )}
       {dadgNotice && (
         <DadgNoticeBanner notice={dadgNotice} onDismiss={() => setDadgNotice(null)} />
       )}

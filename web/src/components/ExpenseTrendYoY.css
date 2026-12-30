@@ -36,48 +36,6 @@
   line-height: 1.35;
 }
 
-.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark {
-  gap: 3px;
-}
-
-.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark > span {
-  width: min(34%, 26px);
-}
-
-.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous {
-  background: color-mix(in srgb, var(--ink-2) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink-2) 36%, transparent);
-}
-
-.expenses-trend-plot .expenses-trend-mark > .expenses-trend-bar[data-partial="true"] {
-  opacity: 0.62;
-}
-
-.expenses-trend-plot .expenses-trend-mark > .expenses-trend-bar[data-negative="true"],
-.expenses-trend-plot [aria-pressed="true"] .expenses-trend-mark > .expenses-trend-bar[data-negative="true"] {
-  background: repeating-linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--danger) 45%, var(--surface-2)) 0 5px,
-    color-mix(in srgb, var(--danger) 18%, var(--surface-2)) 5px 10px
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 44%, transparent);
-}
-
-.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous[data-negative="true"],
-.expenses-trend-plot [aria-pressed="true"] .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous[data-negative="true"] {
-  background: repeating-linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--danger) 30%, transparent) 0 4px,
-    transparent 4px 8px
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 40%, transparent);
-}
-
-.expenses-trend-plot [aria-pressed="true"] .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous {
-  background: color-mix(in srgb, var(--ink-2) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink-2) 42%, transparent);
-}
-
 .expenses-yoy-summary {
   display: flex;
   flex-wrap: wrap;

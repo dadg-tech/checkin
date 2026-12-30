@@ -94,44 +94,39 @@ function clearInline(target: HTMLElement): void {
   target.style.borderRadius = "";
 }
 
+function morphHandle(target: HTMLElement, animation?: Animation): SharedElementHandle {
+  let settled = false;
+  function settle() {
+    if (settled) return;
+    settled = true;
+    if (animation && animation.playState !== "idle") animation.cancel();
+    clearInline(target);
+  }
+  if (!animation) settle();
+  return {
+    finished: animation ? animation.finished.then(settle, () => undefined) : Promise.resolve(),
+    cancel: settle,
+  };
+}
+
 export function morphFromRect(
   target: HTMLElement,
   from: RectSnapshot,
   options?: MorphOptions,
 ): SharedElementHandle {
-  if (typeof target.animate !== "function") {
-    clearInline(target);
-    return { finished: Promise.resolve(), cancel: () => clearInline(target) };
-  }
+  if (typeof target.animate !== "function") return morphHandle(target);
 
   if (prefersReducedMotion()) {
-    const animation = target.animate([{ opacity: 0 }, { opacity: 1 }], {
+    return morphHandle(target, target.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: REDUCED_FADE_MS,
       easing: "linear",
-    });
-    const finished = animation.finished.then(
-      () => {
-        if (animation.playState !== "idle") animation.cancel();
-        clearInline(target);
-      },
-      () => undefined,
-    );
-    return {
-      finished,
-      cancel() {
-        if (animation.playState !== "idle") animation.cancel();
-        clearInline(target);
-      },
-    };
+    }));
   }
 
   const toRect = target.getBoundingClientRect();
   const height = options?.revealHeight ?? toRect.height;
   const flip = computeFlipTransform(from, { left: toRect.left, top: toRect.top, width: toRect.width, height });
-  if (!flip.valid) {
-    clearInline(target);
-    return { finished: Promise.resolve(), cancel: () => clearInline(target) };
-  }
+  if (!flip.valid) return morphHandle(target);
 
   const duration = clampTransitionDuration(options?.durationMs);
   const frames: [Keyframe, Keyframe] = [
@@ -152,22 +147,5 @@ export function morphFromRect(
     frames[0].clipPath = `inset(0 0 ${toRect.height - height}px 0)`;
     frames[1].clipPath = "inset(0)";
   }
-  const animation = target.animate(frames, { duration, easing: EASING, fill: "forwards" });
-  let settled = false;
-  const settle = () => {
-    if (settled) return;
-    settled = true;
-    if (animation.playState !== "idle") animation.cancel();
-    clearInline(target);
-  };
-  const finished = animation.finished.then(settle, () => undefined);
-  return {
-    finished,
-    cancel() {
-      settled = true;
-      if (animation.playState !== "idle") animation.cancel();
-      clearInline(target);
-    },
-  };
+  return morphHandle(target, target.animate(frames, { duration, easing: EASING, fill: "forwards" }));
 }
-

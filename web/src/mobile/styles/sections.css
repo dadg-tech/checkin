@@ -103,6 +103,7 @@
 }
 [data-platform] .mobile-journal-search:focus-within { border-color: var(--ink-1); }
 [data-platform] .mobile-journal-search .ic { flex: none; }
+[data-platform] .mobile-journal-search input::-webkit-search-decoration { display: none; }
 [data-platform] .mobile-journal-search input { min-height: 44px; flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink-1); font-size: var(--fs-15); box-shadow: none; }
 [data-platform] .mobile-journal-search input::placeholder { color: var(--ink-2); opacity: 1; }
 [data-platform] .mobile-journal-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
@@ -171,8 +172,6 @@
   [data-layout="compact"] .settings-group .r-row > .chev { grid-row: 1; }
 }
 [data-platform][data-route="profile"] .m-head { padding-top: max(8px, var(--safe-top)); }
-[data-platform] .m-head .theme-toggle .ic { width: 24px; height: 24px; }
-[data-platform] .m-head .theme-toggle:active { background: var(--surface-2); }
 [data-platform] .mobile-info { font-size: var(--fs-15); line-height: 1.45; }
 [data-platform] .mobile-info dl { margin-top: 16px; }
 [data-platform] .mobile-info dl > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 10px; border-top: 1px solid var(--line); }
@@ -196,7 +195,16 @@
 [data-platform] .more-grid [data-report="family"] .ic { color: var(--cat-service); }
 [data-platform] .more-grid [data-action="garage-list"] .ic { color: var(--cat-wash); }
 [data-platform] .more-grid .more-road :is(small, .ic) { color: var(--sky); }
-[data-platform] .more-road .ic:last-child, [data-platform] .road-new > .ic { position: absolute; right: 16px; top: calc(50% - 12px); }
+[data-platform] .more-road::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 88px;
+  background: linear-gradient(to left, var(--graphite) 44px, transparent);
+}
+[data-platform] .more-road .ic:last-child { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+[data-platform] .road-new > .ic { position: absolute; right: 16px; top: calc(50% - 12px); }
 [data-platform] .road-new { width: 100%; padding-right: 52px; }
 [data-platform] .road-new span { display: flex; align-items: center; gap: 6px; color: var(--ink-1); font-size: var(--fs-13); font-weight: var(--weight-semibold); margin-bottom: 7px; }
 [data-platform] .road-new > .ic { color: var(--ink-1); }

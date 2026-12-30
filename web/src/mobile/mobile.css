@@ -4,12 +4,9 @@
 @import "./styles/sections.css";
 @import "./styles/events.css";
 @import "./styles/documents.css";
-@import "./styles/service.css";
-@import "./styles/trips.css";
 @import "./styles/record.css";
 @import "./styles/compose.css";
 @import "./styles/dictation.css";
-@import "./styles/assistant.css";
 @import "./styles/compact.css";
 @import "./styles/grouped.css";
 
@@ -124,17 +121,31 @@
     border-color: var(--line-strong);
   }
 }
-[data-platform] .app-canvas:has(.record-scrim) .toast-pill { visibility: hidden; }
-[data-platform] .app-canvas .toast-pill {
+[data-platform] .app-canvas:has(.record-scrim) .workspace-toasts { visibility: hidden; }
+[data-platform] .app-canvas .workspace-toasts[data-sonner-toaster] {
+  position: absolute;
   inset: auto max(14px, var(--safe-right)) var(--dock-toast-inset) max(14px, var(--safe-left));
-  margin: auto;
+  width: auto;
+  transform: none;
+  z-index: var(--layer-toast);
+  font-family: var(--font);
+}
+[data-platform] .app-canvas .workspace-toasts [data-sonner-toast] {
+  inset-inline: 0;
+  margin-inline: auto;
   width: fit-content;
+  max-width: 100%;
+}
+[data-platform] .workspace-toasts [data-dismissible="true"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-platform] .app-canvas .toast-pill {
+  position: relative;
+  inset: auto;
+  width: 100%;
   min-width: 0;
-  max-width: calc(100% - max(14px, var(--safe-left)) - max(14px, var(--safe-right)));
-  background: var(--money-bg);
-  color: var(--money-ink);
-  border: 1px solid var(--money-border);
-  box-shadow: var(--elev-2);
+  max-width: 100%;
   min-height: 0;
   font-size: var(--fs-11);
   font-weight: var(--weight-semibold);

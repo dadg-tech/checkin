@@ -23,13 +23,15 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
   const { isOnline } = useOfflineQueue();
   const [draft, setDraft] = useState<CreateCarRequest>({ name: "" });
   const [error, setError] = useState("");
+  const [confirmId, setConfirmId] = useState<number | null>(null);
   const createCar = useCreateCarMutation(user.id);
   const setArchived = useSetCarArchivedMutation(user.id);
-  const ownActive = cars.filter((car) => car.archivedAt === null && car.accessRole !== "editor");
   const activeCars = cars.filter((car) => car.archivedAt === null);
+  const ownActive = activeCars.filter((car) => car.accessRole === "owner");
   const archivedCars = cars.filter((car) => car.archivedAt !== null);
   const unlimited = user.carLimit < 0;
   const atLimit = !unlimited && ownActive.length >= user.carLimit;
+  const confirmingCar = ownActive.find(car => car.id === confirmId && car.writesAllowed);
   const busy = createCar.isPending || setArchived.isPending;
 
   function showError(err: unknown) {
@@ -54,6 +56,11 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
   async function handleArchive(car: CarOption) {
     if (readOnly || busy || !isOnline || !car.writesAllowed || car.accessRole !== "owner") return;
     setError("");
+    if (car.archivedAt === null && confirmId !== car.id) {
+      setConfirmId(car.id);
+      return;
+    }
+    setConfirmId(null);
     createCar.reset();
     try {
       await setArchived.mutateAsync({ carId: car.id, archive: car.archivedAt === null });
@@ -64,7 +71,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
 
   function renderCar(car: CarOption) {
     const archived = car.archivedAt !== null;
-    const family = car.accessRole === "editor";
+    const family = car.accessRole !== "owner";
     const label = carChoiceLabel(car);
     const action = archived ? t("GaragePanel.restore") : t("GaragePanel.archive");
     return (
@@ -86,10 +93,17 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
           </button>
         )}
         {family ? (
-          <span className="garage-car-role">{car.writesAllowed && !archived
-            ? t("CarSheet.familyEditor") : t("UserProfile.readOnly")}</span>
+          <span className="garage-car-role">{!car.writesAllowed || archived || car.accessRole === "viewer"
+            ? t("UserProfile.readOnly") : car.accessRole === "fuel_only" ? t("FamilyAccessSection.roleFuelOnly") : t("CarSheet.familyEditor")}</span>
         ) : readOnly || !car.writesAllowed ? (
           <span className="garage-car-role">{t("UserProfile.readOnly")}</span>
+        ) : confirmingCar?.id === car.id ? (
+          <div className="garage-archive-confirm" role="group" aria-label={action + " «" + label + "»"}>
+            <p>{t("GaragePanel.archiveLabel", { label: label })}</p>
+            <p className="sheet-section-note">{t("GaragePanel.historyWillBeKeptYouCanRestoreThe")}</p>
+            <button type="button" onClick={() => setConfirmId(null)}>{t("FamilyAccessSection.cancel")}</button>
+            <button type="button" disabled={busy || !isOnline} onClick={() => void handleArchive(car)}>{action}</button>
+          </div>
         ) : (
           <button
             type="button"
@@ -128,7 +142,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
       {readOnly ? (
         <p className="sheet-section-note">{t("GaragePanel.allCarsAreVisibleRestoreAccessToAdd")}</p>
       ) : atLimit ? (
-        <p className="sheet-section-note">{carLimitMessage}</p>
+        !confirmingCar && <p className="sheet-section-note">{carLimitMessage} {t("GaragePanel.youCanStillViewItsHistory")}</p>
       ) : (
         <form className="garage-create-form" onSubmit={(event) => void handleCreate(event)}>
           {!activeCars.length && isOnline && <p className="sheet-section-note">{t("GaragePanel.addFirstCarHint")}</p>}

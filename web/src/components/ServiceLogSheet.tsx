@@ -9,7 +9,7 @@ import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { useDeleteServiceLogMutation } from "../lib/queries.ts";
 import { formatUsedSupplies, serviceDeletionMessage } from "../lib/supplies.ts";
 import { AttachmentSection } from "./AttachmentSection.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { ChevronRightIcon } from "./Icons.tsx";
 import { PickupChecklistSheet } from "./ownership/PickupChecklistSheet.tsx";
 import { Warranties } from "./Warranties.tsx";
@@ -91,7 +91,7 @@ export function ServiceLogSheet({
   }
 
   return (
-    <DraggableSheet
+    <Sheet
       open={log !== null}
       title={displayLog ? LOG_LABELS[displayLog.kind] : t("ServiceLogSheet.work")}
       onClose={onClose}
@@ -190,6 +190,6 @@ export function ServiceLogSheet({
           ) : null}
         </>
       ) : null}
-    </DraggableSheet>
+    </Sheet>
   );
 }

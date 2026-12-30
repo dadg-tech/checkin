@@ -1,5 +1,6 @@
+import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
+import { AnimatedMoney } from "../lib/motion/AnimatedNumber.tsx";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Expense, ExpenseCategory, ExpenseListResponse, ServiceLog } from "@shared/types";
 import { RecordByline } from "../components/RecordByline.tsx";
@@ -59,7 +60,7 @@ function operationStatus(entry: Operation) {
 function operationMeta(entry: Operation, today: string | null, currency: string) {
   return [today && moneyDay(entry.date, today, entry.datePrecision), operationStatus(entry), entry.liters != null && formatLiters(entry.liters),
     entry.odometerKm != null && formatOdometerKm(entry.odometerKm),
-    entry.exchange && exchangeLabel(entry.exchange, entry.ledgerCurrency ?? currency), entry.comment.trim()].filter(Boolean).join(" · ");
+    entry.exchange && exchangeLabel(entry.exchange, entry.ledgerCurrency ?? currency)].filter(Boolean).join(" · ");
 }
 
 function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
@@ -71,7 +72,8 @@ function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
   };
 }
 
-function JournalOperation({ entry, today, currency, work, fresh, revealed, selectionMode, selected, active, onReveal, onSelect, onToggleSelect }: {
+function JournalOperation({ measurement, entry, today, currency, work, fresh, revealed, selectionMode, selected, active, onReveal, onSelect, onToggleSelect }: {
+  measurement?: RowMeasurement;
   entry: Operation; today: string; currency: string; work?: string; fresh: boolean; revealed: boolean;
   selectionMode: boolean; selected: boolean; active: boolean;
   onReveal: (id: number | null) => void;
@@ -104,7 +106,7 @@ function JournalOperation({ entry, today, currency, work, fresh, revealed, selec
   const open = canSwipe && revealed;
   const meta = operationMeta(entry, platform === "mobile" ? null : today, currency);
   const attachments = recorded?.attachmentCount ?? 0;
-  return <div className="journal-item" data-fresh={fresh || undefined} data-revealed={open || undefined}
+  return <div {...measurement} className="journal-item" data-fresh={fresh || undefined} data-revealed={open || undefined}
     data-selection-mode={selectionMode || undefined}
     data-selectable={selectionMode ? (selectable ? "true" : "false") : undefined}
     data-selected={selectionMode && selected || undefined}
@@ -130,6 +132,7 @@ function JournalOperation({ entry, today, currency, work, fresh, revealed, selec
         {(meta || attachments > 0) && <div className="op-meta">{meta}
           {attachments > 0 && <>{meta && " · "}<Glyph name="clip" className="sm" /> <span className="sr-only">{t("Journal.attachments")}</span>{attachments}</>}
         </div>}
+        {entry.comment.trim() && <div className="op-meta op-comment">{entry.comment.trim()}</div>}
         <RecordByline author={recorded?.createdBy} />
       </div>
       <span className="op-amt">{formatKopecks(signedMoneyAmount(entry), { currency: entry.ledgerCurrency ?? currency })}</span>
@@ -143,18 +146,20 @@ function JournalOperation({ entry, today, currency, work, fresh, revealed, selec
   </div>;
 }
 
-function JournalServiceLog({ log, workshops, compact, selectionMode, onOpen }: {
+function JournalServiceLog({ measurement, log, workshops, compact, selectionMode, onOpen }: {
+  measurement?: RowMeasurement;
   log: ServiceLog; workshops: string[] | undefined; compact: boolean; selectionMode: boolean; onOpen: (opener: HTMLButtonElement) => void;
 }) {
   const category = moneyCategories.service;
-  const meta = [LOG_LABELS[log.kind], ...(workshops ?? []), log.comment].filter(Boolean).join(" · ");
-  return <div className="journal-item" data-selection-mode={selectionMode || undefined} data-selectable={selectionMode ? "false" : undefined}>
+  const meta = [LOG_LABELS[log.kind], ...(workshops ?? [])].filter(Boolean).join(" · ");
+  return <div {...measurement} className="journal-item" data-selection-mode={selectionMode || undefined} data-selectable={selectionMode ? "false" : undefined}>
     <button type="button" className="op-row" aria-haspopup={selectionMode ? undefined : "dialog"} disabled={selectionMode}
       onClick={event => onOpen(event.currentTarget)}>
       <span className={`op-ico tint-${category.key}`} style={compact ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
       <div className="op-main">
         <div className="op-title">{log.title}</div>
         <div className="op-meta">{meta}</div>
+        {log.comment && <div className="op-meta op-comment">{log.comment}</div>}
         <RecordByline author={log.createdBy} />
       </div>
       <Glyph name="chevron-right" className="sm" />
@@ -190,6 +195,12 @@ export default function Journal() {
   const [revealed, setRevealed] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
+  const selectionToggle = useRef<HTMLButtonElement>(null);
+  const focusSelectionToggle = useRef(false);
+  useLayoutEffect(() => {
+    if (focusSelectionToggle.current) selectionToggle.current?.focus({ preventScroll: true });
+    focusSelectionToggle.current = false;
+  }, [selectionMode]);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [batchCategoryOpen, setBatchCategoryOpen] = useState(false);
   const [batchConfirmDelete, setBatchConfirmDelete] = useState(false);
@@ -344,7 +355,7 @@ export default function Journal() {
       if (search) {
         const abs = Math.abs(amount) / 100;
         const haystack = normalizeMoneySearch([moneyCategories[entry.category].label, entry.category, works.get(entry.id),
-          operationMeta(entry, today, ledger), entry.date, "subcategory" in entry && entry.subcategory,
+          operationMeta(entry, today, ledger), entry.comment, entry.date, "subcategory" in entry && entry.subcategory,
           "refundReason" in entry && entry.refundReason, "lineItems" in entry && entry.lineItems?.map(item => item.name).join(" "),
           entry.category === "fuel" ? t("Journal.fillUpGasPetrolFuelStation") : "",
           abs, abs.toFixed(2), amount / 100, formatKopecks(amount, { currency: ledger })].filter(Boolean).join(" "));
@@ -389,7 +400,7 @@ export default function Journal() {
   }, [expenseItems, queued, logQuery.data, searchLogs, period, category, search, currency, works, workshopNames, today]);
   const hasRecords = Boolean(availableMonths?.length || queued.length || hasPeriodOps || (searchLogs && logQuery.data?.items.length));
   const total = totals.size === 1 ? [...totals].map(([ledger, amount]) =>
-    <AnimatedNumber key={ledger} value={amount} format={value => formatKopecks(value, { currency: ledger })} />) : totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
+    <AnimatedMoney key={ledger} kopecks={amount} currency={ledger} />) : totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
   const categories = hasTires ? [...filterKeys, "tires" as const] : filterKeys;
   const [toolsVisible, setToolsVisible] = useState(false);
 
@@ -428,6 +439,14 @@ export default function Journal() {
     () => selectedBatchExpenses(batchCandidates, selectedIds, canChangeRecord),
     [batchCandidates, selectedIds, canChangeRecord],
   );
+  const selectedTotal = useMemo(() => {
+    const amounts = new Map<string, number>();
+    for (const entry of selectedEntries) {
+      const ledger = entry.ledgerCurrency ?? currency;
+      amounts.set(ledger, (amounts.get(ledger) ?? 0) + signedMoneyAmount(entry));
+    }
+    return [...amounts].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ");
+  }, [selectedEntries, currency]);
 
   useEffect(() => {
     if (!selectionMode) return;
@@ -544,11 +563,15 @@ export default function Journal() {
     void deleteWithUndo(single);
   }
 
+  const done = <button ref={selectionToggle} type="button" className="journal-selection-done" disabled={batchBusy} onClick={() => {
+    focusSelectionToggle.current = true;
+    unlockSelection();
+  }}>{t("Journal.done")}</button>;
   return <>
     <MobileHead title={t("Journal.operations")} onBack={back} action={compact && <div className="m-actions">
-      <button className="m-icon" type="button" aria-label={t("Journal.journalTools")} title={t("Journal.journalTools")} aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>
+      {selectionMode ? done : <button className="m-icon" type="button" aria-label={t("Journal.journalTools")} title={t("Journal.journalTools")} aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>
         <Glyph name="ellipsis" />
-      </button>
+      </button>}
     </div>} />
     {toolsVisible && <MobileSheet title={t("Journal.journalTools")} onClose={() => setToolsVisible(false)}>
       <div className="car-actions">
@@ -572,7 +595,7 @@ export default function Journal() {
     <div className={`money-journal${masterDetail ? " money-journal-split" : ""}`}>
       <div className="money-journal-master">
       <div className="money-journal-facets">
-        <label className="mobile-journal-search"><Glyph name="search" className="sm" />
+        <label className="mobile-journal-search"><Glyph name="search" className="md" />
           <input type="search" data-journal-search="" value={query} onChange={event => setQuery(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} autoComplete="off" />
         </label>
         <div className="mobile-journal-controls">
@@ -594,11 +617,12 @@ export default function Journal() {
           <button type="button" data-journal-reset="" hidden={!filtered} aria-label={t("Journal.resetSearchAndFilters")} title={t("Journal.resetSearchAndFilters")} onClick={() => {
             setQuery(""); setPeriod(allPeriods); setCategory(undefined); periodRef.current?.focus({ preventScroll: true });
           }}>{compact ? <Glyph name="xmark" className="sm" /> : t("Journal.reset")}</button>
-          {!readOnly && !isArchived && editableCount > 0 && <button type="button" className="journal-select-toggle" data-journal-select=""
-            aria-pressed={selectionMode} onClick={() => {
-              if (selectionMode) unlockSelection();
-              else { setRevealed(null); setSelectionMode(true); }
-            }}>{selectionMode ? t("Journal.done") : t("Journal.select")}</button>}
+          {!selectionMode && !readOnly && !isArchived && editableCount > 0 && <button ref={selectionToggle} type="button" className="journal-select-toggle" data-journal-select=""
+            onClick={() => {
+              focusSelectionToggle.current = true;
+              setRevealed(null);
+              setSelectionMode(true);
+            }}>{t("Journal.select")}</button>}
         </div>
         {!compact && <div className="mobile-journal-filters" data-journal-filters="" role="group" aria-label={t("Journal.operationCategory")}>
           <button type="button" data-filter="all" aria-pressed={category === undefined} onClick={() => setCategory(undefined)}>{t("Journal.allCategories")}</button>
@@ -607,20 +631,26 @@ export default function Journal() {
       </div>
       {selectionMode && <div className="journal-batch-bar" role="toolbar" aria-label={t("Journal.batchActions")}>
         <div className="journal-batch-summary">
-          <strong>{t("Journal.selectedCount", { count: selectedEntries.length })}</strong>
-          <button type="button" disabled={selectedEntries.length === editableCount} onClick={() => setSelectedIds(new Set(selectableIds))}>{t("Journal.selectAll")}</button>
-          <button type="button" disabled={selectedEntries.length === 0} onClick={() => setSelectedIds(new Set())}>{t("Journal.clearSelection")}</button>
+          <strong role="status" aria-atomic="true">
+            {t("Journal.selectedCount", { count: selectedEntries.length })}
+            {selectedTotal && <span data-journal-selected-total="">{selectedTotal}</span>}
+          </strong>
+          <button type="button" disabled={batchBusy || selectedEntries.length === editableCount} onClick={() => setSelectedIds(new Set(selectableIds))}>{t("Journal.selectAll")}</button>
+          {selectedEntries.length > 0 && <button type="button" disabled={batchBusy} onClick={() => {
+            setSelectedIds(new Set());
+            selectionToggle.current?.focus({ preventScroll: true });
+          }}>{t("Journal.clearSelection")}</button>}
+          {!compact && done}
         </div>
-        <div className="journal-batch-actions">
-          <button type="button" disabled={selectedEntries.length === 0 || batchBusy} onClick={() => setBatchCategoryOpen(true)}>{t("Journal.category")}</button>
-          <button type="button" className="danger" disabled={selectedEntries.length === 0 || batchBusy || !isOnline} onClick={requestBatchDelete}>{t("Journal.delete")}</button>
-          <button type="button" onClick={unlockSelection} disabled={batchBusy}>{t("Journal.done")}</button>
-        </div>
+        {selectedEntries.length > 0 && <div className="journal-batch-actions">
+          <button type="button" disabled={batchBusy} onClick={() => setBatchCategoryOpen(true)}>{t("Journal.changeCategory")}</button>
+          <button type="button" className="danger" disabled={batchBusy || !isOnline} onClick={requestBatchDelete}><Glyph name="trash" className="sm" /> {t("Journal.delete")}</button>
+        </div>}
       </div>}
       <section className="auto-section mobile-journal-results" aria-label={t("Journal.listOfOperations")} aria-busy={incomplete && !queryError}>
         <div className="mobile-journal-summary" role="status" aria-atomic="true">
           <span data-journal-count="">{incomplete ? (queryError ? "—" : t("Journal.loadingOperations")) : moneyOperationCount(count)}</span>
-          <span><span className={compact ? "sr-only" : undefined}>{t("Journal.total")}</span> <b data-journal-total="">{incomplete ? "—" : total}</b></span>
+          <span><span className={compact && !selectionMode ? "sr-only" : undefined}>{t("Journal.total")}</span> <b data-journal-total="">{incomplete ? "—" : total}</b></span>
         </div>
         <div className="op-list mobile-flat-list" data-journal-list="">
           {queryError && <div className="mobile-empty">
@@ -632,16 +662,19 @@ export default function Journal() {
             }}>{t("Journal.retry")}</button>
           </div>}
           {!count && !incomplete && <JournalEmpty type={!hasRecords ? "first" : !hasPeriodOps ? "period" : !hasCategoryOps ? "category" : "search"} readOnly={readOnly} />}
-          {sortedDays.map(([day, entries]) => <section className="money-day-group" key={day} aria-labelledby={`money-day-${day}`}>
+          <VirtualRows items={sortedDays} threshold={12} itemKey={([day]) => day} estimate={([, entries]) => 42 + entries.length * (compact ? 68 : 52)}>
+            {([day, entries], group) => <section {...group} className="money-day-group" aria-labelledby={`money-day-${day}`}>
             <h2 className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></h2>
-            <div className="money-day-operations">{entries.map(entry =>
-              "doneDate" in entry ? <JournalServiceLog key={`service:${entry.id}`} log={entry} workshops={workshopNames.get(entry.id)} compact={compact}
+            <div className="money-day-operations">
+              <VirtualRows items={entries} itemKey={entry => "doneDate" in entry ? `service:${entry.id}` : entry.id} estimate={() => compact ? 68 : 52}>
+              {(entry, row) =>
+              "doneDate" in entry ? <JournalServiceLog measurement={row} log={entry} workshops={workshopNames.get(entry.id)} compact={compact}
                 selectionMode={selectionMode}
                 onOpen={opener => {
                   setRevealed(null);
                   sheets.handleOpenServiceLog(entry);
                   sheets.rememberSheetOpener(opener);
-                }} /> : <JournalOperation key={entry.id} entry={entry} today={today} currency={currency} work={works.get(entry.id)}
+                }} /> : <JournalOperation measurement={row} entry={entry} today={today} currency={currency} work={works.get(entry.id)}
                 fresh={expenses.freshId === entry.id} revealed={revealed === entry.id} selectionMode={selectionMode}
                 selected={selectedIds.has(entry.id)} active={masterDetail && selected?.id === entry.id} onReveal={setRevealed}
                 onToggleSelect={() => toggleBatchSelection(entry.id)}
@@ -659,8 +692,11 @@ export default function Journal() {
                     setConfirmDelete(action === "delete");
                     setSelected(entry);
                   }
-                }} />)}</div>
-          </section>)}
+                }} />}
+              </VirtualRows>
+            </div>
+          </section>}
+          </VirtualRows>
         </div>
       </section>
       {!compact && <button type="button" className="mobile-text-button money-tools" aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>{t("Journal.journalTools")}</button>}
@@ -679,7 +715,7 @@ export default function Journal() {
           </div>
         </aside>)}
     </div>
-    {batchCategoryOpen && <MobileSheet title={t("Journal.chooseCategory")} onClose={() => { if (!batchBusy) setBatchCategoryOpen(false); }} busy={batchBusy}>
+    {batchCategoryOpen && <MobileSheet title={t("Journal.chooseCategory")} sub={t("Journal.selectedCount", { count: selectedEntries.length })} onClose={() => { if (!batchBusy) setBatchCategoryOpen(false); }} busy={batchBusy}>
       <div className="car-actions batch-category-list">
         {allCategories.map(key => <button key={key} type="button" className="auto-row" disabled={batchBusy} onClick={() => void applyBatchCategory(key)}>
           <span className={`op-ico tint-${moneyCategories[key].key}`}><Glyph name={moneyCategories[key].glyph} /></span>

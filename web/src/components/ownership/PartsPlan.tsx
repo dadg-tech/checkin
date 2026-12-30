@@ -16,6 +16,8 @@ import { PartsCartImport } from "./PartsCartImport.tsx";
 import { AutodocLink, PartsAppLink, ShopLink } from "../ShopLinks.tsx";
 import { CopySku } from "./PartSummary.tsx";
 
+const variantClass = "part-plan-variant grid min-w-0 grid-cols-1 gap-2 pt-3 [border-top:1px_solid_var(--line-strong)] [&>*]:min-w-0";
+
 function VariantFields({ position, item, busy, error, onSave, onCancel }: {
   position: PartPosition;
   item?: PartCandidate;
@@ -33,14 +35,14 @@ function VariantFields({ position, item, busy, error, onSave, onCancel }: {
   const amountKopecks = parseRublesToKopecks(price);
   const invalidPrice = Boolean(price.trim()) && amountKopecks === null;
 
-  return <form className="own-stack part-plan-variant" onSubmit={event => {
+  return <form className={variantClass} onSubmit={event => {
     event.preventDefault();
     if (busy || invalidPrice || !sku.trim()) return;
     const { zone, name, axle, side } = position;
     onSave(id, { zone, name, axle, side, tier, manufacturer: manufacturer.trim(),
       sku: sku.trim(), amountKopecks, purchaseUrl: url.trim() });
   }}>
-    <div className="part-fields">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
       <label>{t("PartsPlan.category")}
         <select value={tier} disabled={busy} onChange={event => setTier(event.target.value as PartTier)}>
           <option value="">{t("PartsPlan.uncategorised")}</option>
@@ -131,11 +133,11 @@ export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalo
           <h3>{partPositionLabel({ ...position, name: group.name })}</h3>
           <p className="own-note">{t("PartsPlan.compatibilityUnverified")}</p>
         </header>
-        {group.variants.map(item => <div key={item.id} className="own-stack part-plan-variant">
+        {group.variants.map(item => <div key={item.id} className={variantClass}>
           <div>
             <div className="own-actions">
               {item.tier && <span className="own-privacy-pill">{PART_TIER_LABELS[item.tier]}</span>}
-              <strong className="part-code">{[item.manufacturer, item.sku].filter(Boolean).join(" · ")}</strong>
+              <strong className="whitespace-pre-wrap">{[item.manufacturer, item.sku].filter(Boolean).join(" · ")}</strong>
               <span>{item.amountKopecks == null ? t("PartsPlan.priceUnspecified") : formatWrappableKopecks(item.amountKopecks)}</span>
             </div>
             <p className="own-note">{t("PartsPlan.plannedSince")} {formatDateRu(item.savedAt.slice(0, 10), 0)}</p>

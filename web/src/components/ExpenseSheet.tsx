@@ -473,7 +473,8 @@ export function ExpenseSheet({
   const priceInput = draft.fuelPriceInput ?? (inferredPrice === null ? "" : kopecksToInputString(inferredPrice));
   const parsedDraftLiters = draft.category === "fuel" ? parseLiters(draft.litersInput) : null;
   const unchanged = completion && matchesExpense(draft, completion);
-  const canSubmit = (mobileEntry || amountInput.trim() !== "" || priceDriven) && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
+  const hasAmount = mobileEntry && mobile.platform === "mobile" ? parsedAmount !== null : mobileEntry || amountInput.trim() !== "" || priceDriven;
+  const canSubmit = hasAmount && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
   const today = todayIso();
   const validation = mobileEntry && draft.date > today
     ? { ok: false, field: "date", error: t("ExpenseSheet.expenseDateCannotBeInTheFuture") } as const
@@ -764,7 +765,7 @@ export function ExpenseSheet({
     }
   }
 
-  function startReceiptApply(baseline: ExpenseDraft, baselineLiters = "") {
+  function startReceiptApply(baseline: ExpenseDraft, baselineLiters = "", keepAmount = false) {
     return async (recognized: RecognizedReceiptFields, signal: AbortSignal) => {
       const { date, amountKopecks } = recognized;
       if (!inboundDraftId && date && amountKopecks !== null) {
@@ -782,7 +783,8 @@ export function ExpenseSheet({
         }
       }
       setDraft((current) => {
-        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized, baselineLiters);
+        const fields = keepAmount ? { ...recognized, amountKopecks: null } : recognized;
+        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, fields, baselineLiters);
         const ai = recognized.ai;
         let updated = next;
         if (ai && current.source !== "qr") {
@@ -816,7 +818,7 @@ export function ExpenseSheet({
     cancelReceiptLift();
     setErrorText(null);
     setCanRetry(false);
-    void receipt.select(file, startReceiptApply(draft));
+    void receipt.select(file, startReceiptApply(draft, "", keepEnteredAmount));
   }
 
   function scanReceiptQr() {
@@ -828,7 +830,7 @@ export function ExpenseSheet({
 
   function refineReceipt(text: string) {
     cancelReceiptLift();
-    void receipt.refine(text, startReceiptApply(draft, receiptLitersBaseline.current));
+    void receipt.refine(text, startReceiptApply(draft, receiptLitersBaseline.current, keepEnteredAmount));
   }
 
   function keepAmountFocus(event: MouseEvent<HTMLButtonElement>) {
@@ -884,15 +886,17 @@ export function ExpenseSheet({
 
   function applyTemplate(next: ExpenseTemplateValues, template?: ExpenseTemplate) {
     const canReplaceComment = !draft.comment || draft.comment === templateNote.current;
+    const keepAmount = amountInput.trim() !== "";
     templateNote.current = canReplaceComment ? next.comment : undefined;
     local.session.current?.setTemplateId(template?.id ?? null);
     flushSync(() => {
       setLitersEdit(undefined);
       setRecordPanel(null);
       setDraft((prev) => ({
-        ...prev, category: next.category, amountInput: next.amountInput, litersInput: next.litersInput,
+        ...prev, category: next.category, amountInput: keepAmount ? amountInput : next.amountInput, litersInput: next.litersInput,
         comment: canReplaceComment ? next.comment : prev.comment,
-        fuelPriceInput: next.fuelPriceInput ?? null, gallons: undefined, exchange: undefined,
+        fuelPriceInput: keepAmount ? null : next.fuelPriceInput ?? null, gallons: undefined,
+        exchange: keepAmount ? prev.exchange : undefined,
       }));
     });
     amountInputRef.current?.focus({ preventScroll: true });
@@ -935,6 +939,7 @@ export function ExpenseSheet({
   const recognized = receipt.status.kind === "review" ? receipt.status.fields : null;
   const amountRecognized = recognized?.amountKopecks != null && parsedAmount === recognized.amountKopecks &&
     !needsReceiptSplit(recognized);
+  const keepEnteredAmount = mobileEntry && draft.amountInput.trim() !== "" && !amountRecognized;
   const fresh = sheetState?.mode === "add" && !sheetState.resume && !sheetState.repeat && !activeTemplate;
   const dirty = sheetState?.mode === "add" && Boolean(pendingFile || receipt.status.kind !== "idle" ||
     draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)));

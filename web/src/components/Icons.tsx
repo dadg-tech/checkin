@@ -1,4 +1,4 @@
-import { iconPaths } from "./IconPaths.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import type { ExpenseCategory } from "@shared/types";
 
 interface IconProps {
@@ -10,12 +10,7 @@ export function PlusIcon({ size = 16 }: IconProps) {
 }
 
 export function ChevronRightIcon({ size = 12 }: IconProps) {
-  return (
-    <svg width={Math.round(size * .6)} height={size} viewBox="6 2 12 20" fill="none"
-      stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {iconPaths.next}
-    </svg>
-  );
+  return <Icon name="next" size={size} weight="bold" />;
 }
 
 export function PaperclipIcon({ size = 14 }: IconProps) {
@@ -42,18 +37,7 @@ export function UploadIcon({ size = 15 }: IconProps) {
   return <Icon name="upload" size={size} />;
 }
 
-export function Icon({ name, size = 20, className }: {
-  name: keyof typeof iconPaths;
-  size?: number | string;
-  className?: string;
-}) {
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="var(--icon-stroke, 2)" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {iconPaths[name]}
-    </svg>
-  );
-}
+export { Icon };
 
 export function CategoryIcon({ category, size = 16 }: IconProps & { category: ExpenseCategory }) {
   return <Icon name={category} size={size} />;

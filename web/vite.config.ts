@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,6 +7,7 @@ import react from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
 import { VitePWA } from "vite-plugin-pwa";
 import { compileRadarPacks } from "../scripts/radar-compiler.ts";
+import { phosphorWeights } from "./scripts/phosphor.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -91,9 +93,33 @@ function radarPacksPlugin(): Plugin {
 const shell = new Set<string>();
 const sharedUI = new Set<string>();
 const startup = new Set<string>();
+const localePreload = "registerSW.js";
 const collectShell: Plugin = {
   name: "checkin-offline-shell",
   enforce: "post",
+  apply: "build",
+  buildStart() {
+    this.emitFile({
+      type: "asset", fileName: localePreload,
+      source: `(() => {
+        let lang = "ru";
+        try { if (localStorage.getItem("checkin.language") === "en") lang = "en"; } catch {}
+        for (const href of document.currentScript.dataset[lang].split(" ")) {
+          const link = document.createElement("link");
+          link.rel = "modulepreload";
+          link.fetchPriority = "high";
+          link.crossOrigin = "anonymous";
+          link.href = href;
+          document.head.append(link);
+        }
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", () => {
+            navigator.serviceWorker.register("/sw.js?lang=" + lang, { scope: "/" })?.catch(() => {});
+          });
+        }
+      })();`,
+    });
+  },
   buildEnd() {
     // Split out only the static modules also needed by Parts. Otherwise a
     // shared control can make Parts download the entire garage.
@@ -116,7 +142,19 @@ const collectShell: Plugin = {
   // The renderer and the gate are always needed. Start their downloads from
   // HTML without making the session request wait for them to execute.
   transformIndexHtml(html, { bundle, path: htmlPath }) {
-    if (htmlPath !== "/index.html" || !bundle) return;
+    if (!bundle) return;
+    // A separate re-export facade must not add a round trip after runtime evaluation.
+    const catalog = (lang: string) => Object.values(bundle).filter(chunk =>
+      chunk.type === "chunk" && (chunk.facadeModuleId?.endsWith("/lib/locales/" + lang + ".ts") ||
+        chunk.moduleIds.some(id => id.endsWith("/lib/locales/" + lang + ".json"))))
+      .map(chunk => "/" + chunk.fileName).join(" ");
+    const ru = catalog("ru"), en = catalog("en");
+    if (!ru || !en) throw new Error("Missing language catalog");
+    const language = {
+      tag: "script", injectTo: "head-prepend" as const,
+      attrs: { async: true, fetchpriority: "high", src: "/" + localePreload, "data-ru": ru, "data-en": en },
+    };
+    if (htmlPath !== "/index.html") return [language];
     const preload = new Set<string>();
     function visit(file: string) {
       const chunk = bundle?.[file];
@@ -128,6 +166,10 @@ const collectShell: Plugin = {
     // The shared renderer can lose its facade when Parts also imports it.
     const renderer = chunks.find(chunk => chunk.moduleIds.some(id => id.endsWith("/react-dom/client.js")));
     const gate = chunks.find(chunk => chunk.facadeModuleId?.endsWith("/src/SessionGate.tsx"));
+    // Preload tiny dynamic facades as well to avoid a round trip before rendering.
+    for (const chunk of chunks) {
+      if (chunk.facadeModuleId?.endsWith("/src/App.tsx") || chunk.facadeModuleId?.endsWith("/react-dom/client.js")) visit(chunk.fileName);
+    }
     if (renderer) visit(renderer.fileName);
     if (gate) visit(gate.fileName);
     // Fetch static garage assets alongside the renderer. SessionGate still
@@ -147,20 +189,37 @@ const collectShell: Plugin = {
     const modules = [...preload].map(file => ({
       tag: "link",
       injectTo: file === garage?.fileName ? "head" as const : "body" as const,
-      attrs: { rel: "modulepreload", crossorigin: true, href: "/" + file },
+      attrs: { rel: "modulepreload", crossorigin: true, fetchpriority: "low", href: "/" + file },
     }));
-    return [...modules, ...[...styles].map(file => ({
+    return [language, ...modules, ...[...styles].map(file => ({
       tag: "link", injectTo: "body" as const,
       attrs: { rel: "preload", as: "style", crossorigin: true, fetchpriority: "low", href: "/" + file },
     }))];
   },
   generateBundle(_, bundle) {
     shell.clear();
+    // Include the active catalog in the install transaction even on the first
+    // uncontrolled navigation. Resolve URLs from this build, not a previous page.
+    const catalogs = Object.fromEntries(Object.values(bundle).flatMap(chunk =>
+      chunk.type === "chunk" && /^messages-(ru|en)$/.test(chunk.name)
+        ? [[chunk.name.slice("messages-".length), "/" + chunk.fileName]] : []));
+    if (!catalogs.ru || !catalogs.en) throw new Error("Missing offline language catalog");
+    this.emitFile({
+      type: "asset", fileName: "sw-language.js",
+      source: `self.addEventListener("install", event => {
+        const urls = ${JSON.stringify(catalogs)};
+        const lang = new URL(self.location.href).searchParams.get("lang") === "en" ? "en" : "ru";
+        event.waitUntil(caches.open("checkin-catalogs").then(async cache => {
+          const request = new Request(urls[lang], { cache: "force-cache" });
+          if (!await cache.match(request)) await cache.add(request);
+        }));
+      });`,
+    });
     const telemetry = Object.values(bundle).find(chunk =>
       chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/src/infrastructure/web-vitals.ts"));
     function include(file: string) {
       const chunk = bundle[file];
-      if (chunk?.type !== "chunk" || shell.has(file)) return;
+      if (chunk?.type !== "chunk" || shell.has(file) || /^messages-(ru|en)$/.test(chunk.name)) return;
       shell.add(file);
       chunk.viteMetadata?.importedCss.forEach(css => shell.add(css));
       chunk.imports.forEach(include);
@@ -175,10 +234,17 @@ const collectShell: Plugin = {
     // The minimal offline garage opens these sheets without a network request.
     // Optional heavy screens (Admin, BankImport, PDF/OCR, ServiceMap) stay out.
     const offlineModules = [
+      // Tiny re-export facades only. The catalogs themselves are cached on demand.
+      "/src/lib/locales/ru.ts",
+      "/src/lib/locales/en.ts",
       "/src/SessionGate.tsx",
       "/src/components/AuthScreen.tsx",
       "/src/App.tsx",
       "/src/lib/motion/features.tsx",
+      "/node_modules/@number-flow/react/dist/index.mjs",
+      "/src/ui/CommandSearch.tsx",
+      "/src/components/ToastPill.tsx",
+      "/src/ui/DatePicker.tsx",
       "/src/mobile/Workspace.tsx",
       "/src/mobile/Composer.tsx",
       "/src/mobile/HomeReserve.tsx",
@@ -212,41 +278,80 @@ const collectShell: Plugin = {
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk") continue;
       // A lazy component shared with a second entry can lose its facade.
-      if (chunk.moduleIds.some(id => offlineModules.some(suffix => id.endsWith(suffix)))) include(chunk.fileName);
+      if (offlineModules.some(suffix => chunk.facadeModuleId?.endsWith(suffix) ||
+          chunk.moduleIds.some(id => id.endsWith(suffix)))) include(chunk.fileName);
     }
   },
 };
 
+// Only prefixes used exclusively by the named component belong here.
+// Shared labels (e.g. CsvPreview in Composer) must remain in the core catalog.
+const lazyMessages = new Map([
+  ["AdminPanel", "admin"], ["AdminSystem", "admin"], ["ProductAnalytics", "admin"],
+  ["CsvImportSheet", "csv"], ["VehicleMigration", "csv"],
+  ["BankImportSheet", "bank"], ["BMWGuide", "bmw"], ["WrappedSheet", "wrapped"],
+]);
+
 // Store each component prefix once per catalog. Keep the flat lookup keys used by t().
+async function renderCatalog(file: string, section?: string) {
+  const messages: Record<string, string> = JSON.parse(await readFile(file, "utf8"));
+  const groups = new Map<string, [string, string][]>();
+  for (const [key, value] of Object.entries(messages)) {
+    const split = key.indexOf(".") + 1;
+    const prefix = key.slice(0, split);
+    if (lazyMessages.get(prefix.slice(0, -1)) !== section) continue;
+    if (!groups.has(prefix)) groups.set(prefix, []);
+    groups.get(prefix)!.push([key.slice(split), value]);
+  }
+  return `
+    const messages = Object.create(null);
+    for (const [prefix, entries] of ${JSON.stringify([...groups])}) {
+      for (const [key, value] of entries) messages[prefix + key] = value;
+    }
+    export default messages;
+  `;
+}
+
 const compactCatalogs: Plugin = {
   name: "checkin-compact-catalogs",
   apply: "build",
   enforce: "post",
-  async transform(_, id) {
-    if (!/\/src\/lib\/locales\/(ru|en)\.json$/.test(id)) return;
-    const messages: Record<string, string> = JSON.parse(await readFile(id, "utf8"));
-    const groups = new Map<string, [string, string][]>();
-    for (const [key, value] of Object.entries(messages)) {
-      const split = key.indexOf(".") + 1;
-      const prefix = key.slice(0, split);
-      if (!groups.has(prefix)) groups.set(prefix, []);
-      groups.get(prefix)!.push([key.slice(split), value]);
+  resolveId(id) {
+    if (id.startsWith("virtual:messages-")) return "\0" + id.slice("virtual:".length);
+  },
+  load(id) {
+    const match = id.match(/^\0messages-([a-z]+)(?:-(en|ru))?$/);
+    if (!match) return;
+    const [, section, lang] = match;
+    if (lang) {
+      const file = path.resolve(__dirname, "src/lib/locales", lang + ".json");
+      this.addWatchFile(file);
+      return renderCatalog(file, section);
     }
     return `
-      const messages = Object.create(null);
-      for (const [prefix, entries] of ${JSON.stringify([...groups])}) {
-        for (const [key, value] of entries) messages[prefix + key] = value;
-      }
-      export default messages;
+      import { addMessages, language } from "/src/lib/i18n.ts";
+      const section = language === "en"
+        ? await import("virtual:messages-${section}-en")
+        : await import("virtual:messages-${section}-ru");
+      addMessages(section.default);
     `;
+  },
+  transform(code, id) {
+    if (/\/src\/lib\/locales\/(ru|en)\.json$/.test(id)) return renderCatalog(id);
+    if (!id.endsWith(".tsx")) return;
+    const section = lazyMessages.get(path.basename(id, ".tsx"));
+    if (section) return `import "virtual:messages-${section}";\n${code}`;
   },
 };
 
 export default defineConfig({
+  optimizeDeps: { include: ["react/compiler-runtime"] },
   plugins: [
+    phosphorWeights(),
     react(),
+    tailwindcss(),
     babel({
-      include: /\/src\/(?:features\/expenses\/.*|mobile\/Composer|components\/ExpenseSheet)\.tsx?$/,
+      include: /\/src\/(?!apps\/mcp-garage\/).*\.tsx?$/,
       exclude: /\.test\.tsx?$/,
       plugins: [fileURLToPath(import.meta.resolve("babel-plugin-react-compiler"))],
     }),
@@ -255,7 +360,7 @@ export default defineConfig({
     radarPacksPlugin(),
     VitePWA({
       registerType: "autoUpdate",
-      injectRegister: "script-defer",
+      injectRegister: false,
       includeAssets: ["favicon.svg", "icons/apple-touch-icon-180.png"],
       manifest: {
         name: "Чек-ин — личный гараж",
@@ -317,7 +422,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,woff2}"],
         globIgnores: ["**/tesseract-core-*.js"],
-        importScripts: ["/sw-push.js"],
+        importScripts: ["/sw-push.js", "/sw-language.js"],
         manifestTransforms: [async entries => ({
           manifest: entries.filter(({ url }) =>
             url !== "parts/index.html" && !url.startsWith("assets/radar/") &&
@@ -330,6 +435,14 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.origin === self.location.origin && /^\/assets\/messages-(ru|en)-[\w-]+\.js$/.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "checkin-catalogs",
+              expiration: { maxEntries: 4 },
+            },
+          },
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
             handler: "NetworkOnly",
@@ -358,11 +471,14 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        // Let both catalogs download alongside the runtime on cold starts.
+        // Empty re-export facades are distinct from the measured implementation chunks.
+        chunkFileNames: chunk => !chunk.moduleIds.length && /^(App|SessionGate)$/.test(chunk.name)
+          ? "assets/entry-[name]-[hash].js" : "assets/[name]-[hash].js",
+        // Keep the two lazy catalogs independent of each other and of the runtime.
         codeSplitting: {
           groups: [
-            { name: "messages-ru", test: /\/lib\/locales\/ru\.json$/, priority: 5 },
-            { name: "messages-en", test: /\/lib\/locales\/en\.json$/, priority: 5 },
+            { name: "messages-ru", test: /\/lib\/locales\/ru\.(json|ts)$/, priority: 5 },
+            { name: "messages-en", test: /\/lib\/locales\/en\.(json|ts)$/, priority: 5 },
             { name: "runtime", test: /\/src\/lib\/(queries|telegram|i18n)\.ts$/, priority: 4, includeDependenciesRecursively: true },
             { name: "bootstrap", priority: 3, test: id => startup.has(id) && !id.endsWith(".css") && !id.endsWith("/src/main.tsx"), includeDependenciesRecursively: false },
             { name: "shared-ui", priority: 3, test: id => sharedUI.has(id), includeDependenciesRecursively: false },
@@ -388,6 +504,7 @@ export default defineConfig({
     host: true,
     port: 5173,
     proxy: {
+      "/assets/bmw-covers/": { target: apiTarget },
       "/v/": { target: apiTarget },
       "/cal/": { target: apiTarget },
       "/api": {

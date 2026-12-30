@@ -1,9 +1,7 @@
 import { regionalLocale } from "./regional.ts";
-import en from "./locales/en.json" with { type: "json" };
-import ru from "./locales/ru.json" with { type: "json" };
 
-export type MessageKey = keyof typeof en;
-const messages: Record<Language, Record<MessageKey, string>> = { ru, en };
+type Catalog = typeof import("./locales/en.json");
+export type MessageKey = keyof Catalog;
 
 const key = "checkin.language";
 export type Language = "ru" | "en";
@@ -21,8 +19,25 @@ export const language = readLanguage(() => localStorage.getItem(key));
 
 export const locale = regionalLocale(language);
 
-export function translate(lang: Language, id: MessageKey): string {
-  return messages[lang][id];
+export async function loadCatalog(lang: Language): Promise<Catalog> {
+  const catalog = lang === "en" ? await import("./locales/en.ts") : await import("./locales/ru.ts");
+  return catalog.default;
+}
+
+// Labels in modules imported by both the garage and Parts are evaluated at startup.
+const messages = await loadCatalog(language).catch(error => {
+  if (typeof document !== "undefined") {
+    const retry = document.createElement("button");
+    retry.textContent = language === "en" ? "Could not load Check-in. Retry" : "Не удалось загрузить Чек-ин. Повторить";
+    retry.onclick = () => window.location.reload();
+    document.getElementById("root")?.replaceChildren(retry);
+  }
+  throw error;
+});
+
+// Optional screens install their own messages before evaluating module-level labels.
+export function addMessages(section: Partial<Catalog>) {
+  Object.assign(messages, section);
 }
 
 type Fields = Record<string, unknown>;
@@ -37,15 +52,22 @@ export function t(id: MessageKey, fields?: Fields): string;
 export function t(russian: string, english: string): string;
 export function t(...args: [MessageKey, Fields?] | [string, string]): string {
   if (typeof args[1] !== "string") {
-    const pattern = translate(language, args[0] as MessageKey);
+    const pattern = messages[args[0] as MessageKey];
     return args[1] ? interpolate(pattern, args[1]) : pattern;
   }
   return language === "en" ? args[1] : args[0];
 }
 
-export function switchLanguage() {
+export async function switchLanguage() {
+  const next = language === "en" ? "ru" : "en";
   try {
-    localStorage.setItem(key, language === "en" ? "ru" : "en");
+    await loadCatalog(next);
+  } catch {
+    window.alert(t("api.couldNotCompleteTheActionCheckYourConnection"));
+    return;
+  }
+  try {
+    localStorage.setItem(key, next);
   } catch {
     window.alert(t("language.allowStorage"));
     return;

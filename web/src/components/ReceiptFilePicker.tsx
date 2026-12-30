@@ -224,17 +224,17 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
   return { file, status, selectionError, clear, select, scanQr, qrFallback, submitQrFallback, cancelQrFallback, restore, refine, aiAvailable, aiProvider: aiStatus.data?.provider };
 }
 
-async function inspectDocument(file: File) {
+async function inspectDocument(file: File, onPages?: (count: number) => void) {
   if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name) && await file.slice(0, 5).text() !== "%PDF-") return "other";
   const { inspectReceiptPdf } = await import("../lib/bank-pdf.ts");
-  return inspectReceiptPdf(new Uint8Array(await file.arrayBuffer()));
+  return inspectReceiptPdf(new Uint8Array(await file.arrayBuffer()), onPages);
 }
 
-export async function orderFileError(file: File) {
+export async function orderFileError(file: File, onPages?: (count: number) => void) {
   const invalid = attachmentError(file);
   if (invalid) return invalid;
   try {
-    return await inspectDocument(file) === "statement" ? statementMessage : "";
+    return await inspectDocument(file, onPages) === "statement" ? statementMessage : "";
   } catch {
     return t("ReceiptFilePicker.couldNotCheckTheFileChooseItAgain");
   }
@@ -325,9 +325,10 @@ export function ReceiptFilePicker({
       {mobileRecord ? <>
         <div className="field-label">{t("ReceiptFilePicker.receiptOrFile")}</div>
         <MobileExpenseReceiptActions disabled={disabled} onSelect={onSelect} onScanQr={onScanQr}
+          replace={!!receipt.file || receipt.status.kind === "unverified"}
           scanDisabled={receipt.status.kind === "reading"} />
-        <div className="record-receipt-selection">
-          <span id="rec-receipt-name" role="status">{receipt.file?.name ?? (receipt.status.kind === "unverified" ? receipt.status.localFile.name : "")}</span>
+        <div className="record-receipt-selection flex items-center justify-between gap-2.5 scroll-my-3">
+          <span id="rec-receipt-name" className="min-w-0 wrap-anywhere text-caption text-secondary" role="status">{receipt.file?.name ?? (receipt.status.kind === "unverified" ? receipt.status.localFile.name : "")}</span>
           <button type="button" id="rec-receipt-remove" hidden={!receipt.file && receipt.status.kind !== "unverified"}
             disabled={disabled} onClick={receipt.clear}>{t("ReceiptFilePicker.remove")}</button>
         </div>

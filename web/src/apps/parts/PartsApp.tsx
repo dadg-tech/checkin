@@ -1,7 +1,9 @@
+import { ChoiceGroup } from "../../ui/ChoiceGroup.tsx";
+import { Icon } from "../../components/Icons.tsx";
 import { t } from "../../lib/i18n.ts";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { CarOption, CarResponse, ServiceLog, ServiceZone, SessionResponse, WorkOrderLine } from "@shared/types";
-import { DraggableSheet } from "../../components/DraggableSheet.tsx";
+import { Sheet } from "../../ui/Sheet.tsx";
 import { ServiceLogSheet } from "../../components/ServiceLogSheet.tsx";
 import { AutodocLink, ShopLink } from "../../components/ShopLinks.tsx";
 import { TireSets } from "../../components/TireSets.tsx";
@@ -25,6 +27,11 @@ import { loadThemePreference } from "../../lib/theme.ts";
 import {
   getMiniAppInitData, getMiniAppStartParam, initTelegramWebApp, isTelegramMiniApp,
 } from "../../lib/telegram.ts";
+
+const panel = "parts-panel mb-3 rounded-card bg-(--surface-1) [border:1px_solid_var(--line)] [box-shadow:var(--elev-1)] wrap-anywhere";
+const contentPanel = `${panel} grid gap-3 p-4`;
+const control = "parts-control min-h-tap rounded-(--control-radius) bg-panel px-3 py-2 text-content [border:1px_solid_var(--line)] font-[number:var(--weight-semibold)]";
+const controlButton = `${control} inline-flex items-center justify-center justify-self-start gap-1 text-[length:var(--text-label)]`;
 
 const ServicePayment = lazy(() => import("../../components/ownership/ServicePayment.tsx").then(m => ({ default: m.ServicePayment })));
 const WorkOrderCommitSheet = lazy(() => import("../../components/ownership/WorkOrderCommitSheet.tsx"));
@@ -101,33 +108,32 @@ export function PartsApp() {
     setSelection({ carId, tab, zone });
   }
 
-  return <main className="parts-app">
-    <header className="parts-app-top">
-      <button type="button" className="parts-control" onClick={() => navigateToApp(garageHref)}>{t("PartsApp.garage")}</button>
-      {selectedCar && <select className="parts-control" aria-label={t("PartsApp.vehicle")} value={selectedCar.id}
+  return <main className="parts-app mx-auto w-full max-w-[47rem]">
+    <header className="mb-3 flex gap-2">
+      <button type="button" className={controlButton} onClick={() => navigateToApp(garageHref)}><Icon name="back" size={16} /> {t("PartsApp.garage")}</button>
+      {selectedCar && <select className={`${control} min-w-0 flex-1`} aria-label={t("PartsApp.vehicle")} value={selectedCar.id}
         onChange={event => select(Number(event.target.value), requestedSelection.tab)}>
         {cars.map(car => <option value={car.id} key={car.id}>{carChoiceLabel(car)}{car.archivedAt ? t("PartsApp.archived") : ""}</option>)}
       </select>}
     </header>
     {session.isPending || accountChanging || waitingForLogin || login.isPending || (authenticated && carsQuery.isPending) ? <p role="status">{t("PartsApp.loadingGarage")}</p>
-      : (session.isError || (authenticated && carsQuery.isError && !carsQuery.data)) ? <section className="parts-panel">
-        <h1>{t("PartsApp.garageUnavailable")}</h1>
-        <button type="button" className="parts-control" onClick={() => void (session.isError ? session.refetch() : carsQuery.refetch())}>{t("PartsApp.retry")}</button>
-      </section> : !authenticated ? <section className="parts-panel">
-        <h1>{t("PartsApp.signInToYourGarage")}</h1>
-        <p>{t("PartsApp.signInToCheckInToSeeParts")}</p>
-        <button type="button" className="parts-control" onClick={() => navigateToApp("/")}>{t("PartsApp.goToGarage")}</button>
+      : (session.isError || (authenticated && carsQuery.isError && !carsQuery.data)) ? <section className={contentPanel}>
+        <h1 className="m-0 text-[length:var(--text-title)]">{t("PartsApp.garageUnavailable")}</h1>
+        <button type="button" className={controlButton} onClick={() => void (session.isError ? session.refetch() : carsQuery.refetch())}>{t("PartsApp.retry")}</button>
+      </section> : !authenticated ? <section className={contentPanel}>
+        <h1 className="m-0 text-[length:var(--text-title)]">{t("PartsApp.signInToYourGarage")}</h1>
+        <p className="m-0">{t("PartsApp.signInToCheckInToSeeParts")}</p>
+        <button type="button" className={controlButton} onClick={() => navigateToApp("/")}>{t("PartsApp.goToGarage")}</button>
       </section> : selectedCar && session.data
         ? <>
-          <nav className="parts-app-tabs" aria-label={t("PartsApp.partsAndTires")}>
-            <button type="button" aria-pressed={requestedSelection.tab === "parts"}
-              onClick={() => select(selectedCar.id, "parts", requestedSelection.zone)}>{t("PartsApp.partsAutodoc")}</button>
-            <button type="button" aria-pressed={requestedSelection.tab === "tires"}
-              onClick={() => select(selectedCar.id, "tires", requestedSelection.zone)}>{t("PartsApp.tiresKolesaDarom")}</button>
-          </nav>
+          <ChoiceGroup className="parts-app-tabs mb-3" label={t("PartsApp.partsAndTires")}
+            choices={["parts", "tires"]} value={requestedSelection.tab}
+            onChange={tab => select(selectedCar.id, tab, requestedSelection.zone)}>
+            {tab => tab === "parts" ? t("PartsApp.partsAutodoc") : t("PartsApp.tiresKolesaDarom")}
+          </ChoiceGroup>
           <CarWorkspace key={`${user.id}:${selectedCar.id}`} session={session.data} userId={user.id}
             car={selectedCar} tab={requestedSelection.tab} zone={requestedSelection.zone} />
-        </> : <section className="parts-panel"><h1>{t("PartsApp.noCarsInYourGarageYet")}</h1></section>}
+        </> : <section className={contentPanel}><h1 className="m-0 text-[length:var(--text-title)]">{t("PartsApp.noCarsInYourGarageYet")}</h1></section>}
   </main>;
 }
 
@@ -150,10 +156,10 @@ function CarWorkspace({ session, userId, car, tab, zone }: {
 function CarContent({ tab, zone, cpaTemplate }: { tab: PartsTab; zone?: ServiceZone; cpaTemplate?: string }) {
   const car = useCarQuery();
   if (car.isError) return <p role="alert">{t("PartsApp.couldNotLoadTheCar")}{" "}
-    <button type="button" className="parts-control" onClick={() => void car.refetch()}>{t("PartsApp.retry")}</button>
+    <button type="button" className={controlButton} onClick={() => void car.refetch()}>{t("PartsApp.retry")}</button>
   </p>;
   if (!car.data) return <p role="status">{t("PartsApp.loadingCar")}</p>;
-  return tab === "parts" ? <PartsScreen car={car.data} zone={zone} /> : <div className="parts-panel ownership">
+  return tab === "parts" ? <PartsScreen car={car.data} zone={zone} /> : <div className={`${panel} ownership grid p-4`}>
     <TireSets car={car.data} isOffline={!navigator.onLine} shop={{ cpaTemplate }} />
     <div className="own-actions">
       <ShopLink href={buildKolesaDaromServiceUrl(cpaTemplate)}>{t("PartsApp.tireFittingAtKolesaDarom")}</ShopLink>
@@ -187,34 +193,36 @@ function PartsScreen({ car, zone }: { car: CarResponse; zone?: ServiceZone }) {
   const articles = [...new Set(rows.flatMap(row => buildAutodocPartUrl({ sku: row.sku }) ? [row.sku.trim()] : []))];
   const pending = parts.isPending || (!editor && (plan.isPending || (!zone && supplies.isPending)));
   const errors = [parts, ...(!editor ? [plan, ...(!zone ? [supplies] : [])] : [])].filter(query => query.isError);
+  const emptyKit = !rows.length && !pending && !errors.length;
   const vin = passport.data?.vin?.trim();
   const closeVisit = () => { setInstallation(undefined); setPayment(undefined); };
 
   return <div className="parts-content ownership">
-    <section className="parts-panel" aria-labelledby="parts-package">
-      <h1 id="parts-package">{t("PartsApp.serviceKitConsumables")}</h1>
+    <section className={emptyKit ? `${panel} flex flex-wrap items-baseline justify-between gap-3 px-4 py-3` : contentPanel}
+      aria-labelledby="parts-package" data-empty-kit={emptyKit || undefined}>
+      <h1 id="parts-package" className={emptyKit ? "m-0 text-[length:var(--text-body)]" : "m-0 text-[length:var(--text-title)]"}>{emptyKit ? t("PartsApp.serviceKit") : t("PartsApp.serviceKitConsumables")}</h1>
       {pending && <p role="status">{t("PartsApp.loadingList")}</p>}
       {errors.length > 0 && <p role="alert">{t("PartsApp.someItemsAreUnavailable")}{" "}
-        <button type="button" className="parts-control" onClick={() => errors.forEach(query => void query.refetch())}>{t("PartsApp.retry")}</button>
+        <button type="button" className={controlButton} onClick={() => errors.forEach(query => void query.refetch())}>{t("PartsApp.retry")}</button>
       </p>}
-      {!rows.length && !pending && !errors.length && <p>{t("PartsApp.noPartNumbersSavedForThisCarYet")}</p>}
-      {rows.length > 0 && <ul className="parts-package-list">
-        {rows.map(row => <li key={row.key}>
-          <div><strong>{row.name}</strong>
-            {row.sku && <span className="parts-sku">{[row.manufacturer, row.sku].filter(Boolean).join(" · ")}</span>}
+      {emptyKit && <p className="text-secondary text-[length:var(--text-label)]">{t("PartsApp.noPartNumbers")}</p>}
+      {rows.length > 0 && <ul className="parts-package-list m-0 grid list-none p-0">
+        {rows.map(row => <li key={row.key} className="flex items-center justify-between gap-2 py-2 [border-top:1px_solid_var(--line-strong)]">
+          <div className="min-w-0"><strong>{row.name}</strong>
+            {row.sku && <span className="block text-secondary text-[length:var(--text-meta)]">{[row.manufacturer, row.sku].filter(Boolean).join(" · ")}</span>}
             {row.badge && <span className="parts-badge">{row.badge}</span>}
           </div>
-          <div className="own-actions"><AutodocLink sku={row.sku} brand={row.manufacturer} /></div>
+          <div className="own-actions flex-none"><AutodocLink sku={row.sku} brand={row.manufacturer} /></div>
         </li>)}
       </ul>}
-      {articles.length > 0 && <button type="button" className="parts-control" onClick={async () => {
+      {articles.length > 0 && <button type="button" className={controlButton} onClick={async () => {
         setNotice(await copyText(articles.join("\n")) ? t("PartsApp.partNumbersCopied") : t("PartsApp.couldNotCopyPartNumbers"));
       }}>{t("PartsApp.copyPartNumbers")}</button>}
     </section>
-    <section className="parts-panel">
-      <h2>{t("PartsApp.findPartsByVIN")}</h2>
+    <section className={contentPanel}>
+      <h2 className="m-0 text-[length:var(--text-body)]">{t("PartsApp.findPartsByVIN")}</h2>
       <p>{t("PartsApp.yourVINIsNeverSentAutomatically")}</p>
-      {vin ? <button type="button" className="parts-control" onClick={() => {
+      {vin ? <button type="button" className={controlButton} onClick={() => {
         const copied = copyText(vin);
         openExternalUrl(AUTODOC_VIN_CATALOG_URL);
         void copied.then(ok => setNotice(ok ? t("PartsApp.vinCopied") : t("PartsApp.couldNotCopyVIN")));
@@ -222,21 +230,21 @@ function PartsScreen({ car, zone }: { car: CarResponse; zone?: ServiceZone }) {
         <ShopLink href={AUTODOC_VIN_CATALOG_URL}>{t("PartsApp.openAutodocCatalog")}</ShopLink>
       </div>}
     </section>
-    {notice && <div className="parts-toast" role="status">{notice}
-      <button type="button" aria-label={t("PartsApp.dismissNotification")} onClick={() => setNotice("")}>×</button>
+    {notice && <div className="parts-toast fixed inset-x-3 mx-auto flex w-fit items-center gap-2 rounded-card bg-panel px-3 text-content [border:1px_solid_var(--line)]" role="status">{notice}
+      <button type="button" className="min-h-tap min-w-tap border-none bg-transparent text-inherit" aria-label={t("PartsApp.dismissNotification")} onClick={() => setNotice("")}><Icon name="close" size={16} /></button>
     </div>}
-    <section className="parts-panel">
-      <h2>{t("PartsApp.vehicleDetails")}</h2>
+    <section className={contentPanel}>
+      <h2 className="m-0 text-[length:var(--text-body)]">{t("PartsApp.vehicleDetails")}</h2>
       <Parts car={car} zone={zone} standalone onOpenServiceLog={setLog} onVisit={setInstallation} />
     </section>
     <ServiceLogSheet log={log} isArchived={Boolean(car.archivedAt)} onClose={() => setLog(null)} onDeleted={() => setLog(null)} onNotify={setNotice} />
-    {installation && manageCar && <DraggableSheet open title={t("PartsApp.workshopVisit")} onClose={closeVisit} dismissDisabled={busy}>
+    {installation && manageCar && <Sheet open title={t("PartsApp.workshopVisit")} onClose={closeVisit} dismissDisabled={busy}>
       <div className="ownership">
         <Suspense fallback={<p role="status">{t("PartsApp.loading")}</p>}>
           {payment ? <WorkOrderCommitSheet payment={payment} installation={installation} onBusy={setBusy} onClose={closeVisit} />
             : <ServicePayment onBusy={setBusy} onVisit={setPayment} onClose={closeVisit} />}
         </Suspense>
       </div>
-    </DraggableSheet>}
+    </Sheet>}
   </div>;
 }

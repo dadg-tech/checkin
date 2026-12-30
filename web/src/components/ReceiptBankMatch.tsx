@@ -8,7 +8,7 @@ import { formatDateRu, todayIso } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { formatKopecks } from "../lib/money.ts";
 import { useUploadAttachmentMutation } from "../lib/queries.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 
 interface ReceiptBankMatchProps {
   back: RefObject<(() => void) | null>;
@@ -57,7 +57,7 @@ export function ReceiptBankMatch({ entries, file, onEdit, onNew, back }: Receipt
   }
 
   return (
-    <DraggableSheet open focusOnOpen title={t("ReceiptBankMatch.similarExpense")} onClose={onNew} dismissDisabled={opening !== null}>
+    <Sheet open focusOnOpen title={t("ReceiptBankMatch.similarExpense")} onClose={onNew} dismissDisabled={opening !== null}>
       <p className="receipt-note">{t("ReceiptBankMatch.theReceiptDateAndAmountMatchAnExisting")}</p>
       {entries.map((entry) => (
         <div key={entry.expenseId} className="form-group maintenance-confirm">
@@ -77,6 +77,6 @@ export function ReceiptBankMatch({ entries, file, onEdit, onNew, back }: Receipt
       <button type="button" className="maintenance-action" onClick={onNew} disabled={opening !== null}>
         {t("ReceiptBankMatch.continueWithANewExpense")}
       </button>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -76,13 +76,6 @@
   cursor: pointer;
 }
 
-.notification-check input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
-
 .notification-channel-actions {
   display: flex;
   flex-wrap: wrap;

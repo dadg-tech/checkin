@@ -83,6 +83,7 @@
   background: var(--surface-sheet);
   color: var(--ink-2);
 }
+.bmw-search input::-webkit-search-decoration { display: none; }
 .bmw-search input { flex: 1; min-width: 0; height: 46px; color: var(--ink-1); font-size: var(--text-body); }
 .bmw-search input::placeholder { color: var(--ink-3); }
 .bmw-search input::-webkit-search-cancel-button { display: none; }

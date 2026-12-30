@@ -148,6 +148,8 @@
   cursor: text;
 }
 
+.admin-search input::-webkit-search-decoration { display: none; }
+.admin-search input::-webkit-search-cancel-button { display: none; }
 .admin-search input {
   width: 100%;
   min-width: 0;

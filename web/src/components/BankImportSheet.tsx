@@ -15,7 +15,7 @@ import { formatKopecks } from "../lib/money.ts";
 import { useAssistantStatusQuery, useBankHistoryQuery, useBankImportMutation, useUndoBankImportMutation, type BankImportRequest } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { BankReviewList } from "./BankReviewList.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import "./BankImportSheet.css";
 
 interface Props {
@@ -63,10 +63,10 @@ export default function BankImportSheet(props: Props) {
   const { currency } = useCarScope();
   if (currency === "RUB") return <RubleBankImportSheet {...props} />;
   return (
-    <DraggableSheet open onClose={props.onClose} title={t("BankImportSheet.bankStatement")}
+    <Sheet open onClose={props.onClose} title={t("BankImportSheet.bankStatement")}
       leftAction={<button className="sheet-nav-btn left" onClick={props.onClose}>{t("BankImportSheet.close")}</button>}>
       <p role="status">{t("BankImportSheet.bankStatementsAndNotificationsCanOnlyBeImported")}</p>
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -219,7 +219,7 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
     : reconcile ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.selectPurchases");
 
   return (
-    <DraggableSheet open formLayout focusOnOpen dismissDisabled={busy} onClose={back}
+    <Sheet open formLayout focusOnOpen dismissDisabled={busy} onClose={back}
       title={review ? t("BankImportSheet.reconciliation") : done ? t("BankImportSheet.done") : initialMonth ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.bankStatement")}
       leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={back}>{review ? t("BankImportSheet.back") : t("BankImportSheet.close")}</button>}
       bottomAction={<>
@@ -323,6 +323,6 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
           }} />
         )}
       </fieldset>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -78,7 +78,7 @@ export function createCarCoreApi(path: string) {
       return jsonRequest<void>(`${path}/mobile-records/events/read`, "POST", { keys });
     },
 
-    createFamilyInvite(key: string, role: FamilyMemberRole = "editor"): Promise<IssuedFamilyInvite> {
+    createFamilyInvite(key: string, role: FamilyMemberRole): Promise<IssuedFamilyInvite> {
       return jsonRequest<IssuedFamilyInvite>(`${path}/family/invites`, "POST", { role }, { "Idempotency-Key": key });
     },
 

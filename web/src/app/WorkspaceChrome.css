@@ -1,9 +1,35 @@
-.command-section {
+.command-palette { display: flex; flex-direction: column; min-height: 0; gap: var(--space-2); }
+.command-palette [cmdk-item] { cursor: pointer; }
+.command-palette [cmdk-item][aria-selected="true"] { background-color: var(--selection-track); }
+
+[data-layout="compact"] .workspace-search.panel-sheet {
+  height: 100%;
+}
+
+[data-layout="compact"] .workspace-search .panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+
+[data-layout="compact"] .workspace-search .command-palette > input {
+  flex: none;
+  font-size: max(16px, var(--text-body));
+}
+
+[data-layout="compact"] .workspace-search [cmdk-list] {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.command-section [cmdk-group-items] {
   display: grid;
   gap: 2px;
 }
 
-.command-section + .command-section {
+.command-section + .command-section [cmdk-group-items] {
   margin-top: 10px;
 }
 

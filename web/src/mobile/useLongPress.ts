@@ -1,3 +1,4 @@
+import { useDrag } from "@use-gesture/react";
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
 import { selectionHaptic } from "../lib/telegram.ts";
 
@@ -32,14 +33,14 @@ export function createPressFeedback() {
 }
 
 export function useLongPress(open: (target: HTMLElement) => void) {
-  const press = useRef<{ id: number; x: number; y: number; timer: number } | null>(null);
+  const press = useRef<number | null>(null);
   const pressed = useRef(createPressFeedback());
   const held = useRef(false);
   const moved = useRef(false);
   const release = useRef<AbortController | null>(null);
   function cancel() {
-    if (!press.current) return;
-    window.clearTimeout(press.current.timer);
+    if (press.current === null) return;
+    window.clearTimeout(press.current);
     press.current = null;
     pressed.current.clear();
   }
@@ -47,6 +48,13 @@ export function useLongPress(open: (target: HTMLElement) => void) {
     cancel();
     release.current?.abort();
   }, []);
+
+  const bind = useDrag(({ last, movement, event }) => {
+    if (press.current === null) return;
+    if (event.type === "pointercancel" || Math.hypot(...movement) >= 8) moved.current = true;
+    if (last || moved.current) cancel();
+  }, { pointer: { capture: false, keys: false } });
+  const events = bind();
 
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -58,42 +66,32 @@ export function useLongPress(open: (target: HTMLElement) => void) {
       const target = event.currentTarget;
       pressed.current.press(target);
       const touch = event.pointerType === "touch";
-      press.current = {
-        id: event.pointerId, x: event.clientX, y: event.clientY,
-        timer: window.setTimeout(() => {
-          cancel();
-          selectionHaptic();
-          held.current = true;
-          if (touch) {
-            // The sheet makes the opener inert. Some webviews retarget the release click to the sheet.
-            const controller = new AbortController();
-            release.current = controller;
-            const options = { capture: true, passive: false, signal: controller.signal };
-            const reset = () => controller.abort();
-            window.addEventListener("touchend", end => {
-              if (end.cancelable) end.preventDefault();
-            }, { ...options, once: true });
-            window.addEventListener("click", click => {
-              reset();
-              if (!click.detail) return;
-              click.preventDefault();
-              click.stopPropagation();
-            }, options);
-            window.addEventListener("pointerdown", reset, options);
-            window.addEventListener("touchcancel", reset, options);
-          }
-          open(target);
-        }, holdMs),
-      };
-    },
-    onPointerMove(event: PointerEvent<HTMLElement>) {
-      const start = press.current;
-      if (start && (event.pointerId !== start.id || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8)) {
-        moved.current = true;
+      events.onPointerDown?.(event);
+      press.current = window.setTimeout(() => {
         cancel();
-      }
+        selectionHaptic();
+        held.current = true;
+        if (touch) {
+          // The sheet makes the opener inert. Some webviews retarget the release click to the sheet.
+          const controller = new AbortController();
+          release.current = controller;
+          const options = { capture: true, passive: false, signal: controller.signal };
+          const reset = () => controller.abort();
+          window.addEventListener("touchend", end => {
+            if (end.cancelable) end.preventDefault();
+          }, { ...options, once: true });
+          window.addEventListener("click", click => {
+            reset();
+            if (!click.detail) return;
+            click.preventDefault();
+            click.stopPropagation();
+          }, options);
+          window.addEventListener("pointerdown", reset, options);
+          window.addEventListener("touchcancel", reset, options);
+        }
+        open(target);
+      }, holdMs);
     },
-    onPointerUp: cancel,
     onPointerLeave: cancel,
     onPointerCancel() { moved.current = true; cancel(); },
     onLostPointerCapture: cancel,

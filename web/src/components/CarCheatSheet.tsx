@@ -34,7 +34,7 @@ import {
   useSaveCarCheatSheetMutation,
   useTiresQuery,
 } from "../lib/queries.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { DownloadIcon, Icon } from "./Icons.tsx";
 import "./CarCheatSheet.css";
 
@@ -298,7 +298,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
             : t("CarCheatSheet.theGarageOwnerCanFillInTheCheat");
 
   return (
-    <DraggableSheet
+    <Sheet
       open={open}
       formLayout={editing}
       title={t("CarCheatSheet.carCheatSheet")}
@@ -572,6 +572,6 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
           </>
         )}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

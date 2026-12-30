@@ -1,3 +1,4 @@
+import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
 import { t } from "../lib/i18n.ts";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
 import type { SummarySnapshot } from "../lib/queries.ts";
@@ -107,7 +108,7 @@ function groupJournalEntriesByDate(
     }));
 }
 
-function LocalExpenseRow({ operation, referenceYear }: { operation: OfflineOperation; referenceYear: number }) {
+function LocalExpenseRow({ operation, referenceYear, measurement }: { operation: OfflineOperation; referenceYear: number; measurement?: RowMeasurement }) {
   if (operation.payload.kind !== "fuel" && operation.payload.kind !== "expense") return null;
   const body = operation.payload.body;
   const status = operation.state.status === "failed" ? "failed" : "pending";
@@ -118,6 +119,7 @@ function LocalExpenseRow({ operation, referenceYear }: { operation: OfflineOpera
   ].filter(Boolean).join(" · ");
   return (
     <div
+      {...measurement}
       className="ios-row operation-row offline-local-row"
       data-status={status}
       role="group"
@@ -162,9 +164,9 @@ const JournalDays = memo(function JournalDays({
 }) {
   const today = todayIso();
   const yesterday = yesterdayIso();
-  return groupedDays.map((group) => (
-    <section
-      key={group.date}
+  return <VirtualRows items={groupedDays} threshold={12} itemKey={group => group.date} estimate={group => 48 + group.entries.length * 78}>
+    {(group, section) => <section
+      {...section}
       className="section-block"
       aria-labelledby={`journal-date-${group.date}`}
     >
@@ -180,30 +182,31 @@ const JournalDays = memo(function JournalDays({
         </h2>
       </div>
       <div className="ios-group">
-        {group.entries.map((entry) =>
+        <VirtualRows items={group.entries} itemKey={entry => `${entry.kind}-${entry.id}`} estimate={() => 78}>
+          {(entry, row) =>
           entry.kind === "expense" ? (
             <ExpenseOperationRow
-              key={`expense-${entry.id}`}
+              measurement={row}
               expense={entry.expense}
               referenceYear={referenceYear}
               groupedByDate
               onSelect={onEditExpense}
             />
           ) : entry.kind === "localExpense" ? (
-            <LocalExpenseRow key={`local-${entry.operation.seq}`} operation={entry.operation} referenceYear={referenceYear} />
+            <LocalExpenseRow measurement={row} operation={entry.operation} referenceYear={referenceYear} />
           ) : (
             <ServiceLogRow
-              key={`log-${entry.id}`}
+              measurement={row}
               log={entry.log}
               referenceYear={referenceYear}
               groupedByDate
               onSelect={onOpenServiceLog}
             />
-          ),
-        )}
+          )}
+        </VirtualRows>
       </div>
-    </section>
-  ));
+    </section>}
+  </VirtualRows>;
 });
 
 export function JournalTab({
@@ -443,14 +446,16 @@ export function JournalTab({
                       <h2 id="search-expenses-heading" className="section-title">{t("JournalTab.expenses3")}</h2>
                     </div>
                     <div className="ios-group">
-                      {foundExpenses.map((expense) => (
+                      <VirtualRows items={foundExpenses} itemKey={item => item.id} estimate={() => 78}>
+                        {(expense, row) => (
                         <ExpenseOperationRow
-                          key={expense.id}
+                          measurement={row}
                           expense={expense}
                           referenceYear={referenceYear}
                           onSelect={onEditExpense}
                         />
-                      ))}
+                        )}
+                      </VirtualRows>
                     </div>
                   </section>
                 )}
@@ -460,14 +465,16 @@ export function JournalTab({
                       <h2 id="search-repairs-heading" className="section-title">{t("JournalTab.repairsAndService3")}</h2>
                     </div>
                     <div className="ios-group">
-                      {foundLogs.map((log) => (
+                      <VirtualRows items={foundLogs} itemKey={item => item.id} estimate={() => 78}>
+                        {(log, row) => (
                         <ServiceLogRow
-                          key={log.id}
+                          measurement={row}
                           log={log}
                           referenceYear={referenceYear}
                           onSelect={onOpenServiceLog}
                         />
-                      ))}
+                        )}
+                      </VirtualRows>
                     </div>
                   </section>
                 )}

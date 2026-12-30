@@ -1,17 +1,18 @@
 import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { translate } from "./i18n.ts";
+import { loadCatalog } from "./i18n.ts";
 
-test("API validation messages follow the browser language and retain the original response", () => {
+test("API validation messages follow the browser language and retain the original response", async () => {
+  const en = await loadCatalog("en");
   const cases = [
-    [403, "reauth_required", "Войдите заново с помощью ключа.", translate("en", "api.freshLoginRequired")],
+    [403, "reauth_required", "Войдите заново с помощью ключа.", en["api.freshLoginRequired"]],
     [400, "validation_error", "Укажите дату в формате ГГГГ-ММ-ДД.", "Enter a date in YYYY-MM-DD format."],
     [422, "validation_error", "Максимальная длина — 500 символов.", "Use no more than 500 characters."],
     [422, "validation_error", "Укажите целое число от 0 до 120.", "Enter a whole number from 0 to 120."],
     [400, "validation_error", "Пробег должен быть больше 12\u202f345 км.", "The odometer reading must be greater than 12,345 km."],
     [400, "invalid_csv", "Строка 14 не прочиталась. Проверьте кавычки и разделители в этой строке.", "Could not read row 14. Check its quotes and delimiters."],
     [409, "csv_changed", "Файл или журнал изменились с момента проверки. Проверьте таблицу ещё раз.", "The file or journal changed after the review. Review the spreadsheet again."],
-    [422, "new_validation_error", "Неизвестная проверка.", translate("en", "api.checkTheFieldsYouFilledInAndTry")],
+    [422, "new_validation_error", "Неизвестная проверка.", en["api.checkTheFieldsYouFilledInAndTry"]],
     [400, "invalid_csv", "Unsupported currency: amount_Другое", "Unsupported currency: amount_Другое"],
     [400, "validation_error", "Choose a category.", "Choose a category."],
   ] as const;

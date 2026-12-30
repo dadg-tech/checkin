@@ -1,3 +1,4 @@
+import { Icon } from "../Icons.tsx";
 import { t } from '../../lib/i18n.ts';
 import { useState } from "react";
 import type { InstalledPart, ServiceMapLog } from "@shared/types";
@@ -32,7 +33,7 @@ export function PartSummary({ part, distanceKm, previous, log, onOpenServiceLog 
   const wear = previous ? null : estimatePartWear(part, distanceKm, todayIso());
   const mileage = distanceKm === null ? t("PartSummary.morePreciseReadingsAreNeededToCalculateThis") :
     (previous ? t("PartSummary.beforeReplacement") : t("PartSummary.afterInstallation")) + formatOdometerKm(distanceKm);
-  return <div className="part-summary">
+  return <div className="grid min-w-0 gap-1 [&_strong]:whitespace-pre-wrap">
     <div className="own-row">
       <strong>{part.manufacturer && part.manufacturer + " · "}{part.sku}</strong>
       {part.amountKopecks !== null && <span>{formatKopecks(part.amountKopecks)}</span>}
@@ -44,14 +45,14 @@ export function PartSummary({ part, distanceKm, previous, log, onOpenServiceLog 
     <p>{wear?.ageLabel && distanceKm === null ? t("PartSummary.afterInstallation") + wear.ageLabel : mileage}
       {wear?.ageLabel && distanceKm !== null && " · " + wear.ageLabel}</p>
     {wear?.ageLabel && distanceKm === null && <p className="own-note">{t("PartSummary.mileageSinceInstallationUnknown")}</p>}
-    {wear?.guideLabel && <div className="part-wear" data-status={wear.status}>
-      <span className="part-wear-status">{wear.summary}</span>
-      {wear.wearPercent !== null && <progress max={100} value={Math.min(wear.wearPercent, 100)}
+    {wear?.guideLabel && <div className="grid gap-1 [--wear:var(--ink-1)] data-[status=approaching]:[--wear:var(--warning)] data-[status=overdue]:[--wear:var(--danger)]" data-status={wear.status}>
+      <span className="justify-self-start rounded-[1rem] bg-[color-mix(in_srgb,var(--wear)_16%,transparent)] px-2 py-1 text-[length:var(--text-label)] font-[number:var(--fw-semibold)]">{wear.summary}</span>
+      {wear.wearPercent !== null && <progress className="h-2 w-full accent-(--wear)" max={100} value={Math.min(wear.wearPercent, 100)}
         aria-label={t("PartSummary.wearForName", { name: part.name })} aria-valuetext={t("PartSummary.approximatelyWearPercentOfTypicalServiceLifeUsed", { wearPercent: wear.wearPercent })} />}
       <p className="own-note">{t("PartSummary.basedOnAverageServiceLife")}</p>
     </div>}
-    {log && <button type="button" className="part-work" aria-haspopup="dialog" onClick={() => onOpenServiceLog(log)}>
-      {t("PartSummary.jobTitle", { title: log.title })}
+    {log && <button type="button" className="min-h-tap max-w-full cursor-pointer justify-self-start border-none bg-transparent p-0 text-left [font:inherit] text-[length:var(--text-label)] text-content wrap-anywhere" aria-haspopup="dialog" onClick={() => onOpenServiceLog(log)}>
+      {t("PartSummary.jobTitle", { title: log.title })} <Icon name="next" size={14} />
     </button>}
   </div>;
 }

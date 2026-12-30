@@ -21,9 +21,10 @@ export interface CarProfileFormState {
 
 interface CarProfileSectionProps {
   form: CarProfileFormState;
+  editingPassport: boolean;
 }
 
-export function CarProfileSection({ form }: CarProfileSectionProps) {
+export function CarProfileSection({ form, editingPassport }: CarProfileSectionProps) {
   const { name, spec, plate, setName, setSpec, setPlate, error, clearError, dirty, locked, saving, pending, currency, onSubmit } = form;
 
   return (
@@ -58,7 +59,7 @@ export function CarProfileSection({ form }: CarProfileSectionProps) {
               onChange={(e) => setSpec(e.target.value)}
             />
           </div>
-          <div className="form-cell">
+          {!editingPassport && <div className="form-cell">
             <label htmlFor="car-plate">{t("CarSheet.licensePlate")}</label>
             <input
               id="car-plate"
@@ -69,13 +70,13 @@ export function CarProfileSection({ form }: CarProfileSectionProps) {
               value={plate}
               onChange={(e) => setPlate(e.target.value)}
             />
-          </div>
+          </div>}
         </div>
         <p className="sheet-section-note">{t("CarSheet.accountingCurrency")} · {currency}</p>
       </div>
 
       {error && <div className="sheet-error-box" role="alert">{error}</div>}
-      {dirty && !locked ? (
+      {dirty && !locked && !editingPassport ? (
         <button
           type="submit"
           className="sheet-primary-btn"

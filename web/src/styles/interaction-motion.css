@@ -1,0 +1,85 @@
+/* Leave the drag, swipe and shared-element transforms on their owners. */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  @keyframes ci-arrive {
+    from { opacity: .5; translate: 0 6px; }
+  }
+
+  @keyframes ci-reveal {
+    from { opacity: .65; scale: .965; }
+  }
+
+  @keyframes ci-confirm {
+    from { opacity: .4; scale: .75; rotate: -12deg; }
+    70% { scale: 1.05; rotate: 2deg; }
+  }
+
+  @keyframes ci-forward {
+    from { opacity: .65; translate: -6px 0; }
+  }
+
+  .auth-primary-btn > svg,
+  .mileage-label .ic,
+  .ask-welcome > .ic,
+  .more-grid > button > .ic:first-child,
+  .service-menu > button > .ic:first-child,
+  .mobile-profile-id > .avatar,
+  .road-new > .ic,
+  .compose-mic > .ic,
+  .journal-check[data-checked] > .ic,
+  .panel-save:enabled > .ic {
+    animation: ci-confirm var(--duration-enter) var(--ease-out) backwards;
+  }
+
+  :is(.more-grid, .service-menu) > button:nth-child(2) > .ic:first-child { animation-delay: 25ms; }
+  :is(.more-grid, .service-menu) > button:nth-child(3) > .ic:first-child { animation-delay: 50ms; }
+  .more-grid > button:nth-child(n+4) > .ic:first-child { animation-delay: 75ms; }
+
+  .auto-setup-link,
+  .parking-actions button[aria-pressed="true"],
+  .tire-quick-btn[aria-pressed="true"],
+  .journal-category [data-filter][aria-pressed="true"],
+  .auth-links,
+  .money-overview-total,
+  .ask-conversation .bubble.user:last-child,
+  .parts-app-tabs button[aria-pressed="true"],
+  .parts-panel > h2,
+  .tire-sets .section-title,
+  .journal-batch-actions,
+  .compose-quick,
+  .record-menu > button {
+    animation: ci-reveal var(--duration-tab) var(--ease-out) backwards;
+  }
+
+  .panel-head h2,
+  .sheet-header h2,
+  .hero-identity,
+  .service-book-title,
+  .mobile-journal-summary,
+  .ask-conversation .bubble.bot:last-child,
+  .command-result-main,
+  .more-car-picker > button > span {
+    animation: ci-forward var(--duration-tab) var(--ease-out) backwards;
+  }
+
+  .panel-head .sub,
+  .m-head .m-actions,
+  .service-panel:not([hidden]) .auto-section-title,
+  .service-panel:not([hidden]) .plan-empty > p:first-of-type,
+  .compose-head,
+  .ask-welcome h2,
+  .mobile-trip-status,
+  .mobile-profile-id,
+  .journal-batch-summary,
+  .sheet-notice,
+  .parts-toast {
+    animation: ci-arrive var(--duration-tab) var(--ease-out) 35ms backwards;
+  }
+
+  :is(button.auto-row, .more-grid > button, .auto-next, .m-back, .panel-close) > .ic:last-child {
+    transition: translate var(--duration-state) var(--ease-out), rotate var(--duration-state) var(--ease-out);
+  }
+
+  :is(button.auto-row, .more-grid > button, .auto-next):enabled:active > .ic:last-child:not(:first-child) { translate: 3px 0; }
+  .m-back:enabled:active > .ic { translate: -3px 0; }
+  .panel-close:enabled:active > .ic { rotate: -12deg; }
+}

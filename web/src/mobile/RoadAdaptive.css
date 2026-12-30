@@ -1,7 +1,3 @@
-.road-overview, .road-primary {
-  display: contents;
-}
-
 [data-layout="wide"] .view .road-overview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
@@ -110,14 +106,6 @@
 [data-layout="wide"] .road-trip-form-sheet .trip-form :is(.btn-primary, .btn-ghost) {
   width: auto;
   justify-self: start;
-}
-
-[data-platform] .road-trip-detail-sheet .mobile-metrics {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-1);
-  overflow-wrap: anywhere;
 }
 
 [data-layout="wide"] .road-trip-detail-sheet .mobile-metrics {

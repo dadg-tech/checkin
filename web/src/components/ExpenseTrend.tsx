@@ -1,6 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { ChartIcon } from "./Icons.tsx";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -9,6 +9,8 @@ import { formatKopecks, formatSignedKopecks, formatSignedPercent, formatWrappabl
 import { useMonthlyAnalyticsQuery } from "../lib/queries.ts";
 import { pairYoYMonths, shiftMonthYear } from "../lib/yoy-trend.ts";
 import "./ExpenseTrendYoY.css";
+
+const ExpenseBars = lazy(() => import("./TrendPlot.tsx").then(module => ({ default: module.ExpenseBars })));
 
 const WINDOWS = [6, 12] as const;
 
@@ -102,13 +104,24 @@ function TrendPlot({
           {t("ExpenseTrend.scale")}{hasNegative ? t("ExpenseTrend.absolute") : ""}: 0 · {formatKopecks(maximum / 2)} · {formatKopecks(maximum)}
         </p>
       )}
-      <ol ref={plot} className="expenses-list expenses-trend-plot" data-months={months.length}>
+      <ol ref={plot} className="expenses-list expenses-trend-plot" data-months={months.length}
+        onPointerMove={event => {
+          const list = event.currentTarget;
+          if (event.buttons !== 1 || list.scrollWidth > list.clientWidth) return;
+          const index = Math.floor((event.clientX - list.getBoundingClientRect().left) / list.clientWidth * months.length);
+          if (months[index]) setInspectedMonth(months[index].month);
+        }}>
+        <li className="expenses-trend-bars" aria-hidden="true" style={{ gridColumn: `1 / span ${months.length}` }}>
+          <Suspense fallback={null}>
+            <ExpenseBars months={months} previous={summary?.months} selected={point?.month} maximum={maximum} />
+          </Suspense>
+        </li>
         {months.map((item, index) => {
           const fullMonth = formatMonthRu(item.month);
           const current = item.month === month;
           const pair = summary?.months[index];
           return (
-            <li key={item.month}>
+            <li key={item.month} style={{ gridColumn: index + 1 }}>
               <button
                 type="button"
                 aria-label={`${fullMonth}: ${formatKopecks(item.totalKopecks)}${pair ? `, ${t("ExpenseTrend.lastYear")} ${formatKopecks(pair.previousKopecks)}` : ""}${pair?.inProgress ? t("ExpenseTrend.partialMonth2") : ""}`}
@@ -116,21 +129,7 @@ function TrendPlot({
                 aria-current={current ? "date" : undefined}
                 onClick={() => setInspectedMonth(item.month)}
               >
-                <span className={pair ? "expenses-trend-mark expenses-yoy-mark" : "expenses-trend-mark"} aria-hidden="true">
-                  <span
-                    className="expenses-trend-bar"
-                    data-negative={item.totalKopecks < 0 ? "true" : undefined}
-                    data-partial={pair?.inProgress ? "true" : undefined}
-                    style={{ height: `${maximum ? Math.abs(item.totalKopecks) / maximum * 100 : 0}%` }}
-                  />
-                  {pair ? (
-                    <span
-                      className="expenses-yoy-previous"
-                      data-negative={pair.previousKopecks < 0 ? "true" : undefined}
-                      style={{ height: `${maximum ? Math.abs(pair.previousKopecks) / maximum * 100 : 0}%` }}
-                    />
-                  ) : null}
-                </span>
+                <span className="expenses-trend-mark" aria-hidden="true" />
                 <span className="expenses-trend-label" aria-hidden="true">
                   <span>{fullMonth.slice(0, 3).toLowerCase()}</span>
                   {index === 0 || item.month.endsWith("-01") ? (

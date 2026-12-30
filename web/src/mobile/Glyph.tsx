@@ -1,12 +1,6 @@
-import type { ReactNode } from "react";
-import { iconPaths } from "../components/IconPaths.tsx";
-
-const paths: Record<string, ReactNode> = iconPaths;
+import { Icon, isIconName } from "../ui/Icon.tsx";
 
 export function Glyph({ name, className }: { name: string; className?: string }) {
-  return (
-    <svg className={className ? "ic " + className : "ic"} aria-hidden="true" viewBox="0 0 24 24">
-      {paths[name]}
-    </svg>
-  );
+  if (!isIconName(name)) return null;
+  return <Icon name={name} className={className ? "ic " + className : "ic"} />;
 }

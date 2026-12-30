@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createCarApi } from "./api.ts";
-import { translate } from "./i18n.ts";
+import { loadCatalog } from "./i18n.ts";
 
 test("family requests include the selected role and use the scoped member endpoint", async (t) => {
   const requests: Array<{ url: string; init: RequestInit }> = [];
@@ -32,9 +32,10 @@ test("maintenance assignment calls preserve a user ID and an explicit null", asy
   assert.equal(fetch.mock.calls[1]?.arguments[0], "/api/v1/cars/7/maintenance/9");
 });
 
-test("viewer role and maintenance assignment labels are localized", () => {
-  assert.equal(translate("en", "FamilyAccessSection.roleViewer"), "Viewer");
-  assert.equal(translate("ru", "FamilyAccessSection.roleViewer"), "Наблюдатель");
-  assert.equal(translate("en", "MaintenanceAssigneeField.unassigned"), "Unassigned");
-  assert.equal(translate("ru", "MaintenanceAssigneeField.unassigned"), "Не назначен");
+test("viewer role and maintenance assignment labels are localized", async () => {
+  const [en, ru] = await Promise.all([loadCatalog("en"), loadCatalog("ru")]);
+  assert.equal(en["FamilyAccessSection.roleViewer"], "Viewer");
+  assert.equal(ru["FamilyAccessSection.roleViewer"], "Наблюдатель");
+  assert.equal(en["MaintenanceAssigneeField.unassigned"], "Unassigned");
+  assert.equal(ru["MaintenanceAssigneeField.unassigned"], "Не назначен");
 });

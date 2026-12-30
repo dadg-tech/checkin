@@ -548,6 +548,22 @@
   scrollbar-width: thin;
 }
 
+.expenses-trend-plot > li {
+  grid-row: 1;
+  min-width: 0;
+}
+
+.expenses-trend-plot .expenses-trend-bars {
+  height: clamp(108px, 19vw, 136px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.expenses-trend-plot[data-months="6"],
+.fuel-trend-scrub {
+  touch-action: pan-y pinch-zoom;
+}
+
 @container expenses-trend (width < 528px) {
   .expenses-trend-plot[data-months="12"] {
     grid-auto-columns: max(var(--tap-size), 2.75rem, 100% / 6);
@@ -677,12 +693,9 @@
   gap: 2px 8px;
 }
 
-.fuel-trend-plot svg {
-  display: block;
-  width: 100%;
+.fuel-trend-scrub {
+  min-width: 0;
   height: 112px;
-  fill: none;
-  overflow: visible;
 }
 
 .fuel-trend-axis {
@@ -701,22 +714,6 @@
   grid-column: 2;
   justify-content: space-between;
   gap: 4px;
-}
-
-.fuel-trend-grid {
-  stroke: var(--line-strong);
-}
-
-.fuel-trend-line,
-.fuel-trend-points {
-  stroke: var(--ink-1);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
-}
-
-.fuel-trend-points {
-  stroke-width: 5;
 }
 
 .fuel-trend-details summary {
@@ -744,21 +741,8 @@
   border-block-start: 1px solid var(--line);
 }
 
-.expenses-trend-mark > span {
-  position: relative;
-  width: min(62%, 44px);
-  border-radius: 999px 999px 4px 4px;
-  background: color-mix(in srgb, var(--ink-1) 32%, var(--surface-2));
-  transition: transform var(--duration-tab) var(--ease-spring);
-}
-
 .expenses-trend-plot [aria-current="date"] .expenses-trend-mark {
   border-block-end-color: var(--ink-1);
-}
-
-.expenses-trend-plot [aria-pressed="true"] .expenses-trend-mark > span {
-  background: var(--ink-1);
-  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--ink-1) 38%, transparent);
 }
 
 .expenses-trend-label {
@@ -1282,8 +1266,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .expenses-dashboard .month-arrow,
-  .expenses-trend-mark > span {
+  .expenses-dashboard .month-arrow {
     transition: none;
   }
 
@@ -1429,8 +1412,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .expenses-dashboard .month-arrow,
-  .expenses-trend-mark > span {
+  .expenses-dashboard .month-arrow {
     transition: none;
   }
 }

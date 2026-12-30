@@ -109,16 +109,16 @@ function TripDetail({ trip, onClose, onBack }: { trip: Trip; onClose: () => void
   return <MobileSheet className="road-trip-detail-sheet" title={trip.endDate ? t("RoadTripDetails.pastTrip") : t("RoadTripDetails.currentTrip")} sub={trip.name} onClose={onClose}
     footer={onBack && <button className="btn-ghost wide" type="button" onClick={onBack}>{t("RoadTripDetails.backToExpense")}</button>}>
     <div className="trip-past-detail">
-      <p className="mobile-trip-meta">{tripDates(trip)}</p>
-      {trip.endOdometerKm !== null && <p className="mobile-trip-meta">{t("RoadTripDetails.odometer")} {formatOdometerKm(trip.startOdometerKm)} → {formatOdometerKm(trip.endOdometerKm)}</p>}
-      <dl className="mobile-metrics">
+      <p className="mobile-trip-meta tabular-nums">{tripDates(trip)}</p>
+      {trip.endOdometerKm !== null && <p className="mobile-trip-meta tabular-nums">{t("RoadTripDetails.odometer")} {formatOdometerKm(trip.startOdometerKm)} → {formatOdometerKm(trip.endOdometerKm)}</p>}
+      <dl className="mobile-metrics rounded-(--radius-sm) bg-(--surface-1) px-3.5 py-3 wrap-anywhere [border:1px_solid_var(--line)]">
         <div><dt>{t("RoadTripDetails.travelled")}</dt><dd>{formatOdometerKm(trip.distanceKm)}</dd></div>
         <div><dt>{t("RoadTripDetails.spent")}</dt><dd>{money(trip.totalKopecks)}</dd></div>
         {trip.budgetKopecks !== null && <div><dt>{t("RoadTripDetails.budget")}</dt><dd>{money(trip.budgetKopecks)}</dd></div>}
         <div><dt>{tripCostLabel()}</dt><dd>{tripCostPerDistance(trip)}</dd></div>
       </dl>
-      <section className="trip-past-expenses" aria-labelledby={expenseTitle}>
-        <h3 id={expenseTitle}>{t("RoadTripDetails.tripExpenses")}</h3>
+      <section className="trip-past-expenses mt-4 pt-3 [border-top:1px_solid_var(--line)]" aria-labelledby={expenseTitle}>
+        <h3 id={expenseTitle} className="text-[length:var(--fs-15)] font-[number:var(--weight-bold)] tracking-[-.015em]">{t("RoadTripDetails.tripExpenses")}</h3>
         <RoadTripExpenses tripId={trip.id} onExpense={setExpense} returnFocus={returnFocus}
           empty={t("RoadTripDetails.noExpensesAreLinkedToThisTripYet")} />
       </section>

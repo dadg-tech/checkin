@@ -1,28 +1,40 @@
-import { useLayoutEffect, useRef } from "react";
+import { lazy, Suspense } from "react";
+import type { NumberFlowProps } from "@number-flow/react";
+import { locale } from "../i18n.ts";
+import { currentCurrency, formatKopecks, formatOdometerKm } from "../money.ts";
+import { distanceFactor, regional } from "../regional.ts";
 import { useMotion } from "./MotionProvider.tsx";
-import { spring } from "./presets.ts";
 
-export function AnimatedNumber({ value, format }: { value: number; format: (value: number) => string }) {
+type NumberProps = NumberFlowProps & { label: string };
+const Digits = lazy(async () => {
+  const NumberFlow = await import("@number-flow/react").then(module => module.default, () => null);
+  return {
+    default: ({ label, ...props }: NumberProps) =>
+      NumberFlow ? <NumberFlow locales={locale} respectMotionPreference {...props} /> : label,
+  };
+});
+const whole = { maximumFractionDigits: 0 };
+const fractional = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+const distance = { maximumFractionDigits: regional.distance === "mi" ? 1 : 0 };
+
+function AnimatedNumber(props: NumberProps) {
   const motion = useMotion();
-  const node = useRef<HTMLSpanElement>(null);
-  const current = useRef(value);
-  const label = format(value);
-  useLayoutEffect(() => {
-    const el = node.current;
-    if (!el || !motion || current.current === value) {
-      current.current = value;
-      return;
-    }
-    el.textContent = format(current.current);
-    const animation = motion.animate(current.current, value, {
-      ...spring.gentle,
-      onUpdate: next => {
-        current.current = Math.round(next);
-        el.textContent = format(current.current);
-      },
-      onComplete: () => { current.current = value; el.textContent = label; },
-    });
-    return () => { animation.stop(); el.textContent = label; };
-  }, [value, label, motion]);
-  return <span className="tnum"><span aria-hidden="true" ref={node}>{label}</span><span className="sr-only">{label}</span></span>;
+  return <span className="tnum">
+    <span aria-hidden="true">{motion ? <Suspense fallback={props.label}><Digits {...props} /></Suspense> : props.label}</span>
+    <span className="sr-only">{props.label}</span>
+  </span>;
+}
+
+export function AnimatedMoney({ kopecks, currency = currentCurrency() }: { kopecks: number; currency?: string }) {
+  const amount = Math.trunc(kopecks);
+  return <AnimatedNumber label={formatKopecks(amount, { currency })} value={Math.abs(amount) / 100}
+    format={amount % 100 ? fractional : whole} prefix={amount < 0 ? "−" : undefined}
+    suffix={`\u00a0${currency === "RUB" ? "₽" : currency}`} />;
+}
+
+export function AnimatedOdometer({ km }: { km: number }) {
+  const label = formatOdometerKm(km);
+  const unit = label.lastIndexOf("\u00a0");
+  return <><AnimatedNumber label={label.slice(0, unit)} value={Math.max(0, Math.trunc(km)) / distanceFactor}
+    format={distance} /> <small>{label.slice(unit + 1)}</small></>;
 }

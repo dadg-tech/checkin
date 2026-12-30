@@ -443,9 +443,11 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   }} />;
 
   const iconSave = mobile.platform === "mobile" && review && !replay;
+  const sampleAmount = currency === "RUB" ? "2 080 ₽" : `60 ${currency}`;
   const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : review ? t("Composer.save") : t("Composer.next");
   const proceed = <button type="button" className={iconSave ? "compose-next compose-save" : "compose-next"}
-    aria-label={proceedLabel} disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
+    aria-label={proceedLabel} aria-describedby={review ? undefined : "compose-next-hint"}
+    disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
     onClick={() => review ? form.current?.requestSubmit() : openReview()}>
     {iconSave ? <Glyph name="check" /> : proceedLabel}
   </button>;
@@ -473,7 +475,11 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         <button type="button" className="compose-retry" onClick={() => setVoice(true)}>{t("Composer.retryDictation")}</button>
       </div>
       <textarea className="compose-text" ref={textarea} hidden={Boolean(review)} aria-label={t("Composer.entryText")}
-        placeholder={t("Composer.whatHappened")} rows={2} value={text} onChange={(event) => setText(event.target.value)} />
+        placeholder={t("Composer.refueled31LForSampleAmount", { sampleAmount: sampleAmount })}
+        rows={2} value={text} onChange={(event) => setText(event.target.value)} />
+      {!review && <p className="compose-context" id="compose-next-hint">
+        {t("Composer.tapNextToReviewTheEntry")}
+      </p>}
       {!review && <div className="compose-quick" role="group" aria-label={t("Composer.frequentCategories")}>
         {frequent.map(kind => <button type="button" key={kind} onClick={() => openReview(kind)}>{kindLabel(kind)}</button>)}
         {lastFuel && !hasDraft &&

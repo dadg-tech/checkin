@@ -53,7 +53,7 @@ function RowError({ message, onDismiss }: { message?: string; onDismiss: () => v
         onClick={(event) => {
           event.currentTarget.closest("li")?.focus({ preventScroll: true });
           onDismiss();
-        }}>✕</button>
+        }}><Icon name="close" size={16} /></button>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export default function AdminPanel({ authModes, dadgLinked, inMiniApp, ...panel 
         <p className="auth-subtitle" role="status">
           {inMiniApp ? t("AdminPanel.reopenMiniApp") : t("AdminPanel.garageStillOpen")}
         </p>
-        <div className="auth-actions">
+        <div className="auth-actions flex flex-col gap-3">
           {!inMiniApp && authModes.dadgId && dadgLinked && (
             <a className="auth-primary-btn" href={`/api/v1/auth/dadg/login?reauth=1&return_to=${encodeURIComponent(panel.section.path)}`}>
               {t("AuthScreen.signInWithDadgId")}
@@ -153,7 +153,7 @@ function AdminContent({ userId, isOnline, invitationsEnabled, section, onNavigat
         <div>{t("AdminPanel.checkIn")}<span>{t("AdminPanel.betaManagement")}</span></div>
       </div>
       <button type="button" className="admin-exit" onClick={onExit}>
-        <Icon name="previous" size={18} /> {t("AdminPanel.backToGarage")}
+        <Icon name="back" size={18} /> {t("AdminPanel.backToGarage")}
       </button>
       <nav className="admin-nav" aria-label={t("AdminPanel.adminSections")}>
         {adminSections.map((item) => (
@@ -242,7 +242,7 @@ function Members({ userId, enabled }: ViewProps) {
   return (
     <>
       <div className="admin-search">
-        <SearchIcon size={20} />
+        <SearchIcon size={18} />
         <input
           ref={searchInput}
           type="search"
@@ -265,7 +265,7 @@ function Members({ userId, enabled }: ViewProps) {
               searchInput.current?.focus();
             }}
           >
-            ✕
+            <Icon name="close" size={16} />
           </button>
         )}
       </div>

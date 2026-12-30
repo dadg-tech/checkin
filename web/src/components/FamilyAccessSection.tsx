@@ -8,7 +8,7 @@ import { carKey, carsKey } from "../lib/car-scope.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { queryKeys } from "../lib/queries.ts";
-import { ChevronRightIcon } from "./Icons.tsx";
+import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import { CopyInviteButton } from "./CopyInviteButton.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 
@@ -22,7 +22,8 @@ function familyRoles(): Record<FamilyMemberRole, { label: string; description: s
   };
 }
 
-export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnabled, canInvite, isOnline }: {
+export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnabled, canInvite, isOnline, initiallyOpen = false }: {
+  initiallyOpen?: boolean;
   userId: number;
   cars: CarOption[];
   activeCarId?: number;
@@ -34,10 +35,10 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
   const panelId = useId();
   const carSelectId = useId();
   const inviteRoleDescriptionId = useId();
-  const [inviteRole, setInviteRole] = useState<FamilyMemberRole>("editor");
+  const [inviteRole, setInviteRole] = useState<FamilyMemberRole>("viewer");
   const roles = familyRoles();
   const roleOptions = Object.entries(roles).map(([value, { label }]) => <option key={value} value={value}>{label}</option>);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyOpen);
   const codeId = useId();
   const client = useQueryClient();
   const { editor } = useGarageAccess();
@@ -48,6 +49,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
   );
   const selectedCar = activeCars.find((car) => car.id === selectedCarId);
   const [code, setCode] = useState("");
+  const codeInput = useRef<HTMLInputElement>(null);
   const retryKeys = useRef(new Map<string, string>());
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -99,6 +101,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
     networkMode: "always",
     onSuccess: (_, { carId, role }) => {
       retryKeys.current.delete(`${carId}:${role}`);
+      setInviteRole("viewer");
       return refresh();
     },
     onError: (error, { carId, role }) => {
@@ -133,7 +136,17 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
   const unscoped = status.data?.members.some((member) => !member.carId) || status.data?.invites.some((invite) => !invite.carId);
   const data = unscoped ? undefined : status.data;
   const busy = create.isPending || revoke.isPending || remove.isPending || redeem.isPending || updateRole.isPending;
-  const inviteDisabled = !isOnline || busy || !canInvite || !invitationsEnabled || !data?.remaining;
+  const inviteDisabled = !isOnline || busy || !canInvite || !data?.remaining;
+  const blockedReason = !isOnline ? t("FamilyAccessSection.connectToTheInternetToManageFamilyAccess")
+    : !invitationsEnabled ? t("FamilyAccessSection.aTelegramBotMustBeConfiguredOnThe")
+    : !canInvite || (selectedCar && !selectedCar.writesAllowed) ? t("FamilyAccessSection.youCannotCreateALinkWithReadOnly")
+    : !data?.remaining ? t("FamilyAccessSection.allThreePlacesAreTakenRevokeAnInvitation")
+    : !selectedCar ? t("FamilyAccessSection.selectACar") : "";
+
+  function changeCode(value: string) {
+    if (redeem.isError) redeem.reset();
+    setCode(value);
+  }
 
   async function submitCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,18 +159,18 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
     <section className="form-group" aria-labelledby={titleId}>
       <h3>
         <button ref={familyToggle} type="button" className="disclosure-btn mcp-toggle"
-          aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
+          aria-expanded={expanded} aria-controls={panelId} onClick={() => {
+            setInviteRole("viewer");
+            setExpanded(!expanded);
+          }}>
           <span id={titleId}>{t("FamilyAccessSection.familyAccess")}</span>
-          {data && <span className="family-count tnum"><span className="sr-only">{t("FamilyAccessSection.placesUsed")} </span>{data.used} {t("FamilyAccessSection.of")} {data.limit}</span>}
+          {data && <span className="family-count tnum">{t("FamilyAccessSection.usedOfLimitSlotsUsed", { used: data.used, limit: data.limit })}</span>}
           <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </button>
       </h3>
       <div id={panelId} hidden={!expanded} className="family-card">
-        <p className="sheet-section-note">
-          {t("FamilyAccessSection.theLinkGivesAccessToTheSelectedCar")}
-        </p>
         {editor ? <p className="sheet-section-note">{t("FamilyAccessSection.onlyTheCarSOwnerCanInvitePeople")}</p> : null}
-        {expanded && !isOnline && <p className="sheet-section-note" role="status">{t("FamilyAccessSection.connectToTheInternetToManageFamilyAccess")}</p>}
+        {!isOnline && (!data || !activeCars.length) && <p className="sheet-section-note" role="status">{blockedReason}</p>}
         {status.isLoading ? <p className="sheet-section-note" role="status">{t("FamilyAccessSection.loadingFamilyMembers")}</p> : null}
         {(status.isError || unscoped) && isOnline ? (
           <div className="sheet-error-box" role="alert">
@@ -168,6 +181,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
         ) : null}
         {data ? (
           <>
+            {activeCars.length > 0 && !invitationsEnabled && <p className="sheet-section-note" role="status">{blockedReason}</p>}
             {data.members.length ? (
               <ul className="family-list" aria-label={t("FamilyAccessSection.familyMembers")}>
                 {data.members.map((member) => {
@@ -259,8 +273,10 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                 })}
               </ul>
             ) : null}
-            {activeCars.length ? (
-              <>
+            {activeCars.length > 0 && invitationsEnabled && (
+              <section className="family-create" aria-labelledby={panelId + "-create"}>
+                <h4 id={panelId + "-create"}>{t("FamilyAccessSection.shareYourCar")}</h4>
+                <p className="sheet-section-note">{t("FamilyAccessSection.theLinkGivesAccessToTheSelectedCar")}</p>
                 <label htmlFor={carSelectId}>{t("FamilyAccessSection.carToShare")}</label>
                 <select
                   id={carSelectId}
@@ -268,6 +284,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                   disabled={inviteDisabled}
                   onChange={(event) => {
                     setSelectedCarId(Number(event.target.value));
+                    setInviteRole("viewer");
                     create.reset();
                   }}
                 >
@@ -289,28 +306,36 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                   type="button"
                   className="sheet-primary-btn"
                   disabled={inviteDisabled || !selectedCar?.writesAllowed}
+                  aria-describedby={blockedReason ? panelId + "-blocked" : undefined}
                   onClick={() => selectedCar && create.mutate({ carId: selectedCar.id, role: inviteRole })}
                 >
                   {create.isPending ? t("FamilyAccessSection.creatingLink") : t("FamilyAccessSection.createAFamilyLink")}
                 </button>
-              </>
-            ) : <p className="sheet-section-note">{t("FamilyAccessSection.youNeedAnActiveCarOfYourOwn")}</p>}
-            {!invitationsEnabled ? <p className="sheet-section-note">{t("FamilyAccessSection.invitationsAreCurrentlyUnavailable")}</p>
-              : !canInvite ? <p className="sheet-section-note">{t("FamilyAccessSection.youCannotCreateALinkWithReadOnly")}</p> : null}
-            {data.remaining === 0 ? <p className="sheet-section-note">{t("FamilyAccessSection.allThreePlacesAreTakenRevokeAnInvitation")}</p> : null}
+                {blockedReason && <p className="sheet-section-note" id={panelId + "-blocked"}>{blockedReason}</p>}
+              </section>
+            )}
+            {!activeCars.length && <p className="sheet-section-note">{t("FamilyAccessSection.youNeedAnActiveCarOfYourOwn")}</p>}
           </>
         ) : null}
         {create.isError || revoke.isError || remove.isError || updateRole.isError ? (
           <p className="sheet-error-box" role="alert">{getErrorMessage(create.error ?? revoke.error ?? remove.error ?? updateRole.error)}</p>
         ) : null}
-        <form className="family-redeem" onSubmit={(event) => void submitCode(event)}>
+        <form className="family-redeem" data-reveal-on-focus aria-labelledby={codeId + "-title"} onSubmit={(event) => void submitCode(event)}>
+          <h4 id={codeId + "-title"}>{t("FamilyAccessSection.acceptAnInvitation")}</h4>
           <label htmlFor={codeId}>{t("FamilyAccessSection.familyInvitationLinkOrCode")}</label>
-          <input id={codeId} value={code} placeholder={t("FamilyAccessSection.httpsTMeOrCode")} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            aria-describedby={redeem.isError ? `${codeId}-error` : undefined}
-            onChange={(event) => {
-              if (redeem.isError) redeem.reset();
-              setCode(event.target.value);
-            }} />
+          <div className="family-code">
+            <input id={codeId} ref={codeInput} value={code} placeholder={t("FamilyAccessSection.httpsTMeOrCode")} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+              aria-describedby={redeem.isError ? `${codeId}-error` : undefined}
+              onChange={(event) => changeCode(event.target.value)} />
+            {code && <button type="button" aria-label={t("FamilyAccessSection.clearInvitationField")}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => {
+                changeCode("");
+                codeInput.current?.focus({ preventScroll: true });
+              }}>
+              <Icon name="close" size={16} />
+            </button>}
+          </div>
           <button type="submit" className="sheet-primary-btn" disabled={!isOnline || busy || code.trim() === ""}>
             {redeem.isPending ? t("FamilyAccessSection.accepting") : t("FamilyAccessSection.accept")}
           </button>

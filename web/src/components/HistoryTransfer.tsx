@@ -2,7 +2,7 @@ import { locale, t } from '../lib/i18n.ts';
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { SessionResponse } from "@shared/types";
-import garageCover from "../assets/garage.webp";
+import { garageCover, HeroImage } from "../ui/HeroImage.tsx";
 import { api, ApiError, getErrorMessage } from "../lib/api.ts";
 import { HistoryRecordLabel } from "./HistorySelection.tsx";
 import { BrandMark, TelegramIcon } from "./Icons.tsx";
@@ -35,12 +35,12 @@ export function TransferScreen({ children }: { children: ReactNode }) {
           <main className="auth-screen">
             <div className="auth-card auth-garage">
               <div className="auth-cover">
-                <img src={garageCover} alt="" />
-                <div className="auth-cover-header">
-                  <div className="auth-wordmark"><BrandMark />{t("HistoryTransfer.checkIn")}</div>
+                <HeroImage src={garageCover} width="1536" height="1024" />
+                <div className="auth-cover-header relative z-2 flex items-center justify-between gap-2 flex-wrap">
+                  <div className="auth-wordmark flex items-center gap-2"><BrandMark />{t("HistoryTransfer.checkIn")}</div>
                 </div>
               </div>
-              <div className="auth-body">{children}</div>
+              <div className="auth-body grid content-center grid-cols-1">{children}</div>
             </div>
           </main>
         </div>
@@ -85,7 +85,7 @@ export function HistoryTransfer({
   const canLogin = inMiniApp ? session.authModes.telegramMiniApp : session.authModes.telegramOidc;
   return (
     <TransferScreen>
-      <div className="auth-brand">
+      <div className="auth-brand grid gap-2">
         <h1 className="auth-title">{unavailable ? t("HistoryTransfer.linkUnavailable") : t("HistoryTransfer.historyTransfer")}</h1>
         {unavailable ? (
           <p role="alert" className="auth-subtitle">
@@ -118,7 +118,7 @@ export function HistoryTransfer({
       </div>
       {!unavailable && problem != null && <p className="auth-error" role="alert">{getErrorMessage(problem)}</p>}
       {storageBlocked && <p className="auth-error" role="alert">{t("HistoryTransfer.openTheLinkInABrowserWithSession")}</p>}
-      <div className="auth-actions">
+      <div className="auth-actions flex flex-col gap-3">
         {!unavailable && (preview.isError ? (
           <button className="auth-primary-btn" onClick={() => void preview.refetch()}>{t("HistoryTransfer.checkAgain")}</button>
         ) : preview.data && (canAccept ? (

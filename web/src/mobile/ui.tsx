@@ -1,5 +1,5 @@
 import { cloneElement, type ButtonHTMLAttributes, type ReactElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { DraggableSheet } from "../components/DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { SheetPresence } from "../components/SheetHost.ts";
 import { t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
@@ -35,14 +35,14 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   action?: ReactNode;
   onSwipe?: (step: number) => void | false;
 }) {
-  const { platform, openSearch } = useMobile();
+  const { page, platform, openSearch } = useMobile();
   const swipe = useHorizontalSwipe(Boolean(onSwipe), step => onSwipe?.(step), true);
   return (
     <header className={onBack ? "m-head has-back" : "m-head"}>
       <div className="m-head-main" {...(onSwipe && swipe)}>
         <div className="m-title-row">
           {onBack && <button className="m-back icon-only" type="button" aria-label={t("ui.back")} onClick={onBack}>
-            <Glyph name="chevron-left" className="sm" />
+            <Glyph name="back" className="sm" />
           </button>}
           <div>
             <h1 className="m-title">{title}</h1>
@@ -53,7 +53,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
       {action === undefined && !onBack ? <div className="m-actions">
         {platform === "mobile" && <button type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
           title={t("WorkspaceChrome.searchTheApp")} onClick={openSearch}><Glyph name="search" /></button>}
-        <MobileAvatar />
+        {(page !== "more" || platform !== "mobile") && <MobileAvatar />}
       </div> : action}
     </header>
   );
@@ -96,13 +96,13 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
   }, [visible, busy]);
 
   return (
-    <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName, registered, sharedHeaderKey }}
+    <Sheet open title={title} mobilePanel={{ className, sub, footerClassName, registered, sharedHeaderKey }}
       dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onClose} leftAction={save || headerAction}
       bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
       rightAction={<button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
         <Glyph name="xmark" className="sm" />
       </button>}>
       {children}
-    </DraggableSheet>
+    </Sheet>
   );
 }

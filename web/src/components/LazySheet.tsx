@@ -1,6 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { Suspense, use, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { SheetPresence } from "./SheetHost.ts";
 
 interface LazySheetProps {
@@ -47,7 +47,7 @@ function LazySheetSession({
   return (
     <SheetPresence.Provider value={{ open, loadingShown, loadingEnter, onExited: finishClose }}>
       <Suspense fallback={(
-        <DraggableSheet
+        <Sheet
           open={open || lastOpen !== null}
           loadingFallback
           title={open ? title : lastOpen?.title ?? title}
@@ -57,7 +57,7 @@ function LazySheetSession({
           )}
         >
           <p role="status">{loadingLabel}</p>
-        </DraggableSheet>
+        </Sheet>
       )}>
         <ResolvedSheet closingFallback={closingFallback}>
           {open || keepMounted ? children : lastOpen?.children}

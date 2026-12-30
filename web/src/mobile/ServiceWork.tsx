@@ -1,17 +1,19 @@
 import { useId, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CreateServiceLogResponse, Expense, MaintenanceItem, WorkInput } from "@shared/types";
+import { ReadingInput } from "../components/ReadingInput.tsx";
 import { availablePayments } from "../components/WorkPaymentField.tsx";
 import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { daysSinceIsoDate, todayIso } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { t } from "../lib/i18n.ts";
-import { formatKopecks, kopecksToInputString, parseRublesToKopecks } from "../lib/money.ts";
+import { locale, t } from "../lib/i18n.ts";
+import { distanceLabel, formatKopecks, kopecksToInputString, parseOdometerKm, parseRublesToKopecks } from "../lib/money.ts";
 import { useCompleteMaintenanceItemMutation, useCreateRepairMutation, useServiceMapQuery, useTripsQuery, useUploadAttachmentMutation } from "../lib/queries.ts";
+import { regional } from "../lib/regional.ts";
 import { useMobile } from "./context.ts";
 import { hasFreshMileage, isPlanTask, serviceDay, taskLabels } from "./ServiceData.ts";
-import { ServiceForm } from "./ServiceForm.tsx";
+import { ServiceForm, serviceField, serviceHint } from "./ServiceForm.tsx";
 
 export interface ServiceWorkDraft {
   doneDate: string;
@@ -71,7 +73,10 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const upload = useUploadAttachmentMutation();
   const [idempotencyKey] = useState(generateIdempotencyKey);
   const [fileKey] = useState(generateIdempotencyKey);
-  const [name, setName] = useState(draft?.name ?? "");
+  const today = todayIso();
+  const [doneDate, setDoneDate] = useState(draft?.doneDate ?? today);
+  const [reading, setReading] = useState<string>();
+  const [name, setName] = useState(draft?.name || undefined);
   const [taskId, setTaskId] = useState<number>();
   const [paymentOverride, setPaymentOverride] = useState<Payment>();
   const [expenseId, setExpenseId] = useState<number>();
@@ -83,15 +88,26 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const [attachmentRetry, setAttachmentRetry] = useState<{ result: CreateServiceLogResponse; payment: Payment }>();
   const submitting = useRef(false);
   const amountErrorId = useId();
+  const readingErrorId = useId();
 
   const plan = fixedTask ? [] : (maintenance.maintenanceQuery.data?.items ?? [])
     .filter(task => isPlanTask(task) && access.canCompleteMaintenance(task));
   const selectedTask = fixedTask ?? plan.find(task => task.id === taskId);
-  const workTitle = selectedTask?.title ?? name.trim();
+  const workName = name ?? selectedTask?.title ?? "";
+  const workTitle = workName.trim();
   const paymentTerms = useMemo(() => availablePayments(paymentMap.data).filter(expense => expense.amountKopecks > 0)
     .map(expense => ({ expense, words: keywords(expense.comment) })), [paymentMap.data]);
   const candidates = writable ? paymentTerms.filter(({ expense }) => access.canChangeRecord(expense.createdBy)) : [];
-  const doneDate = draft?.doneDate ?? todayIso();
+  const initialKm = draft ? draft.odometerKm : doneDate === today ? car.odometerKm : null;
+  const odometerKm = reading === undefined ? initialKm || null : parseOdometerKm(reading);
+  const mileage = reading ?? (initialKm && regional.distance === "km" ? initialKm.toLocaleString(locale) : String(initialKm || ""));
+  // The newest dated reading becomes the current odometer, even for a past repair.
+  const readingError = reading && odometerKm === null
+    ? t("ServiceWork.checkTheOdometerReadingOrLeaveItBlank")
+    : odometerKm && odometerKm < car.odometerKm && doneDate > (car.odometerUpdatedAt ?? "")
+      ? t("ServiceWork.mileageIsBelowThePreviousReadingCheckThe")
+      : undefined;
+  const invalidWork = !workTitle || !doneDate || doneDate > today || !!readingError;
   const activeTrip = trips.data?.items.find(trip => !trip.endDate);
   const draftTripId = draft?.tripId ?? (draft?.inTrip ? activeTrip?.id : undefined);
   const inTrip = !!activeTrip && (tripOverride ?? draftTripId) === activeTrip.id;
@@ -112,7 +128,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const linking = payment === "existing";
   const invalidTask = !!taskId && !selectedTask;
   const invalidPayment = payment === "" || (linking && !existing) || (creating && (amountKopecks === null || !trips.data || !paymentMap.data));
-  const dirty = Boolean(draft || name.trim() || taskId || expenseId || amount || inTrip || payment !== initialPayment || retry || attachmentRetry);
+  const dirty = Boolean(draft || doneDate !== today || reading !== undefined || name?.trim() || taskId || expenseId || amount || inTrip || payment !== initialPayment || retry || attachmentRetry);
   const fixedLabels = fixedTask && taskLabels(fixedTask, currency, hasFreshMileage(car.odometerUpdatedAt));
 
   async function saveAttachment(result: CreateServiceLogResponse, choice: Payment) {
@@ -163,8 +179,12 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
       void save(retry);
       return;
     }
-    if (invalidTask || invalidPayment || !workTitle) return;
-    const body: WorkInput = { doneDate, odometerKm: draft ? draft.odometerKm : car.odometerKm || null, comment: draft?.text ?? "" };
+    if (invalidWork || invalidTask || invalidPayment) return;
+    // Task completion keeps the plan title. Save any distinct description in the work log.
+    const text = draft?.text?.trim() ?? "";
+    const comment = selectedTask && workTitle !== selectedTask.title.trim() && !text.includes(workTitle)
+      ? [workTitle, text].filter(Boolean).join("\n") : text;
+    const body: WorkInput = { doneDate, odometerKm, comment };
     if (existing) body.expenseId = existing.id;
     if (creating) {
       body.amountKopecks = amountKopecks;
@@ -183,23 +203,41 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   return <ServiceForm title={fixedTask?.title ?? t("ServiceWork.recordWork")}
     sub={fixedLabels && [fixedLabels.rhythm, fixedLabels.estimate, fixedLabels.right].filter(Boolean).join(" · ")}
     onClose={attachmentRetry ? () => onSaved(workSaved(attachmentRetry.payment)) : onClose} onSubmit={submit} busy={busy}
-    disabled={!isOnline || !writable || (!attachmentRetry && !retry && (invalidTask || invalidPayment))} dirty={dirty && !attachmentRetry}
+    disabled={!isOnline || !writable || (!attachmentRetry && !retry && (invalidWork || invalidTask || invalidPayment))} dirty={dirty && !attachmentRetry}
     submitLabel={attachmentRetry ? t("ServiceWork.retryUpload") : retry ? t("ServiceWork.retrySaving")
       : fixedTask ? t("ServiceWork.recordCompletion") : t("ServiceWork.saveWork")}>
-    {!fixedTask && (plan.length > 0 || invalidTask) && <label className="mobile-service-field">{t("ServiceWork.taskFromPlan")}
+    <div className="service-work-meta grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
+      <label className={serviceField}>{t("ServiceWork.workDate")}
+        <span className="service-work-date grid min-w-0">
+          <input className="input" type="date" name="doneDate" value={doneDate} max={today} required
+            disabled={formLocked} onChange={event => setDoneDate(event.target.value)} />
+          {doneDate && <span aria-hidden="true">{serviceDay(doneDate)}</span>}
+        </span>
+      </label>
+      <label className={serviceField}>{distanceLabel(t("ServiceWork.odometerKm"))}
+        <ReadingInput className="input" name="odometerKm" unit={regional.distance} value={mileage}
+          placeholder={t("ServiceWork.notSet")} disabled={formLocked} onReading={setReading}
+          aria-invalid={!!readingError || undefined} aria-describedby={readingError ? readingErrorId : undefined} />
+      </label>
+    </div>
+    {readingError && <p className={`${serviceHint} mobile-service-error`} role="alert" id={readingErrorId}>{readingError}</p>}
+    {!fixedTask && (plan.length > 0 || invalidTask) && <label className={serviceField}>{t("ServiceWork.taskFromPlan")}
       <select className="input" name="taskIndex" value={taskId ?? ""} disabled={formLocked} aria-invalid={invalidTask || undefined}
-        onChange={event => setTaskId(Number(event.target.value) || undefined)}>
+        onChange={event => {
+          if (!workTitle) setName(undefined);
+          setTaskId(Number(event.target.value) || undefined);
+        }}>
         <option value="">{t("ServiceWork.noTask")}</option>
         {invalidTask && <option value={taskId} disabled>{t("ServiceWork.taskUnavailable")}</option>}
         {plan.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
       </select>
     </label>}
-    {!fixedTask && !selectedTask && <label className="mobile-service-field">{t("ServiceWork.whatWasDone")}
-      <input className="input" name="workName" maxLength={80} value={name} required={!formLocked} pattern={".*\\S.*"}
+    {!fixedTask && <label className={serviceField}>{t("ServiceWork.whatWasDone")}
+      <input className="input" name="workName" maxLength={selectedTask ? 120 : 80} value={workName} required={!formLocked} pattern={".*\\S.*"}
         placeholder={t("ServiceWork.forExampleReplacedTheBrakePads")}
         readOnly={formLocked} onChange={event => setName(event.target.value)} />
     </label>}
-    <label className="mobile-service-field">{t("ServiceWork.expense")}
+    <label className={serviceField}>{t("ServiceWork.expense")}
       <select className="input" name="payment" value={payment} required disabled={formLocked}
         onChange={event => setPaymentOverride(event.target.value as Payment)}>
         <option value="" disabled>{t("ServiceWork.chooseHowToRecordTheExpense")}</option>
@@ -208,17 +246,17 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
         <option value="new">{t("ServiceWork.recordANewExpense")}</option>
       </select>
     </label>
-    {!linking && !!similar.length && <p className="mobile-service-hint" data-payment-match role="status">
+    {!linking && !!similar.length && <p className={serviceHint} data-payment-match role="status">
       {t("ServiceWork.aSimilarExpenseWasFoundLinkItWithout")}
     </p>}
-    {creating && paymentMap.isPending && <p className="mobile-service-hint" role="status">
+    {creating && paymentMap.isPending && <p className={serviceHint} role="status">
       {t("ServiceWork.checkingRecordedExpenses")}
     </p>}
-    {writable && paymentMap.isError && !paymentMap.data && <p className="mobile-service-hint" role="status">
+    {writable && paymentMap.isError && !paymentMap.data && <p className={serviceHint} role="status">
       {t("ServiceWork.couldNotLoadServiceExpenses")} {" "}
       <button type="button" className="link" onClick={() => void paymentMap.refetch()}>{t("ServiceWork.retry")}</button>
     </p>}
-    {linking && <label className="mobile-service-field">{t("ServiceWork.serviceExpense")}
+    {linking && <label className={serviceField}>{t("ServiceWork.serviceExpense")}
       <select className="input" name="existing" value={expenseId ?? ""} disabled={formLocked} required
         onChange={event => setExpenseId(Number(event.target.value) || undefined)}>
         <option value="">{t("ServiceWork.selectAnExpense")}</option>
@@ -229,13 +267,13 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
         </> : others.map(option)}
       </select>
     </label>}
-    {existing && <p className="mobile-service-hint" data-payment-detail>
+    {existing && <p className={serviceHint} data-payment-detail>
       {[existing.comment, formatKopecks(existing.amountKopecks, { currency }), serviceDay(existing.date), existing.tripId
         ? activeTrip && existing.tripId === activeTrip.id
           ? t("ServiceWork.includedInTripName", { name: activeTrip.name })
           : t("ServiceWork.includedInATrip") : ""].filter(Boolean).join(" · ")}
     </p>}
-    {creating && <label className="mobile-service-field">{t("ServiceWork.costValue", { value: currency === "RUB" ? "₽" : currency })}
+    {creating && <label className={serviceField}>{t("ServiceWork.costValue", { value: currency === "RUB" ? "₽" : currency })}
       <input className="input" name="amount" value={amount} inputMode="decimal" placeholder={t("ServiceWork.000")}
         required={!formLocked} readOnly={formLocked} aria-invalid={!!amount && amountKopecks === null}
         aria-describedby={!!amount && amountKopecks === null ? amountErrorId : undefined}
@@ -244,23 +282,23 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
         {t("ServiceWork.enterAnAmountAboveZeroWithAtMost")}
       </span>}
     </label>}
-    {creating && activeTrip && <label className="mobile-service-check">
+    {creating && activeTrip && <label className="mobile-service-check flex min-h-tap items-center gap-2.5 py-1 text-caption font-[number:var(--weight-semibold)]">
       <input type="checkbox" name="trip" checked={inTrip} disabled={formLocked}
         onChange={event => setTripOverride(event.target.checked ? activeTrip.id : 0)} />
       <span>{t("ServiceWork.includeInTheActiveTrip")}<small>{activeTrip.name}</small></span>
     </label>}
-    {creating && !trips.data && <p className="mobile-service-hint" role="status">
+    {creating && !trips.data && <p className={serviceHint} role="status">
       {trips.isError ? <>{t("ServiceWork.couldNotCheckTheActiveTrip")} {" "}
         <button type="button" className="link" onClick={() => void trips.refetch()}>{t("ServiceWork.retry")}</button></>
         : t("ServiceWork.checkingActiveTrips")}
     </p>}
-    {draft?.file && <p className="mobile-service-hint">{t("ServiceWork.attachment")}: {draft.file.name}</p>}
-    {!writable && <p className="mobile-service-hint" role="status">{t("ServiceWork.yourAccessDoesNotAllowChangesToThis")}</p>}
-    {writable && !isOnline && <p className="mobile-service-hint" role="status">{t("ServiceWork.connectToTheInternetToRecordWork")}</p>}
-    {error && <p className="mobile-service-hint mobile-service-error" role="alert">{error}</p>}
+    {draft?.file && <p className={serviceHint}>{t("ServiceWork.attachment")}: {draft.file.name}</p>}
+    {!writable && <p className={serviceHint} role="status">{t("ServiceWork.yourAccessDoesNotAllowChangesToThis")}</p>}
+    {writable && !isOnline && <p className={serviceHint} role="status">{t("ServiceWork.connectToTheInternetToRecordWork")}</p>}
+    {error && <p className={`${serviceHint} mobile-service-error`} role="alert">{error}</p>}
     {attachmentRetry && <button type="button" className="btn-ghost" disabled={busy}
       onClick={() => onSaved(workSaved(attachmentRetry.payment))}>{t("ServiceWork.finishWithoutTheAttachment")}</button>}
-    {fixedTask && (onEdit || (editable && onPostpone)) && <div className="service-task-tools">
+    {fixedTask && (onEdit || (editable && onPostpone)) && <div className="service-task-tools flex flex-wrap items-center gap-2">
       {onEdit && <button type="button" className="btn-ghost" disabled={busy} onClick={onEdit}>
         {editable ? t("ServiceWork.edit") : t("MaintenanceAssigneeField.taskDetails")}
       </button>}

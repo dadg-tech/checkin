@@ -1,25 +1,13 @@
-[data-platform] .mobile-parking-content:not([hidden]) {
-  display: grid;
-  gap: 12px;
-}
-
 [data-platform] .mobile-parking-sheet #parking-end [role="alert"] {
   color: var(--danger);
   font-weight: var(--fw-medium);
-}
-
-[data-platform] .mobile-parking-content > form > fieldset {
-  margin: 0;
-  padding: 0;
-  min-inline-size: 0;
-  border: 0;
 }
 
 [data-platform] .mobile-parking-content .parking-sheet {
   padding-block: 0;
 }
 
-[data-layout="compact"] .mobile-parking-content .parking-actions button[aria-pressed="true"] {
+[data-platform] .mobile-parking-content .parking-actions button[aria-pressed="true"] {
   color: var(--brand);
   background: var(--selection-fill);
   border-color: var(--brand);
@@ -65,4 +53,44 @@
 [data-platform] .mobile-parking-content .parking-actions button {
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+[data-layout="compact"] #parking-start .home-form > label:not(label + label):not(:has(+ label)) {
+  border-radius: var(--r-card);
+}
+
+[data-platform] .parking-timer-options .mobile-text-button {
+  width: auto;
+  min-height: var(--tap-size);
+  color: var(--brand);
+}
+
+[data-layout="compact"] #parking-start .parking-timer-options .parking-preview {
+  margin-top: 0;
+}
+
+[data-platform] .mobile-parking-content .parking-presets button {
+  flex: 1 0 auto;
+  min-height: var(--tap-size);
+  padding: 0 8px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  font-size: var(--fs-13);
+}
+
+[data-platform] .mobile-parking-content .parking-preview {
+  font-size: var(--fs-15);
+  font-weight: var(--fw-medium);
+}
+
+:root[data-keyboard-open="true"] [data-layout="compact"] #parking-start .btn-primary[type="submit"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+[data-layout="compact"] #parking-start input {
+  scroll-margin-block-end: calc(var(--tap-size) + var(--space-3));
 }

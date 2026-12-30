@@ -7,6 +7,8 @@ const parse = (phrase: string) => parseComposeDraft(phrase, today, 84312);
 
 test("draft review recognizes the full set of record kinds and relevant fields", () => {
   const cases = [
+    ["Заправил 31 л за 2 080 ₽", { kind: "fuel", date: today, amount: 2080, liters: 31 }],
+    ["Refueled 31 L for 60 EUR", { kind: "fuel", date: today, amount: 60, liters: 31 }],
     ["Заправился на АЗС Лукойл, АИ-95, 42 л за 2700 ₽", { kind: "fuel", date: today, amount: 2700, liters: 42, fuel: "АИ-95", station: "Лукойл" }],
     ["Мойка 900", { kind: "wash", date: today, amount: 900 }],
     ["Оплатил парковку 450 рублей", { kind: "parking", date: today, amount: 450 }],

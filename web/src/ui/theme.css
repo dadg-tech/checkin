@@ -1,0 +1,70 @@
+@layer theme, utilities;
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./";
+@source "../mobile";
+@source "../app";
+@source "../components";
+@source "../apps/parts";
+@source "../features";
+
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-panel: var(--surface-sheet);
+  --color-content: var(--ink-1);
+  --color-secondary: var(--ink-2);
+  --color-action: var(--brand);
+  --color-divider: var(--line);
+  --spacing: var(--space-1);
+  --spacing-tap: var(--tap-size);
+  --radius-control: var(--radius-pill);
+  --radius-card: var(--radius-group);
+  --text-caption: var(--fs-13);
+  --text-body-copy: var(--fs-17);
+}
+
+.glass-surface {
+  --glass-optics: blur(22px) saturate(190%) brightness(1.04);
+  background-color: var(--glass-fill);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), inset 0 -1px 1px var(--glass-border), var(--elev-2);
+  -webkit-backdrop-filter: var(--glass-optics);
+  backdrop-filter: var(--lens,) var(--glass-optics);
+}
+:root[data-theme="dark"] .glass-surface {
+  --glass-optics: blur(24px) saturate(155%) brightness(.97);
+}
+.glass-dock, .glass-button { position: relative; }
+.glass-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--glass-hi), transparent 42%, var(--glass-border) 82%, var(--glass-hi));
+  mask: linear-gradient(var(--n-0), var(--n-0)) content-box, linear-gradient(var(--n-0), var(--n-0));
+  mask-composite: exclude;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glass-surface:not(.glass-sheet):active::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(circle 70px at var(--press-x) var(--press-y), var(--glass-hi), transparent);
+    opacity: .22;
+    pointer-events: none;
+  }
+  .glass-button { transition: scale var(--duration-press) var(--ease-out); }
+  .glass-button:active { scale: .96; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .glass-surface.glass-surface {
+    background: var(--surface-sheet);
+    border-color: var(--line-strong);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .glass-surface::before, .glass-surface::after { display: none; }
+}

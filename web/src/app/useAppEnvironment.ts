@@ -1,3 +1,4 @@
+import { useEventListener, useMediaQuery } from "usehooks-ts";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { browserPlatform } from "../infrastructure/browserPlatform.ts";
@@ -37,20 +38,11 @@ export function useAppEnvironment() {
     return bindViewportMetrics();
   }, []);
 
-  useEffect(() => {
-    const onOnline = () => {
-      setIsOnline(true);
-      void queryClient.invalidateQueries();
-    };
-    const onOffline = () => setIsOnline(false);
-
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, [queryClient]);
+  useEventListener("online", () => {
+    setIsOnline(true);
+    void queryClient.invalidateQueries();
+  });
+  useEventListener("offline", () => setIsOnline(false));
 
   const handleChangeTheme = useCallback((nextPref: ThemePreference) => {
     setThemePref(nextPref);
@@ -74,20 +66,9 @@ export function useAppEnvironment() {
 
 // Apply & sync theme preference (browser OS + Telegram colorScheme)
 export function useThemeEffect(themePref: ThemePreference, tgReadyTick: number) {
+  const dark = useMediaQuery("(prefers-color-scheme: dark)");
   useLayoutEffect(() => {
     applyThemePreference(themePref);
-    const unsubscribeTgTheme = subscribeTelegramTheme(() => applyThemePreference(themePref));
-
-    if (themePref !== "system" || typeof window.matchMedia !== "function") {
-      return unsubscribeTgTheme;
-    }
-
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const listener = () => applyThemePreference("system");
-    mq.addEventListener("change", listener);
-    return () => {
-      mq.removeEventListener("change", listener);
-      unsubscribeTgTheme();
-    };
-  }, [themePref, tgReadyTick]);
+    return subscribeTelegramTheme(() => applyThemePreference(themePref));
+  }, [themePref, tgReadyTick, dark]);
 }

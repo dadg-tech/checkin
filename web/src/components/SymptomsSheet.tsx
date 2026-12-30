@@ -12,7 +12,7 @@ import { formatOdometerKm } from "../lib/money.ts";
 import { useAssistantStatusQuery, useCreateSymptomMutation, useDeleteSymptomMutation, useSymptomsQuery } from "../lib/queries.ts";
 import { RECURRENCE_WINDOW_DAYS } from "../lib/recurrence.ts";
 import { CopyableAIDraft } from "./CopyableAIDraft.tsx";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { DocumentIcon, Icon, PaperclipIcon } from "./Icons.tsx";
 import { MaintenanceField, MaintenanceFormSheet } from "./MaintenanceFormSheet.tsx";
 import { RecurrenceNotice, useRecurrenceHistory } from "./RecurrenceNotice.tsx";
@@ -82,7 +82,7 @@ export function SymptomsSheet({
   }
 
   return (
-    <DraggableSheet open title={t("SymptomsSheet.symptoms")} focusOnOpen formLayout onClose={onClose} dismissDisabled={remove.isPending}
+    <Sheet open title={t("SymptomsSheet.symptoms")} focusOnOpen formLayout onClose={onClose} dismissDisabled={remove.isPending}
       leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose} disabled={remove.isPending}>{t("SymptomsSheet.close")}</button>}
       rightAction={(manageCar || canDraft) && <button type="button" className="sheet-nav-btn right" disabled={remove.isPending}
         onClick={() => { setConfirm(null); setAdding(true); }}>{manageCar ? t("SymptomsSheet.entry") : t("SymptomsSheet.draft")}</button>}>
@@ -185,7 +185,7 @@ export function SymptomsSheet({
           </div>
         </>
       ) : null}
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -347,7 +347,7 @@ function AddSymptom({
         )}
         {canSave && (
           <>
-            <MaintenanceField label={t("SymptomsSheet.photoAudioOrVideoUpTo10MB")} error={oversized ? t("SymptomsSheet.chooseAFileUpTo10MB") : undefined}>
+            <MaintenanceField label={t("SymptomsSheet.photoAudioOrVideoUpTo10MB2")} error={oversized ? t("SymptomsSheet.chooseAFileUpTo10MB") : undefined}>
               {(attrs) => (
                 <>
                   <div className="maintenance-action symptom-picker">
@@ -370,7 +370,7 @@ function AddSymptom({
               )}
             </MaintenanceField>
             <p className="maintenance-note">
-              {t("SymptomsSheet.attachmentsAreOptionalWeLlSaveTheDate")} {formatDateRu(today, Number(today.slice(0, 4)))}
+              {t("SymptomsSheet.weLlSaveTheDate")} {formatDateRu(today, Number(today.slice(0, 4)))}
               {odometerKm !== null ? t("SymptomsSheet.andOdometerReadingFormatOdometerKm", { formatOdometerKm: formatOdometerKm(odometerKm) }) : t("SymptomsSheet.andLastKnownOdometerReading")}.
             </p>
           </>

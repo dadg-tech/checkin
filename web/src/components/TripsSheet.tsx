@@ -13,7 +13,7 @@ import { distanceLabel, formatLiters, formatOdometerKm, formatWrappableKopecks a
 import { useSaveTripMutation, useTripExpensesQuery, useTripsQuery } from "../lib/queries.ts";
 import { distanceFactor } from "../lib/regional.ts";
 import { tripFormSchema } from "../lib/trips.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { ExpenseRow } from "./ExpenseRow.tsx";
 import { CategoryIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
 import { DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
@@ -235,7 +235,7 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
       : { body: { ...body, utcOffsetMinutes }, idempotencyKey });
   });
   return (
-    <DraggableSheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finishTrip") : t("TripsSheet.startTrip")} onClose={onBack}
+    <Sheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finishTrip") : t("TripsSheet.startTrip")} onClose={onBack}
       dismissDisabled={save.isPending}
       leftAction={<button type="button" className="sheet-nav-btn left" disabled={save.isPending} onClick={onBack}>{t("TripsSheet.back")}</button>}
       bottomAction={
@@ -278,7 +278,7 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
         )}
         <p className="maintenance-meta">{t("TripsSheet.theNewReadingWillBeSavedToThe")}</p>
       </form>
-    </DraggableSheet>
+    </Sheet>
   );
 }
 
@@ -311,7 +311,7 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
 
   const trip = selected ?? active;
   return (
-    <DraggableSheet key={selected?.id ?? (active ? "active" : "list")} open formLayout focusOnOpen focusableBody
+    <Sheet key={selected?.id ?? (active ? "active" : "list")} open formLayout focusOnOpen focusableBody
       title={selected ? t("TripsSheet.summary") : active ? t("TripsSheet.onTheRoad") : t("TripsSheet.trips")}
       onClose={selected ? back : onClose}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("TripsSheet.close")}</button>}
@@ -348,6 +348,6 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
         )}
         {trips.data && !selected && <TripHistory items={trips.data.items.filter((item) => item.endDate)} onSelect={select} />}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

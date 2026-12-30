@@ -41,7 +41,7 @@ const intervalMonths = optionalInteger(1, 120);
 const intervalKm = optionalInteger(100, 500_000);
 const itemId = optionalInteger(1, Number.MAX_SAFE_INTEGER);
 
-const optionalCostRubles = z.string().optional().transform((input, ctx) => {
+export const optionalCostRubles = z.string().optional().transform((input, ctx) => {
   const value = input?.trim() ?? "";
   if (value === "") {
     return null;

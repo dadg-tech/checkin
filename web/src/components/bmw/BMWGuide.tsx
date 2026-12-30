@@ -7,7 +7,7 @@ import {
   applies, guideReference, matches, suggestBMW,
   variantDetails, variantId, variants, variantText, type Issue, type Variant,
 } from "../../lib/bmw-guide.ts";
-import { DraggableSheet } from "../DraggableSheet.tsx";
+import { Sheet } from "../../ui/Sheet.tsx";
 import { ChevronRightIcon, Icon, SearchIcon } from "../Icons.tsx";
 import { ZoneSymbol } from "./ZoneSymbol.tsx";
 import "./BMWGuide.css";
@@ -153,7 +153,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
   );
 
   return (
-    <DraggableSheet open formLayout focusOnOpen title={t("BMWGuide.guide")} onClose={onClose}
+    <Sheet open formLayout focusOnOpen title={t("BMWGuide.guide")} onClose={onClose}
       rightAction={<button className="sheet-nav-btn" type="button" onClick={onClose}>{t("BMWGuide.close")}</button>}
       leftAction={row ? <button className="sheet-nav-btn" type="button" onClick={() => select(null)}>{t("BMWGuide.allBMWs")}</button>
         : hint.selected && <button className="sheet-nav-btn" type="button" onClick={() => select(hint.selected!)}>{t("BMWGuide.myBMW")}</button>}
@@ -181,7 +181,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
           ))}
         </div>
         <div className="bmw-search">
-          <SearchIcon size={19} />
+          <SearchIcon size={18} />
           <input type="search" aria-label={t("BMWGuide.searchTheGuide")} autoComplete="off" spellCheck={false}
             value={query} placeholder={page === "models" ? t("BMWGuide.chassisModelOrEngine") : page === "issues" ? t("BMWGuide.symptomOrSystem") : t("BMWGuide.componentOrCode")}
             onChange={e => { setSearch(e.target.value); setLimit(24); }} />
@@ -244,6 +244,6 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
         </div>}
         {modelList.length > limit && <button className="bmw-more" type="button" onClick={() => setLimit(limit + 40)}>{t("BMWGuide.showMore")}</button>}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

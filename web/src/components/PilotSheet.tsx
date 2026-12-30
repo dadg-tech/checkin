@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { CarIssue, CarResponse, MaintenanceItem, PilotBoard, PilotRequest } from "@shared/types";
 import { usePilotActions } from "../lib/queries.ts";
 import { isActive } from "../lib/pilot.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { PilotRequestCard } from "./PilotRequestCard.tsx";
 import { PilotForm } from "./PilotForm.tsx";
 import "./PilotSheet.css";
@@ -65,7 +65,7 @@ export default function PilotSheet({ board, car, items, issues, source, isOfflin
   }
 
   return (
-    <DraggableSheet
+    <Sheet
       key={draft ? "new" : "list"}
       open formLayout focusOnOpen dismissDisabled={busy} onClose={onClose}
       title={draft ? t("PilotSheet.request") : t("PilotSheet.myRequests")}
@@ -113,6 +113,6 @@ export default function PilotSheet({ board, car, items, issues, source, isOfflin
           ) : null}
         </>
       )}
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -9,6 +9,7 @@ import type { Recommendation } from "@shared/types";
 import "./RecommendationsPanel.css";
 
 interface RecommendationsPanelProps {
+  plannedIds?: ReadonlySet<number>;
   writable: boolean;
   isOffline?: boolean;
   currency?: string;
@@ -110,7 +111,7 @@ function severityLabel(severity: Recommendation["severity"]): string {
 }
 
 export function RecommendationsPanel({
-  writable, isOffline = false, currency, onOpenMaintenance, onOpenOdometer, onOpenTires, onOpenPassport,
+  writable, isOffline = false, currency, onOpenMaintenance, onOpenOdometer, onOpenTires, onOpenPassport, plannedIds,
 }: RecommendationsPanelProps) {
   const scope = useCarScope();
   const { manageCar, readOnly } = useGarageAccess();
@@ -174,12 +175,24 @@ export function RecommendationsPanel({
     return Boolean(onOpenPassport);
   };
 
-  return <section className="recommendations" aria-labelledby="recommendations-heading">
-    <h2 id="recommendations-heading" className="section-title">{t("Recommendations.title")}</h2>
-    <p className="recommendations-meta">{t("Recommendations.subtitle")}</p>
-    {action.error && <p className="recommendations-error" role="alert">{getErrorMessage(action.error)}</p>}
-    <ul className="recommendations-list">
-      {items.map((rec) => <li key={rec.key} className="recommendation-card" data-severity={rec.severity}>
+  function openControl(rec: Recommendation, inPlan: boolean) {
+    const className = inPlan ? "recommendation-action primary" : "recommendation-action link";
+    const label = inPlan ? t("RecommendationsPanel.openTask") : t("Recommendations.open");
+    if (canOpen(rec)) return <button type="button" className={className} onClick={() => openRecommendation(rec)}>{label}</button>;
+    const link = recommendationLink(rec);
+    return link ? <a className={className} href={link}>{label}</a> : null;
+  }
+
+  const planned: Recommendation[] = [];
+  const other: Recommendation[] = [];
+  for (const rec of items) {
+    if (rec.targetType === "maintenance" && rec.targetId != null && plannedIds?.has(rec.targetId)) planned.push(rec);
+    else other.push(rec);
+  }
+
+  function cards(records: Recommendation[], inPlan = false) {
+    return <ul className="recommendations-list">
+      {records.map((rec) => <li key={rec.key} className="recommendation-card" data-severity={rec.severity}>
         <div className="recommendation-card-head">
           <strong>{recommendationTitle(rec)}</strong>
           <span className="recommendation-severity" data-severity={rec.severity}>{severityLabel(rec.severity)}</span>
@@ -187,22 +200,36 @@ export function RecommendationsPanel({
         {recommendationReason(rec) && <p className="recommendation-reason">{recommendationReason(rec)}</p>}
         {rec.amountKopecks != null && rec.amountKopecks > 0 && <p className="recommendations-meta tnum">{formatKopecks(rec.amountKopecks, { currency: reportCurrency })}</p>}
         <div className="recommendation-actions">
+          {inPlan && openControl(rec, true)}
           {canAct && <>
-            <button type="button" className="recommendation-action primary" disabled={action.isPending}
-              onClick={() => action.mutate({ key: rec.key, action: "done" })}>{t("Recommendations.done")}</button>
+            <button type="button" className={inPlan ? "recommendation-action" : "recommendation-action primary"} disabled={action.isPending}
+              onClick={() => action.mutate({ key: rec.key, action: "done" })}>{inPlan ? t("RecommendationsPanel.hideTip") : t("Recommendations.done")}</button>
             <button type="button" className="recommendation-action" disabled={action.isPending}
               onClick={() => action.mutate({ key: rec.key, action: "snooze" })}>{t("Recommendations.snooze")}</button>
             <button type="button" className="recommendation-action" disabled={action.isPending}
               onClick={() => action.mutate({ key: rec.key, action: "dismiss" })}>{t("Recommendations.dismiss")}</button>
           </>}
-          {canOpen(rec)
-            ? <button type="button" className="recommendation-action link" onClick={() => openRecommendation(rec)}>{t("Recommendations.open")}</button>
-            : (() => {
-              const link = recommendationLink(rec);
-              return link ? <a className="recommendation-action link" href={link}>{t("Recommendations.open")}</a> : null;
-            })()}
+          {!inPlan && openControl(rec, false)}
         </div>
       </li>)}
-    </ul>
+    </ul>;
+  }
+
+  return <section className="recommendations" aria-label={t("Recommendations.title")}>
+    {action.error && <p className="recommendations-error" role="alert">{getErrorMessage(action.error)}</p>}
+    {other.length > 0 && <>
+      <h2 className="section-title">{t("Recommendations.title")}</h2>
+      <p className="recommendations-meta">{t("Recommendations.subtitle")}</p>
+      {cards(other)}
+    </>}
+    {planned.length > 0 && <details className="plan-recommendations">
+      <summary>
+        <span>{t("Recommendations.title")} · {planned.length}
+          <small>{planned.some(rec => rec.kind === "overdue") ? t("Home.serviceOverdue") : t("Home.serviceDueSoon")}</small>
+        </span>
+      </summary>
+      {cards(planned, true)}
+      {canAct && <p className="recommendations-meta">{t("RecommendationsPanel.hidingATipKeepsTheTaskInYour")}</p>}
+    </details>}
   </section>;
 }

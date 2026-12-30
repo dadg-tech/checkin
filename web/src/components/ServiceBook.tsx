@@ -21,7 +21,7 @@ import { formatUsedSupplies } from "../lib/supplies.ts";
 import { CopyableAIDraft } from "./CopyableAIDraft.tsx";
 import { CarCover } from "./CarCover.tsx";
 import { CarPassportSection } from "./CarPassportSection.tsx";
-import { Icon } from "./Icons.tsx";
+import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import { ServiceBookLinks } from "./ServiceBookLinks.tsx";
 import { OwnershipTransferOffers } from "./OwnershipTransferOffers.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
@@ -69,11 +69,12 @@ function WorkEvidence({ work }: { work: ServiceBookResponse["works"][number] }) 
 }
 
 export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel, onBack }: ServiceBookProps) {
-  const { editor } = useGarageAccess();
+  const { editor, manageCar } = useGarageAccess();
   const { api } = useCarScope();
   const aiStatus = useAssistantStatusQuery(!isOffline && !archived && !editor);
   const listing = useMutation({ networkMode: "always", mutationFn: () => api.saleListingAI({ consent: true }) });
   const [hidePrices, setHidePrices] = useState(true);
+  const [vinTarget, setVinTarget] = useState<HTMLInputElement | HTMLButtonElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const serviceBookQuery = useServiceBookQuery();
   const report = serviceBookQuery.data;
@@ -101,7 +102,15 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
   const updatedDate = report?.car.odometerUpdatedAt
     ? report.car.odometerUpdatedAt.slice(0, 10)
     : null;
-  const readOnly = isOffline || archived || editor;
+  const readOnly = isOffline || archived || !manageCar;
+
+  function editVin() {
+    if (vinTarget instanceof HTMLButtonElement) vinTarget.click();
+    else if (vinTarget) {
+      vinTarget.focus();
+      vinTarget.scrollIntoView({ block: "start" });
+    }
+  }
 
   const readinessBadges = [
     {
@@ -136,7 +145,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
               {t("ServiceBook.serviceBook")}
             </h1>
             <button type="button" className="service-book-btn service-book-back" onClick={onBack}>
-              <Icon name="previous" size={16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
+              <Icon name="back" size={16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
             </button>
           </div>
           <p className="service-book-subtitle">{t("ServiceBook.digitalVehiclePassport")}</p>
@@ -163,7 +172,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
               <div className="service-book-hero-copy">
                 <p className="service-book-hero-name">{carName || t("ServiceBook.vehicle")}</p>
                 {carSpec && <p className="service-book-hero-meta">{carSpec}</p>}
-                <p className="service-book-hero-meta">{report.car.vin ? `VIN ${report.car.vin}` : t("ServiceBook.vinUnavailable")}</p>
+                {report.car.vin && <p className="service-book-hero-meta">VIN {report.car.vin}</p>}
                 <p className="service-book-hero-status">
                   {lastService
                     ? t("ServiceBook.lastMaintenanceFormatDateRu", { formatDateRu: formatDateRu(lastService.doneDate, 0) })
@@ -216,15 +225,23 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
                 <span style={{ width: `${readiness.score}%` }} />
               </div>
               <ul className="service-book-readiness-list">
-                {readinessBadges.map((badge) => (
-                  <li key={badge.key} data-ready={badge.ready}>
+                {readinessBadges.map((badge) => {
+                  if (badge.key === "works" && readiness.totalWorks === 0) return null;
+                  const content = <>
                     <Icon name={badge.icon} size={16} />
                     <span className="service-book-readiness-badge-copy">
                       <span>{badge.label}</span>
                       <strong>{badge.value}</strong>
                     </span>
-                  </li>
-                ))}
+                  </>;
+                  return <li key={badge.key} data-ready={badge.ready}>
+                    {badge.key === "vin" && !badge.ready && !readOnly && vinTarget
+                      ? <button type="button" className="service-book-vin-action" onClick={editVin}>
+                        {content}<ChevronRightIcon />
+                      </button>
+                      : content}
+                  </li>;
+                })}
               </ul>
             </section>
           ) : null}
@@ -288,6 +305,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
               </div>
               <CarPassportSection
                 open
+                vinTarget={setVinTarget}
                 save={savePassport}
                 profileBusy={false}
                 readOnly={readOnly}

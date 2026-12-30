@@ -282,7 +282,7 @@ export function CarWorkspace({
                       installed={installState.kind === "installed"} />
                     {hasWorkspace ? (
                       <Suspense fallback={loadingShell}>
-                        <MobileShell sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
+                        <MobileShell installState={installState} sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
                           cars={cars} carDirection={carDirection} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
                           focusAfterSelection={focusAfterSelection} onOpenPortfolio={activeCars.length > 1 ? onOpenPortfolio : undefined}
                           onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tools={tools} toolsHaveHeader={journal.showHistory || !!vehicleBack}
@@ -305,7 +305,7 @@ export function CarWorkspace({
                       sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,
                       handleOnboardingAction: actions.handleOnboardingAction, goalActivation, selectedCar, multipleCars: activeCars.length > 1,
                       isOnline, allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
-                      themePref, installState, onChangeTheme,
+                      themePref, onChangeTheme,
                     }} />
                 </div>
               </WorkspaceProvider>

@@ -23,7 +23,6 @@ import { carChoiceLabel } from "../../lib/garage-access.tsx";
 import { LazySheet } from "../../components/LazySheet.tsx";
 import { LOG_LABELS } from "../../lib/maintenance-format.ts";
 import { OfflineQueueSheet } from "../../components/OfflineQueueSheet.tsx";
-import type { PwaInstallState } from "../../lib/pwa.ts";
 import type { ThemePreference } from "../../lib/theme.ts";
 
 const VoiceBatchSheet = lazy(() =>
@@ -67,13 +66,12 @@ interface GarageSheetsProps {
   botUsername?: string;
   tgReadyTick: number;
   themePref: ThemePreference;
-  installState: PwaInstallState;
   onChangeTheme: (pref: ThemePreference) => void;
 }
 
 export function GarageSheets({
   sheets, details, journal, maintenance, expenses, forms, imports, handleOnboardingAction, goalActivation,
-  selectedCar, multipleCars, isOnline, allowExpenseHistory, renderProfile, botUsername, tgReadyTick, themePref, installState, onChangeTheme,
+  selectedCar, multipleCars, isOnline, allowExpenseHistory, renderProfile, botUsername, tgReadyTick, themePref, onChangeTheme,
 }: GarageSheetsProps) {
   const {
     wrapped, handleCloseSheets, profileOpen, queueOpen, setQueueOpen, onboarding, setOnboarding,
@@ -228,6 +226,7 @@ export function GarageSheets({
             focusSection={carSheetFocus}
             car={car}
             odometerQuery={odometerQuery}
+            readingLinks={{ openExpense: expenses.handleOpenEditExpense, openService: sheets.handleOpenServiceLog }}
             onOpenCheatSheet={handleOpenCheatSheet}
             onImportCsv={imports.handleImportCsv}
             onOpenGuide={() => {
@@ -235,7 +234,6 @@ export function GarageSheets({
               setOnboarding("tour");
             }}
             themePref={themePref}
-            installState={installState}
             onChangeTheme={onChangeTheme}
             onClose={closeCarSheet}
             onNotify={(message) => showToast({ message })}

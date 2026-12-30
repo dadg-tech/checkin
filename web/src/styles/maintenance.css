@@ -604,6 +604,22 @@
   color: var(--ink-2);
 }
 
+.maintenance-recurrence > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  list-style: none;
+  min-height: var(--tap-size);
+  padding: var(--space-3) var(--space-4);
+  color: var(--brand);
+  font-size: var(--text-row);
+  cursor: pointer;
+}
+.maintenance-recurrence > summary::-webkit-details-marker { display: none; }
+.maintenance-recurrence > summary svg { flex: none; }
+.maintenance-recurrence[open] > summary svg { transform: rotate(90deg); }
+
 .maintenance-field {
   display: grid;
   gap: var(--space-1);

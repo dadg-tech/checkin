@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="app-canvas">
             <main className="auth-screen">
               <div className="auth-card" role="alert">
-                <div className="auth-brand">
+                <div className="auth-brand grid gap-2">
                   <h1 className="auth-title">{t("ErrorBoundary.checkIn")}</h1>
                   <p className="auth-subtitle">
                     {t("ErrorBoundary.thisScreenCouldNotLoadRefreshToTry")}

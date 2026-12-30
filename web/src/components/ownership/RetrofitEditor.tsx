@@ -155,7 +155,7 @@ export function RetrofitEditor({ initial, projects, busy, error, onSave, onCance
                 placeholder={part ? t("RetrofitEditor.camera") : t("RetrofitEditor.installation")} value={line.title} onChange={e => update({ title: e.target.value })} />
             </label>
             <button type="button" aria-label={t("RetrofitEditor.remove") + (line.title || t("RetrofitEditor.item") + (index + 1))}
-              onClick={() => setLines(lines.filter(item => item !== line))}><Icon name="close" /></button>
+              onClick={() => setLines(lines.filter(item => item !== line))}><Icon name="trash" /></button>
           </div>
           <div className="retrofit-pair">
             {part && <label>{t("RetrofitEditor.partNumber")}

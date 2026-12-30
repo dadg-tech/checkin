@@ -1,5 +1,4 @@
 import { displayCarName, storedCarName } from "../lib/car-name.ts";
-import { PwaPanel } from "./PwaPanel.tsx";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { SheetHost } from "./SheetHost.ts";
@@ -20,16 +19,15 @@ import {
   useUpdateCarMutation,
   useUploadCarPhotoMutation,
 } from "../lib/queries.ts";
-import type { PwaInstallState } from "../lib/pwa.ts";
 import type { ThemePreference } from "../lib/theme.ts";
 import { CarPassportSection } from "./CarPassportSection.tsx";
 import "./CarSheet.css";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import { CarAppearanceSection } from "../features/garage/car-sheet/CarAppearanceSection.tsx";
 import { CarCoverSection } from "../features/garage/car-sheet/CarCoverSection.tsx";
 import { CarDataSection } from "../features/garage/car-sheet/CarDataSection.tsx";
-import { CarOdometerSection } from "../features/garage/car-sheet/CarOdometerSection.tsx";
+import { CarOdometerSection, type ReadingLinks } from "../features/garage/car-sheet/CarOdometerSection.tsx";
 import { CarPhotoSection } from "../features/garage/car-sheet/CarPhotoSection.tsx";
 import { CarProfileSection } from "../features/garage/car-sheet/CarProfileSection.tsx";
 
@@ -38,11 +36,11 @@ interface CarSheetProps {
   focusSection: CarSheetFocus;
   car: CarResponse;
   odometerQuery: UseQueryResult<OdometerListResponse>;
+  readingLinks: ReadingLinks;
   onOpenGuide: () => void;
   onOpenCheatSheet?: () => void;
   onImportCsv: () => void;
   themePref: ThemePreference;
-  installState: PwaInstallState;
   onChangeTheme: (pref: ThemePreference) => void;
   onClose: () => void;
   onNotify: (message: string) => void;
@@ -53,11 +51,11 @@ export function CarSheet({
   focusSection,
   car,
   odometerQuery,
+  readingLinks,
   onOpenGuide,
   onOpenCheatSheet,
   onImportCsv,
   themePref,
-  installState,
   onChangeTheme,
   onClose,
   onNotify,
@@ -74,6 +72,7 @@ export function CarSheet({
   const [name, setName] = useState(displayCarName(car.name));
   const [spec, setSpec] = useState(car.spec);
   const [plate, setPlate] = useState(car.plate);
+  const [editingPassport, setEditingPassport] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [studioPreview, setStudioPreview] = useState<StudioCoverPreviewResponse | null>(null);
   const [previewLights, setPreviewLights] = useState<StudioLight[]>([]);
@@ -145,7 +144,7 @@ export function CarSheet({
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedName = storedCarName(name, car.name);
-    if (carLocked || updateCar.isPending || !trimmedName || savingProfile) return;
+    if (carLocked || updateCar.isPending || !trimmedName || savingProfile || editingPassport) return;
     setProfileError(null);
     try {
       const updated = await updateCar.mutateAsync({
@@ -161,13 +160,14 @@ export function CarSheet({
   }
 
   return (
-    <DraggableSheet
+    <Sheet
       open={open}
       formLayout={!mileageOnly}
       focusOnOpen
       title={t("CarSheet.car")}
       onClose={onClose}
-      rightAction={compact && <button type="button" className="sheet-nav-btn sheet-glass-btn" onClick={onClose} aria-label={t("CarSheet.done")}>
+      rightAction={compact && <button type="button" className="sheet-nav-btn sheet-glass-btn" onClick={onClose}
+        aria-label={mileageOnly ? t("CarSheet.closeWithoutSaving") : t("CarSheet.done")}>
         <Icon name="close" size={18} />
       </button>}
       bottomAction={!compact &&
@@ -188,6 +188,7 @@ export function CarSheet({
           focusSection={focusSection}
           car={car}
           odometerQuery={odometerQuery}
+          readingLinks={mileageOnly ? readingLinks : undefined}
           readOnly={carReadOnly}
           inputRef={odoInputRef}
           createOdometer={createOdometer}
@@ -198,6 +199,7 @@ export function CarSheet({
 
         {!mileageOnly && <>
         <CarProfileSection
+          editingPassport={editingPassport}
           form={{
             name,
             spec,
@@ -220,6 +222,12 @@ export function CarSheet({
           <CarPassportSection
             open={open}
             save={savePassport}
+            profilePlate={plate}
+            onEditingChange={setEditingPassport}
+            onPlateSaved={(savedPlate) => {
+              syncedRef.current.plate = savedPlate;
+              setPlate(savedPlate);
+            }}
             profileBusy={profileDirty || updateCar.isPending}
             readOnly={carLocked}
           />
@@ -276,8 +284,6 @@ export function CarSheet({
 
         {!compact && <CarAppearanceSection themePref={themePref} onChangeTheme={onChangeTheme} />}
 
-        <PwaPanel install={installState} online={queue.isOnline} />
-
         {onOpenCheatSheet ? (
           <div className="form-group">
             <button
@@ -302,6 +308,6 @@ export function CarSheet({
         </div>
         </>}
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -13,7 +13,6 @@
 @media (max-width: 360px) {
   [data-platform] .service-tabs button { padding-inline: 2px; font-size: var(--fs-13); }
 }
-[data-platform] .mobile-service-money { white-space: nowrap; font-variant-numeric: tabular-nums; }
 [data-platform] .service-rows .r-meta { font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-flat-list.service-rows .r-val.warn { color: var(--warning); }
 [data-layout="compact"] .service-rows { container: service-entries / inline-size; }
@@ -45,15 +44,11 @@
 [data-platform] .mobile-service-sheet .panel-body { padding: 4px 18px 12px; scroll-padding-block: 8px; }
 [data-platform] .mobile-service-sheet .panel-foot { padding: 8px 18px max(12px, var(--safe-bottom)); background: none; }
 [data-platform] .mobile-service-sheet .panel-foot .btn-primary { width: 100%; min-height: 46px; }
-[data-platform] .mobile-service-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 [data-platform] .mobile-service-form [hidden] { display: none; }
-[data-platform] .mobile-service-field { min-width: 0; display: grid; gap: 4px; color: var(--ink-2); font-size: var(--fs-13); font-weight: var(--weight-semibold); }
 [data-platform] .mobile-service-field .input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink-1); font-size: var(--fs-15); font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-service-field select { padding-inline-end: 24px; text-overflow: ellipsis; }
-[data-platform] .mobile-service-hint { color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; overflow-wrap: anywhere; }
 [data-platform] .mobile-service-hint.mobile-service-error { color: var(--danger); font-weight: var(--weight-semibold); }
 [data-platform] .mobile-service-field .mobile-service-error { color: var(--danger); font-size: var(--fs-13); font-weight: var(--weight-semibold); line-height: 1.4; }
-[data-platform] .mobile-service-check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 4px; font-size: var(--fs-13); font-weight: var(--weight-semibold); }
 [data-platform] .mobile-service-check input { width: 20px; height: 20px; flex: none; accent-color: var(--ink-1); }
 [data-platform] .mobile-service-check small { display: block; margin-top: 3px; color: var(--ink-2); font-size: var(--fs-13); overflow-wrap: anywhere; }
 .app-viewport[data-platform] .mobile-service-form :is(button, input, select, textarea):focus-visible {
@@ -76,17 +71,6 @@
   background: var(--grouped-row);
 }
 
-[data-platform] .plan-empty {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: var(--space-4);
-  padding: clamp(32px, 7dvh, 52px) var(--space-4);
-  background: var(--panel-soft);
-  border-radius: var(--r-card);
-  margin-top: var(--space-3);
-  color: var(--ink-2);
-}
 [data-platform] .plan-empty > div { position: relative; color: var(--panel-ink); }
 [data-platform] .plan-empty .ic { width: 68px; height: 68px; stroke-width: 1.2; }
 [data-platform] .plan-empty .ic + .ic {

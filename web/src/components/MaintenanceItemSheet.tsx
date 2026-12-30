@@ -1,6 +1,8 @@
+import { Icon } from "./Icons.tsx";
 import { t } from "../lib/i18n.ts";
 import { ledgerLabel } from "../lib/money.ts";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { formatFullDateRu } from "../lib/date.ts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
@@ -50,6 +52,7 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
   const remove = useDeleteMaintenanceItemMutation();
   const [error, setError] = useState<unknown>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const recurrence = useRef<HTMLDetailsElement>(null);
   const [zones, setZones] = useState<ServiceZone[]>([]);
   const [showDocumentMileage, setShowDocumentMileage] = useState(Boolean(
     item && (item.intervalKm !== null || item.dueOdometerKm !== null
@@ -73,7 +76,7 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
         remindKmBefore: item?.remindKmBefore ?? "",
       },
     });
-  const kind = useWatch({ control, name: "kind" });
+  const [kind, title] = useWatch({ control, name: ["kind", "title"] });
   const showMileage = kind === "service" || showDocumentMileage;
   const busy = isSubmitting || update.isPending || remove.isPending;
 
@@ -98,6 +101,10 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
       setError(err);
     }
   }, (fieldErrors) => {
+    if (recurrence.current && (fieldErrors.intervalMonths || fieldErrors.intervalKm || fieldErrors.lastDoneDate ||
+      fieldErrors.lastDoneOdometerKm || fieldErrors.remindDaysBefore || fieldErrors.remindKmBefore)) {
+      recurrence.current.open = true;
+    }
     if (fieldErrors.dueOdometerKm || fieldErrors.intervalKm || fieldErrors.lastDoneOdometerKm || fieldErrors.remindKmBefore) {
       setShowDocumentMileage(true);
     }
@@ -127,15 +134,25 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
     }
   }
 
+  const assigneeField = (
+    <MaintenanceField label={t("MaintenanceAssigneeField.assignee")}>
+      {({ id }) => <MaintenanceAssigneeField id={id} value={assignee} assignees={props.assignees ?? []}
+        disabled={busy || !canAssign} onChange={setAssignee} />}
+    </MaintenanceField>
+  );
+
   return (
-    <MaintenanceFormSheet title={item ? t("MaintenanceItemSheet.task") : t("MaintenanceItemSheet.newTask")} busy={busy} saveDisabled={!canChange} error={error} onClose={onClose} onSubmit={save}>
+    <MaintenanceFormSheet title={item ? t("MaintenanceItemSheet.task") : t("MaintenanceItemSheet.newTask")} busy={busy} saveDisabled={!canChange || !title.trim()} error={error} onClose={onClose} onSubmit={save}>
       {item ? (
         <div className="form-group maintenance-sheet-summary">
           <div className="maintenance-detail">
             <strong>{item.title}</strong>
             <MaintenanceStatusPill status={item.status} />
           </div>
-          <span className="maintenance-meta">{formatMaintenanceRemaining(item)}</span>
+          <span className="maintenance-meta">
+            {formatMaintenanceRemaining(item)}
+            {item.dueDate && <> · <time dateTime={item.dueDate}>{formatFullDateRu(item.dueDate)}</time></>}
+          </span>
           <MaintenanceForecastDate date={item.estimatedDueDate} />
           {item.kind === "service" && props.onOrganize ? (
             <button type="button" className="sheet-primary-btn" disabled={busy || !canChange} onClick={() => props.onOrganize?.(item.id)}>
@@ -153,8 +170,7 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
         </div>
       ) : null}
 
-      <MaintenanceAssigneeField value={assignee} assignees={props.assignees ?? []}
-        disabled={busy || !canAssign} onChange={setAssignee} />
+      {!canChange && <div className="form-group maintenance-fields">{assigneeField}</div>}
       {item && canAssign && !canChange && (
         <button type="button" className="sheet-primary-btn" disabled={busy || !assignmentChanged} onClick={() => void saveAssignment()}>
           {t("MaintenanceAssigneeField.saveAssignment")}
@@ -171,6 +187,7 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
           )}
         </MaintenanceField>
         <MaintenanceInput label={t("MaintenanceItemSheet.title")} registration={register("title")} error={errors.title?.message} maxLength={120} />
+        {canChange && assigneeField}
         <MaintenanceField label={t("MaintenanceItemSheet.notes")} error={errors.notes?.message}>
           {(attributes) => <textarea {...attributes} {...register("notes")} maxLength={500} rows={2} />}
         </MaintenanceField>
@@ -179,42 +196,45 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
       {props.bmw && !item && kind === "service" && <OptionalZones zones={zones} onChange={setZones} disabled={busy || !canChange} />}
 
       <fieldset className="form-group maintenance-fields" disabled={busy || !canChange}>
-        <legend>{t("MaintenanceItemSheet.dueDateAndInterval")}</legend>
+        <legend>{t("MaintenanceItemSheet.dueDateAndCost")}</legend>
         <MaintenanceInput type="date" label={t("MaintenanceItemSheet.dueDate")} registration={register("dueDate")} error={errors.dueDate?.message} />
-        <MaintenanceInput inputMode="decimal" label={ledgerLabel(t("MaintenanceItemSheet.expectedCost"))} registration={register("expectedCostRubles")} error={errors.expectedCostRubles?.message} />
-        {item?.lastAmountKopecks != null ? (
-          <p className="maintenance-note">{t("MaintenanceItemSheet.lastTime")} {formatKopecks(item.lastAmountKopecks)}</p>
-        ) : null}
-        <MaintenanceInput inputMode="numeric" label={t("MaintenanceItemSheet.intervalMonths")} registration={register("intervalMonths")} error={errors.intervalMonths?.message} />
-        <MaintenanceInput type="date" label={t("MaintenanceItemSheet.lastServiceDate")} registration={register("lastDoneDate")} error={errors.lastDoneDate?.message} />
-        <MaintenanceInput
-          inputMode="numeric"
-          label={t("MaintenanceItemSheet.remindMeInAdvanceDays")}
-          registration={register("remindDaysBefore")}
-          error={errors.remindDaysBefore?.message}
-          placeholder={kind === "document" ? "30" : "14"}
-        />
-        {kind === "document" ? (
+        {kind === "document" && (
           <label className="maintenance-toggle">
             <input type="checkbox" checked={showDocumentMileage} onChange={(event) => setShowDocumentMileage(event.target.checked)} />
             {t("MaintenanceItemSheet.odometerSettings")}
           </label>
+        )}
+        {showMileage && <DistanceInput inputMode="numeric" label={t("MaintenanceItemSheet.dueAtKm")} control={control} name="dueOdometerKm" error={errors.dueOdometerKm?.message} />}
+        <MaintenanceInput inputMode="decimal" label={ledgerLabel(t("MaintenanceItemSheet.expectedCost"))} registration={register("expectedCostRubles")} error={errors.expectedCostRubles?.message} />
+        {item?.lastAmountKopecks != null ? (
+          <p className="maintenance-note">{t("MaintenanceItemSheet.lastTime")} {formatKopecks(item.lastAmountKopecks)}</p>
         ) : null}
-        {showMileage ? (
-          <>
-            <DistanceInput inputMode="numeric" label={t("MaintenanceItemSheet.dueAtKm")} control={control} name="dueOdometerKm" error={errors.dueOdometerKm?.message} />
-            <DistanceInput inputMode="numeric" label={t("MaintenanceItemSheet.intervalKm")} control={control} name="intervalKm" error={errors.intervalKm?.message} />
-            <DistanceInput inputMode="numeric" label={t("MaintenanceItemSheet.lastServiceOdometerKm")} control={control} name="lastDoneOdometerKm" error={errors.lastDoneOdometerKm?.message} />
-            <DistanceInput
-              inputMode="numeric"
-              label={t("MaintenanceItemSheet.remindMeInAdvanceKm")}
-              control={control} name="remindKmBefore"
-              error={errors.remindKmBefore?.message}
-              placeholder={kind === "document" ? "0" : "1000"}
-            />
-          </>
-        ) : null}
-        <p className="maintenance-note">{t("MaintenanceItemSheet.leaveTheDueFieldBlankToCalculateIt")}</p>
+        <details className="maintenance-recurrence" ref={recurrence}>
+          <summary>{t("MaintenanceItemSheet.repeatAndReminders")}<Icon name="next" size={18} /></summary>
+          <MaintenanceInput inputMode="numeric" label={t("MaintenanceItemSheet.intervalMonths")} registration={register("intervalMonths")} error={errors.intervalMonths?.message} />
+          <MaintenanceInput type="date" label={t("MaintenanceItemSheet.lastServiceDate")} registration={register("lastDoneDate")} error={errors.lastDoneDate?.message} />
+          <MaintenanceInput
+            inputMode="numeric"
+            label={t("MaintenanceItemSheet.remindMeInAdvanceDays")}
+            registration={register("remindDaysBefore")}
+            error={errors.remindDaysBefore?.message}
+            placeholder={kind === "document" ? "30" : "14"}
+          />
+          {showMileage ? (
+            <>
+              <DistanceInput inputMode="numeric" label={t("MaintenanceItemSheet.intervalKm")} control={control} name="intervalKm" error={errors.intervalKm?.message} />
+              <DistanceInput inputMode="numeric" label={t("MaintenanceItemSheet.lastServiceOdometerKm")} control={control} name="lastDoneOdometerKm" error={errors.lastDoneOdometerKm?.message} />
+              <DistanceInput
+                inputMode="numeric"
+                label={t("MaintenanceItemSheet.remindMeInAdvanceKm")}
+                control={control} name="remindKmBefore"
+                error={errors.remindKmBefore?.message}
+                placeholder={kind === "document" ? "0" : "1000"}
+              />
+            </>
+          ) : null}
+          <p className="maintenance-note">{t("MaintenanceItemSheet.leaveTheDueFieldBlankToCalculateIt")}</p>
+        </details>
       </fieldset>
 
       {item && canChange ? (
@@ -227,7 +247,7 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
             </div>
           </div>
         ) : (
-          <button type="button" className="destructive-cell" disabled={busy || !canChange} onClick={() => setConfirmDelete(true)}>{t("MaintenanceItemSheet.deleteTask")}</button>
+          <button type="button" className="destructive-cell" disabled={busy || !canChange} onClick={() => setConfirmDelete(true)}><Icon name="trash" size={16} /> {t("MaintenanceItemSheet.deleteTask")}</button>
         )
       ) : null}
     </MaintenanceFormSheet>

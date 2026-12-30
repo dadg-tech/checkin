@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { DURATION, disposePoster, drawFrame, drawPhoto, drawScene, preparePoster, reveal, type Poster, type WrappedPhoto } from "../lib/draw-wrapped.ts";
 import type { WrappedCard } from "../lib/wrapped.ts";
 import { recordWrapped, videoFormat } from "../lib/wrapped-video.ts";
-import { DraggableSheet } from "./DraggableSheet.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { DownloadIcon, Icon, TelegramIcon, UploadIcon } from "./Icons.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./WrappedSheet.css";
@@ -203,7 +203,7 @@ export default function WrappedSheet({ card, photo, onClose }: Props) {
   telegramUrl.searchParams.set("text", card.text);
 
   return (
-    <DraggableSheet open focusOnOpen title={t("WrappedSheet.highlights")} onClose={onClose}
+    <Sheet open focusOnOpen title={t("WrappedSheet.highlights")} onClose={onClose}
       leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose}>{t("WrappedSheet.close")}</button>}
       rightAction={<button type="button" className="sheet-nav-btn right" onClick={() => {
         setPreview({ status: "loading" });
@@ -225,6 +225,6 @@ export default function WrappedSheet({ card, photo, onClose }: Props) {
           <TelegramIcon /> {t("WrappedSheet.sendTextViaTelegram")}
         </TelegramLink>
       </div>
-    </DraggableSheet>
+    </Sheet>
   );
 }

@@ -26,7 +26,7 @@ function currentWindow(): WebPushWindowLike | undefined {
   return typeof window === "undefined" ? undefined : (window as unknown as WebPushWindowLike);
 }
 
-function isIosDevice(nav: WebPushNavigatorLike | undefined): boolean {
+export function isIosDevice(nav: WebPushNavigatorLike | undefined): boolean {
   if (!nav) return false;
   const userAgent = nav.userAgent ?? "";
   return /iPhone|iPad|iPod/i.test(userAgent) ||

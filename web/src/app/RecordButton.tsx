@@ -22,10 +22,11 @@ interface RecordButtonProps {
   onAdd: () => void;
   label: string;
   service: boolean;
+  expense: boolean;
   onSource: (source: Source) => void;
 }
 
-export function RecordButton({ disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, label, service }: RecordButtonProps) {
+export function RecordButton({ disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, label, service, expense }: RecordButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -193,7 +194,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
             onAdd();
           }
         }}>
-        <RecordFace freshId={freshId} />
+        <RecordFace freshId={freshId} icon={service ? "wrench" : expense ? "plus" : "compose"} />
       </button>
       {open && <div className="record-menu" role="menu" ref={menu} id={id} aria-label={label}>
         {sources.map(source => (
@@ -208,9 +209,9 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
   );
 }
 
-const RecordFace = memo(function RecordFace({ freshId }: Pick<RecordButtonProps, "freshId">) {
+const RecordFace = memo(function RecordFace({ freshId, icon }: Pick<RecordButtonProps, "freshId"> & { icon: "compose" | "wrench" | "plus" }) {
   return <span className="record-face">
-    {freshId === null ? <Glyph name="compose" /> : <>
+    {freshId === null ? <Glyph name={icon} /> : <>
       <span key={freshId} className="saved-icon" aria-hidden="true"><Glyph name="check" /></span>
       <span className="saved-ring" aria-hidden="true" key={"ring-" + freshId} />
     </>}

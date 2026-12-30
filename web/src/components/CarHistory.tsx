@@ -1,8 +1,9 @@
+import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useMemo, useRef, useState } from "react";
 import type { CarIssue, CarResponse, Expense, ServiceLog } from "@shared/types";
-import studioCar from "/bmw-g30-studio.webp?url";
+import { HeroImage, studioCar } from "../ui/HeroImage.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { buildHistory, filterHistory, historyKinds, type HistoryEntry, type HistoryFilter } from "../lib/car-history.ts";
 import { formatDateRu, formatMonthRu } from "../lib/date.ts";
@@ -67,8 +68,13 @@ function EntryIcon({ item }: { item: HistoryEntry }) {
   }
 }
 
-function TimelineEntry({ item, actions }: { item: HistoryEntry; actions: EntryActions }) {
-  const [expanded, setExpanded] = useState(false);
+function TimelineEntry({ item, actions, measurement, expanded, toggle }: {
+  item: HistoryEntry;
+  actions: EntryActions;
+  measurement?: RowMeasurement;
+  expanded: boolean;
+  toggle: () => void;
+}) {
   const expense = item.kind === "operation" ? item.expense : undefined;
   const logs = item.kind === "operation" ? item.logs : [];
   const files = expense?.attachmentCount || logs.some(log => log.attachmentCount);
@@ -96,14 +102,14 @@ function TimelineEntry({ item, actions }: { item: HistoryEntry; actions: EntryAc
   );
 
   function open() {
-    if (expandable) setExpanded(!expanded);
+    if (expandable) toggle();
     else if (expense) actions.onEditExpense(expense);
     else if (logs[0]) actions.onOpenServiceLog(logs[0]);
     else if (item.kind === "issue") actions.onOpenIssue(item.issue);
   }
 
   return (
-    <li className="history-entry" data-kind={item.kind}>
+    <li {...measurement} className="history-entry" data-kind={item.kind}>
       {item.kind === "reading" || item.kind === "tires" ? (
         <div className="history-row">{content}</div>
       ) : (
@@ -145,6 +151,14 @@ function TimelineEntry({ item, actions }: { item: HistoryEntry; actions: EntryAc
 export default function CarHistory({ car, carName, onBack, onAddExpense, ...actions }: CarHistoryProps) {
   const [filter, setFilter] = useTabFilter("history", initial);
   const search = useRef<HTMLInputElement>(null);
+  const [expanded, setExpanded] = useState(() => new Set<string>());
+  function toggle(key: string) {
+    setExpanded(previous => {
+      const next = new Set(previous);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
   const query = useCarHistoryQuery(filter.year);
   const data = query.data;
   const year = data?.year ?? filter.year;
@@ -172,7 +186,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
     <section className="car-history" aria-labelledby="history-heading">
       <header className="history-heading">
         <button type="button" className="section-action" aria-label={t("CarHistory.backToTransactions")} onClick={onBack}>
-          <Icon name="previous" size={18} /><span>{t("CarHistory.backToTransactions")}</span>
+          <Icon name="back" size={18} /><span>{t("CarHistory.backToTransactions")}</span>
         </button>
         <h2 id="history-heading" className="desktop-page-title">{t("CarHistory.vehicleHistory")}</h2>
         <select aria-label={t("CarHistory.historyYear")} value={year} onChange={event => update({ year: event.target.value, month: "" })}>
@@ -206,7 +220,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
                 <span>{month ? formatMonthRu(month) : t("CarHistory.allOfYear", { year: year })}</span>
               </div>
               {studio ? (
-                <img src={studioCar} alt="" width="1220" height="555" />
+                <HeroImage src={studioCar} width="1220" height="555" fetchPriority="auto" />
               ) : car && car.coverSource !== "default" ? (
                 <CarCover src={car.photoPreviewUrl ?? car.coverUrl} photo={custom ? car : undefined} alt="" />
               ) : <Icon name="car" size={40} />}
@@ -256,12 +270,17 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
                 </button>
               </div>
             )}
-            {Array.from(groups, ([month, group]) => (
-              <section key={month} className="history-group" aria-labelledby={`history-${month}`}>
+            <VirtualRows items={Array.from(groups)} threshold={filter.limit > pageSize ? 4 : 12} itemKey={([month]) => month} estimate={([, group]) => 52 + 100 * group.length}>
+              {([month, group], section) => <section {...section} className="history-group" aria-labelledby={`history-${month}`}>
                 <h3 id={`history-${month}`}>{formatMonthRu(month)}</h3>
-                <ol>{group.map(item => <TimelineEntry key={item.key} item={item} actions={actions} />)}</ol>
-              </section>
-            ))}
+                <ol>
+                  <VirtualRows ordered items={group} itemKey={item => item.key} estimate={() => 100}>
+                    {(item, row) => <TimelineEntry measurement={row} item={item} actions={actions}
+                      expanded={expanded.has(item.key)} toggle={() => toggle(item.key)} />}
+                  </VirtualRows>
+                </ol>
+              </section>}
+            </VirtualRows>
             {items.length > filter.limit && (
               <button className="empty-cta" type="button" onClick={() => update({ limit: filter.limit + pageSize })}>
                 {t("CarHistory.showMore")}

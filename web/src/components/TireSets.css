@@ -145,3 +145,14 @@
   align-items: center;
   min-height: var(--tap-size);
 }
+
+.tire-quick-prompt .tire-quick-btn[aria-pressed="true"],
+.tire-quick-prompt .tire-quick-btn[type="submit"]:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tire-quick-prompt .tire-quick-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

@@ -1,3 +1,4 @@
+import "../styles/hero.css";
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type {

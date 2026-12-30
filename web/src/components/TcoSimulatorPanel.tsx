@@ -1,3 +1,4 @@
+import { Icon } from "./Icons.tsx";
 import { t } from "../lib/i18n.ts";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
@@ -85,7 +86,7 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks, plannedSe
               {t("TcoSimulatorPanel.adjustMileageFuelPricesAndDurationWithoutChanging")}
             </span>
           </span>
-          <span className="tco-simulator-chevron" aria-hidden="true">›</span>
+          <span className="tco-simulator-chevron" aria-hidden="true"><Icon name="next" size={15} /></span>
         </summary>
         <div className="tco-simulator-body">
           <div className="tco-simulator-controls">

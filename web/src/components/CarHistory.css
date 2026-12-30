@@ -65,7 +65,7 @@
   font-size: var(--text-meta);
 }
 
-.history-vehicle > img,
+.history-vehicle > picture > img,
 .history-vehicle .car-cover {
   width: 43%;
   height: auto;
@@ -154,6 +154,8 @@
 .history-timeline { min-width: 0; }
 .history-options { margin-top: var(--space-2); }
 .history-group { margin-top: var(--space-5); }
+.history-group[data-index] { margin-top: 0; padding-top: var(--space-5); }
+.history-entry:not([data-index]):nth-child(n+9) { content-visibility: auto; contain-intrinsic-block-size: auto 100px; }
 
 .history-group h3 {
   font-size: var(--text-body);
@@ -275,7 +277,7 @@ button.history-row:focus-visible { outline-offset: -3px; }
   .history-layout { gap: var(--space-3); }
   .history-vehicle { padding: var(--space-3) var(--space-4) 0; min-height: 0; }
   .history-vehicle h3 { font-size: var(--text-body); }
-  .history-vehicle > img, .history-vehicle .car-cover { max-width: 132px; }
+  .history-vehicle > picture > img, .history-vehicle .car-cover { max-width: 132px; }
   .history-totals { margin: var(--space-2) var(--space-4) 0; padding-top: var(--space-2); }
   .history-totals strong { font-size: var(--text-body); }
   .history-months button { min-height: 76px; gap: var(--space-1); }
@@ -292,7 +294,7 @@ button.history-row:focus-visible { outline-offset: -3px; }
     gap: var(--space-6);
   }
   .history-vehicle { flex-direction: column; padding-top: var(--space-6); text-align: center; }
-  .history-vehicle > img, .history-vehicle .car-cover { width: 90%; }
+  .history-vehicle > picture > img, .history-vehicle .car-cover { width: 90%; }
   .history-vehicle > svg { margin-block: var(--space-3); }
   .history-months button { min-height: 106px; }
 }

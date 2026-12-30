@@ -8,7 +8,7 @@ import { useMobile } from "./context.ts";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
 import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
-import studio from "./bmw-g30-studio.webp";
+import { studioCar } from "../ui/HeroImage.tsx";
 
 function matchingBmw(car: CarResponse) {
   const identity = car.name + " " + car.spec;
@@ -21,7 +21,7 @@ export function useDefaultStudio(car: CarResponse, vin?: string) {
 
 export function homeVehicleImage(car: CarResponse, defaultStudio = false) {
   if (car.coverSource === "custom" || car.photoUrl) return car.photoPreviewUrl || car.photoUrl || car.coverUrl;
-  if (defaultStudio || matchingBmw(car)) return studio;
+  if (defaultStudio || matchingBmw(car)) return studioCar;
   return car.coverUrl || undefined;
 }
 
