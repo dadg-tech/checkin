@@ -58,6 +58,36 @@ func requireDeletionRegistry(ctx context.Context, db rowsQuerier, registry *acco
 	return nil
 }
 
+// DADGDeletionDigest returns the registry entry for the account behind a DADG ID subject.
+// A linked Telegram ID wins: older backups can hold the account from before the link.
+func (s *OpsRepo) DADGDeletionDigest(ctx context.Context, registry *accountdeletion.Registry, subject string) (string, error) {
+	type identity struct {
+		issuer     string
+		userID     int64
+		telegramID sql.NullInt64
+	}
+	matches, err := queryItems(ctx, s.DB, func(row scanner) (identity, error) {
+		var found identity
+		err := row.Scan(&found.issuer, &found.userID, &found.telegramID)
+		return found, err
+	}, `
+		SELECT d.issuer, d.user_id, u.telegram_id
+		FROM dadg_identities d JOIN users u ON u.id = d.user_id WHERE d.subject = ?`, subject)
+	if err != nil {
+		return "", err
+	}
+	if len(matches) == 0 {
+		return "", errors.New("no account uses this DADG ID")
+	}
+	if len(matches) > 1 {
+		return "", errors.New("several accounts use this DADG ID subject with different issuers")
+	}
+	if telegramID := matches[0].telegramID; telegramID.Valid {
+		return registry.Digest(telegramID.Int64), nil
+	}
+	return registry.DigestDADG(matches[0].issuer, subject), nil
+}
+
 func (s *OpsRepo) RequireClaimedLegacyGarage(ctx context.Context) error {
 	return requireClaimedLegacyGarage(ctx, s.DB)
 }
@@ -111,7 +141,6 @@ func (s *storeCore) purgeAccounts(ctx context.Context, registry *accountdeletion
 		return 0, err
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	var removed int
 	removedUsers := make(map[int64]bool)
 	preservedTelegrams := make(map[int64]bool)
 	for _, telegramID := range ids {
@@ -144,13 +173,21 @@ func (s *storeCore) purgeAccounts(ctx context.Context, registry *accountdeletion
 			if err := removeAccount(ctx, tx, uploads, telegramID, userID); err != nil {
 				return 0, err
 			}
-			removed++
 			removedUsers[userID] = true
 			continue
 		}
 		if err := removeOrphans(ctx, tx, uploads, telegramID, confirmedAt); err != nil {
 			return 0, err
 		}
+	}
+	if err := removeDADGAccounts(ctx, tx, registry, uploads, removedUsers); err != nil {
+		return 0, err
+	}
+	// Deleting a user clears actor_user_id but not the name copied next to it.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE record_audit SET actor_display_name = ''
+		WHERE actor_user_id IS NULL AND actor_display_name <> ''`); err != nil {
+		return 0, fmt.Errorf("clear deleted author names: %w", err)
 	}
 	if err := purgeAccountSessions(ctx, tx, registry, removedUsers, preservedTelegrams); err != nil {
 		return 0, err
@@ -160,7 +197,45 @@ func (s *storeCore) purgeAccounts(ctx context.Context, registry *accountdeletion
 			return 0, err
 		}
 	}
-	return removed, tx.Commit()
+	return len(removedUsers), tx.Commit()
+}
+
+// removeDADGAccounts covers accounts without a Telegram ID. Accounts with one are
+// registered by it, so a DADG ID linked again after a deletion stays untouched.
+func removeDADGAccounts(ctx context.Context, tx *sql.Tx, registry *accountdeletion.Registry, uploads string, removed map[int64]bool) error {
+	type identity struct {
+		issuer, subject, createdAt string
+		userID                     int64
+	}
+	identities, err := queryItems(ctx, tx, func(row scanner) (identity, error) {
+		var found identity
+		err := row.Scan(&found.issuer, &found.subject, &found.userID, &found.createdAt)
+		return found, err
+	}, `
+		SELECT d.issuer, d.subject, u.id, u.created_at
+		FROM dadg_identities d JOIN users u ON u.id = d.user_id
+		WHERE u.telegram_id IS NULL ORDER BY u.id, d.issuer`)
+	if err != nil {
+		return err
+	}
+	for _, account := range identities {
+		confirmedAt, registered := registry.Entries[registry.DigestDADG(account.issuer, account.subject)]
+		if !registered || removed[account.userID] {
+			continue
+		}
+		createdAt, err := parseAccountTimestamp(account.createdAt)
+		if err != nil {
+			return err
+		}
+		if createdAt.After(confirmedAt) {
+			continue
+		}
+		if err := removeAccount(ctx, tx, uploads, 0, account.userID); err != nil {
+			return err
+		}
+		removed[account.userID] = true
+	}
+	return nil
 }
 
 func parseAccountTimestamp(raw string) (time.Time, error) {
@@ -305,6 +380,7 @@ func removeIntakeBatches(ctx context.Context, tx *sql.Tx, telegramID, keepUserID
 	return nil
 }
 
+// removeAccount takes telegramID 0 for an account without one. No stored chat uses it.
 func removeAccount(ctx context.Context, tx *sql.Tx, uploads string, telegramID, userID int64) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO account_deletion_files

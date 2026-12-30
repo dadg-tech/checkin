@@ -28,6 +28,8 @@ On a **new garage only**, if the dashboard reports an absent registry, initializ
 )
 ```
 
+To delete one account, verify the request, stop the app and run the same image with `account-deletion confirm` (add `-i` to `docker run`). Pass one identity on stdin: a Telegram user ID, or `dadg:` followed by the DADG ID subject for an account that signs in without Telegram. If a file could not be removed, run `account-deletion retry`.
+
 Full backups require the source instance’s current deletion registry. Every v2 restore checks that the supplied registry matches the backup’s registry identity and includes all recorded deletion cutoffs. If an older v2 archive lacks a registry identity, take a fresh backup with the current registry.
 
 To create a full backup, put a post-quantum age **public recipient** in `CHECKIN_BACKUP_RECIPIENTS` in your shell. Keep the identity file outside the repository. Use a private destination on the host and a new filename for each backup.
