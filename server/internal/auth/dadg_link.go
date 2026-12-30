@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -184,38 +185,56 @@ func (s *Service) StartDADGLinkHandoff(ctx context.Context, returnTo, baseURL st
 	return baseURL + "/api/v1/auth/dadg/link-handoff?token=" + url.QueryEscape(token), nil
 }
 
+// DADGLinkHandoffAccount returns the account that a handoff link would connect.
+// It does not use the link, so the browser can ask for consent first.
+func (s *Service) DADGLinkHandoffAccount(ctx context.Context, token string) (domain.User, error) {
+	handoff, err := s.dadgLinkHandoff(ctx, token, s.garage.PeekDADGLinkHandoff)
+	if err != nil {
+		return domain.User{}, err
+	}
+	return s.garage.User(ctx, handoff.UserID)
+}
+
 // FinishDADGLinkHandoff atomically consumes a handoff token and starts a
 // link_handoff OIDC transaction bound to the external browser's session.
+// Call it only after the person in that browser confirmed the account.
 func (s *Service) FinishDADGLinkHandoff(ctx context.Context, token string) (string, error) {
-	if !s.dadgEnabled() {
-		return "", ErrDADGUnavailable
-	}
-	if token == "" || len(token) > 512 {
-		return "", ErrDADGInvalidLogin
-	}
-	sum := sha256.Sum256([]byte(token))
-	tokenHash := hex.EncodeToString(sum[:])
-	handoff, err := s.garage.ConsumeDADGLinkHandoff(ctx, tokenHash)
-	if errors.Is(err, store.ErrNotFound) {
-		return "", ErrDADGInvalidLogin
-	}
+	handoff, err := s.dadgLinkHandoff(ctx, token, s.garage.ConsumeDADGLinkHandoff)
 	if err != nil {
 		return "", err
 	}
+	return s.startDADGAuth(ctx, "link_handoff", handoff.UserID, s.returnToOrDefault(handoff.ReturnTo), true, handoff.LocalAuthTime, handoff.SessionEpoch)
+}
+
+func (s *Service) dadgLinkHandoff(ctx context.Context, token string, load func(context.Context, string) (store.DADGLinkHandoff, error)) (store.DADGLinkHandoff, error) {
+	if !s.dadgEnabled() {
+		return store.DADGLinkHandoff{}, ErrDADGUnavailable
+	}
+	if token == "" || len(token) > 512 {
+		return store.DADGLinkHandoff{}, ErrDADGInvalidLogin
+	}
+	sum := sha256.Sum256([]byte(token))
+	handoff, err := load(ctx, hex.EncodeToString(sum[:]))
+	if errors.Is(err, store.ErrNotFound) {
+		return store.DADGLinkHandoff{}, ErrDADGInvalidLogin
+	}
+	if err != nil {
+		return store.DADGLinkHandoff{}, err
+	}
 	if handoff.UserID <= 0 || time.Now().Unix() >= handoff.ExpiresAt {
-		return "", ErrDADGInvalidLogin
+		return store.DADGLinkHandoff{}, ErrDADGInvalidLogin
 	}
 	account, err := s.garage.SessionAccount(ctx, handoff.UserID)
 	if errors.Is(err, store.ErrNotFound) {
-		return "", ErrDADGInvalidLogin
+		return store.DADGLinkHandoff{}, ErrDADGInvalidLogin
 	}
 	if err != nil {
-		return "", err
+		return store.DADGLinkHandoff{}, err
 	}
 	if account.Epoch != handoff.SessionEpoch {
-		return "", ErrDADGInvalidLogin
+		return store.DADGLinkHandoff{}, ErrDADGInvalidLogin
 	}
-	return s.startDADGAuth(ctx, "link_handoff", handoff.UserID, s.returnToOrDefault(handoff.ReturnTo), true, handoff.LocalAuthTime, handoff.SessionEpoch)
+	return handoff, nil
 }
 
 // FinishDADGLinkConfirm completes the DADG ID hub dual-proof link confirmation

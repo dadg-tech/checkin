@@ -881,13 +881,13 @@ func TestDADGIDMiniAppLinkHandoff(t *testing.T) {
 	// HEAD is rejected before the single-use token is redeemed.
 	head := request(api, "HEAD", handoffURL.RequestURI(), "", nil)
 	requireStatus(t, head, http.StatusMethodNotAllowed)
-	if got := head.Header().Get("Allow"); got != "GET" {
-		t.Fatalf("Allow = %q, want GET", got)
+	if got := head.Header().Get("Allow"); got != "GET, POST" {
+		t.Fatalf("Allow = %q, want GET, POST", got)
 	}
 
 	// The external browser starts with no Check-in cookie at all.
-	external := request(api, "GET", handoffURL.RequestURI(), "", nil)
-	requireStatus(t, external, http.StatusFound)
+	external := confirmHandoff(api, handoffURL, nil)
+	requireStatus(t, external, http.StatusSeeOther)
 	authorizeURL, err := url.Parse(external.Header().Get("Location"))
 	if err != nil {
 		t.Fatal(err)
@@ -915,8 +915,9 @@ func TestDADGIDMiniAppLinkHandoff(t *testing.T) {
 	}
 
 	// Replaying the same handoff token is rejected.
-	replay := request(api, "GET", handoffURL.RequestURI(), "", nil)
-	requireStatus(t, replay, http.StatusFound)
+	requireStatus(t, request(api, "GET", handoffURL.RequestURI(), "", nil), http.StatusSeeOther)
+	replay := confirmHandoff(api, handoffURL, nil)
+	requireStatus(t, replay, http.StatusSeeOther)
 	if got := replay.Header().Get("Location"); got != "/?auth=invalid_login" {
 		t.Fatalf("expected replay redirect to /?auth=invalid_login, got %q", got)
 	}
@@ -930,10 +931,74 @@ func TestDADGIDMiniAppLinkHandoff(t *testing.T) {
 	if _, err := db.DB.ExecContext(t.Context(), `UPDATE dadg_link_handoffs SET expires_at = ?`, time.Now().Add(-time.Minute).Unix()); err != nil {
 		t.Fatal(err)
 	}
-	expired := request(api, "GET", parsed2.RequestURI(), "", nil)
-	requireStatus(t, expired, http.StatusFound)
+	requireStatus(t, request(api, "GET", parsed2.RequestURI(), "", nil), http.StatusSeeOther)
+	expired := confirmHandoff(api, parsed2, nil)
+	requireStatus(t, expired, http.StatusSeeOther)
 	if got := expired.Header().Get("Location"); got != "/?auth=invalid_login" {
 		t.Fatalf("expected expired redirect to /?auth=invalid_login, got %q", got)
+	}
+}
+
+// confirmHandoff submits the confirmation form as the browser that opened the link.
+func confirmHandoff(api http.Handler, handoffURL *url.URL, cookie *http.Cookie, headers ...string) *httptest.ResponseRecorder {
+	form := url.Values{"token": {handoffURL.Query().Get("token")}}.Encode()
+	headers = append([]string{"Content-Type", "application/x-www-form-urlencoded"}, headers...)
+	return request(api, "POST", handoffURL.Path, form, cookie, headers...)
+}
+
+func TestDADGIDLinkHandoffNeedsConsentForNamedAccount(t *testing.T) {
+	const subject = "sub_handoff_consent"
+	mock := newDADGMock(t, dadgMockOptions{subject: subject, acr: "urn:dadg:acr:passkey-uv"})
+	db := openDADGTestDB(t)
+	authService := auth.New(db, auth.Config{
+		DevBypass: true, DADGIssuer: mock.URL(), DADGClientID: mockDADGClientID, DADGRedirectURL: mockDADGCallback,
+	})
+	t.Cleanup(authService.Close)
+	api := httpapi.New(db, authService, httpapi.Config{})
+
+	sender := devLoginAs(t, api, 777411)
+	if _, err := db.DB.ExecContext(t.Context(), `UPDATE users SET display_name = '<b>Отправитель</b>' WHERE telegram_id = 777411`); err != nil {
+		t.Fatal(err)
+	}
+	recipient := devLoginAs(t, api, 777412)
+	recipientID := response[auth.Session](t, request(api, "GET", "/api/v1/auth/session", "", recipient), http.StatusOK).User.ID
+	link := response[struct {
+		URL string `json:"url"`
+	}](t, request(api, "POST", "/api/v1/auth/dadg/link", `{"returnTo":"/app","handoff":true}`, sender), http.StatusOK)
+	handoffURL, err := url.Parse(link.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Opening the link, even twice, only shows which account would be linked.
+	for range 2 {
+		page := request(api, "GET", handoffURL.RequestURI(), "", recipient)
+		requireStatus(t, page, http.StatusOK)
+		body := page.Body.String()
+		if !strings.Contains(body, "&lt;b&gt;Отправитель&lt;/b&gt;") || !strings.Contains(body, "777411") || strings.Contains(body, "<b>Отправитель") {
+			t.Fatalf("consent page does not name the account safely:\n%s", body)
+		}
+		if csp := page.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none'") {
+			t.Fatalf("Content-Security-Policy = %q", csp)
+		}
+		if page.Header().Get("Cache-Control") != "no-store" || page.Header().Get("Referrer-Policy") != "no-referrer" {
+			t.Fatalf("consent page headers = %v", page.Header())
+		}
+	}
+	requireStatus(t, confirmHandoff(api, handoffURL, recipient, "Sec-Fetch-Site", "cross-site"), http.StatusForbidden)
+	if _, err := db.FindDADGUser(t.Context(), mock.URL(), subject); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("identity was linked without consent: %v", err)
+	}
+	session := response[auth.Session](t, request(api, "GET", "/api/v1/auth/session", "", recipient), http.StatusOK)
+	if session.User == nil || session.User.ID != recipientID || session.DADGLinked {
+		t.Fatalf("recipient session changed: %+v", session)
+	}
+
+	// A rejected cross-site request must not use up the link.
+	confirmed := confirmHandoff(api, handoffURL, recipient, "Sec-Fetch-Site", "same-origin")
+	requireStatus(t, confirmed, http.StatusSeeOther)
+	if !strings.HasPrefix(confirmed.Header().Get("Location"), mock.URL()) {
+		t.Fatalf("Location = %q", confirmed.Header().Get("Location"))
 	}
 }
 
@@ -1073,8 +1138,9 @@ func TestDADGIDLinkHandoffInvalidatedByLogoutAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireStatus(t, request(api, "POST", "/api/v1/auth/logout-all", "", cookie), http.StatusNoContent)
-	expired := request(api, "GET", handoffURL.RequestURI(), "", nil)
-	requireStatus(t, expired, http.StatusFound)
+	requireStatus(t, request(api, "GET", handoffURL.RequestURI(), "", nil), http.StatusSeeOther)
+	expired := confirmHandoff(api, handoffURL, nil)
+	requireStatus(t, expired, http.StatusSeeOther)
 	if got := expired.Header().Get("Location"); got != "/?auth=invalid_login" {
 		t.Fatalf("expected /?auth=invalid_login, got %q", got)
 	}
@@ -1384,8 +1450,8 @@ func TestDADGIDMiniAppHandoffAndTwoWayLink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	external := request(api, "GET", handoffURL.RequestURI(), "", nil)
-	requireStatus(t, external, http.StatusFound)
+	external := confirmHandoff(api, handoffURL, nil)
+	requireStatus(t, external, http.StatusSeeOther)
 	externalCookie := sessionCookie(t, external)
 	callbackURL := followDADGAuthorize(t, external.Header().Get("Location"))
 	firstFinish := request(api, "GET", callbackURL.RequestURI(), "", externalCookie)

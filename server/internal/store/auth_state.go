@@ -151,6 +151,16 @@ func (s *AccountRepo) CreateDADGLinkHandoff(ctx context.Context, tokenHash strin
 	return err
 }
 
+// PeekDADGLinkHandoff reads a handoff for the consent page without using it up.
+func (s *AccountRepo) PeekDADGLinkHandoff(ctx context.Context, tokenHash string) (DADGLinkHandoff, error) {
+	var handoff DADGLinkHandoff
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT user_id, return_to, local_auth_time, expires_at, session_epoch
+		FROM dadg_link_handoffs WHERE token_hash = ?`,
+		tokenHash).Scan(&handoff.UserID, &handoff.ReturnTo, &handoff.LocalAuthTime, &handoff.ExpiresAt, &handoff.SessionEpoch)
+	return handoff, authStateLookupError(err)
+}
+
 func (s *AccountRepo) ConsumeDADGLinkHandoff(ctx context.Context, tokenHash string) (DADGLinkHandoff, error) {
 	var handoff DADGLinkHandoff
 	err := s.DB.QueryRowContext(ctx, `

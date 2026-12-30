@@ -31,6 +31,7 @@ type GaragePort interface {
 	LinkDADGIdentity(ctx context.Context, userID domain.UserID, issuer, subject string) error
 	LinkDADGIdentityWithLink(ctx context.Context, userID domain.UserID, issuer, subject, linkID string, linkGeneration int64) error
 	NewSessionStore() store.SessionStore
+	PeekDADGLinkHandoff(ctx context.Context, tokenHash string) (store.DADGLinkHandoff, error)
 	ReleaseMiniAppExchange(ctx context.Context, digest [sha256.Size]byte) error
 	SessionAccount(ctx context.Context, id domain.UserID) (store.SessionAccount, error)
 	SetOwnerTelegramID(id int64)
