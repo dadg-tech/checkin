@@ -1,5 +1,6 @@
 import { locale, t } from '../lib/i18n.ts';
 import "../styles/garage.css";
+import "../styles/records.css";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useInfiniteQuery, useIsFetching, useMutation, useQuery, useQueryClient, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { AdminIdentity, AdminInvite, AdminSummary, AdminUser, SessionResponse } from "@shared/types";

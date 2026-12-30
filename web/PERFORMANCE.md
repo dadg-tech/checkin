@@ -52,7 +52,29 @@ Use the same harness for both builds. The Expenses tab has its own 350 ms sample
 
 Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
-## Phase 4 verification
+## Phase 4 follow-up
+
+Compared with `7fb140f3`, the garage loads the active page separately from the shell. Only wide layouts request the sidebar. The Expenses tab prepares the editor for synchronous focus on iOS. On a fresh compact entry the amount field paints first and the date and category controls follow during the entrance transition. Automatic Telegram login defers the sign-in form for up to 200 ms while the session resolves.
+
+The unchanged performance gate passed. Each build ran eight cold / repeat pairs per mode on the Chromium harness described above. Times are p75 milliseconds. Slow intervals count frames over 25 ms when switching to Expenses.
+
+| Mode | Garage | Amount field | Slow intervals |
+| --- | ---: | ---: | ---: |
+| Browser | 650.0 / 280.1 → 586.0 / 256.6 | 85.6 / 86.2 → 49.3 / 51.9 | 1 / 0 → 1 / 0 |
+| PWA | 668.3 / 168.2 → 556.8 / 147.2 | 85.1 / 59.5 → 53.2 / 38.4 | 2 / 0 → 1 / 0 |
+| Mini App | 775.1 / 320.7 → 639.4 / 287.2 | 88.0 / 79.0 → 48.5 / 49.7 | 0 / 1 → 0 / 0 |
+
+Minified CSS sizes before compression
+
+| Scope | Before | After |
+| --- | ---: | ---: |
+| App shell | 241,361 B | 38,778 B |
+| Initial browser garage | 320,738 B | 209,795 B |
+| All emitted stylesheets | 794,749 B | 725,413 B |
+
+The garage count sums the unique CSS assets requested before the first tab interaction (request start before `ready + 450 ms`). All eight cold browser samples on each build gave the same totals. The shell budget is enforced by `npm run check:bundle` at strictly below 40,000 bytes. It excludes the theme, shared styles, and page chunks. The project still uses CSS for responsive rules, component states, animation, and layouts alongside Tailwind utilities.
+
+## Phase 4 initial verification
 
 Each cell compares phase 3 (`f83d9e82`) → phase 4, cold / repeat, with eight pairs per mode and build. Garage and amount field show p75 milliseconds. Slow intervals count frames over 25 ms during the Expenses tab transition.
 

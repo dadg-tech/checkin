@@ -1,3 +1,5 @@
+import "../../styles/records.css";
+import "../../styles/secondary.css";
 import { language, t } from "../../lib/i18n.ts";
 import { useOptionalWorkspaceSession } from "../../lib/workspace-session.ts";
 import { useMemo, useRef, useState, type ReactNode } from "react";

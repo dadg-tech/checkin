@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import "../styles/templates.css";
 import { ledgerLabel } from "../lib/money.ts";
 import { ReadingInput } from "./ReadingInput.tsx";

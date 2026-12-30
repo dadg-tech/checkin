@@ -304,7 +304,7 @@ export function CarWorkspace({
                     garage={{
                       sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,
                       handleOnboardingAction: actions.handleOnboardingAction, goalActivation, selectedCar, multipleCars: activeCars.length > 1,
-                      isOnline, allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
+                      isOnline, prepareEntry: primaryTab === "expenses", allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
                       themePref, onChangeTheme,
                     }} />
                 </div>

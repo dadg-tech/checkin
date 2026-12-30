@@ -1,13 +1,69 @@
 @import "./styles/tokens.css";
-@import "./styles/components.css";
 @import "./styles/layout.css";
-@import "./styles/sections.css";
-@import "./styles/events.css";
-@import "./styles/documents.css";
-@import "./styles/record.css";
 @import "./styles/compose.css";
-@import "./styles/compact.css";
-@import "./styles/grouped.css";
+
+[data-platform] .overlay { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; }
+[data-platform] .overlay-backdrop { position: absolute; inset: 0; background: var(--backdrop); }
+[data-platform] .overlay-panel {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: min(86vh, 760px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-sheet);
+  background: var(--surface-sheet);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--elev-2), inset 0 1px 0 var(--glass-hi);
+  color: var(--ink-1);
+  overflow: hidden;
+}
+[data-platform] .panel-grab { display: none; width: 38px; height: 5px; border-radius: var(--radius-pill); background: var(--line-strong); margin: 9px auto 0; flex: none; }
+[data-platform] .panel-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 22px 24px 12px; }
+[data-platform] .panel-head h2 { font-size: var(--fs-20); font-weight: var(--weight-bold); letter-spacing: -.03em; }
+[data-platform] .panel-head .sub { margin-top: 4px; font-size: var(--fs-11); font-weight: var(--weight-medium); color: var(--ink-2); }
+[data-platform] .panel-close { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface-1); border: 1px solid var(--line); color: var(--ink-2); }
+@media (hover: hover) { [data-platform] .panel-close:hover { background: var(--surface-3); color: var(--ink-1); } }
+[data-platform] .panel-body { padding: 4px 24px 18px; overflow-y: auto; flex: 1; min-height: 0; }
+[data-platform] .panel-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 24px 20px; border-top: 1px solid var(--line); background: var(--surface-sheet); }
+[data-platform] .panel-foot .spacer { flex: 1; }
+[data-platform] .panel-sheet .panel-grab { display: block; }
+[data-platform] .panel-sheet .panel-head { padding: 14px 20px 10px; }
+[data-platform] .panel-sheet .panel-body { padding: 4px 20px 16px; }
+[data-platform] .panel-sheet .panel-foot { padding: 12px 20px 18px; }
+
+[data-platform] .record-discard {
+  margin: auto;
+  padding: 0;
+  width: min(300px, 90vw, calc(100vw - 40px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elev-2);
+  color: var(--ink-1);
+  background: var(--surface-sheet);
+  text-align: center;
+}
+[data-platform] :is(.discard-backdrop, .discard-viewport) { position: fixed; inset: 0; z-index: 121; }
+[data-platform] .discard-viewport { display: grid; place-items: center; }
+[data-platform] .discard-backdrop,
+[data-platform] .record-discard::backdrop { background: color-mix(in srgb, var(--n-1000) 38%, transparent); }
+[data-platform] .record-discard h2 { font-size: var(--fs-17); padding: 22px 14px; overflow-wrap: anywhere; }
+[data-platform] .record-discard button {
+  width: 100%;
+  min-height: 50px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: var(--fs-15);
+  font-weight: var(--weight-semibold);
+}
+[data-platform] .record-discard [data-discard] { color: var(--danger); font-weight: var(--weight-medium); }
+[data-platform] .record-discard button:active { background: var(--surface-2); }
+
+.app-viewport[data-platform] .operation-receipt { margin: 16px 0 0; }
+.app-viewport[data-platform] .operation-receipt figcaption { margin-bottom: 8px; font-size: var(--fs-13); font-weight: var(--weight-bold); }
+.app-viewport[data-platform] .operation-receipt img { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
 
 .app-viewport[data-platform] {
   --mobile-vv-height: var(--app-height, 100dvh);

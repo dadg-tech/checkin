@@ -278,12 +278,12 @@ export function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspo
           </span>
         </span>
         {hotspots && activePin && (
-          <div className="studio-popover absolute z-1 box-border wrap-anywhere rounded-card" id={popoverId} role="region"
+          <div className="studio-popover absolute top-1 right-2 z-1 box-border rounded-card wrap-anywhere" id={popoverId} role="region"
             aria-label={activePin.label}
             onClick={event => event.stopPropagation()}>
             <div className="studio-popover-heading flex items-center justify-between gap-1">
               <strong>{activePin.label}</strong>
-              <button type="button" aria-label={t("CarHeroCard.dismissTip")} onClick={closePopover}>
+              <button type="button" className="grid size-tap flex-none place-items-center rounded-full" aria-label={t("CarHeroCard.dismissTip")} onClick={closePopover}>
                 <Icon name="close" size={16} />
               </button>
             </div>

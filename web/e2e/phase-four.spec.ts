@@ -1,5 +1,32 @@
 import { expect, openExpense, test } from "./garage.ts";
 
+test("the garage loads the expense form on demand and keeps focus inside it", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const assets: string[] = [];
+  page.on("request", request => {
+    const asset = new URL(request.url()).pathname.match(/\/assets\/(ExpenseSheet|WideSidebar)-[\w-]+\.css$/);
+    if (asset) assets.push(asset[1]!);
+  });
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 749105000 + page.viewportSize()!.width },
+  })).toBeOK();
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: "Расходы" })).toBeVisible();
+  const compact = await page.locator('.app-viewport[data-layout="compact"]').count();
+  expect(assets).toEqual(compact ? [] : ["WideSidebar"]);
+  const dialog = await openExpense(page);
+  const amount = dialog.locator("#rec-amount");
+  await expect(amount).toBeFocused();
+  await expect(dialog.locator("#rec-day")).toBeVisible();
+  await expect(amount).toBeFocused();
+  expect(assets.filter(name => name === "ExpenseSheet")).toHaveLength(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Новый расход", exact: true })).toBeFocused();
+});
+
 test("Telegram SDK scans one receipt and leaves the expense unsaved", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.addInitScript(() => {

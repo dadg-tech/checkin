@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { CurrencyField } from "./CurrencyField.tsx";
 import { ReadingInput } from "./ReadingInput.tsx";
 import { regional } from "../lib/regional.ts";

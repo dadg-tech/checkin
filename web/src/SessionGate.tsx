@@ -5,6 +5,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -41,7 +42,7 @@ import { useBrowserAccountSync } from "./app/useBrowserAccountSync.ts";
 import { useRobotsMeta, useTransferLink } from "./app/useTransferLink.ts";
 import {
   DadgNoticeBanner,
-  GarageLoading,
+  GarageBootstrap,
   SessionLoadingView,
   SessionOfflineView,
 } from "./app/SessionGateViews.tsx";
@@ -184,12 +185,23 @@ export function SessionGate() {
   );
 
   const telegramMiniAppAuth = sessionData?.authModes.telegramMiniApp;
-  useEffect(() => {
-    if (browserAccountReady && !user && !loggedOutManually && miniAppInitData &&
-        telegramMiniAppAuth && attemptedInitData.current !== miniAppInitData) {
+  const autoLogin = Boolean(browserAccountReady && !user && !loggedOutManually &&
+    miniAppInitData && telegramMiniAppAuth);
+  useLayoutEffect(() => {
+    if (autoLogin && attemptedInitData.current !== miniAppInitData) {
       void runMiniAppLogin(miniAppInitData);
     }
-  }, [browserAccountReady, user, loggedOutManually, miniAppInitData, telegramMiniAppAuth, runMiniAppLogin]);
+  }, [autoLogin, miniAppInitData, runMiniAppLogin]);
+
+  // Avoid downloading the login form and its cover during a fast signed launch.
+  // Slow launches still expose the usual status and alternative login methods.
+  const [showLogin, setShowLogin] = useState(false);
+  const checkingLaunch = autoLogin && (miniAppAuth.status === "idle" || miniAppAuth.status === "authenticating");
+  useEffect(() => {
+    if (!checkingLaunch || showLogin) return;
+    const timer = window.setTimeout(() => setShowLogin(true), 200);
+    return () => window.clearTimeout(timer);
+  }, [checkingLaunch, showLogin]);
 
   const dismissCheckoutError = useCallback(() => setBrowserLoginResult(null), [setBrowserLoginResult]);
   const accountIsReadOnly = accountReadOnly(sessionData?.access);
@@ -275,6 +287,7 @@ export function SessionGate() {
 
   // Unauthenticated -> clean sign-in screen (or Mini App auto-auth in progress)
   if (!user) {
+    if (checkingLaunch && !showLogin && !hasConnectionIssue) return <SessionLoadingView />;
     return (
       <div className="app-stage">
         <div className="app-viewport">
@@ -331,9 +344,10 @@ export function SessionGate() {
   }
 
   if (garage.isError) throw garage.error;
-  if (!garage.data) return <GarageLoading userId={user.id} startParam={startParam} />;
-  const GarageWorkspace = garage.data.default;
+  const GarageWorkspace = garage.data?.default;
+  if (!GarageWorkspace) return <GarageBootstrap key={user.id} userId={user.id} startParam={startParam} />;
   return (
+    <GarageBootstrap key={user.id} userId={user.id} startParam={startParam}>
     <ModuleFeaturesContext.Provider value={sessionData.features}>
     <OfflineQueueProvider key={user.id} userId={user.id} isOnline={isOnline} canSync={canSyncOfflineQueue}>
     <GarageAccessProvider value={accessValue}>
@@ -368,5 +382,6 @@ export function SessionGate() {
     </GarageAccessProvider>
     </OfflineQueueProvider>
     </ModuleFeaturesContext.Provider>
+    </GarageBootstrap>
   );
 }

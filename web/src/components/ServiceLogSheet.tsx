@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useId, useLayoutEffect, useState } from "react";
 import type { ServiceLog } from "@shared/types";

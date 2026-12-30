@@ -1,3 +1,4 @@
+import "../styles/secondary.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AttachmentSection } from "../components/AttachmentSection.tsx";
@@ -13,6 +14,7 @@ import { useMobile } from "./context.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { Glyph } from "./ui.tsx";
 import type { useInboundDraftReview } from "./useInboundDraftReview.ts";
+import "./DocumentInbox.css";
 
 type Review = { key: string; title: string; detail: string; amountKopecks?: number | null; open: () => void };
 
@@ -27,7 +29,7 @@ function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; re
   const linkId = choice?.linkExpenseId;
   const change = (patch: Parameters<InboundReview["change"]>[1]) => review.change(draft.id, patch);
   return <details className="inbox-draft">
-    <summary className="r-row">
+    <summary className="r-row cursor-pointer list-none">
       <span className="op-ico tint-teal"><Glyph name="doc" /></span>
       <span className="r-main">
         <span className="r-title">{title}</span>
@@ -36,14 +38,14 @@ function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; re
       <span className="r-val">{formatKopecks(draft.amountKopecks)}</span>
       <Glyph name="chevron-right" className="sm chev" />
     </summary>
-    <div className="inbox-draft-fields grid gap-2">
+    <div className="inbox-draft-fields grid gap-2 min-w-0 px-3 pb-3">
       {draft.comment && draft.comment !== title && <p>{draft.comment}</p>}
-      {review.canWrite && <fieldset disabled={review.busy} className="inbox-draft-fields grid gap-2">
-        <label className="inbox-draft-checkbox">
+      {review.canWrite && <fieldset disabled={review.busy} className="inbox-draft-fields grid gap-2 min-w-0 border-none m-0 p-0">
+        <label className="inbox-draft-checkbox flex min-w-0 flex-wrap items-center gap-2">
           <input type="checkbox" checked={choice?.selected ?? false} onChange={event => change({ selected: event.target.checked })} />
           {t("DocumentInbox.selectDraft")}
         </label>
-        {matches.length > 0 && <label>
+        {matches.length > 0 && <label className="grid min-w-0 gap-1">
           {matches.some(match => match.ambiguous) ? t("DocumentInbox.ambiguousMatches") : t("DocumentInbox.possibleMatch")}
           <select className="input" value={linkId ?? ""}
             onChange={event => change({ linkExpenseId: Number(event.target.value) || undefined })}>
@@ -56,18 +58,18 @@ function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; re
           </select>
         </label>}
         {!linkId && <>
-          <label>{t("DocumentInbox.category")}
+          <label className="grid min-w-0 gap-1">{t("DocumentInbox.category")}
             <select className="input" value={choice?.category ?? draft.category}
               onChange={event => change({ category: event.target.value as InboundEmailDraft["category"] })}>
               {CATEGORIES.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
             </select>
           </label>
-          <label>{t("BankReviewList.mileage")}
+          <label className="grid min-w-0 gap-1">{t("BankReviewList.mileage")}
             <input className="input" type="number" inputMode="numeric" min={1} max={9999999} step={1} value={choice?.mileage ?? ""}
               onChange={event => change({ mileage: event.target.value })} />
           </label>
         </>}
-        <div className="inbox-draft-actions">
+        <div className="inbox-draft-actions flex min-w-0 flex-wrap items-center gap-2">
           <button type="button" className="btn-primary" onClick={() => void review.confirm(draft)}>
             {linkId ? t("BankReviewList.linkToEntry") : t("InboundEmailSection.save")}
           </button>
@@ -133,7 +135,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
   const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading || (owner && inbound.query.isLoading);
   const empty = !loading && failures.length === 0 && page.length === 0 && (history || due.length === 0);
-  const emptyState = empty && <p className="mobile-inbox-empty" role="status">
+  const emptyState = empty && <p className="mobile-inbox-empty py-4 text-center text-secondary text-caption leading-[1.4]" role="status">
     {history ? t("DocumentInbox.noReviewedRecordsYet")
       : hasReviewed || (owner && inbound.undoEntries.length > 0) ? t("DocumentInbox.youReAllCaughtUp")
       : t("DocumentInbox.noDocumentsYet")}
@@ -151,7 +153,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
     {history ? emptyState : <PendingDraftsQueue embedded onBeforeEdit={close} emptyState={emptyState}
       renderInbound={(draft, edit) => <InboundDraftRow key={draft.id} draft={draft} review={inbound} edit={edit} />} />}
     <div className="r-list mobile-flat-list">
-      {loading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
+      {loading && <p className="mobile-inbox-status py-3 text-secondary text-caption leading-[1.4]" role="status">{t("Events.loading")}</p>}
       {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
       {!history && due.map(item => <div key={item.id} className="mobile-inbox-item">
         <button type="button" className="r-row mobile-inbox-disclosure" aria-expanded={expanded === item.id} aria-controls={disclosureId(item.id)}
@@ -170,7 +172,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
         disabled={inbound.busy} onClick={() => void inbound.confirm()}>
         {t("DocumentInbox.confirmSelected")} · {inbound.selected.length}
       </button>}
-      {owner && inbound.undoEntries.map(entry => <div className="inbox-draft-actions" key={entry.confirmationId}>
+      {owner && inbound.undoEntries.map(entry => <div className="inbox-draft-actions flex min-w-0 flex-wrap items-center gap-2" key={entry.confirmationId}>
         <span role="status">{t("DocumentInbox.confirmed")} · {entry.label}</span>
         <button type="button" className="btn-ghost" disabled={inbound.busy || !inbound.canWrite}
           aria-label={t("DocumentInbox.undoConfirmation") + " · " + entry.label}
@@ -189,7 +191,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
       {!history && canReview && page.length > 1 && <button type="button" disabled={mark.isPending} className="r-row" onClick={() => mark.mutate(page.slice(0, 200).map(row => row.key))}>
         {t("DocumentInbox.reviewed")} · {Math.min(200, page.length)}
       </button>}
-      {mark.isError && <p className="mobile-inbox-error" role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
+      {mark.isError && <p className="mobile-inbox-error py-3 text-(--danger) text-caption leading-[1.4]" role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
       {(history || hasReviewed) && <button type="button" className="r-row" onClick={() => { setHistory(!history); setLimit(5); }}>
         {history ? t("DocumentInbox.pending") : t("DocumentInbox.history")}
       </button>}

@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { Select } from "../ui/Select.tsx";
 import { ProfileSwitch } from "../ui/Switch.tsx";
 import { t } from "../lib/i18n.ts";

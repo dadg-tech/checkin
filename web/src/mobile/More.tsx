@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { GlassButton } from "../ui/GlassSurface.tsx";
 import { GroupedList, ListRow } from "../ui/GroupedList.tsx";
 import { Menu } from "../ui/Menu.tsx";
@@ -110,7 +112,7 @@ function tokenCount(count: number) {
 function ShareApp({ botUsername }: { botUsername?: string }) {
   const [status, setStatus] = useState("");
   const url = botUsername ? "https://t.me/" + encodeURIComponent(botUsername.replace(/^@/, "")) : window.location.origin;
-  return <div className="mobile-info">
+  return <div className="mobile-info text-label-copy leading-[1.45]">
     <p>{t("More.appInvitationsAreUnavailableForThisAccountYou2")}</p>
     <button type="button" className="auto-row" onClick={() => {
       void shareLink(url, isTelegramMiniApp(), t("FriendInvitePrompt.checkIn"), t("More.linkCopied")).then(setStatus);
@@ -165,7 +167,7 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
   function content(id: Setting) {
     if (id === "invite" && !canInvite) return <ShareApp botUsername={botUsername} />;
     if (id === "install") return <PwaPanel install={installState} online={isOnline} />;
-    if (id === "telegram") return <div className="mobile-info">
+    if (id === "telegram") return <div className="mobile-info text-label-copy leading-[1.45]">
       {user.telegramId > 0 && <p>Telegram ID · {user.telegramId}</p>}
       {botUsername ? <TelegramLink className="auto-row" href={"https://t.me/" + encodeURIComponent(botUsername.replace(/^@/, ""))}>
         <Glyph name="send" /><span>{t("More.openBot")}</span><Glyph name="arrow-up-right" />
@@ -173,18 +175,18 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
       <button type="button" className="auto-row" onClick={() => setSection(groups[0]![1][0])}><Glyph name="bell" /><span>{t("More.reminders")}</span><Glyph name="chevron-right" /></button>
     </div>;
     if (id === "export" || id === "backup") return <>
-      {id === "backup" && <p className="mobile-info">{t("More.youCanSaveYourExpenseJournalHereFull")}</p>}
+      {id === "backup" && <p className="mobile-info text-label-copy leading-[1.45]">{t("More.youCanSaveYourExpenseJournalHereFull")}</p>}
       <CarDataSection section={id} open focusSection="garage" car={car} carLocked={!manageCar} onImportCsv={() => { close(); onImportCsv(); }} />
     </>;
     if (id === "mail") {
-      if (!owner) return <p className="mobile-info">{t("More.onlyTheOwnerOfAnActiveCarCan")}</p>;
+      if (!owner) return <p className="mobile-info text-label-copy leading-[1.45]">{t("More.onlyTheOwnerOfAnActiveCarCan")}</p>;
       if (!isOnline) return <p role="status">{offline}</p>;
       if (mail.isError) return <div role="alert">{getErrorMessage(mail.error)} <button type="button" className="btn-ghost" onClick={() => void mail.refetch()}>{t("App.retry")}</button></div>;
       if (!mail.data?.available && !mail.data?.pendingDrafts.length) return <p role="status">{mail.isLoading ? t("More.loading") : t("More.receiptEmailIsNotConfiguredOnThisServer")}</p>;
     }
     return <>
-      {id === "region" && <p className="mobile-info">{t("More.vehicleCurrency")} · {selectedCar.currency ?? "RUB"}</p>}
-      {id === "language" && <p className="mobile-info">{t("More.currentLanguageEnglishSwitchTo")}</p>}
+      {id === "region" && <p className="mobile-info text-label-copy leading-[1.45]">{t("More.vehicleCurrency")} · {selectedCar.currency ?? "RUB"}</p>}
+      {id === "language" && <p className="mobile-info text-label-copy leading-[1.45]">{t("More.currentLanguageEnglishSwitchTo")}</p>}
       {renderProfile(close, id)}
       {platform !== "mobile" && id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
         <Glyph name="sliders" /><span>{t("More.useSystemAppearance")}</span>{themePref === "system" && <Glyph name="check" />}

@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { useId, useRef, useState, type SubmitEvent } from "react";
 import type { ParkingSession } from "@shared/types";
 import "../components/ParkingSheet.css";

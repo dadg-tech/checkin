@@ -1,0 +1,54 @@
+[data-platform] .mobile-inbox .r-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+[data-platform] .mobile-inbox .r-meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+[data-platform] .mobile-inbox-item .r-val {
+  max-width: 40%;
+  font-size: var(--fs-15);
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-platform] .mobile-inbox .mobile-inbox-item:not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+[data-platform] .mobile-inbox .mobile-inbox-item > .section-action {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  padding-inline: var(--tap-size) var(--space-2);
+  color: var(--brand);
+  font-size: var(--fs-15);
+  white-space: normal;
+  text-align: start;
+}
+[data-platform] .mobile-inbox .mobile-inbox-warranty { padding-bottom: var(--space-2); }
+[data-platform] .mobile-inbox .mobile-inbox-warranty .maintenance-meta { margin: var(--space-2) 0; }
+[data-platform] .mobile-inbox .mobile-inbox-disclosure[aria-expanded="true"] .chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .mobile-inbox .mobile-inbox-disclosure .chev { transition: transform var(--duration-state) var(--ease-out); }
+}
+
+.inbox-draft > summary::-webkit-details-marker {
+  display: none;
+}
+
+.inbox-draft[open] > summary .chev {
+  transform: rotate(90deg);
+}
+
+.inbox-draft-fields .input {
+  min-inline-size: 0;
+  width: 100%;
+}

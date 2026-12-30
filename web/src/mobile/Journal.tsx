@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { GlassButton } from "../ui/GlassSurface.tsx";
 import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";

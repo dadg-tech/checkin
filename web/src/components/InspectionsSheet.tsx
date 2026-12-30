@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";

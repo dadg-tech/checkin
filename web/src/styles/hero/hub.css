@@ -57,7 +57,6 @@
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-title);
   line-height: 1.1;
-  font-variant-numeric: tabular-nums;
 }
 
 .hero-readiness-grade {
@@ -76,10 +75,8 @@
 }
 
 .hero-health-score span {
-  margin-left: 2px;
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
-  color: var(--ink-2);
 }
 
 .hero-health-row svg {
@@ -96,8 +93,6 @@
 }
 
 .hero-health-meta {
-  margin: 0;
-  padding: var(--space-2) 0 0;
   font-size: var(--text-caption);
   color: var(--ink-2);
   line-height: 1.35;
@@ -115,13 +110,8 @@
 .hero-health-factor:last-child { border-bottom: none; }
 
 .hero-health-factor > span {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
 }
 
 .hero-health-factor small {
@@ -131,10 +121,8 @@
 }
 
 .hero-health-factor strong {
-  flex: none;
   font-size: var(--text-meta);
   color: var(--warning);
-  font-variant-numeric: tabular-nums;
 }
 
 .hero-health-factor > svg {
@@ -142,24 +130,15 @@
   color: var(--ink-3);
 }
 
-.hero-health-prompt > span {
-  flex: 1 1 180px;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-
 .hero-health-prompt strong {
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
 }
 
 .hero-health-prompt small {
   font-size: var(--text-caption);
   line-height: 1.35;
   color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 
 .hero-health-action {
@@ -174,7 +153,6 @@
 }
 
 .hero-next {
-  padding: 8px 12px;
   border: none;
   border-radius: var(--radius-md);
   background: var(--surface-3);
@@ -182,18 +160,10 @@
   font: inherit;
 }
 
-.hero-next > span {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-
 .hero-next small {
   font-size: var(--text-caption);
   font-weight: var(--fw-semibold);
   color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 
 .hero-next[data-status="high"] small,
@@ -204,7 +174,6 @@
 .hero-next strong {
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
 }
 
 .hero-next > svg {
@@ -213,7 +182,6 @@
 }
 
 .hero-subsystem {
-  padding: 8px 4px 6px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--surface-3);
@@ -223,10 +191,6 @@
 
 .hero-subsystem[data-status="no_data"] {
   border: 1px dashed var(--line-strong);
-}
-
-.hero-subsystem-icon {
-  color: var(--ink-2);
 }
 
 .hero-subsystem-icon svg { display: block; width: 20px; height: 20px; }
@@ -271,7 +235,6 @@
 }
 
 .hero-disclaimer {
-  margin: 0;
   font-size: var(--text-caption);
   line-height: 1.35;
   color: var(--ink-2);
@@ -294,35 +257,14 @@
 
 .hero-stats {
   container-type: inline-size;
-  display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: var(--space-2);
 }
 
 .hero-stats button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: 0;
-  min-height: var(--tap-size);
   padding: var(--space-3);
-  border-radius: var(--radius-group);
-  gap: var(--space-1);
-  text-align: left;
-  overflow-wrap: break-word;
-}
-
-.hero-stats button + button {
-  align-items: flex-end;
-  text-align: right;
 }
 
 .hero-stats button > span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
   font-size: clamp(var(--text-caption), 3.8cqi, var(--text-label));
   color: var(--ink-2);
   font-weight: var(--weight-medium);
@@ -361,32 +303,10 @@
 
 .hero-pace {
   width: min(100%, 14rem);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-1);
-  padding-block: var(--space-1);
   letter-spacing: -.015em;
   color: var(--ink-2);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
-}
-
-.hero-pace-track {
-  position: relative;
-  width: 100%;
-  height: 5px;
-  background: var(--surface-2);
-  border-radius: var(--radius-pill);
-  margin-bottom: 2px;
-}
-
-.hero-pace-track > :first-child {
-  display: block;
-  height: 100%;
-  background: var(--ink-1);
-  border-radius: inherit;
 }
 
 .hero-pace[data-over="true"] .hero-pace-track > :first-child { background: var(--danger); }
@@ -400,8 +320,6 @@
 }
 
 .hero-pace-marker {
-  position: absolute;
-  top: 50%;
   transform: translate(-50%, -50%);
   box-shadow: 0 0 0 1px var(--surface-1);
 }

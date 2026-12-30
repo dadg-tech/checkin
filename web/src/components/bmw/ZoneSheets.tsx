@@ -1,3 +1,5 @@
+import "../../styles/records.css";
+import "../../styles/secondary.css";
 import { ledgerLabel } from "../../lib/money.ts";
 import { t } from "../../lib/i18n.ts";
 import { useState } from "react";

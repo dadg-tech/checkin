@@ -89,6 +89,9 @@ test("garage event swipe keeps the badge, reload stays quiet and tapping a new d
   await changeExpiry("2026-12-19");
   await banner.click();
   await expect(editor.getByLabel("Дата окончания")).toHaveValue("2026-12-19");
+  await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", true);
+  await editor.getByRole("button", { name: "Закрыть" }).click();
+  await expect(editor).toBeHidden();
   await expect(bell).toHaveAccessibleName(/Нет новых событий/);
 });
 

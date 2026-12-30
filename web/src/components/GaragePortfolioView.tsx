@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { Icon } from "../ui/Icon.tsx";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";

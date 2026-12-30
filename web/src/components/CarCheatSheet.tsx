@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { displayCarName } from "../lib/car-name.ts";
 import { t } from "../lib/i18n.ts";
 import { writeClipboard } from "../lib/clipboard.ts";

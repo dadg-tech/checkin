@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useState, type FormEvent } from "react";
 import type { CarOption, CreateCarRequest, User } from "@shared/types";

@@ -1,4 +1,19 @@
 @media screen {
+  .service-book-page[data-layout="compact"] .service-book-toolbar-row > .service-book-btn:not(.service-book-back) {
+    width: 100%;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-wrap: balance;
+  }
+  .service-book-page[data-layout="compact"] :is(.service-book-meta-item, .service-book-readiness, .service-book-hero) {
+    border: 0;
+    background: var(--grouped-row);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+  }
+  .service-book-page[data-layout="compact"] .service-book-readiness-list li:has(.service-book-vin-action) + li:last-child {
+    grid-column: 1 / -1;
+  }
   .service-book-page[data-layout="compact"] { background: var(--grouped-bg); padding-inline: 0; }
   .service-book-page[data-layout="compact"] .service-book-sheet { padding: 0 max(20px,var(--safe-right)) 20px max(20px,var(--safe-left)); box-shadow: none; border: 0; background: transparent; }
   .service-book-page[data-layout="compact"] .service-book-masthead > .service-book-toolbar-row { flex-direction: row-reverse; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; }

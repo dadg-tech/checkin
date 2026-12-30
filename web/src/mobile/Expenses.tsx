@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { AnimatedMoney } from "../ui/Number.tsx";
 import { lazy, memo, Suspense, useCallback, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
@@ -52,6 +54,9 @@ function expenseMonths(months: string[], year: string) {
   return ranges.join(", ");
 }
 
+const annualRow = "flex justify-between gap-3 py-2.5 [border-top:1px_solid_var(--line)]";
+const annualValue = "font-[number:var(--weight-semibold)] text-right wrap-anywhere max-w-[60%]";
+
 function AnnualSheet({ month, onClose }: { month: string; onClose: () => void }) {
   const { car } = useMobile();
   const { currency } = useCarScope();
@@ -66,12 +71,12 @@ function AnnualSheet({ month, onClose }: { month: string; onClose: () => void })
   const year = month.slice(0, 4);
   const period = report && expenseMonths(report.availableMonths, year);
   return <MobileSheet title={`${t("Expenses.annualReport")} ${year}`} sub={displayCarName(car.name)} onClose={onClose}>
-    {report ? <div className="mobile-info">
+    {report ? <div className="mobile-info text-label-copy leading-[1.45]">
       <p className="annual-period">{period ? <>{t("Expenses.monthsWithExpenses")} · {period}</> : t("Expenses.noExpensesThisYear")}</p>
-      <dl>
-        <div><dt>{t("Expenses.expenses")}</dt><dd>{formatKopecks(report.totalKopecks, { currency })}</dd></div>
-        {hasDistance && <div><dt>{t("Expenses.distance")}</dt><dd>{formatOdometerKm(km)}</dd></div>}
-        {cost != null && <div><dt>{perDistance}</dt><dd>{formatKopecks(cost, { currency, alwaysShowKopecks: true })}</dd></div>}
+      <dl className="mt-4">
+        <div className={annualRow}><dt className="text-secondary">{t("Expenses.expenses")}</dt><dd className={annualValue}>{formatKopecks(report.totalKopecks, { currency })}</dd></div>
+        {hasDistance && <div className={annualRow}><dt className="text-secondary">{t("Expenses.distance")}</dt><dd className={annualValue}>{formatOdometerKm(km)}</dd></div>}
+        {cost != null && <div className={annualRow}><dt className="text-secondary">{perDistance}</dt><dd className={annualValue}>{formatKopecks(cost, { currency, alwaysShowKopecks: true })}</dd></div>}
       </dl>
       {hasDistance && cost != null ? <details className="annual-cost-details">
         <summary>{t("Expenses.howTheCostIsCalculated")}</summary>
@@ -510,7 +515,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
             <Glyph name="chevron-right" className="sm" />
           </button>;
         })}</div>
-        {(distanceCost != null || liters > 0) && <dl className="mobile-metrics">
+        {(distanceCost != null || liters > 0) && <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto">
           <div><dt>{perDistance}</dt><dd>{distanceCost != null ? money(distanceCost, true) : "—"}</dd></div>
           <div><dt>{t("Expenses.fuelAdded")}</dt><dd>{liters > 0 ? formatLiters(liters) : "—"}</dd></div>
           <div><dt>{perVolume}</dt><dd>{volumeCost != null ? money(volumeCost, true) : "—"}</dd></div>

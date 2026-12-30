@@ -178,6 +178,9 @@ export function Sheet({
   const compact = viewport?.dataset.layout === "compact";
   const swipe = open && swipeToDismiss && !dismissDisabled && !wide;
   const mobile = Boolean(mobilePanel);
+  // The registered form already has a modal host, focus restoration and a
+  // gesture handler. Reuse them on compact screens during synchronous focus.
+  const hostedForm = compact && mobilePanel?.registered;
   const headerKey = mobilePanel?.sharedHeaderKey;
   const fromTop = mobilePanel?.className.includes("events-panel") ?? false;
 
@@ -413,17 +416,21 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || event.defaultPrevented || event.isComposing || document.querySelector("[data-sheet-child]:not([data-closed])")) return;
+      if ((event.key !== "Tab" && !(hostedForm && event.key === "Escape")) || event.defaultPrevented || event.isComposing || document.querySelector("[data-sheet-child]:not([data-closed])")) return;
       const sheet = sheetRef.current;
       const active = viewport?.querySelectorAll("[role='dialog'][data-open='true']");
       if (!sheet || (active && active[active.length - 1] !== sheet)) return;
       const dialog = document.querySelector<HTMLElement>("dialog[open]");
+      if (event.key === "Escape") {
+        if (!dialog) handleEscape(event);
+        return;
+      }
       if (dialog) cycleDialogFocus(event, dialog);
-      else if (document.activeElement === sheet || !sheet.contains(document.activeElement)) cycleDialogFocus(event, sheet);
+      else if (hostedForm || document.activeElement === sheet || !sheet.contains(document.activeElement)) cycleDialogFocus(event, sheet);
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, viewport]);
+  }, [open, viewport, hostedForm, dismissDisabled, onClose]);
 
   if (!open && !rendered) {
     return null;
@@ -448,19 +455,19 @@ export function Sheet({
 
   const scrim = <div ref={scrimRef} className={mobile ? "overlay-backdrop" : "sheet-scrim"}
     data-open={open} aria-hidden="true" onClick={dismissDisabled ? undefined : onClose} />;
-  const panel = <Drawer.Content asChild forceMount data-vaul-animate="false" data-vaul-custom-container="true"
-    onCloseAutoFocus={event => event.preventDefault()} onEscapeKeyDown={handleEscape}>
-    <GlassSurface variant="sheet" ref={sheetRef} tabIndex={-1} inert={!open} data-open={open}
+  const surface = (
+    <GlassSurface variant="sheet" ref={sheetRef} role="dialog" tabIndex={-1} inert={!open} data-open={open}
       className={mobilePanel ? "overlay-panel panel-sheet " + mobilePanel.className : "ios-sheet"}
       data-form={formLayout ? "" : undefined} aria-hidden={!open} aria-modal="true" aria-labelledby={titleId}>
       {mobilePanel ? <>
+        {hostedForm ? <div className="panel-grab" aria-hidden="true" onPointerDown={event => startDrag(event, "grip")} /> :
         <Drawer.Handle preventCycle className="panel-grab" onPointerDownCapture={pressHandle}
           onPointerCancel={() => {
             handleStart.current = null;
             if (sheetRef.current) returnToRest(sheetRef.current);
-          }} />
+          }} />}
         <div className="panel-head">
-          <div><Drawer.Title id={titleId}>{title}</Drawer.Title>{mobilePanel.sub && <div className="sub">{mobilePanel.sub}</div>}</div>
+          <div>{hostedForm ? <h2 id={titleId}>{title}</h2> : <Drawer.Title id={titleId}>{title}</Drawer.Title>}{mobilePanel.sub && <div className="sub">{mobilePanel.sub}</div>}</div>
           {leftAction}
           {rightAction}
         </div>
@@ -492,12 +499,16 @@ export function Sheet({
       )}
       {bottomAction && <div className={mobilePanel ? "panel-foot " + mobilePanel.footerClassName : "sheet-footer"}>{bottomAction}</div>}
     </GlassSurface>
+  );
+  const panel = hostedForm ? surface : <Drawer.Content asChild forceMount data-vaul-animate="false" data-vaul-custom-container="true"
+    onCloseAutoFocus={event => event.preventDefault()} onEscapeKeyDown={handleEscape}>
+    {surface}
   </Drawer.Content>;
   const sheet = mobilePanel ? (
     <div className={fromTop ? "overlay events-layer" : "overlay"} data-open={open} inert={!open}>{scrim}{panel}</div>
   ) : <>{scrim}<div className="sheet-layer">{panel}</div></>;
   // The workspace owns inert siblings, the keyboard viewport and exit lifetime.
-  const drawer = <Drawer.Root open={open} modal={false} handleOnly noBodyStyles repositionInputs={false}
+  const drawer = hostedForm ? sheet : <Drawer.Root open={open} modal={false} handleOnly noBodyStyles repositionInputs={false}
     dismissible={swipe} direction={fromTop ? "top" : "bottom"} closeThreshold={.16}
     onDrag={(_, progress) => scrimProgress(progress)} onRelease={releaseHandle}>
     {sheet}

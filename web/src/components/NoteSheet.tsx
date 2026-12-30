@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import type { CarNote } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
 import { t } from "../lib/i18n.ts";

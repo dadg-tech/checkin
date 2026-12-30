@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Expense, Trip } from "@shared/types";
 import { TripSplitSheet } from "../components/TripSplitSheet.tsx";
@@ -109,9 +111,9 @@ function TripDetail({ trip, onClose, onBack }: { trip: Trip; onClose: () => void
   return <MobileSheet className="road-trip-detail-sheet" title={trip.endDate ? t("RoadTripDetails.pastTrip") : t("RoadTripDetails.currentTrip")} sub={trip.name} onClose={onClose}
     footer={onBack && <button className="btn-ghost wide" type="button" onClick={onBack}>{t("RoadTripDetails.backToExpense")}</button>}>
     <div className="trip-past-detail">
-      <p className="mobile-trip-meta tabular-nums">{tripDates(trip)}</p>
-      {trip.endOdometerKm !== null && <p className="mobile-trip-meta tabular-nums">{t("RoadTripDetails.odometer")} {formatOdometerKm(trip.startOdometerKm)} → {formatOdometerKm(trip.endOdometerKm)}</p>}
-      <dl className="mobile-metrics rounded-(--radius-sm) bg-(--surface-1) px-3.5 py-3 wrap-anywhere [border:1px_solid_var(--line)]">
+      <p className="mobile-trip-meta text-secondary text-caption leading-[1.4] wrap-anywhere tabular-nums">{tripDates(trip)}</p>
+      {trip.endOdometerKm !== null && <p className="mobile-trip-meta text-secondary text-caption leading-[1.4] wrap-anywhere tabular-nums">{t("RoadTripDetails.odometer")} {formatOdometerKm(trip.startOdometerKm)} → {formatOdometerKm(trip.endOdometerKm)}</p>}
+      <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto rounded-(--radius-sm) bg-(--surface-1) px-3.5 py-3 wrap-anywhere [border:1px_solid_var(--line)]">
         <div><dt>{t("RoadTripDetails.travelled")}</dt><dd>{formatOdometerKm(trip.distanceKm)}</dd></div>
         <div><dt>{t("RoadTripDetails.spent")}</dt><dd>{money(trip.totalKopecks)}</dd></div>
         {trip.budgetKopecks !== null && <div><dt>{t("RoadTripDetails.budget")}</dt><dd>{money(trip.budgetKopecks)}</dd></div>}

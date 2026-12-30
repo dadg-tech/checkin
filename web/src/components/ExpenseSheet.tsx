@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { spring } from "../lib/motion/presets.ts";
 import { useGridPill } from "../lib/motion/useGridPill.ts";

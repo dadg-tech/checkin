@@ -247,6 +247,8 @@ const collectShell: Plugin = {
       "/src/ui/Toast.tsx",
       "/src/ui/DatePicker.tsx",
       "/src/mobile/Workspace.tsx",
+      "/src/mobile/Home.tsx",
+      "/src/mobile/WideSidebar.tsx",
       "/src/mobile/Composer.tsx",
       "/src/mobile/HomeReserve.tsx",
       "/src/app/WorkspaceToolsPanel.tsx",

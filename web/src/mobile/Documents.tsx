@@ -102,7 +102,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   const osago = currentOsago(policies, todayIso());
   const dates = { osago: osago?.endDate || records?.osagoExpiry, license: records?.licenseExpiry };
   const canEdit = (kind: DateKind) => Boolean(records && isOnline && !readOnly && !isArchived && (kind === "license" || manageCar && !passportFailed && !passportPending));
-  const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status " + value}>{statuses[value]}</span>;
+  const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status flex-initial min-w-0 ms-auto text-content text-[length:var(--fs-11)] font-[number:var(--weight-semibold)] leading-[1.2] text-end whitespace-normal " + value}>{statuses[value]}</span>;
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
   const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? { kind: "inbox" } : kindPanel(request.kind, false);
   const policyExpiry = panel?.kind === "policy" ? expiry(panel.policy.endDate, true) : null;

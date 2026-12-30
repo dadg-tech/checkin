@@ -1,3 +1,4 @@
+import "../styles/secondary.css";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ReadingInput } from "../components/ReadingInput.tsx";

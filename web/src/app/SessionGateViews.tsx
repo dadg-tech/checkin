@@ -1,5 +1,5 @@
 import { BrandMark, Icon } from "../ui/Icon.tsx";
-import { useEffect } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CarsResponse } from "@shared/types";
 import { OfflineBanner } from "../components/OfflineBanner.tsx";
@@ -103,11 +103,18 @@ export function DadgNoticeBanner({ notice, onDismiss }: DadgNoticeBannerProps) {
   );
 }
 
-// Mounted only after the same identity, consent and transfer checks as the
-// workspace. Reuse its scoped query while the screen code is in flight.
-export function GarageLoading({ userId, startParam }: { userId: number; startParam: string | null }) {
+// Mount only after identity, consent and transfer checks. Start the scoped
+// requests before rendering the workspace, even if its module is already warm.
+export function GarageBootstrap({ userId, startParam, children }: {
+  userId: number;
+  startParam: string | null;
+  children?: ReactNode;
+}) {
   const client = useQueryClient();
-  useEffect(() => {
+  const [started, setStarted] = useState(false);
+  useLayoutEffect(() => {
+    if (started) return;
+    setStarted(true);
     const list = client.getQueryData<CarsResponse>(carsKey(userId));
     if (!list) return;
     const link = parseGarageDeepLink(window.location.search, startParam);
@@ -116,6 +123,6 @@ export function GarageLoading({ userId, startParam }: { userId: number; startPar
     const scope = createCarScope(userId, selected.id);
     void client.prefetchQuery(carOptions(scope));
     if (!link?.tab) void client.prefetchQuery(summaryOptions(scope, currentMonthIso()));
-  }, [client, userId, startParam]);
-  return loadingShell;
+  }, [client, userId, startParam, started]);
+  return started && children ? children : loadingShell;
 }

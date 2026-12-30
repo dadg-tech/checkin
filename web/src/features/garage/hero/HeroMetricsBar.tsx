@@ -9,6 +9,9 @@ import { formatConsumption, formatWrappableKopecks, formatOdometerKm } from "../
 import { monthlyPace } from "../../../lib/monthly-norm.ts";
 import { Icon } from "../../../ui/Icon.tsx";
 
+const metricButton = "flex min-h-tap min-w-0 flex-col justify-center gap-1 rounded-card wrap-break-word";
+const metricLabel = "flex max-w-full items-center gap-1";
+
 function operationCountLabel(count: number): string {
   const mod10 = count % 10;
   const mod100 = count % 100;
@@ -44,15 +47,15 @@ export function HeroMetricsBar({ car, summary, summaryError, month, home, onOpen
   return (
     <div className="hero-summary garage-panel grid-cols-1">
       {home ? (
-        <div className="hero-stats hero-stats--home">
+        <div className="hero-stats hero-stats--home block">
           <button
             type="button"
-            className="hero-home-stat"
+            className="hero-home-stat flex min-h-tap w-full min-w-0 items-center justify-between gap-[10px] rounded-card text-left"
             onClick={onOpenExpenses}
             aria-label={`${t("CarHeroCard.expenses")} ${monthLabel} ${spend}${summary ? ` · ${operationCountLabel(summary.entryCount)}` : ""}. ${t("CarHeroCard.monthlyExpenses")}. ${t("CarHeroCard.openAnalytics")}`}
           >
-            <span className="hero-home-stat-label min-w-0 flex-1 truncate">{t("CarHeroCard.expenses")} {monthLabel}</span>
-            <span className="hero-home-stat-line tnum min-w-0 flex-initial flex-row flex-nowrap justify-end whitespace-nowrap">
+            <span className="hero-home-stat-label flex min-w-0 max-w-full flex-1 items-center gap-1 truncate">{t("CarHeroCard.expenses")} {monthLabel}</span>
+            <span className="hero-home-stat-line tnum flex min-w-0 max-w-full flex-initial items-center justify-end gap-1 whitespace-nowrap">
               <strong className={spend.length > 12 ? "compact-value" : undefined}>{spend}</strong>
               {summary && (
                 <>
@@ -65,16 +68,16 @@ export function HeroMetricsBar({ car, summary, summaryError, month, home, onOpen
           </button>
         </div>
       ) : (
-      <div className="hero-stats tnum">
-        <button type="button" onClick={onOpenExpenses}
+      <div className="hero-stats tnum grid gap-2">
+        <button type="button" className={metricButton + " items-start text-left"} onClick={onOpenExpenses}
           aria-label={`${t("CarHeroCard.expenses")} ${monthLabel} ${spend}. ${t("CarHeroCard.monthlyExpenses")}.${paceLabel} ${t("CarHeroCard.openAnalytics")}`}>
-          <span>{t("CarHeroCard.expenses")} {monthLabel} <Icon name="next" size={14} /></span>
+          <span className={metricLabel}>{t("CarHeroCard.expenses")} {monthLabel} <Icon name="next" size={14} /></span>
           <strong className={spend.length > 12 ? "compact-value" : undefined}>{spend}</strong>
           {pace && (
-            <small className="hero-pace" data-over={pace.over} aria-hidden="true">
-              <span className="hero-pace-track">
-                <span style={{ width: `${pace.spentPercent}%` }} />
-                <span className="hero-pace-marker" style={{ left: `${pace.todayPercent}%` }} />
+            <small className="hero-pace flex flex-wrap items-center justify-between gap-1 py-1" data-over={pace.over} aria-hidden="true">
+              <span className="hero-pace-track relative mb-[2px] h-[5px] w-full rounded-control bg-group">
+                <span className="block h-full rounded-[inherit] bg-content" style={{ width: `${pace.spentPercent}%` }} />
+                <span className="hero-pace-marker absolute top-1/2" style={{ left: `${pace.todayPercent}%` }} />
               </span>
               <span>{t("CarHeroCard.typical")}{pace.norm}</span>
               <span className="hero-pace-key ms-auto flex items-center gap-1">{t("CarHeroCard.today")}</span>
@@ -86,26 +89,26 @@ export function HeroMetricsBar({ car, summary, summaryError, month, home, onOpen
             </small>
           )}
         </button>
-        <button type="button" onClick={onOpenExpenses}>
+        <button type="button" className={metricButton + " items-end text-right"} onClick={onOpenExpenses}>
           {avgLitersPer100Km !== null ? (
             <>
-              <span>{t("CarHeroCard.fuelConsumption")}</span>
+              <span className={metricLabel}>{t("CarHeroCard.fuelConsumption")}</span>
               <strong>{consumption}<small>{unit}</small></strong>
-              {price && <span>{price}/{volumeUnit()}</span>}
+              {price && <span className={metricLabel}>{price}/{volumeUnit()}</span>}
               {consumptionAnomalyPercent != null ? (
-                <span className="hero-fuel-note" data-anomaly="true">
+                <span className={metricLabel + " hero-fuel-note"} data-anomaly="true">
                   +{Math.round(consumptionAnomalyPercent)}{t("CarHeroCard.vsTypical")}
                 </span>
               ) : estimatedRangeKm != null ? (
-                <span className="hero-fuel-note">
+                <span className={metricLabel + " hero-fuel-note"}>
                   {t("CarHeroCard.range")} {formatOdometerKm(estimatedRangeKm)}
                 </span>
               ) : null}
             </>
           ) : price ? (
-            <><span>{volumeFactor === 1 ? t("CarHeroCard.pricePerLiter") : t("CarHeroCard.pricePerGallon")}</span><strong>{price}<small>/{volumeUnit()}</small></strong></>
+            <><span className={metricLabel}>{volumeFactor === 1 ? t("CarHeroCard.pricePerLiter") : t("CarHeroCard.pricePerGallon")}</span><strong>{price}<small>/{volumeUnit()}</small></strong></>
           ) : (
-            <><span>{t("CarHeroCard.transactions")}</span><strong>{summary?.entryCount ?? (summaryError ? "—" : "…")}</strong></>
+            <><span className={metricLabel}>{t("CarHeroCard.transactions")}</span><strong>{summary?.entryCount ?? (summaryError ? "—" : "…")}</strong></>
           )}
         </button>
       </div>

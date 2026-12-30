@@ -199,6 +199,17 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
     detailsRef.current?.querySelector(target)?.scrollIntoView({ block: "nearest" });
   }, [detailsOpen, isAdd, receiptAttached]);
   const templatesOpen = recordPanel === "templates" && !workLinked;
+  // Keep the first focus synchronous on iOS. Mount the date picker and secondary
+  // controls after the amount has painted, during the entrance animation.
+  const [fieldsReady, setFieldsReady] = useState(!fresh || detailsOpen || platform !== "mobile");
+  useLayoutEffect(() => {
+    if (fieldsReady) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setFieldsReady(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fieldsReady]);
+  const showTrip = trips.options.length > 0 || !!selectedTripId || !!trips.failed;
   const displayedLiters = litersEdit?.metric === draft.litersInput && litersEdit.unit === volume
     ? litersEdit.raw
     : (volume !== "l" && gallons?.quantity != null && toMetric(String(gallons.quantity), volume) === draft.litersInput
@@ -278,61 +289,63 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
             </button>
           </div>}
         </div>
-        <div className="record-context grid grid-cols-2 gap-1.5">
-          <div className="field"><label htmlFor={mobileFieldIds.date}>{t("ExpenseSheet.expenseDate")}</label>
-            <input className="input" {...fieldProps("date")} type="date" name="day" max={today} required
-              value={draft.date} onChange={(e) => changeDate(e.target.value)} />
-          </div>
-          <div className="field" hidden={!trips.options.length && !selectedTripId && !trips.failed}>
-            <label htmlFor="rec-trip">{t("ExpenseSheet.trip")}</label>
-            <select className="input" id="rec-trip" name="trip" value={selectedTripId} disabled={trips.loading}
-              onChange={event => {
-                setTripChoice(Number(event.currentTarget.value));
-                setErrorText(null);
-                setCanRetry(false);
-              }}>
-              <option value={0}>{t("ExpenseSheet.noTrip")}</option>
-              {selectedTripId > 0 && !trips.options.some(trip => trip.id === selectedTripId) &&
-                <option value={selectedTripId}>{t("ExpenseSheet.trip")} №{selectedTripId}</option>}
-              {tripOptions}
-            </select>
-            {trips.failed && <button type="button" className="record-template-link" onClick={() => void trips.failed?.refetch()}>
-              {t("ExpenseSheet.retryLoadingTrips")}
-            </button>}
-          </div>
-        </div>
-        {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
-          {recordCategories.map(({ id, icon, label }, index) => (
-            <button key={id} ref={el => { categoryButtons.current[index] = el; }} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
-              data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={onKeepAmountFocus} onClick={() => onChangeCategory(id)}>
-              {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
-              <Glyph name={icon} className="xs" />{label}
-            </button>
-          ))}
-          {draft.category === "tires" && <span className="cat-pick on" aria-current="true">{selectedCategory.label}</span>}
-        </div></div>}
-        {mobileFuel && <div className="record-fuel grid gap-1.25" id="rec-fuel">
-          <div className="record-fuel-fields grid grid-cols-2 gap-2">
-            <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
-              <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder={t("MobileExpenseSheetView.eG31")}
-                aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                className="input"
-                inputMode="decimal" enterKeyHint="next" onChange={(e) => onChangeMobileLiters(e.target.value)} />
+        {fieldsReady || !fresh || detailsOpen ? <>
+          <div className="record-context grid grid-cols-2 gap-1.5">
+            <div className="field"><label htmlFor={mobileFieldIds.date}>{t("ExpenseSheet.expenseDate")}</label>
+              <input className="input" {...fieldProps("date")} type="date" name="day" max={today} required
+                value={draft.date} onChange={(e) => changeDate(e.target.value)} />
             </div>
-            <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
-              <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder={t("MobileExpenseSheetView.eG6710")}
-                aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                className="input"
-                readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => onChangePrice(e.target.value)}
-                onFocus={(e) => { if (!priceDriven) e.currentTarget.select(); }} />
-            </div>
+            {showTrip ? <div className="field">
+              <label htmlFor="rec-trip">{t("ExpenseSheet.trip")}</label>
+              <select className="input" id="rec-trip" name="trip" value={selectedTripId} disabled={trips.loading}
+                onChange={event => {
+                  setTripChoice(Number(event.currentTarget.value));
+                  setErrorText(null);
+                  setCanRetry(false);
+                }}>
+                <option value={0}>{t("ExpenseSheet.noTrip")}</option>
+                {selectedTripId > 0 && !trips.options.some(trip => trip.id === selectedTripId) &&
+                  <option value={selectedTripId}>{t("ExpenseSheet.trip")} №{selectedTripId}</option>}
+                {tripOptions}
+              </select>
+              {trips.failed && <button type="button" className="record-template-link" onClick={() => void trips.failed?.refetch()}>
+                {t("ExpenseSheet.retryLoadingTrips")}
+              </button>}
+            </div> : <div className="field" hidden />}
           </div>
-          <p id="rec-fuel-hint">{priceDriven
-            ? amountInput ? t("ExpenseSheet.totalCalculatedFromVolumeAndPrice")
-              : t("ExpenseSheet.enterVolumeAndPriceToCalculateTheTotal")
-            : priceInput ? t("ExpenseSheet.priceCalculatedFromTotalAndVolume")
-              : t("ExpenseSheet.youCanEnterJustTheTotal")}</p>
-        </div>}
+          {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
+            {recordCategories.map(({ id, icon, label }, index) => (
+              <button key={id} ref={el => { categoryButtons.current[index] = el; }} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
+                data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={onKeepAmountFocus} onClick={() => onChangeCategory(id)}>
+                {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
+                <Glyph name={icon} className="xs" />{label}
+              </button>
+            ))}
+            {draft.category === "tires" && <span className="cat-pick on" aria-current="true">{selectedCategory.label}</span>}
+          </div></div>}
+          {mobileFuel && <div className="record-fuel grid gap-1.25" id="rec-fuel">
+            <div className="record-fuel-fields grid grid-cols-2 gap-2">
+              <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
+                <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder={t("MobileExpenseSheetView.eG31")}
+                  aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
+                  className="input"
+                  inputMode="decimal" enterKeyHint="next" onChange={(e) => onChangeMobileLiters(e.target.value)} />
+              </div>
+              <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
+                <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder={t("MobileExpenseSheetView.eG6710")}
+                  aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
+                  className="input"
+                  readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => onChangePrice(e.target.value)}
+                  onFocus={(e) => { if (!priceDriven) e.currentTarget.select(); }} />
+              </div>
+            </div>
+            <p id="rec-fuel-hint">{priceDriven
+              ? amountInput ? t("ExpenseSheet.totalCalculatedFromVolumeAndPrice")
+                : t("ExpenseSheet.enterVolumeAndPriceToCalculateTheTotal")
+              : priceInput ? t("ExpenseSheet.priceCalculatedFromTotalAndVolume")
+                : t("ExpenseSheet.youCanEnterJustTheTotal")}</p>
+          </div>}
+        </> : <div aria-hidden="true" className={mobileFuel ? "h-[286px]" : "h-[170px]"} />}
         {showFuelInsight && fuelInsight && <ExpenseFuelInsight insight={fuelInsight} parsedDraftLiters={parsedDraftLiters} />}
         {fresh && sheetState.mode === "add" && localOffers.length > 0 && <ExpenseDraftOffer key={sheetState.idempotencyKey} offers={localOffers}
           cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={onResumeStored} onDelete={(entry) => {

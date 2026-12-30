@@ -1,3 +1,5 @@
+import "../../styles/records.css";
+import "../../styles/secondary.css";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";

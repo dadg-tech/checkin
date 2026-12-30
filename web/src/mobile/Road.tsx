@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import "./styles/trips.css";
 import { useState } from "react";
 import type { Expense } from "@shared/types";
@@ -60,13 +62,13 @@ export default function Road() {
           <section className="mobile-trip-current" aria-labelledby="active-trip-title">
             <p className="mobile-trip-status uppercase">{t("Road.currentTrip")}</p>
             <h2 id="active-trip-title">{active.name}</h2>
-            <p className="mobile-trip-meta tabular-nums">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
+            <p className="mobile-trip-meta text-secondary text-caption leading-[1.4] wrap-anywhere tabular-nums">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
             <div className="mobile-trip-budget tabular-nums" data-over={balance !== null && balance < 0 ? "" : undefined}>
               <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> <span>{t("Road.of")} {money(budget)}</span></>}</span>
               {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
                 aria-label={t("Road.budgetUsed")} />}
             </div>
-            <dl className="mobile-metrics">
+            <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto">
               {balance !== null && <div><dt>{balance < 0 ? t("Road.overBudget") : t("Road.remaining")}</dt><dd>{money(Math.abs(balance))}</dd></div>}
               <div><dt>{tripCostLabel()}</dt><dd>{tripCostPerDistance(active)}</dd></div>
             </dl>
@@ -76,7 +78,7 @@ export default function Road() {
               {canFinish && <button className="mobile-text-button" type="button" data-action="end-trip" aria-haspopup="dialog" disabled={disabled}
                 onClick={() => setOverlay({ kind: "finish", id: active.id })}>{t("Road.finish")}</button>}
             </div>}
-            {writable && !canFinish && <p className="mobile-trip-meta tabular-nums">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>}
+            {writable && !canFinish && <p className="mobile-trip-meta text-secondary text-caption leading-[1.4] wrap-anywhere tabular-nums">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>}
           </section>
           <section className="auto-section road-expenses" aria-labelledby="active-trip-expenses-title">
             <div className="auto-section-title"><h2 id="active-trip-expenses-title">{t("Road.tripExpenses")}</h2></div>

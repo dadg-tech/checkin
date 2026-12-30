@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import "./styles/service.css";
 import { Tabs } from "../ui/Tabs.tsx";
 import { Popover } from "../ui/Popover.tsx";
@@ -277,7 +279,7 @@ function Diagnostics() {
         <h2>{t("Service.obdDiagnostics")}</h2>
         {hasSample && <span>{t("Service.readingAtValue", { value: serviceTime.format(new Date(reading.observedAt)) })}</span>}
       </div>
-      {hasSample ? <dl className="mobile-metrics">
+      {hasSample ? <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto">
         {reading.batteryV != null && <div><dt>{t("Service.battery")}</dt><dd>{telemetryNumber.format(reading.batteryV)} {t("Service.v")}</dd></div>}
         {reading.odometerKm != null && <div><dt>{t("Service.odometer")}</dt><dd>{serviceKm(reading.odometerKm)}</dd></div>}
         {reading.fuelPct != null && <div><dt>{t("Service.fuel")}</dt><dd>{telemetryNumber.format(reading.fuelPct)}%</dd></div>}

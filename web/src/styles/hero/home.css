@@ -11,26 +11,12 @@
   box-shadow: none;
 }
 
-.hero-stats--home {
-  display: block;
-}
-
 .hero-stats button.hero-home-stat {
-  width: 100%;
-  min-height: var(--tap-size);
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-group);
   background: var(--surface-3);
   border: 1px solid transparent;
   box-shadow: none;
   color: var(--ink-1);
-  text-align: left;
-  cursor: pointer;
   overflow-wrap: normal;
 }
 
@@ -42,15 +28,10 @@
 }
 
 .hero-stats button.hero-home-stat .hero-home-stat-line {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
   font-size: var(--text-label);
   font-weight: inherit;
   line-height: 1.2;
   color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .hero-stats button.hero-home-stat .hero-home-stat-line strong {
@@ -119,9 +100,6 @@
 
 @media (min-width: 768px) {
   .overview-grid.overview-home {
-    display: flex;
-    flex-direction: column;
-    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
   }
 

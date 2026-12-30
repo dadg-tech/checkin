@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { Icon } from "../ui/Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { ledgerLabel } from "../lib/money.ts";

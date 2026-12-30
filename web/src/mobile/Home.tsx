@@ -1,3 +1,4 @@
+import "../styles/secondary.css";
 import { GlassButton } from "../ui/GlassSurface.tsx";
 import { AnimatedMoney, AnimatedOdometer } from "../ui/Number.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
@@ -74,7 +75,7 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
       onError: error => notify(getErrorMessage(error)),
     });
   }
-  return <div className="road-parking">
+  return <div className="road-parking grid-cols-1">
     <button className="road-parking-main relative grid min-h-[52px] w-full content-center gap-[5px] text-start" type="button" onClick={onOpen}>
       <span className="road-place"><Glyph name="parking" /> {parking.spotNote || parking.zoneCode || t("Home.parking")}</span>
       <span className={offline ? "road-time home-parking-cached" : "road-time"} data-urgent={!offline && timed && seconds <= 600 ? "" : undefined} aria-live="off">
@@ -85,8 +86,8 @@ function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingS
       <span className="road-pin" aria-hidden="true" /><Glyph name="chevron-right" className="sm" />
     </button>
     {quick && <div className="road-parking-actions relative flex gap-2" role="group" aria-label={t("Home.parkingQuickActions")}>
-      <button type="button" disabled={pending} onClick={extend}>{t("Home.extendParking15Min")}</button>
-      <button type="button" disabled={pending} onClick={finish}>{t("Home.finishParking")}</button>
+      <button className="min-h-[36px] flex-1 rounded-control whitespace-nowrap" type="button" disabled={pending} onClick={extend}>{t("Home.extendParking15Min")}</button>
+      <button className="min-h-[36px] flex-1 rounded-control whitespace-nowrap" type="button" disabled={pending} onClick={finish}>{t("Home.finishParking")}</button>
     </div>}
   </div>;
 }
@@ -268,8 +269,8 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const firstUse = homeState.empty === "first_write" || homeState.empty === "first_readonly";
   const showCoverage = !firstUse && expenses.data !== undefined && !expenses.isPlaceholderData;
 
-  return <div className="home-dashboard contents">
-    <div className="garage-bar contents">
+  return <div className="home-dashboard contents grid-cols-2 content-start items-start gap-4">
+    <div className="garage-bar contents flex-wrap items-center gap-2 pt-2 pb-3">
       {mobile.platform === "mobile" && <span className="m-title me-auto min-w-0 wrap-anywhere">{t("App.garage")}</span>}
       <Events key={carId} sourcesLoading={[passport, parking, trips, maintenance.maintenanceQuery, maintenance.issuesQuery].some(query => query.isLoading)}
         records={records.data} recordsFailed={records.isError && !records.data} recordsPending={records.isPending} retryRecords={() => void records.refetch()} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={kind => setDocumentRequest({ kind })} />
@@ -279,15 +280,15 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         <MobileAvatar />
       </div>}
     </div>
-    <header className="auto-head relative isolate grid items-center gap-x-[10px] gap-y-1 overflow-hidden" {...swipe}>
-      <div className="auto-id min-w-0"><h1><button className="min-h-tap max-w-full wrap-anywhere" ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}>{name}</button></h1>
+    <header className="auto-head relative isolate grid items-center gap-x-[10px] gap-y-1 overflow-hidden px-4 py-3" {...swipe}>
+      <div className="auto-id col-start-1 row-start-1 min-w-0"><h1><button className="min-h-tap max-w-full wrap-anywhere" ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}>{name}</button></h1>
         <p className="auto-fact line-clamp-2 min-h-[18px] wrap-anywhere leading-[1.35]">{[car.spec || car.bodyCode, car.plate].filter(Boolean).join(" · ") || (defaultStudio ? "BMW 5 Series · G30" : "")}</p>
         {homeState.empty === "first_write" && setup && <button type="button" className="auto-setup-link min-h-tap text-start" onClick={setup}>
           {t("Home.setUpVehicle")}
         </button>}
         {access && <p className="home-access mt-[3px] leading-[1.35]" role="status">{access}</p>}
       </div>
-      <button className="auto-mileage grid min-h-tap min-w-0 grid-cols-1 content-center items-center gap-[2px] text-start wrap-anywhere" type="button" aria-haspopup="dialog" aria-description={canWrite ? t("CarHeroCard.updateMileage") : t("CarHeroCard.mileageHistory")} onClick={() => sheets.handleOpenCarSheet("odometer")}>
+      <button className="auto-mileage col-start-1 row-start-2 grid min-h-tap min-w-0 grid-cols-1 content-center items-center gap-[2px] text-start wrap-anywhere" type="button" aria-haspopup="dialog" aria-description={canWrite ? t("CarHeroCard.updateMileage") : t("CarHeroCard.mileageHistory")} onClick={() => sheets.handleOpenCarSheet("odometer")}>
         <span className="mileage-label flex flex-wrap items-center gap-x-[6px] gap-y-[2px]">
           <span className="flex items-center gap-x-[6px] gap-y-[2px]"><Glyph name="gauge" className="sm" />{t("Home.mileage")}</span>
           {car.odometerUpdatedAt && <time className="tnum" dateTime={car.odometerUpdatedAt}>{formatDateRu(car.odometerUpdatedAt, Number(today.slice(0, 4)))}</time>}
@@ -296,19 +297,19 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         {hasMileage && monthKm > 0 && <span className="mileage-month">+{formatOdometerKm(monthKm)} {t("Home.thisMonth")}</span>}
         {hasMileage && staleMileage && <span className="home-stale-mileage">{t("Home.mileageIsOutOfDate")}</span>}
       </button>
-      <button className="auto-photo grid w-full min-w-0 place-items-center select-none" type="button" {...holdCar} onClick={event => showMap(event.currentTarget)}
+      <button className="auto-photo col-start-2 row-start-1 row-end-3 grid w-full min-w-0 place-items-center select-none" type="button" {...holdCar} onClick={event => showMap(event.currentTarget)}
         aria-description={t("Home.holdForActions")}
         aria-label={t("CarHeroCard.openCarParts") + " · " + name}>
         {cover ? <HeroImage className="size-full min-h-0 object-contain" key={cover} src={cover} fallback={<Glyph name="car" />} draggable={false}
           data-custom={car.coverSource === "custom" || car.photoUrl ? "" : undefined} /> : <Glyph name="car" />}
       </button>
-      {nextTask && <button type="button" className="auto-next" data-tone={taskStatus} onClick={() => forms.openMaintenanceItem(nextTask)}>
+      {nextTask && <button type="button" className="auto-next col-span-full mt-1 flex min-h-tap items-center gap-3 text-start" data-tone={taskStatus} onClick={() => forms.openMaintenanceItem(nextTask)}>
         <Glyph name={taskStatus === "overdue" ? "alert" : "wrench"} className="sm" />
-        <span><small>{taskStatus === "overdue" ? t("Home.serviceOverdue") : taskStatus === "due_soon" ? t("Home.serviceDueSoon") : t("Home.nextService")}{nextDeadline && " · " + nextDeadline}</small>
+        <span className="min-w-0 flex-1 wrap-anywhere"><small className="block text-caption">{taskStatus === "overdue" ? t("Home.serviceOverdue") : taskStatus === "due_soon" ? t("Home.serviceDueSoon") : t("Home.nextService")}{nextDeadline && " · " + nextDeadline}</small>
           <b>{nextTask.title}</b></span><Glyph name="chevron-right" className="sm" />
       </button>}
       {canSwipe && <div className="car-position pointer-events-none absolute bottom-[7px] left-1/2 flex gap-2" aria-hidden="true">
-        {activeCars.map(option => <i key={option.id} data-current={option.id === carId || undefined} />)}
+        {activeCars.map(option => <i className="size-[5px] rounded-control" key={option.id} data-current={option.id === carId || undefined} />)}
       </div>}
     </header>
     <PendingDraftsQueue />

@@ -313,7 +313,6 @@
 }
 
 .studio-popover {
-  inset: 4px 8px auto auto;
   width: min(calc(100% - 16px), max(54%, 184px), 235px);
   padding: 4px 10px 9px;
   color: var(--ink-1);
@@ -326,13 +325,7 @@
 }
 
 .studio-popover-heading > button {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--tap-size);
-  height: var(--tap-size);
   margin: -4px -6px -4px 0;
-  border-radius: 50%;
 }
 
 .studio-popover p {

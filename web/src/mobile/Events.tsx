@@ -22,7 +22,7 @@ function EventPanel({ events, unread, failed, pending, error, canMark, close, ma
   close: (key?: string) => void; markAll: () => void; undo?: () => void; retry: () => void;
 }) {
   return <MobileSheet title={t("Events.events")} className="events-panel" onClose={() => close()} sub={events.length ? unread.size ? t("Events.unread") + unread.size : t("Events.allEventsRead") : undefined}
-    footer={canMark && (undo || unread.size > 0) ? <button className="events-mark-read" type="button" onClick={undo ?? markAll}>
+    footer={canMark && (undo || unread.size > 0) ? <button className="events-mark-read w-full min-h-tap rounded-(--r-control)" type="button" onClick={undo ?? markAll}>
       {undo ? t("Service.undo") : t("Events.markAllAsRead2")}
     </button> : undefined}>
     <div>
@@ -33,11 +33,15 @@ function EventPanel({ events, unread, failed, pending, error, canMark, close, ma
         close(unread.has(event.key) ? event.key : undefined);
         event.open();
       }}>
-        {unread.has(event.key) && <span className="events-sr">{t("Events.unread2")}</span>}
+        {unread.has(event.key) && <span className="events-sr sr-only">{t("Events.unread2")}</span>}
         <span className="unread" aria-hidden="true" /><span className={"op-ico tint-" + event.tint}><Glyph name={event.icon} /></span>
         <span className="body"><span className="t">{event.title}</span><span className="m">{[event.meta, event.when].filter(Boolean).join(" · ")}</span></span>
-        <Glyph name="chevron-right" className="xs events-row-chevron" />
-      </button>)}</div> : !pending && !failed && <div className="events-empty"><span><Glyph name="calendar" /></span><strong>{t("Events.noEventsYet")}</strong><p>{t("Events.serviceRemindersAndOtherGarageNotificationsWillAppear")}</p></div>}
+        <Glyph name="chevron-right" className="xs events-row-chevron text-muted opacity-65" />
+      </button>)}</div> : !pending && !failed && <div className="events-empty grid justify-items-center gap-2 px-2.5 pt-[18px] pb-5 text-center">
+        <span className="grid size-[44px] place-items-center rounded-(--radius-sm) bg-(--surface-1) text-secondary"><Glyph name="calendar" /></span>
+        <strong>{t("Events.noEventsYet")}</strong>
+        <p className="max-w-[29ch] text-secondary text-caption leading-[1.4]">{t("Events.serviceRemindersAndOtherGarageNotificationsWillAppear")}</p>
+      </div>}
     </div>
   </MobileSheet>;
 }
@@ -49,7 +53,7 @@ function EventBanner({ event, dismiss, activate }: { event: EventRow; dismiss: (
     return () => window.clearTimeout(timer);
   }, [dismiss]);
 
-  return <button type="button" className="event-banner" onClick={activate}
+  return <button type="button" className="event-banner absolute inset-x-0 top-full flex items-center gap-3 shadow-control" onClick={activate}
     onPointerDown={e => {
       startY.current = e.clientY;
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -60,7 +64,10 @@ function EventBanner({ event, dismiss, activate }: { event: EventRow; dismiss: (
       startY.current = null;
     }}>
     <Glyph name="bell" />
-    <span role="status"><strong>{event.title}</strong><small>{[event.meta, event.when].filter(Boolean).join(" · ")}</small></span>
+    <span role="status" className="min-w-0">
+      <strong className="block truncate text-label-copy">{event.title}</strong>
+      <small className="block truncate mt-0.5 text-caption text-secondary">{[event.meta, event.when].filter(Boolean).join(" · ")}</small>
+    </span>
   </button>;
 }
 
@@ -170,12 +177,12 @@ export function Events({ sourcesLoading, records, recordsFailed, recordsPending,
   const banner = !open && bannerKey && unread.has(bannerKey) ? events.find(event => event.key === bannerKey) : undefined;
   const title = events.find(event => unread.has(event.key))?.title ?? (recordsFailed ? t("Events.couldnTLoad") : recordsPending ? isOnline ? t("Events.loading") : t("Events.offline") : t("Events.noNewEvents"));
   const ToolButton = toolbar ? "button" : GlassButton;
-  const trigger = <ToolButton type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
+  const trigger = <ToolButton type="button" className={"events-trigger relative z-1 flex flex-none self-center items-center justify-center gap-2 w-[min(100%,246px)] mb-2 min-h-tap" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
     title={title} aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
     onClick={event => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } setOpen(true); }}>
     <Glyph name="bell" />
     <span className="sr-only">{t("Events.events")} {title}</span>
-    {unread.size > 0 && <span className="events-trigger-count"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
+    {unread.size > 0 && <span className="events-trigger-count flex-none min-w-[18px] px-[5px] py-0.5 rounded-control bg-(--accent-soft) text-content text-[length:var(--fs-11)] tabular-nums leading-[1.2] text-center"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
   </ToolButton>;
   return <>{toolbar ? createPortal(trigger, toolbar) : trigger}
   {banner && <EventBanner key={banner.key} event={banner} dismiss={dismiss} activate={() => {

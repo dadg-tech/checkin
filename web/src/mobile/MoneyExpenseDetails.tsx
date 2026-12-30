@@ -1,3 +1,4 @@
+import "../styles/secondary.css";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Expense, ServiceLog, Trip } from "@shared/types";
 import { RecordByline } from "../components/RecordByline.tsx";

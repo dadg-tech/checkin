@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { Command } from "cmdk";
 import { useEffect, useRef, useState } from "react";
 import { sections } from "../app/WorkspaceChrome.tsx";

@@ -5,6 +5,7 @@ const assets = new URL("../dist/assets/", import.meta.url);
 const budgets = [
   { label: "index entry", prefix: "main", bytes: 1_250 },
   { label: "App", prefix: "App", bytes: 136_000 },
+  { label: "App CSS", prefix: "App", bytes: 39_999, rawCss: true },
   { label: "SessionGate", prefix: "SessionGate", bytes: 11_500 },
 ];
 
@@ -14,8 +15,8 @@ if (!existsSync(assets)) {
 }
 
 const files = readdirSync(assets, { withFileTypes: true }).filter(file => file.isFile());
-for (const { label, prefix, bytes } of budgets) {
-  const pattern = new RegExp(`^${prefix}-[\\w-]+\\.js$`);
+for (const { label, prefix, bytes, rawCss } of budgets) {
+  const pattern = new RegExp(`^${prefix}-[\\w-]+\\.${rawCss ? "css" : "js"}$`);
   const matches = files.filter(file => pattern.test(file.name));
   const [chunk] = matches;
   if (!chunk || matches.length !== 1) {
@@ -23,8 +24,9 @@ for (const { label, prefix, bytes } of budgets) {
     process.exitCode = 1;
     continue;
   }
-  const actual = gzipSync(readFileSync(new URL(chunk.name, assets))).length;
-  const summary = `${label}: ${actual} / ${bytes} bytes gzip (${chunk.name})`;
+  const source = readFileSync(new URL(chunk.name, assets));
+  const actual = rawCss ? source.length : gzipSync(source).length;
+  const summary = `${label}: ${actual} / ${bytes} bytes ${rawCss ? "raw" : "gzip"} (${chunk.name})`;
   if (actual > bytes) {
     console.error(`${summary}, over budget by ${actual - bytes} bytes`);
     process.exitCode = 1;

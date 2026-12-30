@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SheetNotice } from "../ui/Sheet.tsx";
 import type { ExpenseFeedbackStore } from "../components/ExpenseFeedback.ts";
 import { currentMonthIso } from "../lib/date.ts";
@@ -6,7 +6,6 @@ import { monthlyComparison } from "../lib/monthly-norm.ts";
 import { usePushOffer } from "./usePushOffer.ts";
 import { useSummaryQuery } from "../lib/queries.ts";
 
-// Resolve Sonner while editing so the first save does not wait for a Suspense reveal.
 const Toast = lazy(() => import("../ui/Toast.tsx"));
 
 interface NotificationProps {
@@ -35,6 +34,15 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
   const feedbackToast = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot);
   const toast = feedbackToast ?? pushOffer;
   const id = useId();
+  // Warm the save notification after the first sheet paint, outside the opener's flushSync.
+  const [prepared, setPrepared] = useState(false);
+  useEffect(() => {
+    if (!sheetOpen || prepared) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setPrepared(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sheetOpen, prepared]);
   // Reuse the overview's refresh without restarting the success message timer.
   const month = currentMonthIso();
   const compare = feedbackToast?.saved?.date.slice(0, 7) === month;
@@ -43,7 +51,7 @@ export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, inst
     (!summary.isStale || summary.data.recentExpenses?.some(row => row.id === feedbackToast?.saved?.id))
     ? monthlyComparison(summary.data) : null;
   const visible = toast && comparison ? { ...toast, message: `${toast.message} · ${comparison}` } : toast;
-  if (!sheetOpen && !visible) return null;
+  if (sheetOpen ? !prepared : !visible) return null;
   return <Suspense fallback={null}>
     <Toast id={id} notice={sheetOpen ? null : visible} />
   </Suspense>;

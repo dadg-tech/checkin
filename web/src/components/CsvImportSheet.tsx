@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { language, t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CsvConfirmation, CsvImportReport, CsvPreviewResponse } from "@shared/types";

@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import type { CarOption, CarResponse, User } from "@shared/types";
 import { Suspense, lazy } from "react";
 import { FreshExpense } from "../components/ExpenseFeedback.ts";

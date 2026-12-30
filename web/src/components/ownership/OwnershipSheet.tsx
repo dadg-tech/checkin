@@ -1,3 +1,5 @@
+import "../../styles/records.css";
+import "../../styles/secondary.css";
 import { t } from '../../lib/i18n.ts';
 import { ownershipTitles } from "./titles.ts";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";

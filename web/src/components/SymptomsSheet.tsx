@@ -1,3 +1,5 @@
+import "../styles/records.css";
+import "../styles/secondary.css";
 import { t } from "../lib/i18n.ts";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";

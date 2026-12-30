@@ -62,6 +62,7 @@ interface GarageSheetsProps {
   multipleCars: boolean;
   isOnline: boolean;
   allowExpenseHistory: boolean;
+  prepareEntry: boolean;
   renderProfile: (onClose: () => void) => ReactNode;
   botUsername?: string;
   tgReadyTick: number;
@@ -71,7 +72,7 @@ interface GarageSheetsProps {
 
 export function GarageSheets({
   sheets, details, journal, maintenance, expenses, forms, imports, handleOnboardingAction, goalActivation,
-  selectedCar, multipleCars, isOnline, allowExpenseHistory, renderProfile, botUsername, tgReadyTick, themePref, onChangeTheme,
+  selectedCar, multipleCars, isOnline, prepareEntry, allowExpenseHistory, renderProfile, botUsername, tgReadyTick, themePref, onChangeTheme,
 }: GarageSheetsProps) {
   const {
     wrapped, handleCloseSheets, profileOpen, queueOpen, setQueueOpen, onboarding, setOnboarding,
@@ -146,6 +147,7 @@ export function GarageSheets({
       ) : null}
 
       <ExpenseForm
+        prepareEntry={prepareEntry}
         sheets={sheets}
         expenses={expenses}
         openMaintenanceSheet={forms.openMaintenanceSheet}
