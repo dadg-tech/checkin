@@ -642,7 +642,8 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, panelRef, onDra
     onClose();
   }}>
     <section ref={panel} className="overlay-panel panel-sheet compose-sheet" tabIndex={-1}>
-      <div className="panel-grab" aria-hidden="true" {...bindGrip()} />
+      {/* Keep WebKit from taking over the next drag for native text selection. */}
+      <div className="panel-grab" aria-hidden="true" onMouseDown={event => event.preventDefault()} {...bindGrip()} />
       {children}
     </section>
   </dialog>;

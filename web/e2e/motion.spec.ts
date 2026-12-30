@@ -220,6 +220,9 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   // The tab changes before the lazy page mounts and starts its entrance.
   await expect(panel.locator(".m-title").first()).toContainText("Сервис");
   await settle(panel);
+  // Linux Chromium suppresses the click of a tap immediately following a CDP fling.
+  // Separate the two gestures even if the lazy panel has already finished animating.
+  await page.waitForTimeout(400);
   await page.locator("#tab-assistant").tap();
   await expect(active).toHaveAttribute("id", "tab-assistant");
   await expect(panel.locator(".chat-scroll")).toBeVisible();
