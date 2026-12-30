@@ -57,23 +57,17 @@ func (s *MaintenanceRepo) CreateFine(ctx context.Context, input domain.FineInput
 	if err := input.Normalize(); err != nil {
 		return domain.Fine{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Fine{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.Fine{}, err
-	}
-	stamp := domain.Timestamp()
-	fine, err := scanFine(tx.QueryRowContext(ctx, `INSERT INTO car_fines (car_id, kind, uin, amount_kopecks, discount_amount_kopecks, discount_until, issued_on, status, notes, created_at, updated_at)
+	var fine domain.Fine
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		stamp := domain.Timestamp()
+		fine, err = scanFine(tx.QueryRowContext(ctx, `INSERT INTO car_fines (car_id, kind, uin, amount_kopecks, discount_amount_kopecks, discount_until, issued_on, status, notes, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?, ?) RETURNING `+fineColumns,
-		s.scope.CarID, input.Kind, input.UIN, input.AmountKopecks, input.DiscountAmountKopecks, input.DiscountUntil,
-		input.IssuedOn, input.Notes, stamp, stamp), today)
+			s.scope.CarID, input.Kind, input.UIN, input.AmountKopecks, input.DiscountAmountKopecks, input.DiscountUntil,
+			input.IssuedOn, input.Notes, stamp, stamp), today)
+		return err
+	})
 	if err != nil {
-		return domain.Fine{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.Fine{}, err
 	}
 	return fine, nil
@@ -83,73 +77,60 @@ func (s *MaintenanceRepo) UpdateFine(ctx context.Context, id int64, changes doma
 	if changes.Empty() {
 		return domain.Fine{}, &domain.ValidationError{Field: "changes", Message: "Укажите хотя бы одно поле для изменения."}
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Fine{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.Fine{}, err
-	}
-	existing, err := scanFine(tx.QueryRowContext(ctx, `SELECT `+fineColumns+` FROM car_fines WHERE car_id = ? AND id = ?`, s.scope.CarID, id), today)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Fine{}, ErrNotFound
-	}
-	if err != nil {
-		return domain.Fine{}, err
-	}
-	if existing.Status == domain.FinePaid && changes.Status != nil {
-		return domain.Fine{}, &domain.ValidationError{Field: "status", Message: "Статус оплаченного штрафа изменить нельзя."}
-	}
-	input := domain.FineInput{
-		Kind: existing.Kind, UIN: existing.UIN, AmountKopecks: existing.AmountKopecks,
-		DiscountAmountKopecks: existing.DiscountAmountKopecks, DiscountUntil: existing.DiscountUntil,
-		IssuedOn: existing.IssuedOn, Notes: existing.Notes,
-	}
-	status := existing.Status
-	if err := changes.Apply(&input, &status); err != nil {
-		return domain.Fine{}, err
-	}
-	stamp := domain.Timestamp()
-	fine, err := scanFine(tx.QueryRowContext(ctx, `UPDATE car_fines
+	var fine domain.Fine
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		existing, err := scanFine(tx.QueryRowContext(ctx, `SELECT `+fineColumns+` FROM car_fines WHERE car_id = ? AND id = ?`, s.scope.CarID, id), today)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if existing.Status == domain.FinePaid && changes.Status != nil {
+			return &domain.ValidationError{Field: "status", Message: "Статус оплаченного штрафа изменить нельзя."}
+		}
+		input := domain.FineInput{
+			Kind: existing.Kind, UIN: existing.UIN, AmountKopecks: existing.AmountKopecks,
+			DiscountAmountKopecks: existing.DiscountAmountKopecks, DiscountUntil: existing.DiscountUntil,
+			IssuedOn: existing.IssuedOn, Notes: existing.Notes,
+		}
+		status := existing.Status
+		if err := changes.Apply(&input, &status); err != nil {
+			return err
+		}
+		stamp := domain.Timestamp()
+		fine, err = scanFine(tx.QueryRowContext(ctx, `UPDATE car_fines
 		SET kind = ?, uin = ?, amount_kopecks = ?, discount_amount_kopecks = ?, discount_until = ?, issued_on = ?, status = ?, notes = ?, updated_at = ?,
 		    paid_expense_id = CASE WHEN ? = 'paid' THEN paid_expense_id ELSE NULL END
 		WHERE car_id = ? AND id = ? RETURNING `+fineColumns,
-		input.Kind, input.UIN, input.AmountKopecks, input.DiscountAmountKopecks, input.DiscountUntil, input.IssuedOn,
-		status, input.Notes, stamp, status, s.scope.CarID, id), today)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Fine{}, ErrNotFound
-	}
+			input.Kind, input.UIN, input.AmountKopecks, input.DiscountAmountKopecks, input.DiscountUntil, input.IssuedOn,
+			status, input.Notes, stamp, status, s.scope.CarID, id), today)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	})
 	if err != nil {
-		return domain.Fine{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.Fine{}, err
 	}
 	return fine, nil
 }
 
 func (s *MaintenanceRepo) DeleteFine(ctx context.Context, id int64) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	result, err := tx.ExecContext(ctx, `DELETE FROM car_fines WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count == 0 {
-		return ErrNotFound
-	}
-	return tx.Commit()
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, `DELETE FROM car_fines WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (domain.Fine, *domain.Expense, error) {
@@ -220,38 +201,33 @@ func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (
 }
 
 func (s *MaintenanceRepo) ImportFines(ctx context.Context, inputs []domain.FineInput, today string) (int, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return 0, err
-	}
-	imported := 0
-	for _, input := range inputs {
-		if err := input.Normalize(); err != nil {
-			return 0, err
-		}
-		if input.UIN != "" {
-			var exists bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM car_fines WHERE car_id = ? AND uin = ?)`, s.scope.CarID, input.UIN).Scan(&exists); err != nil {
-				return 0, err
+	var imported int
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		for _, input := range inputs {
+			if err := input.Normalize(); err != nil {
+				return err
 			}
-			if exists {
-				continue
+			if input.UIN != "" {
+				var exists bool
+				if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM car_fines WHERE car_id = ? AND uin = ?)`, s.scope.CarID, input.UIN).Scan(&exists); err != nil {
+					return err
+				}
+				if exists {
+					continue
+				}
 			}
-		}
-		stamp := domain.Timestamp()
-		if _, err := tx.ExecContext(ctx, `INSERT INTO car_fines (car_id, kind, uin, amount_kopecks, discount_amount_kopecks, discount_until, issued_on, status, notes, created_at, updated_at)
+			stamp := domain.Timestamp()
+			if _, err := tx.ExecContext(ctx, `INSERT INTO car_fines (car_id, kind, uin, amount_kopecks, discount_amount_kopecks, discount_until, issued_on, status, notes, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?, ?)`,
-			s.scope.CarID, input.Kind, input.UIN, input.AmountKopecks, input.DiscountAmountKopecks,
-			input.DiscountUntil, input.IssuedOn, input.Notes, stamp, stamp); err != nil {
-			return 0, err
+				s.scope.CarID, input.Kind, input.UIN, input.AmountKopecks, input.DiscountAmountKopecks,
+				input.DiscountUntil, input.IssuedOn, input.Notes, stamp, stamp); err != nil {
+				return err
+			}
+			imported++
 		}
-		imported++
-	}
-	if err := tx.Commit(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return 0, err
 	}
 	return imported, nil
@@ -282,16 +258,11 @@ func (s *MaintenanceRepo) SaveTaxProfile(ctx context.Context, input domain.TaxPr
 	if err != nil {
 		return domain.TaxProfile{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.TaxProfile{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.TaxProfile{}, err
-	}
-	stamp := domain.Timestamp()
-	profile, err := scanTaxProfile(tx.QueryRowContext(ctx, `INSERT INTO car_tax_profiles
+	var profile domain.TaxProfile
+	err = withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		stamp := domain.Timestamp()
+		profile, err = scanTaxProfile(tx.QueryRowContext(ctx, `INSERT INTO car_tax_profiles
 		(car_id, region_code, horsepower, luxury_coeff, ownership_months, kbm_class, estimated_tax_kopecks, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (car_id) DO UPDATE SET
@@ -300,12 +271,11 @@ func (s *MaintenanceRepo) SaveTaxProfile(ctx context.Context, input domain.TaxPr
 			kbm_class = excluded.kbm_class, estimated_tax_kopecks = excluded.estimated_tax_kopecks,
 			updated_at = excluded.updated_at
 		RETURNING region_code, horsepower, luxury_coeff, ownership_months, kbm_class, estimated_tax_kopecks, updated_at`,
-		s.scope.CarID, computed.RegionCode, computed.Horsepower, computed.LuxuryCoeff, computed.OwnershipMonths,
-		computed.KBMClass, computed.EstimatedTaxKopecks, stamp))
+			s.scope.CarID, computed.RegionCode, computed.Horsepower, computed.LuxuryCoeff, computed.OwnershipMonths,
+			computed.KBMClass, computed.EstimatedTaxKopecks, stamp))
+		return err
+	})
 	if err != nil {
-		return domain.TaxProfile{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.TaxProfile{}, err
 	}
 	return profile, nil

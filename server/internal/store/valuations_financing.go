@@ -94,30 +94,22 @@ func (s *CarRepo) SaveValuation(ctx context.Context, input domain.ValuationInput
 	if err := input.Normalize(); err != nil {
 		return domain.CarValuation{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.CarValuation{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.CarValuation{}, err
-	}
-	createdAt := domain.Timestamp()
-	v := domain.CarValuation{
-		ValuedOn:      input.ValuedOn,
-		AmountKopecks: input.AmountKopecks,
-		Source:        input.Source,
-		Note:          input.Note,
-		CreatedAt:     createdAt,
-	}
-	err = tx.QueryRowContext(ctx, `
+	var v domain.CarValuation
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		createdAt := domain.Timestamp()
+		v = domain.CarValuation{
+			ValuedOn:      input.ValuedOn,
+			AmountKopecks: input.AmountKopecks,
+			Source:        input.Source,
+			Note:          input.Note,
+			CreatedAt:     createdAt,
+		}
+		return tx.QueryRowContext(ctx, `
 		INSERT INTO car_valuations (car_id, valued_on, amount_kopecks, source, note, created_at)
 		VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-		s.scope.CarID, v.ValuedOn, v.AmountKopecks, v.Source, v.Note, v.CreatedAt).Scan(&v.ID)
+			s.scope.CarID, v.ValuedOn, v.AmountKopecks, v.Source, v.Note, v.CreatedAt).Scan(&v.ID)
+	})
 	if err != nil {
-		return domain.CarValuation{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.CarValuation{}, err
 	}
 	return v, nil
@@ -127,26 +119,20 @@ func (s *CarRepo) DeleteValuation(ctx context.Context, id int64) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM car_valuations WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
-	if err != nil {
-		return err
-	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-	return tx.Commit()
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM car_valuations WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
+		if err != nil {
+			return err
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 const financingColumns = `car_id, kind, principal_kopecks, annual_rate_bps, term_months,
@@ -202,16 +188,11 @@ func (s *CarRepo) SaveFinancing(ctx context.Context, input domain.FinancingInput
 	if err != nil {
 		return domain.Financing{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Financing{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.Financing{}, err
-	}
-	updatedAt := domain.Timestamp()
-	_, err = tx.ExecContext(ctx, `
+	var updatedAt string
+	err = withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		updatedAt = domain.Timestamp()
+		_, err = tx.ExecContext(ctx, `
 		INSERT INTO car_financing (car_id, kind, principal_kopecks, annual_rate_bps, term_months,
 			start_date, schedule_type, extra_payments_json, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -224,12 +205,11 @@ func (s *CarRepo) SaveFinancing(ctx context.Context, input domain.FinancingInput
 			schedule_type = excluded.schedule_type,
 			extra_payments_json = excluded.extra_payments_json,
 			updated_at = excluded.updated_at`,
-		s.scope.CarID, input.Kind, input.PrincipalKopecks, input.AnnualRateBps, input.TermMonths,
-		input.StartDate, input.ScheduleType, string(rawExtras), updatedAt)
+			s.scope.CarID, input.Kind, input.PrincipalKopecks, input.AnnualRateBps, input.TermMonths,
+			input.StartDate, input.ScheduleType, string(rawExtras), updatedAt)
+		return err
+	})
 	if err != nil {
-		return domain.Financing{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.Financing{}, err
 	}
 	return domain.Financing{FinancingInput: input, UpdatedAt: updatedAt}, nil
@@ -239,16 +219,10 @@ func (s *CarRepo) DeleteFinancing(ctx context.Context) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM car_financing WHERE car_id = ?`, s.scope.CarID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM car_financing WHERE car_id = ?`, s.scope.CarID); err != nil {
+			return err
+		}
+		return nil
+	})
 }

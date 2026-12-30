@@ -91,49 +91,41 @@ func (s *ParkingRepo) StartParking(ctx context.Context, in domain.StartParkingIn
 	if err := in.Validate(); err != nil {
 		return p, "", err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return p, "", err
-	}
-	defer tx.Rollback()
-	if err = s.requireActiveCarTx(ctx, tx); err != nil {
-		return p, "", err
-	}
-	active, err := s.activeParking(ctx, tx)
-	if err != nil {
-		return p, "", err
-	}
-	stamp := parkingTime(now)
-	if active != nil {
-		if err = s.parkingAuthor(*active); err != nil {
-			return p, "", err
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		active, err := s.activeParking(ctx, tx)
+		if err != nil {
+			return err
 		}
-		if _, err = tx.ExecContext(ctx, "UPDATE parking_sessions SET ended_at = ?, updated_at = ? WHERE car_id = ? AND id = ?", stamp, stamp, s.scope.CarID, active.ID); err != nil {
-			return p, "", err
+		stamp := parkingTime(now)
+		if active != nil {
+			if err = s.parkingAuthor(*active); err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, "UPDATE parking_sessions SET ended_at = ?, updated_at = ? WHERE car_id = ? AND id = ?", stamp, stamp, s.scope.CarID, active.ID); err != nil {
+				return err
+			}
 		}
-	}
-	var expires *string
-	if in.DurationMinutes != nil {
-		expires = new(parkingTime(now.Add(time.Duration(*in.DurationMinutes) * time.Minute)))
-	}
-	warn := domain.DefaultParkingWarnMinutes
-	if in.WarnMinutes != nil {
-		warn = *in.WarnMinutes
-	}
-	var file ParkingPhotoFile
-	if photo != nil {
-		file = *photo
-	}
-	p, err = scanParking(tx.QueryRowContext(ctx, `INSERT INTO parking_sessions
+		var expires *string
+		if in.DurationMinutes != nil {
+			expires = new(parkingTime(now.Add(time.Duration(*in.DurationMinutes) * time.Minute)))
+		}
+		warn := domain.DefaultParkingWarnMinutes
+		if in.WarnMinutes != nil {
+			warn = *in.WarnMinutes
+		}
+		var file ParkingPhotoFile
+		if photo != nil {
+			file = *photo
+		}
+		p, err = scanParking(tx.QueryRowContext(ctx, `INSERT INTO parking_sessions
 		(car_id, spot_note, zone_code, city_code, latitude, longitude, photo_path, photo_mime, photo_size,
 		 started_at, expires_at, warn_minutes, hourly_rate_kopecks, created_by, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+parkingColumns,
-		s.scope.CarID, in.SpotNote, in.ZoneCode, in.CityCode, in.Latitude, in.Longitude,
-		file.Path, file.MIME, file.Size, stamp, expires, warn, in.HourlyRateKopecks, s.parkingActor(), stamp, stamp))
-	if err != nil {
-		return p, "", err
-	}
-	return p, "", tx.Commit()
+			s.scope.CarID, in.SpotNote, in.ZoneCode, in.CityCode, in.Latitude, in.Longitude,
+			file.Path, file.MIME, file.Size, stamp, expires, warn, in.HourlyRateKopecks, s.parkingActor(), stamp, stamp))
+		return err
+	})
+	return p, "", err
 }
 
 func (s *ParkingRepo) UpdateParking(ctx context.Context, id int64, in domain.UpdateParkingInput, now time.Time) (domain.ParkingSession, error) {

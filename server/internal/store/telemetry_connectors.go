@@ -66,55 +66,43 @@ func (s *CarRepo) CreateTelemetryConnector(ctx context.Context, input domain.Tel
 	if err := input.NormalizeAndValidate(); err != nil {
 		return domain.TelemetryConnector{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.TelemetryConnector{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.TelemetryConnector{}, err
-	}
-	enabled := 0
-	if input.EnabledValue() {
-		enabled = 1
-	}
-	stamp := domain.Timestamp()
-	connector, _, err := scanTelemetryConnector(tx.QueryRowContext(ctx, `
+	var connector domain.TelemetryConnector
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		enabled := 0
+		if input.EnabledValue() {
+			enabled = 1
+		}
+		stamp := domain.Timestamp()
+		connector, _, err = scanTelemetryConnector(tx.QueryRowContext(ctx, `
 		INSERT INTO telemetry_connectors (car_id, provider, label, config_encrypted, enabled,
 		    last_error, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, '', ?, ?)
 		RETURNING `+telemetryConnectorColumns,
-		s.scope.CarID, input.Provider, input.Label, configEncrypted, enabled, stamp, stamp))
+			s.scope.CarID, input.Provider, input.Label, configEncrypted, enabled, stamp, stamp))
+		return err
+	})
 	if err != nil {
-		return domain.TelemetryConnector{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.TelemetryConnector{}, err
 	}
 	return connector, nil
 }
 
 func (s *CarRepo) DeleteTelemetryConnector(ctx context.Context, id int64) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return err
-	}
-	result, err := tx.ExecContext(ctx, `DELETE FROM telemetry_connectors WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count == 0 {
-		return ErrNotFound
-	}
-	return tx.Commit()
+	return withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, `DELETE FROM telemetry_connectors WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // RecordTelemetryConnectorSync records a successful sync when syncedAt is set,
@@ -124,31 +112,24 @@ func (s *CarRepo) RecordTelemetryConnectorSync(ctx context.Context, id int64, sy
 	if utf8.RuneCountInString(lastError) > 500 {
 		lastError = string([]rune(lastError)[:500])
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.TelemetryConnector{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.TelemetryConnector{}, err
-	}
-	stamp := domain.Timestamp()
 	var connector domain.TelemetryConnector
-	if syncedAt != nil {
-		connector, _, err = scanTelemetryConnector(tx.QueryRowContext(ctx, `
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		stamp := domain.Timestamp()
+		if syncedAt != nil {
+			connector, _, err = scanTelemetryConnector(tx.QueryRowContext(ctx, `
 			UPDATE telemetry_connectors SET last_sync_at = ?, last_error = ?, updated_at = ?
 			WHERE car_id = ? AND id = ? RETURNING `+telemetryConnectorColumns,
-			*syncedAt, lastError, stamp, s.scope.CarID, id))
-	} else {
-		connector, _, err = scanTelemetryConnector(tx.QueryRowContext(ctx, `
+				*syncedAt, lastError, stamp, s.scope.CarID, id))
+		} else {
+			connector, _, err = scanTelemetryConnector(tx.QueryRowContext(ctx, `
 			UPDATE telemetry_connectors SET last_error = ?, updated_at = ?
 			WHERE car_id = ? AND id = ? RETURNING `+telemetryConnectorColumns,
-			lastError, stamp, s.scope.CarID, id))
-	}
+				lastError, stamp, s.scope.CarID, id))
+		}
+		return err
+	})
 	if err != nil {
-		return domain.TelemetryConnector{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.TelemetryConnector{}, err
 	}
 	return connector, nil

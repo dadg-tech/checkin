@@ -219,18 +219,19 @@ func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput, key s
 }
 
 func (s *CarRepo) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *int) (Trip, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return Trip{}, err
-	}
-	defer tx.Rollback()
-	if err = s.requireActiveCarTx(ctx, tx); err != nil {
-		return Trip{}, err
-	}
-	if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
-		return Trip{}, err
-	}
-	return s.finishTripTx(ctx, tx, id, km, offsetMinutes)
+	var trip Trip
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		if err := s.requireAuthor(ctx, tx, "trips", id); err != nil {
+			return err
+		}
+		now, err := s.finishTripStateTx(ctx, tx, id, km, offsetMinutes)
+		if err != nil {
+			return err
+		}
+		trip, err = s.tripForWrite(ctx, tx, id, now)
+		return err
+	})
+	return trip, err
 }
 
 func (s *CarRepo) finishTripStateTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (time.Time, error) {
@@ -268,14 +269,6 @@ func (s *CarRepo) finishTripStateTx(ctx context.Context, tx *sql.Tx, id, km int6
 		return time.Time{}, err
 	}
 	return now, nil
-}
-
-func (s *CarRepo) finishTripTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (Trip, error) {
-	now, err := s.finishTripStateTx(ctx, tx, id, km, offsetMinutes)
-	if err != nil {
-		return Trip{}, err
-	}
-	return s.commitTrip(ctx, tx, id, now)
 }
 
 // AutoFinishTrip closes the active trip. A caller-supplied key binds all
@@ -349,37 +342,34 @@ func (s *CarRepo) AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *i
 }
 
 func (s *CarRepo) UpdateTrip(ctx context.Context, id int64, input TripUpdateInput) (Trip, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return Trip{}, err
-	}
-	defer tx.Rollback()
-	if err = s.requireActiveCarTx(ctx, tx); err != nil {
-		return Trip{}, err
-	}
-	if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
-		return Trip{}, err
-	}
-	row, err := scanTrip(ctx, tx, tripSelect(s.isPG())+` AND t.id = ?`, s.scope.CarID, id)
-	if err != nil {
-		return Trip{}, err
-	}
-	purpose, source := row.trip.Purpose, row.trip.Source
-	if input.Purpose != nil {
-		purpose, err = domain.NormalizeTripPurpose(*input.Purpose)
-		if err != nil {
-			return Trip{}, err
+	var trip Trip
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		if err := s.requireAuthor(ctx, tx, "trips", id); err != nil {
+			return err
 		}
-	}
-	if input.Source != nil {
-		source, err = domain.NormalizeTripSource(*input.Source)
+		row, err := scanTrip(ctx, tx, tripSelect(s.isPG())+` AND t.id = ?`, s.scope.CarID, id)
 		if err != nil {
-			return Trip{}, err
+			return err
 		}
-	}
-	if _, err = tx.ExecContext(ctx, `UPDATE trips SET purpose = ?, source = ? WHERE car_id = ? AND id = ?`,
-		purpose, source, s.scope.CarID, id); err != nil {
-		return Trip{}, err
-	}
-	return s.commitTrip(ctx, tx, id, time.Now())
+		purpose, source := row.trip.Purpose, row.trip.Source
+		if input.Purpose != nil {
+			purpose, err = domain.NormalizeTripPurpose(*input.Purpose)
+			if err != nil {
+				return err
+			}
+		}
+		if input.Source != nil {
+			source, err = domain.NormalizeTripSource(*input.Source)
+			if err != nil {
+				return err
+			}
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE trips SET purpose = ?, source = ? WHERE car_id = ? AND id = ?`,
+			purpose, source, s.scope.CarID, id); err != nil {
+			return err
+		}
+		trip, err = s.tripForWrite(ctx, tx, id, time.Now())
+		return err
+	})
+	return trip, err
 }

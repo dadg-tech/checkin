@@ -286,6 +286,14 @@ func (s *CarRepo) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
 }
 
 func (s *CarRepo) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
+	trip, err := s.tripForWrite(ctx, tx, id, now)
+	if err != nil {
+		return Trip{}, err
+	}
+	return trip, tx.Commit()
+}
+
+func (s *CarRepo) tripForWrite(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
 	row, err := scanTrip(ctx, tx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id)
 	if err != nil {
 		return Trip{}, err
@@ -294,7 +302,7 @@ func (s *CarRepo) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time
 	if err != nil {
 		return Trip{}, err
 	}
-	return trip, tx.Commit()
+	return trip, nil
 }
 
 func (s *CarRepo) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64, now time.Time) error {

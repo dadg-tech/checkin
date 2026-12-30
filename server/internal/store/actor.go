@@ -157,6 +157,21 @@ func (s *carCore) requireActiveOwnerTx(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
+func withCarWriteTx(ctx context.Context, s *carCore, fn func(*sql.Tx) error) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *carCore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
 	if s.scope.Role == string(domain.RoleViewer) {
 		return ErrCarForbidden

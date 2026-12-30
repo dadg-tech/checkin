@@ -76,50 +76,43 @@ type SymptomPatch struct {
 }
 
 func (s *SymptomRepo) UpdateSymptom(ctx context.Context, id int64, patch SymptomPatch) (domain.Symptom, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.Symptom{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.Symptom{}, err
-	}
-	entry, err := symptomByID(ctx, tx, s.scope.CarID, id)
-	if err != nil {
-		return domain.Symptom{}, err
-	}
-	if patch.Note != nil {
-		entry.Note = strings.TrimSpace(*patch.Note)
-	}
-	if patch.Date != nil {
-		entry.Date = strings.TrimSpace(*patch.Date)
-	}
-	if patch.SetOdometerKm {
-		entry.OdometerKm = patch.OdometerKm
-	}
-	if patch.SetAmbientTempC {
-		entry.AmbientTempC = patch.AmbientTempC
-	}
-	if patch.SetDrivingConditions {
-		entry.DrivingConditions = patch.DrivingConditions
-		if entry.DrivingConditions == nil {
-			entry.DrivingConditions = []domain.DrivingCondition{}
+	var saved domain.Symptom
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		entry, err := symptomByID(ctx, tx, s.scope.CarID, id)
+		if err != nil {
+			return err
 		}
-	}
-	if err := domain.ValidateSymptom(entry); err != nil {
-		return domain.Symptom{}, err
-	}
-	saved, err := scanSymptom(tx.QueryRowContext(ctx, `
+		if patch.Note != nil {
+			entry.Note = strings.TrimSpace(*patch.Note)
+		}
+		if patch.Date != nil {
+			entry.Date = strings.TrimSpace(*patch.Date)
+		}
+		if patch.SetOdometerKm {
+			entry.OdometerKm = patch.OdometerKm
+		}
+		if patch.SetAmbientTempC {
+			entry.AmbientTempC = patch.AmbientTempC
+		}
+		if patch.SetDrivingConditions {
+			entry.DrivingConditions = patch.DrivingConditions
+			if entry.DrivingConditions == nil {
+				entry.DrivingConditions = []domain.DrivingCondition{}
+			}
+		}
+		if err := domain.ValidateSymptom(entry); err != nil {
+			return err
+		}
+		saved, err = scanSymptom(tx.QueryRowContext(ctx, `
 		UPDATE symptoms
 		SET recorded_date = ?, odometer_km = ?, note = ?, ambient_temp_c = ?, driving_conditions_json = ?
 		WHERE car_id = ? AND id = ?
 		RETURNING `+symptomColumns,
-		entry.Date, entry.OdometerKm, entry.Note, entry.AmbientTempC, symptomDrivingJSON(entry.DrivingConditions),
-		s.scope.CarID, id))
+			entry.Date, entry.OdometerKm, entry.Note, entry.AmbientTempC, symptomDrivingJSON(entry.DrivingConditions),
+			s.scope.CarID, id))
+		return err
+	})
 	if err != nil {
-		return domain.Symptom{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.Symptom{}, err
 	}
 	return saved, nil
@@ -137,35 +130,32 @@ func (s *SymptomRepo) DeleteSymptom(ctx context.Context, id int64) (string, erro
 // DeleteSymptomMedia deletes a symptom and returns every stored file that must
 // be removed from the upload store, including child attachments.
 func (s *SymptomRepo) DeleteSymptomMedia(ctx context.Context, id int64) ([]string, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
+	var paths []string
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		var legacy string
+		err = tx.QueryRowContext(ctx, "SELECT COALESCE(file_path, '') FROM symptoms WHERE car_id = ? AND id = ?", s.scope.CarID, id).Scan(&legacy)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		paths = make([]string, 0, 2)
+		if legacy != "" {
+			paths = append(paths, legacy)
+		}
+		attachments, err := queryItemsInto(ctx, tx, scanFilePath, nil, "SELECT file_path FROM symptom_attachments WHERE car_id = ? AND symptom_id = ?", s.scope.CarID, id)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, attachments...)
+		if _, err = tx.ExecContext(ctx, "DELETE FROM symptoms WHERE car_id = ? AND id = ?", s.scope.CarID, id); err != nil {
+			return err
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return nil, err
-	}
-	var legacy string
-	err = tx.QueryRowContext(ctx, "SELECT COALESCE(file_path, '') FROM symptoms WHERE car_id = ? AND id = ?", s.scope.CarID, id).Scan(&legacy)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	paths := make([]string, 0, 2)
-	if legacy != "" {
-		paths = append(paths, legacy)
-	}
-	attachments, err := queryItemsInto(ctx, tx, scanFilePath, nil, "SELECT file_path FROM symptom_attachments WHERE car_id = ? AND symptom_id = ?", s.scope.CarID, id)
-	if err != nil {
-		return nil, err
-	}
-	paths = append(paths, attachments...)
-	if _, err = tx.ExecContext(ctx, "DELETE FROM symptoms WHERE car_id = ? AND id = ?", s.scope.CarID, id); err != nil {
-		return nil, err
-	}
-	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
 	return paths, nil
@@ -395,59 +385,46 @@ func (s *SymptomRepo) CreateSymptomAttachment(ctx context.Context, item domain.S
 		path.Clean(item.FilePath) != item.FilePath {
 		return domain.SymptomAttachment{}, ErrNotFound
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.SymptomAttachment{}, err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.SymptomAttachment{}, err
-	}
-	if err := s.requireSymptom(ctx, tx, item.SymptomID); err != nil {
-		return domain.SymptomAttachment{}, err
-	}
-	if err := s.checkMediaQuota(ctx, tx, item.SizeBytes, 1, false); err != nil {
-		return domain.SymptomAttachment{}, err
-	}
-	item.CreatedAt = domain.Timestamp()
-	saved, err := scanSymptomAttachment(tx.QueryRowContext(ctx, `
+	var saved domain.SymptomAttachment
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		if err := s.requireSymptom(ctx, tx, item.SymptomID); err != nil {
+			return err
+		}
+		if err := s.checkMediaQuota(ctx, tx, item.SizeBytes, 1, false); err != nil {
+			return err
+		}
+		item.CreatedAt = domain.Timestamp()
+		saved, err = scanSymptomAttachment(tx.QueryRowContext(ctx, `
 		INSERT INTO symptom_attachments (car_id, symptom_id, media_kind, file_path, content_type, file_digest, duration_sec, size_bytes, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING `+symptomAttachmentColumns,
-		s.scope.CarID, item.SymptomID, item.MediaKind, item.FilePath, item.ContentType, item.FileDigest,
-		item.DurationSec, item.SizeBytes, item.CreatedAt))
+			s.scope.CarID, item.SymptomID, item.MediaKind, item.FilePath, item.ContentType, item.FileDigest,
+			item.DurationSec, item.SizeBytes, item.CreatedAt))
+		return err
+	})
 	if err != nil {
-		return domain.SymptomAttachment{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return domain.SymptomAttachment{}, err
 	}
 	return saved, nil
 }
 
 func (s *SymptomRepo) DeleteSymptomAttachment(ctx context.Context, symptomID, id int64) (string, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback()
-	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return "", err
-	}
-	if err := s.requireSymptom(ctx, tx, symptomID); err != nil {
-		return "", err
-	}
 	var filePath string
-	err = tx.QueryRowContext(ctx,
-		"DELETE FROM symptom_attachments WHERE car_id = ? AND symptom_id = ? AND id = ? RETURNING file_path",
-		s.scope.CarID, symptomID, id).Scan(&filePath)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
+	err := withCarWriteTx(ctx, s.carCore, func(tx *sql.Tx) error {
+		var err error
+		if err := s.requireSymptom(ctx, tx, symptomID); err != nil {
+			return err
+		}
+		err = tx.QueryRowContext(ctx,
+			"DELETE FROM symptom_attachments WHERE car_id = ? AND symptom_id = ? AND id = ? RETURNING file_path",
+			s.scope.CarID, symptomID, id).Scan(&filePath)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	})
 	if err != nil {
-		return "", err
-	}
-	if err := tx.Commit(); err != nil {
 		return "", err
 	}
 	return filePath, nil
