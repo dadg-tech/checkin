@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
@@ -49,6 +50,38 @@ func (a *garageAPI) latestTelemetry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sendJSON(w, http.StatusOK, event)
+}
+
+func (a *API) listOBDTrips(w http.ResponseWriter, r *http.Request) {
+	limit := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			handleError(w, r, &domain.ValidationError{Field: "limit", Message: "Укажите число поездок от 1 до 200."})
+			return
+		}
+		limit = parsed
+	}
+	items, err := carRequest(r).garage.OBDTrips(r.Context(), limit)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, itemList[domain.StoredOBDTrip]{Items: items})
+}
+
+func (a *API) obdTrip(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		handleError(w, r, store.ErrNotFound)
+		return
+	}
+	trip, err := carRequest(r).garage.OBDTrip(r.Context(), id)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, trip)
 }
 
 type telemetryDraftStore interface {

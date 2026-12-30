@@ -2602,7 +2602,7 @@ export interface CreateMcpTokenResponse {
   item: McpToken;
 }
 
-export type AutomationTokenScope = "fuel" | "odometer" | "watch" | "notice" | "widget";
+export type AutomationTokenScope = "fuel" | "odometer" | "watch" | "notice" | "widget" | "telemetry";
 
 export type AutomationFuelTank = "full" | "partial";
 
@@ -2651,6 +2651,76 @@ export interface AutomationHookResponse {
   id: number;
   created: boolean;
   message: string;
+}
+
+export interface OBDTripSample {
+  timestamp: string;
+  rpm?: number;
+  speedKmh?: number;
+  engineLoadPercent?: number;
+  throttlePercent?: number;
+  coolantTempC?: number;
+  fuelLevelPercent?: number;
+  moduleVoltage?: number;
+  intakeAirTempC?: number;
+  mapKPa?: number;
+  mafGramsPerSec?: number;
+  acceleratorPedalPercent?: number;
+  oilTempC?: number;
+  barometricPressureKPa?: number;
+  latitude?: number;
+  longitude?: number;
+  odometerKm?: number;
+  rawHex: Record<string, string>;
+}
+
+export interface OBDTripDTCSnapshot {
+  timestamp: string;
+  milOn: boolean;
+  dtcCount: number;
+  codes: string[];
+  rawHex: string;
+}
+
+export interface StoredOBDTrip {
+  id: number;
+  carId: number;
+  externalId: string;
+  startedAt: string;
+  endedAt?: string;
+  vin?: string;
+  adapterName: string;
+  isAutoDetected: boolean;
+  durationSeconds: number;
+  sampleCount: number;
+  dtcCount: number;
+  maxRpm?: number;
+  maxSpeedKmh?: number;
+  maxCoolantC?: number;
+  minCoolantC?: number;
+  avgVoltage?: number;
+  odometerKm?: number;
+  telemetryEventId?: number;
+  createdAt: string;
+  createdBy?: RecordAuthor;
+}
+
+export interface StoredOBDTripDetail extends StoredOBDTrip {
+  samples: OBDTripSample[];
+  dtcSnapshots: OBDTripDTCSnapshot[];
+}
+
+export interface OBDTripIngestRequest {
+  id: string;
+  startedAt: string;
+  endedAt?: string | null;
+  vin?: string | null;
+  adapterName: string;
+  isAutoDetected: boolean;
+  durationSeconds: number;
+  odometerKm?: number | null;
+  samples: OBDTripSample[];
+  dtcSnapshots: OBDTripDTCSnapshot[];
 }
 
 export interface AutomationBankNoticeHookRequest {
