@@ -1,6 +1,5 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
-import { GlassButton } from "../ui/GlassSurface.tsx";
 import { GroupedList, ListRow } from "../ui/GroupedList.tsx";
 import { Menu } from "../ui/Menu.tsx";
 import { useResolvedTheme } from "../lib/theme.ts";
@@ -25,7 +24,7 @@ import { shareLink } from "../lib/share-link.ts";
 import { buildPartsAppHref } from "../lib/shop-links.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
 import { useMobile, type Setting } from "./context.ts";
-import { AvatarImage, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { AvatarImage, BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { DocumentInboxSheet } from "./DocumentInboxSheet.tsx";
 import { MobileParkingClock } from "./ParkingTools.tsx";
 import "./More.css";
@@ -80,9 +79,7 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
   if (detailsOpen) return null;
   return <MobileSheet title={manage ? manageTitle : t("More.vehicles")} onClose={onClose}
     onBack={manage ? () => setManage(false) : onClose} className="mobile-profile-sheet more-garage-sheet"
-    headerAction={manage && <GlassButton ref={stageButton} className="panel-close more-picker-back" type="button" aria-label={t("More.back")} onClick={() => setManage(false)}>
-      <Glyph name="back" className="sm" />
-    </GlassButton>}>
+    headerAction={manage && <BackButton ref={stageButton} className="more-picker-back" aria-label={t("More.back")} onClick={() => setManage(false)} />}>
     {manage ? renderProfile(onClose, "garage") : <div ref={pickerBody} className="more-car-picker">
       <div>{cars.map(option => {
         const current = option.id === car.id;

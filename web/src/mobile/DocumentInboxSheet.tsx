@@ -6,8 +6,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { locale, t } from "../lib/i18n.ts";
 import { queryKeys, useMobileRecordsQuery } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
-import { GlassButton } from "../ui/GlassSurface.tsx";
-import { Glyph, MobileSheet } from "./ui.tsx";
+import { BackButton, MobileSheet } from "./ui.tsx";
 import { useInboundDraftReview } from "./useInboundDraftReview.ts";
 
 const DocumentInbox = lazy(() => import("./DocumentInbox.tsx"));
@@ -85,9 +84,7 @@ export function DocumentInboxSheet({ open, close, warrantyId }: {
   return <MobileSheet title={note ? noteTitle(note) : t("Documents.inbox")}
     sub={note ? timestamp.format(new Date(note.createdAt)) : undefined}
     onClose={note ? back : close} className="mobile-documents-sheet"
-    headerAction={note && <GlassButton type="button" className="panel-close order-first" aria-label={t("ui.back")} onClick={back}>
-      <Glyph name="back" className="sm" />
-    </GlassButton>}>
+    headerAction={note && <BackButton className="order-first" onClick={back} />}>
     <div hidden={Boolean(note)}><div className="mobile-documents-list">
       {records.data ? <Suspense fallback={loading}>
         <DocumentInbox key={warrantyId} warrantyId={warrantyId} inbound={inbound} mark={mark} records={records.data} onNote={openNote} close={close} />

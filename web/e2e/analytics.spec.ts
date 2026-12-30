@@ -35,7 +35,7 @@ test("mobile chart month opens the selected journal clear of the add button", as
   await current.press("ArrowLeft");
   await expect(page.getByRole("heading", { name: "Динамика", exact: true })).toBeVisible();
   await expect(page.locator(".expense-month")).toHaveValue("2026-12");
-  const open = page.locator(".chart-readout").getByRole("button", { name: /Ноябрь 2026.*987/ });
+  const open = page.locator(".chart-readout").getByRole("button", { name: /ноябрь 2026.*987/i });
   await expect(open).toContainText("Открыть операции за ноябрь 2026");
   await expect(open).toHaveAccessibleDescription("Открыть месяц");
   const add = page.getByRole("button", { name: "Новый расход", exact: true });

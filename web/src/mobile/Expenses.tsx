@@ -18,7 +18,7 @@ import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
 import { AccountingGapBanner } from "../components/AccountingGapBanner.tsx";
 import { HomeReserve } from "./HomeReserve.tsx";
 import { hasFreshMileage } from "./ServiceData.ts";
-import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { type MobileWorkspace, useMobile } from "./context.ts";
@@ -236,9 +236,8 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency,
       <span className="sr-only" aria-live="polite" aria-atomic="true">{moneyMonth(active.month, "heading")}: {money(active.totalKopecks)}</span>
       <button type="button" data-route-opener="chart-month" className="chart-open-month grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-tap max-w-full"
         aria-description={t("Expenses.openMonth")}
-        aria-label={t("Expenses.openTransactions", { month: moneyMonth(active.month, "heading") }) + ", " + money(active.totalKopecks)}
         onClick={() => onOpenMonth(active.month)}>
-        <span><span>{t("Expenses.openTransactions", { month: moneyMonth(active.month) })}</span><strong>{money(active.totalKopecks)}</strong></span>
+        <span><span>{t("Expenses.openTransactions", { month: moneyMonth(active.month) })}</span> <strong>{money(active.totalKopecks)}</strong></span>
         <Glyph name="chevron-right" className="sm" />
       </button>
       <div className="chart-foot"><span>{t("Expenses.averageOver7Months")}</span><b>{money(Math.round(total / points.length))}</b></div>
@@ -309,8 +308,7 @@ function AnalyticsTools({ onClose, month }: { onClose: () => void; month: string
   ];
   return <MobileSheet title={title} sub={detail ? moneyMonth(month, "heading") : undefined}
     onClose={onClose} onBack={detail ? back : onClose}
-    headerAction={detail && <button ref={backButton} type="button" className="min-w-tap min-h-tap grid place-items-center text-action"
-      aria-label={t("ui.back")} onClick={back}><Glyph name="back" /></button>}>
+    headerAction={detail && <BackButton ref={backButton} className="order-first" onClick={back} />}>
     {detail === "ownership" ? <OwnershipDetails month={month} onClose={onClose} />
       : detail === "compare" ? <Suspense fallback={<p role="status">{loading}</p>}>
         <div className="expenses-dashboard"><ExpenseComparison month={month} isOffline={!isOnline} inSheet /></div>

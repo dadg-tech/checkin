@@ -1,5 +1,5 @@
 import { GlassButton } from "../ui/GlassSurface.tsx";
-import { cloneElement, type ButtonHTMLAttributes, type ReactElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { cloneElement, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Sheet } from "../ui/Sheet.tsx";
 import { SheetPresence } from "../components/SheetHost.ts";
 import { t } from "../lib/i18n.ts";
@@ -29,6 +29,12 @@ export function MobileAvatar() {
   );
 }
 
+export function BackButton({ className = "", ...props }: ComponentPropsWithRef<"button">) {
+  return <button type="button" className={`m-back icon-only ${className}`.trim()} aria-label={t("ui.back")} {...props}>
+    <Glyph name="chevron-left" />
+  </button>;
+}
+
 export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   title: string;
   sub?: ReactNode;
@@ -37,16 +43,15 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   onSwipe?: (step: number) => void | false;
 }) {
   const { page, platform, openSearch } = useMobile();
+  const Heading = platform === "mobile" ? "h1" : "h2";
   const swipe = useHorizontalSwipe(Boolean(onSwipe), step => onSwipe?.(step), true);
   return (
     <header className={onBack ? "m-head has-back" : "m-head"}>
       <div className="m-head-main" {...(onSwipe && swipe)}>
         <div className="m-title-row">
-          {onBack && <GlassButton className="m-back icon-only" type="button" aria-label={t("ui.back")} onClick={onBack}>
-            <Glyph name="back" className="sm" />
-          </GlassButton>}
+          {onBack && <BackButton onClick={onBack} />}
           <div>
-            <h1 className="m-title">{title}</h1>
+            <Heading className="m-title">{title}</Heading>
             {sub && <div className="m-sub">{sub}</div>}
           </div>
         </div>

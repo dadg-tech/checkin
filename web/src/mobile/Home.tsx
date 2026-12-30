@@ -298,6 +298,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   }
 
   const compactMobile = mobile.platform === "mobile";
+  const VehicleHeading = compactMobile ? "h1" : "h2";
   const showLastFuel = Boolean(lastFuel) && !compactMobile;
   const showDailySpending = spending !== undefined && spending !== 0 && !compactMobile;
   const showEmptyMonthTile = emptyMonth && !compactMobile;
@@ -361,7 +362,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
     <header className="auto-head relative isolate grid items-center gap-x-[10px] gap-y-1 overflow-hidden px-4 py-3" {...swipe}>
       <div className="auto-id col-start-1 row-start-1 min-w-0">
         <div className="auto-id-row flex items-center justify-between gap-2">
-          <h1 className="min-w-0"><button className="inline-flex items-center min-h-tap max-w-full wrap-anywhere" ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}><span>{name}</span></button></h1>
+          <VehicleHeading className="min-w-0"><button className="inline-flex items-center min-h-tap max-w-full wrap-anywhere" ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}><span>{name}</span></button></VehicleHeading>
           {canArrange && <button type="button" className="auto-arrange-btn grid size-tap flex-none place-items-center rounded-circle"
             aria-haspopup="dialog" aria-label={t("Home.arrange")} title={t("Home.arrange")} onClick={() => setEditing(true)}>
             <Glyph name="sort" className="sm" />

@@ -241,7 +241,7 @@ function Chat() {
   return <>
     <header className="ask-head">
       {!wide && <MobileAvatar />}
-      {wide ? <><h1 className="sr-only">{t("Assistant.assistantChat")}</h1>{carPicker}</> : <h1>{carPicker}</h1>}
+      {wide ? carPicker : <h1>{carPicker}</h1>}
       <div>
         {(current.length > 0 || (wide && !!question.trim())) && <button type="button" data-chat-new aria-label={newChatTitle} title={newChatTitle} onClick={() => switchThread()}>
           <Glyph name="compose" />

@@ -3,7 +3,7 @@ import "../styles/secondary.css";
 import "./styles/service.css";
 import { Tabs } from "../ui/Tabs.tsx";
 import { Popover } from "../ui/Popover.tsx";
-import { GlassButton, GlassSurface } from "../ui/GlassSurface.tsx";
+import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
@@ -53,7 +53,7 @@ import { canPostponeByWeek, hasFreshMileage, isPlanTask, serviceDay, serviceKm, 
 import { ServicePlanSheet, type ServicePlanPreset } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
 import { useLatestTelemetry } from "./telemetry.ts";
-import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
 import "./Service.css";
 import "./master-detail.css";
@@ -75,9 +75,7 @@ export function ServiceTools({ onClose }: { onClose: () => void }) {
     });
   }
   if (tires) return <MobileSheet title={t("CarCheatSheet.tires")} onClose={onClose} onBack={() => showTires(false)}
-    headerAction={<GlassButton ref={stageButton} className="panel-close order-first" type="button" aria-label={t("ui.back")} onClick={() => showTires(false)}>
-      <Glyph name="back" className="sm" />
-    </GlassButton>}>
+    headerAction={<BackButton ref={stageButton} className="order-first" onClick={() => showTires(false)} />}>
     <Suspense fallback={<p role="status">{t("Service.loadingTires")}</p>}>
       <TireSets car={car} isOffline={!isOnline} />
     </Suspense>

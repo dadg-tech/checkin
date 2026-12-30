@@ -220,8 +220,11 @@
 [data-platform] .screen { @apply bg-canvas; }
 [data-platform] .m-view { @apply gap-[14px]; }
 [data-platform] .m-head .m-sub { @apply text-caption; }
-[data-platform] .m-back.icon-only { @apply size-tap elevation-flat surface-none text-action frame-reset; }
-.app-viewport[data-platform] :is(.garage-bar .events-trigger, .m-actions .m-icon, .m-actions .avatar, .mobile-profile-id .avatar, .m-back.icon-only, .panel-close, .master-detail-close) {
+[data-platform] .m-back.icon-only {
+  @apply grid place-items-center flex-none size-tap m-0 p-0 elevation-flat surface-none text-action frame-reset transform-none;
+  & .ic { @apply size-[22px]; }
+}
+.app-viewport[data-platform] :is(.garage-bar .events-trigger, .m-actions .m-icon, .m-actions .avatar, .mobile-profile-id .avatar, .panel-close, .master-detail-close) {
   @apply grid place-items-center flex-none size-tap m-0 p-0 rounded-circle frame-glass text-content text-label-copy;
   background: var(--grouped-row);
   @apply elevation-control transform-none;

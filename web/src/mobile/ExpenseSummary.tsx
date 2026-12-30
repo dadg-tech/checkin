@@ -159,7 +159,7 @@ export function ExpenseSummary({ month, today, currency, categories, timeline, m
     {expanded && <>
       {weekly && <div className="spend-week">
         <button type="button" aria-label={t("Expenses.previousWeek")} disabled={!shiftDay(end, -7).startsWith(month)}
-          onClick={() => changeWeek((week ?? 0) + 1)}><Glyph name="back" /></button>
+          onClick={() => changeWeek((week ?? 0) + 1)}><Glyph name="chevron-left" /></button>
         <span role="status">{formatDateRangeRu(start, end, Number(today.slice(0, 4)))}</span>
         <button type="button" aria-label={t("Expenses.nextWeek")} disabled={!week}
           onClick={() => changeWeek((week ?? 0) - 1)}><Glyph name="chevron-right" /></button>

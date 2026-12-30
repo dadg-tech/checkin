@@ -6,8 +6,7 @@ import type { TabId } from "../lib/tab-memory.ts";
 import { useMobile, type MobilePage } from "../mobile/context.ts";
 import { DocumentInboxSheet } from "../mobile/DocumentInboxSheet.tsx";
 import { moneyMonth } from "../mobile/MoneyData.ts";
-import { Glyph, MobileSheet } from "../mobile/ui.tsx";
-import { GlassButton } from "../ui/GlassSurface.tsx";
+import { BackButton, Glyph, MobileSheet } from "../mobile/ui.tsx";
 import { LazyPanel } from "../components/ChunkBoundary.tsx";
 
 export type PrimaryTabId = Exclude<TabId, "journal" | "car">;
@@ -103,9 +102,7 @@ export function WorkspaceToolbar({ children, disabled, onSectionKey }: {
   }, [disabled, mac, canAddExpense, shortcuts, onSectionKey, openComposer, openExpense]);
   return <header className="workspace-toolbar">
     <div className={page === "profile" ? "m-title-row" : undefined}>
-      {page === "profile" && <GlassButton className="m-back icon-only" type="button" aria-label={t("ui.back")} onClick={back}>
-        <Glyph name="back" className="sm" />
-      </GlassButton>}
+      {page === "profile" && <BackButton onClick={back} />}
       <h1>{title}</h1>{page === "expenses" && <p>{moneyMonth(journal.month, "heading")}</p>}
     </div>
     <button type="button" className="workspace-find" data-route-opener="search" title={t("WorkspaceChrome.searchTheApp")}

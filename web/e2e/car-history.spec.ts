@@ -32,7 +32,7 @@ test("история загружается по запросу и объеди�
   if (page.viewportSize()?.width === 320) {
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     expect(await history.locator(".history-heading").evaluate(header => {
-      const heading = header.querySelector("h2")!;
+      const heading = header.querySelector("#history-heading")!;
       const select = header.querySelector("select")!;
       return select.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom &&
         heading.scrollWidth <= heading.clientWidth + 1;

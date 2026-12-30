@@ -33,7 +33,7 @@ async function seedGarage(page: Page, telegramId: number, long = false) {
   ]) await expect(await page.request.post(`${path}/expenses`, { data })).toBeOK();
   await page.goto("/");
   if (page.viewportSize()!.width >= 768) await expect(page.locator(".last-refuel")).toContainText(/44,2/);
-  await expect(page.locator(".auto-id h1 button")).toContainText("BMW 530i");
+  await expect(page.locator(".auto-id :is(h1, h2) button")).toContainText("BMW 530i");
   await page.locator(".auto-photo").evaluate(async frame => { await frame.querySelector("img")?.decode(); });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
@@ -862,7 +862,7 @@ test("document expiry returns focus to the row and then the garage", async ({ pa
   await expect(opener).toBeFocused();
   const card = page.locator('[data-document-expiry="license"]');
   await expect(card).toContainText("05.05.2025");
-  const carTitle = page.locator(".auto-id h1 button");
+  const carTitle = page.locator(".auto-id :is(h1, h2) button");
   expect(await carTitle.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   for (const label of [card.locator(".mobile-doc-card-date"), card.locator("strong")]) {
     expect(await label.evaluate(el => {
@@ -877,7 +877,7 @@ test("vehicle picker keeps large titles readable and restores focus", async ({ p
   test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
   await seedGarage(page, 749498000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  const trigger = page.locator(".auto-id h1 button");
+  const trigger = page.locator(".auto-id :is(h1, h2) button");
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog");
   const manage = dialog.getByRole("button", { name: /Добавление и архив машин/ });

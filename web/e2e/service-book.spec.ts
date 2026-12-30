@@ -24,7 +24,7 @@ async function openBookFromPicker(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", route => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
-  const opener = page.locator(".auto-id h1 button");
+  const opener = page.locator(".auto-id :is(h1, h2) button");
   const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
   await opener.click();
   await picker.getByRole("button", { name: "Сервисная книжка и QR", exact: true }).click();

@@ -12,6 +12,7 @@ import { formatOdometerKm, formatWrappableKopecks, signedMoneyAmount } from "../
 import { useCarHistoryQuery } from "../lib/queries.ts";
 import { isBmw, recordCount } from "../lib/service-map.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
+import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
 import { CarCover } from "./CarCover.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { RecordByline } from "./RecordByline.tsx";
@@ -150,6 +151,9 @@ function TimelineEntry({ item, actions, measurement, expanded, toggle }: {
 }
 
 export default function CarHistory({ car, carName, onBack, fromVehicle, onAddExpense, ...actions }: CarHistoryProps) {
+  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
+  const Heading = compact ? "h1" : "h2";
+  const SectionHeading = compact ? "h2" : "h3";
   const backLabel = fromVehicle ? t("CarHistory.backToVehicle") : t("CarHistory.backToTransactions");
   const [filter, setFilter] = useTabFilter("history", initial);
   const search = useRef<HTMLInputElement>(null);
@@ -187,10 +191,10 @@ export default function CarHistory({ car, carName, onBack, fromVehicle, onAddExp
   return (
     <section className="car-history" aria-labelledby="history-heading">
       <header className="history-heading">
-        <button type="button" className="section-action" aria-label={backLabel} onClick={onBack}>
-          <Icon name="back" size={18} /><span>{backLabel}</span>
+        <button type="button" className="section-action min-w-tap" aria-label={backLabel} onClick={onBack}>
+          <Icon name="chevron-left" size={22} /><span>{backLabel}</span>
         </button>
-        <h2 id="history-heading" className="desktop-page-title">{t("CarHistory.vehicleHistory")}</h2>
+        <Heading id="history-heading" className="desktop-page-title">{t("CarHistory.vehicleHistory")}</Heading>
         <select aria-label={t("CarHistory.historyYear")} value={year} onChange={event => update({ year: event.target.value, month: "" })}>
           {!data?.availableYears.includes(year) && <option value={year}>{year || "…"}</option>}
           {data?.availableYears.map(value => <option key={value} value={value}>{value}</option>)}
@@ -218,7 +222,7 @@ export default function CarHistory({ car, carName, onBack, fromVehicle, onAddExp
           <div className="history-panel ios-group">
             <div className="history-vehicle">
               <div>
-                <h3>{carName}</h3>
+                <SectionHeading>{carName}</SectionHeading>
                 <span>{month ? formatMonthRu(month) : t("CarHistory.allOfYear", { year: year })}</span>
               </div>
               {studio ? (
@@ -274,7 +278,7 @@ export default function CarHistory({ car, carName, onBack, fromVehicle, onAddExp
             )}
             <VirtualRows items={Array.from(groups)} threshold={filter.limit > pageSize ? 4 : 12} itemKey={([month]) => month} estimate={([, group]) => 52 + 100 * group.length}>
               {([month, group], section) => <section {...section} className="history-group" aria-labelledby={`history-${month}`}>
-                <h3 id={`history-${month}`}>{formatMonthRu(month)}</h3>
+                <SectionHeading id={`history-${month}`}>{formatMonthRu(month)}</SectionHeading>
                 <ol>
                   <VirtualRows ordered items={group} itemKey={item => item.key} estimate={() => 100}>
                     {(item, row) => <TimelineEntry measurement={row} item={item} actions={actions}

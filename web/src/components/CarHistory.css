@@ -13,7 +13,7 @@
   @apply flex items-center justify-between flex-wrap gap-2;
 }
 
-.history-heading h2 {
+.history-heading :is(h1, h2) {
   @apply flex-1 text-center;
   overflow-wrap: normal;
 }
@@ -24,7 +24,7 @@
     grid-template-columns: var(--tap-size) minmax(0, 1fr);
   }
   .history-heading .section-action span { @apply hidden; }
-  .history-heading h2 { @apply text-left; }
+  .history-heading :is(h1, h2) { @apply text-left; }
   .history-heading select { @apply col-span-full w-full; }
 }
 
@@ -48,7 +48,7 @@
   @apply flex-nowrap min-h-[84px];
 }
 
-.history-vehicle h3 {
+.history-vehicle :is(h2, h3) {
   @apply m-0 text-ui-title;
   letter-spacing: var(--tracking-title);
 }
@@ -136,7 +136,7 @@
 .history-group[data-index] { @apply mt-0 pt-5; }
 .history-entry:not([data-index]):nth-child(n+9) { content-visibility: auto; contain-intrinsic-block-size: auto 100px; }
 
-.history-group h3 {
+.history-group :is(h2, h3) {
   @apply text-ui-body;
   letter-spacing: -.015em;
   margin: 0 var(--space-1) var(--space-2);
@@ -228,12 +228,12 @@ button.history-row:focus-visible { outline-offset: -3px; }
 
 @media (max-width: 767px) {
   .car-history { @apply gap-2; }
-  .history-heading h2 { font-size: clamp(1rem, 5vw, var(--text-title)); }
+  .history-heading :is(h1, h2) { font-size: clamp(1rem, 5vw, var(--text-title)); }
   .history-heading .section-action { @apply w-tap; }
   .history-heading .section-action span { @apply hidden; }
   .history-layout { @apply gap-3; }
   .history-vehicle { padding: var(--space-3) var(--space-4) 0; @apply min-h-0; }
-  .history-vehicle h3 { @apply text-ui-body; }
+  .history-vehicle :is(h2, h3) { @apply text-ui-body; }
   .history-vehicle > picture > img, .history-vehicle .car-cover { @apply max-w-[132px]; }
   .history-totals { margin: var(--space-2) var(--space-4) 0; @apply pt-2; }
   .history-totals strong { @apply text-ui-body; }

@@ -169,7 +169,7 @@
   }
 }
 
-[data-platform] .auto-id h1 > button {
+[data-platform] .auto-id :is(h1, h2) > button {
   @apply p-0 frame-reset rounded-ui-xs surface-none text-inherit;
   font: inherit;
   letter-spacing: inherit;
@@ -553,7 +553,7 @@
 }
 [data-platform] .car-position i { background: var(--showroom-label); @apply opacity-50; transform: scaleX(1); }
 [data-platform] .car-position [data-current] { background: var(--sky); opacity: 1; transform: scaleX(2.8); }
-[data-platform] .auto-id h1 { font-size: clamp(1.375rem, 6.2vw, 1.75rem); @apply weight-semibold; line-height: 1.2; letter-spacing: -.025em; }
+[data-platform] .auto-id :is(h1, h2) { font-size: clamp(1.375rem, 6.2vw, 1.75rem); @apply weight-semibold; line-height: 1.2; letter-spacing: -.025em; }
 [data-platform] .auto-id p { @apply text-caption; color: var(--showroom-label); @apply system-weight-medium; }
 [data-platform] .auto-fact:empty { @apply hidden; }
 [data-platform] .auto-mileage {
@@ -646,7 +646,7 @@
   [data-layout="compact"] .auto-mileage { @apply col-span-full; }
   [data-layout="compact"] .auto-photo { grid-area: 3 / 1 / 4 / -1; @apply h-[100px]; }
 }
-[data-layout="compact"] .auto-id h1,
+[data-layout="compact"] .auto-id :is(h1, h2),
 [data-layout="compact"] .auto-mileage strong {
   @apply text-title weight-semibold;
 }
@@ -662,7 +662,7 @@
   [data-layout="compact"] .auto-mileage strong[data-long] { @apply text-body-copy; }
 }
 [data-layout="compact"] .home-dashboard .auto-start { @apply frame-reset pt-1; }
-[data-layout="compact"] .auto-head .auto-id h1 > button { @apply inline-flex items-center text-start; }
+[data-layout="compact"] .auto-head .auto-id :is(h1, h2) > button { @apply inline-flex items-center text-start; }
 [data-platform] .home-dashboard .home-first {
   @apply p-5 frame-outline rounded-mobile-card surface-base;
 }
@@ -886,7 +886,7 @@
   grid-template-columns: minmax(0, 1fr) min(36%, 280px);
   padding: var(--space-4) var(--space-6);
 }
-[data-layout="wide"] .view .home-dashboard .auto-id h1 { font-size: var(--fs-32); }
+[data-layout="wide"] .view .home-dashboard .auto-id :is(h1, h2) { font-size: var(--fs-32); }
 [data-layout="wide"] .view .home-dashboard .auto-mileage { @apply flex flex-wrap gap-3; }
 [data-layout="wide"] .view .home-dashboard .mileage-label { @apply text-caption; }
 [data-layout="wide"] .view .home-dashboard .auto-mileage strong { @apply text-title; }
@@ -967,7 +967,7 @@
 .garage-order > div:is([data-dragging], :has(.garage-grip:active)) { background: var(--brand-soft); }
 
 @media (hover: hover) and (pointer: fine) {
-  [data-platform] .auto-id h1 > button:hover,
+  [data-platform] .auto-id :is(h1, h2) > button:hover,
   [data-platform] .auto-mileage:is(:hover, :active) { background: var(--line); }
   [data-layout="wide"] .auto-highlights > button:hover,
   [data-layout="wide"] .home-attention .home-attention-row:not([data-tone]):hover {

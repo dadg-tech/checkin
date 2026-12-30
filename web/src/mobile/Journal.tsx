@@ -185,6 +185,7 @@ function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category
 export default function Journal() {
   const { journal, journalOrigin, journalMemory, back, openHistory, openBank, openCsvImport, forms, sheets, expenses, maintenance, canAddExpense, isOnline, isArchived, scrollRef, platform } = useMobile();
   const compact = platform === "mobile";
+  const DayHeading = compact ? "h2" : "h3";
   const masterDetail = useWideMasterDetail(platform);
   const scope = useCarScope();
   const { carId, currency, userId } = scope;
@@ -703,7 +704,7 @@ export default function Journal() {
           {!count && !incomplete && <JournalEmpty type={!hasRecords ? "first" : !hasPeriodOps ? "period" : !hasCategoryOps ? "category" : "search"} readOnly={!canAddExpense} />}
           <VirtualRows items={sortedDays} threshold={12} itemKey={([day]) => day} estimate={([, entries]) => 42 + entries.length * (compact ? 68 : 52)}>
             {([day, entries], group) => <section {...group} className="money-day-group" aria-labelledby={`money-day-${day}`}>
-            <h2 className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></h2>
+            <DayHeading className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></DayHeading>
             <div className="money-day-operations">
               <VirtualRows items={entries} itemKey={entry => "doneDate" in entry ? `service:${entry.id}` : entry.id} estimate={() => compact ? 68 : 52}>
               {(entry, row) =>
