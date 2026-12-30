@@ -157,7 +157,8 @@
   @apply rounded-mobile-control inline-flex items-center justify-center gap-[6px] surface-base frame-outline text-content text-caption weight-bold whitespace-normal text-center;
   transition: transform var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-out);
 }
-@media (hover: hover) { [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .btn-ghost:hover { @apply surface-raised; transform: translateY(-1px); } }
+@media (hover: hover) { [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .btn-ghost:not(:disabled):hover { @apply surface-raised; transform: translateY(-1px); } }
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .btn-ghost:disabled { @apply opacity-45 pointer-events-none; }
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .btn-ghost:active { scale: .97; }
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .btn-ghost.sm { @apply h-[34px]; padding: 0 12px; @apply text-size-11; }
 [data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay, .ci-dictation, .record-discard) .btn-ghost.wide { @apply w-full; }

@@ -254,7 +254,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
           placeholder={t("SavedPlaces.notePlaceholder")}
           onChange={event => setNote(event.currentTarget.value)} />
       </label>
-      <details className="saved-place-location">
+      <details className="saved-place-location" open={error === t("SavedPlaces.coordinatesInvalid") || undefined}>
         <summary><Glyph name="map" />{t("SavedPlaces.chooseOnMap")}<Glyph name="chevron-down" className="sm" /></summary>
         <fieldset className="saved-place-coordinates m-0 grid min-w-0 gap-2.5 border-none p-0">
           <legend className="sr-only">{t("SavedPlaces.coordinates")}</legend>
@@ -291,15 +291,17 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
           <div className="saved-place-coordinate-fields grid grid-cols-2 gap-2">
             <label>{t("SavedPlaces.latitude")}
               <input className="input" inputMode="decimal" value={latitudeText}
+                aria-invalid={error === t("SavedPlaces.coordinatesInvalid") || undefined}
                 onChange={event => { setLatitudeText(event.currentTarget.value); setError(""); }} />
             </label>
             <label>{t("SavedPlaces.longitude")}
               <input className="input" inputMode="decimal" value={longitudeText}
+                aria-invalid={error === t("SavedPlaces.coordinatesInvalid") || undefined}
                 onChange={event => { setLongitudeText(event.currentTarget.value); setError(""); }} />
             </label>
           </div>
           <div className="saved-place-picker-actions flex flex-wrap items-center gap-2">
-            <GeoButton disabled={false} onSave={applyPoint} />
+            <GeoButton disabled={saving} onSave={applyPoint} />
             {parkingPoint && <button type="button" onClick={() => applyPoint(parkingPoint)}>
               {t("SavedPlaces.useParkingCoordinates")}
             </button>}
@@ -383,10 +385,10 @@ function SavedPlaceDetail({ place, places, expenses, serviceLogs, historyLoading
           onClick={onToggleFavorite}><Glyph name="star" /></button>}
       </div>
 
-      <section className="saved-place-summary rounded-(--r-card) bg-(--surface-1) p-3 [border:1px_solid_var(--line)]" aria-label={t("SavedPlaces.relatedHistory")}>
+      {!historyLoading && !offline && !historyError && <section className="saved-place-summary rounded-(--r-card) bg-(--surface-1) p-3 [border:1px_solid_var(--line)]" aria-label={t("SavedPlaces.relatedHistory")}>
         <p><strong>{t("SavedPlaces.lastVisit")}: </strong>{lastVisit ? visitDate(lastVisit) : t("SavedPlaces.neverVisited")}</p>
-        {price ? <p className="saved-place-price font-[number:var(--weight-semibold)] text-content">{historicalPriceText(price)}</p> : <p>{t("SavedPlaces.noPrice")}</p>}
-      </section>
+        {price ? <p className="saved-place-price font-[number:var(--weight-semibold)] text-content tabular-nums">{historicalPriceText(price)}</p> : <p>{t("SavedPlaces.noPrice")}</p>}
+      </section>}
 
       {directions && <section>
         <h3>{t("SavedPlaces.directions")}</h3>
@@ -445,7 +447,7 @@ function SavedPlaceDetail({ place, places, expenses, serviceLogs, historyLoading
                 onClick={() => onLink(kind, id, false)}><Glyph name="xmark" className="sm" /></button>}
             </li>;
           })}
-        </ul> : <p className="saved-place-empty-history text-secondary">{t("SavedPlaces.noLinkedHistory")}</p>}
+        </ul> : !historyLoading && !offline && !historyError && <p className="saved-place-empty-history text-secondary">{t("SavedPlaces.noLinkedHistory")}</p>}
       </section>
 
       {canManage && <section className="saved-place-link-section">

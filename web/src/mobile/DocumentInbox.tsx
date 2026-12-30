@@ -8,7 +8,7 @@ import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
-import { formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
+import { formatWrappableKopecks } from "../lib/money.ts";
 import { useEstimatesQuery, useServiceMapQuery, useWarrantiesQuery } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
@@ -20,6 +20,20 @@ type Review = { key: string; title: string; detail: string; amountKopecks?: numb
 
 type InboundReview = ReturnType<typeof useInboundDraftReview>;
 
+function ConfirmAction({ label, question, disabled, onConfirm, className, describedBy }: {
+  label: string; question: string; disabled: boolean; onConfirm: () => void; className: string; describedBy?: string;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button type="button" className={className} disabled={disabled} aria-describedby={describedBy}
+    onClick={() => setAsking(true)}>{label}</button>;
+  return <div className="flex flex-wrap items-center gap-2 py-2">
+    <span role="alert">{question}</span>
+    <button type="button" className="btn-ghost" onClick={() => setAsking(false)}>{t("Composer.cancel")}</button>
+    <button type="button" className="btn-primary" disabled={disabled} aria-describedby={describedBy}
+      onClick={() => { setAsking(false); onConfirm(); }}>{t("PendingDrafts.confirm")}</button>
+  </div>;
+}
+
 function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; review: InboundReview; edit: () => void }) {
   const source = draft.source === "bank_notice" || draft.sourceLabel === "Уведомление банка"
     ? t("DocumentInbox.bankNotice") : t("InboundEmailSection.emailReceipt");
@@ -27,21 +41,23 @@ function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; re
   const choice = review.choices[draft.id];
   const matches = draft.candidateMatches ?? [];
   const linkId = choice?.linkExpenseId;
+  const rowError = review.rowErrors[draft.id];
+  const [opened, setOpened] = useState(false);
   const change = (patch: Parameters<InboundReview["change"]>[1]) => review.change(draft.id, patch);
-  return <details className="inbox-draft">
+  return <details className="inbox-draft" open={opened || Boolean(rowError)} onToggle={event => setOpened(event.currentTarget.open)}>
     <summary className="r-row cursor-pointer list-none">
       <span className="op-ico tint-teal"><Glyph name="doc" /></span>
       <span className="r-main">
         <span className="r-title">{title}</span>
         <span className="r-meta">{source} · {formatDateRu(draft.date, 0)}</span>
       </span>
-      <span className="r-val">{formatKopecks(draft.amountKopecks)}</span>
+      <span className="r-val">{formatWrappableKopecks(draft.amountKopecks, { currency: "RUB" })}</span>
       <Glyph name="chevron-right" className="sm chev" />
     </summary>
     <div className="inbox-draft-fields grid gap-2 min-w-0 px-3 pb-3">
       {draft.comment && draft.comment !== title && <p>{draft.comment}</p>}
       {review.canWrite && <fieldset disabled={review.busy} className="inbox-draft-fields grid gap-2 min-w-0 border-none m-0 p-0">
-        <label className="inbox-draft-checkbox flex min-w-0 flex-wrap items-center gap-2">
+        <label className="inbox-draft-checkbox flex min-h-tap min-w-0 flex-wrap items-center gap-2">
           <input type="checkbox" checked={choice?.selected ?? false} onChange={event => change({ selected: event.target.checked })} />
           {t("DocumentInbox.selectDraft")}
         </label>
@@ -74,10 +90,11 @@ function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; re
             {linkId ? t("BankReviewList.linkToEntry") : t("InboundEmailSection.save")}
           </button>
           <button type="button" className="btn-ghost" onClick={edit}>{t("PendingDrafts.edit")}</button>
-          <button type="button" className="btn-ghost" onClick={() => void review.hide(draft.id)}>{t("InboundEmailSection.hide")}</button>
+          <ConfirmAction className="btn-ghost" label={t("InboundEmailSection.hide")} question={t("DocumentInbox.confirmHide")}
+            disabled={review.busy || !review.canWrite} onConfirm={() => void review.hide(draft.id)} />
         </div>
       </fieldset>}
-      {review.rowErrors[draft.id] && <p role="alert">{review.rowErrors[draft.id]}</p>}
+      {rowError && <p className="mobile-inbox-error py-1 text-(--danger) text-caption leading-[1.4]" role="alert">{rowError}</p>}
     </div>
   </details>;
 }
@@ -140,6 +157,11 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
       : hasReviewed || (owner && inbound.undoEntries.length > 0) ? t("DocumentInbox.youReAllCaughtUp")
       : t("DocumentInbox.noDocumentsYet")}
   </p>;
+  function markAction(keys: string[], describedBy?: string) {
+    return <ConfirmAction key={JSON.stringify(keys)} describedBy={describedBy} className={describedBy ? "section-action" : "r-row"}
+      label={describedBy ? t("DocumentInbox.markAsReviewed") : t("DocumentInbox.reviewed") + " · " + keys.length}
+      question={t("DocumentInbox.confirmReview", { count: keys.length })} disabled={mark.isPending} onConfirm={() => mark.mutate(keys)} />;
+  }
   function button(item: Review, titleId?: string) {
     return <button key={item.key} type="button" className="r-row" onClick={() => { close(); item.open(); }}>
       <span className="op-ico tint-teal"><Glyph name="doc" /></span>
@@ -154,7 +176,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
       renderInbound={(draft, edit) => <InboundDraftRow key={draft.id} draft={draft} review={inbound} edit={edit} />} />}
     <div className="r-list mobile-flat-list">
       {loading && <p className="mobile-inbox-status py-3 text-secondary text-caption leading-[1.4]" role="status">{t("Events.loading")}</p>}
-      {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
+      {failures.length > 0 && <button type="button" className="r-row text-(--danger)" role="alert" onClick={() => failures.forEach(query => void query.refetch())}><Glyph name="alert" className="sm" /><span>{t("DocumentInbox.retry")}</span></button>}
       {!history && due.map(item => <div key={item.id} className="mobile-inbox-item">
         <button type="button" className="r-row mobile-inbox-disclosure" aria-expanded={expanded === item.id} aria-controls={disclosureId(item.id)}
           onClick={() => setExpanded(expanded === item.id ? null : item.id)}><span className="op-ico tint-amber"><Glyph name="shield" /></span>
@@ -169,28 +191,26 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
         </div>
       </div>)}
       {!history && inbound.selected.length > 0 && inbound.canWrite && <button type="button" className="r-row"
-        disabled={inbound.busy} onClick={() => void inbound.confirm()}>
+        disabled={inbound.busy} aria-busy={inbound.busy || undefined} onClick={() => void inbound.confirm()}>
         {t("DocumentInbox.confirmSelected")} · {inbound.selected.length}
       </button>}
-      {owner && inbound.undoEntries.map(entry => <div className="inbox-draft-actions flex min-w-0 flex-wrap items-center gap-2" key={entry.confirmationId}>
+      {!history && owner && inbound.undoEntries.filter(entry => entry.expiresAt > Date.now()).map(entry => <div className="inbox-draft-actions flex min-w-0 flex-wrap items-center gap-2" key={entry.confirmationId}>
         <span role="status">{t("DocumentInbox.confirmed")} · {entry.label}</span>
-        <button type="button" className="btn-ghost" disabled={inbound.busy || !inbound.canWrite}
+        <button type="button" className="btn-ghost min-h-tap" disabled={inbound.busy || !inbound.canWrite}
+          aria-busy={inbound.busy || undefined}
           aria-label={t("DocumentInbox.undoConfirmation") + " · " + entry.label}
           onClick={() => void inbound.undoConfirmation(entry)}>{t("DocumentInbox.undoConfirmation")}</button>
       </div>)}
-      {inbound.actionError && <p role="alert">{inbound.actionError}</p>}
+      {!history && inbound.actionError && <p className="mobile-inbox-error py-2 text-(--danger) text-caption leading-[1.4]" role="alert">{inbound.actionError}</p>}
       {page.map((row, index) => {
         const titleId = "document-inbox-row-" + index;
         return <div key={row.key} className="mobile-inbox-item">
           {button(row, titleId)}
-          {!history && canReview && <button type="button" disabled={mark.isPending} className="section-action"
-            aria-describedby={titleId} onClick={() => mark.mutate([row.key])}>{t("DocumentInbox.markAsReviewed")}</button>}
+          {!history && canReview && markAction([row.key], titleId)}
         </div>;
       })}
       {visible.length > limit && <button className="r-row" type="button" onClick={() => setLimit(limit + 10)}>{t("DocumentInbox.more")} · {visible.length - limit}</button>}
-      {!history && canReview && page.length > 1 && <button type="button" disabled={mark.isPending} className="r-row" onClick={() => mark.mutate(page.slice(0, 200).map(row => row.key))}>
-        {t("DocumentInbox.reviewed")} · {Math.min(200, page.length)}
-      </button>}
+      {!history && canReview && page.length > 1 && markAction(page.slice(0, 200).map(row => row.key))}
       {mark.isError && <p className="mobile-inbox-error py-3 text-(--danger) text-caption leading-[1.4]" role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
       {(history || hasReviewed) && <button type="button" className="r-row" onClick={() => { setHistory(!history); setLimit(5); }}>
         {history ? t("DocumentInbox.pending") : t("DocumentInbox.history")}

@@ -67,7 +67,8 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <details className="parking-sheet pt-3 pb-4">
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  return <details className="parking-sheet pt-3 pb-4" open={optionsOpen || rateInvalid} onToggle={event => setOptionsOpen(event.currentTarget.open)}>
     <summary tabIndex={0}>{t("ParkingTools.photoCoordinatesAndRate")}</summary>
     <div className="parking-layout">
       <div className="parking-actions parking-actions-pair">
@@ -84,7 +85,11 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
       </div>}
       <div className="parking-actions" role="group" aria-label={t("ParkingSheet.parkingSpotSuggestions")}>
         {[t("ParkingSheet.level1"), t("ParkingSheet.level2"), t("ParkingSheet.byTheElevator"), t("ParkingSheet.byTheEntrance")].map(chip =>
-          <button type="button" key={chip} onClick={() => setNote(note => [note.trim(), chip].filter(Boolean).join(", ").slice(0, 120))}>{chip}</button>)}
+          <button type="button" key={chip} onClick={() => setNote(note => {
+            const parts = note.split(",").map(part => part.trim()).filter(Boolean);
+            if (parts.includes(chip)) return note;
+            return [...parts, chip].join(", ").slice(0, 120);
+          })}>{chip}</button>)}
       </div>
       <ChoiceGroup className="parking-actions" label={t("ParkingSheet.parkingDuration")}
         choices={durations.filter(([minutes]) => minutes > 60).map(([minutes]) => String(minutes))}

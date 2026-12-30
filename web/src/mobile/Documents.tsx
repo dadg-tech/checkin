@@ -63,6 +63,7 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
       void client.invalidateQueries(filters);
     },
   });
+  const [confirmClear, setConfirmClear] = useState(false);
   async function save(next: string | null) {
     try {
       await mutation.mutateAsync(next);
@@ -70,14 +71,19 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
     onClose();
     notify(next ? t("Documents.expirySaved") : t("Documents.expiryCleared"));
   }
-  const footer = canEdit && date && <button type="button" className="btn-ghost mobile-doc-clear" disabled={mutation.isPending} onClick={() => void save(null)}>{t("Documents.clearExpiry")}</button>;
+  const canSubmit = !mutation.isPending && isValidIsoDate(value) && value !== (date ?? "");
+  const footer = canEdit && date && <button type="button" className="btn-ghost mobile-doc-clear" disabled={mutation.isPending} onClick={() => {
+    if (!confirmClear) { setConfirmClear(true); return; }
+    setConfirmClear(false);
+    void save(null);
+  }}>{confirmClear ? t("FamilyAccessSection.confirm") : t("Documents.clearExpiry")}</button>;
   return <MobileSheet title={kinds[kind].title} className="mobile-documents-sheet" onClose={onClose} footer={footer || undefined} busy={mutation.isPending}
-    submitAction={canEdit && <button type="submit" className="btn-primary" form={id} disabled={mutation.isPending}>{t("Documents.save")}</button>}>
-    {canEdit ? <form id={id} className="mobile-document-date grid grid-cols-1 gap-[6px]" onSubmit={event => { event.preventDefault(); if (isValidIsoDate(value)) void save(value); }}>
+    submitAction={canEdit && <button type="submit" className="btn-primary" form={id} disabled={!canSubmit}>{t("Documents.save")}</button>}>
+    {canEdit ? <form id={id} className="mobile-document-date grid grid-cols-1 gap-[6px]" onSubmit={event => { event.preventDefault(); if (canSubmit) void save(value); }}>
       <label htmlFor={id + "-expiry"}>
         <span>{t("Documents.expiryDate")}</span>
-        <input id={id + "-expiry"} className="input" type="date" min="0001-01-01" max="9999-12-31" value={value}
-          onChange={event => setValue(event.target.value)} disabled={mutation.isPending} required
+        <input id={id + "-expiry"} className="input" type="date" min="1950-01-01" max="2100-12-31" value={value}
+          onChange={event => { setValue(event.target.value); setConfirmClear(false); if (mutation.isError) mutation.reset(); }} disabled={mutation.isPending} required
           aria-invalid={mutation.isError || undefined}
           aria-describedby={id + "-remaining " + hintId + (mutation.isError ? " " + errorId : "")} />
       </label>
@@ -99,13 +105,19 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   const client = useQueryClient();
   const [localPanel, setLocalPanel] = useState<DocumentPanel | null>(null);
   const policiesByExpiry = [...(policies ?? [])].sort((a, b) => b.endDate.localeCompare(a.endDate) || b.id - a.id);
-  const osago = currentOsago(policies, todayIso());
+  const today = todayIso();
+  const osago = currentOsago(policies, today);
+  function policyInfo(policy: InsurancePolicy) {
+    return policy.startDate > today
+      ? { text: t("Documents.startsOn", { date: dateFormat.format(new Date(policy.startDate)) }), status: null, remaining: null }
+      : expiry(policy.endDate, true);
+  }
   const dates = { osago: osago?.endDate || records?.osagoExpiry, license: records?.licenseExpiry };
   const canEdit = (kind: DateKind) => Boolean(records && isOnline && !readOnly && !isArchived && (kind === "license" || manageCar && !passportFailed && !passportPending));
   const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status flex-initial min-w-0 ms-auto text-content text-[length:var(--fs-11)] font-[number:var(--weight-semibold)] leading-[1.2] text-end whitespace-normal " + value}>{statuses[value]}</span>;
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
   const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? { kind: "inbox" } : kindPanel(request.kind, false);
-  const policyExpiry = panel?.kind === "policy" ? expiry(panel.policy.endDate, true) : null;
+  const policyExpiry = panel?.kind === "policy" ? policyInfo(panel.policy) : null;
   const owner = selectedCar.accessRole === "owner";
   const inboundReview = useInboundDraftReview(carId, panel?.kind === "inbox" && isOnline && owner,
     owner && isOnline && manageCar && !isArchived);
@@ -152,7 +164,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
     return <button className="r-row" type="button" data-document-row={rowKey} onClick={onOpen}><span className={"op-ico tint-" + tint}><Glyph name={icon} /></span><div className="r-main"><div className="r-title">{title}</div>{text && <div className="r-meta">{text}</div>}</div>{status(value)}<Glyph name="chevron-right" className="sm chev" /></button>;
   }
   const dateRow = (kind: DateKind) => {
-    const info = expiry(dates[kind], !canEdit(kind));
+    const info = kind === "osago" && osago ? policyInfo(osago) : expiry(dates[kind], !canEdit(kind));
     return row(kinds[kind].title, info.text, kinds[kind].icon, kinds[kind].tint, info.status, () => openKind(kind, true), kind === "osago" && osago ? `policy-${osago.id}` : kind);
   };
 
@@ -160,10 +172,11 @@ export function Documents({ onNote, records, policies, documents, passportPendin
     <section className="auto-section mobile-documents" aria-labelledby="mobile-documents-title">
       <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "list" }); }}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
       <div className="mobile-doc-cards grid grid-cols-2 gap-2">{(["osago", "license"] as const).map(kind => {
-        const info = expiry(dates[kind], !canEdit(kind));
-        return <button className="mobile-doc-card grid content-start gap-1 min-w-0" data-valid={!!dates[kind] && !info.status || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
+        const info = kind === "osago" && osago ? policyInfo(osago) : expiry(dates[kind], !canEdit(kind));
+        const isValid = Boolean(dates[kind]) && !info.status && !(kind === "osago" && osago && osago.startDate > today);
+        return <button className="mobile-doc-card grid content-start gap-1 min-w-0" data-valid={isValid || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={event => { listOpener.current = event.currentTarget; openKind(kind, false); }}>
           <span className="mobile-doc-card-top flex items-center gap-1 min-w-0"><span className={"op-ico tint-" + kinds[kind].tint}><Glyph name={kinds[kind].icon} /></span>{status(info.status)}<Glyph name={!dates[kind] && canEdit(kind) ? "plus" : "chevron-right"} className="sm mobile-doc-arrow" /></span>
-          <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date text-secondary text-[length:var(--fs-11)] leading-[1.25] wrap-anywhere tabular-nums">{info.text}</span>
+          <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date text-secondary text-caption leading-[1.25] wrap-anywhere tabular-nums">{info.text}</span>
         </button>;
       })}</div>
       <button className="auto-row" type="button" data-documents-inbox="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "inbox" }); }}>
@@ -176,7 +189,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
         <section><h3>{t("Documents.vehicle")}</h3><div className="r-list mobile-flat-list">
           {dateRow("osago")}
           {policiesByExpiry.filter(policy => policy.id !== osago?.id).map(policy => {
-            const info = expiry(policy.endDate, true);
+            const info = policyInfo(policy);
             return <Fragment key={"policy-" + policy.id}>{row(policyTitle(policy), [policy.company, info.text].filter(Boolean).join(" · "), "shield", "teal", info.status, () => setPanel({ kind: "policy", policy, fromList: true }), `policy-${policy.id}`)}</Fragment>;
           })}
           {documents.map(item => {
@@ -187,14 +200,14 @@ export function Documents({ onNote, records, policies, documents, passportPendin
             })}</Fragment>;
           })}
           {row(t("Documents.vehicleCard"), "", "car", "teal", null, passportAction)}
-          {passportFailed && <p role="status">{t("Documents.couldnTLoadPolicies")}</p>}
+          {passportFailed && <p className="py-2 text-danger text-caption" role="alert">{t("Documents.couldnTLoadPolicies")}</p>}
         </div></section>
       </div>
     </MobileSheet>}
     {panel?.kind === "inbox" && <MobileSheet title={t("Documents.inbox")} onClose={closeList} className="mobile-documents-sheet">
       <div ref={list} className="mobile-documents-list">
         {records ? <Suspense fallback={<p className="mobile-empty" role="status">{t("Events.loading")}</p>}>
-          <DocumentInbox inbound={inboundReview} mark={mark} records={records} onNote={onNote} close={() => setPanel(null)} />
+          <DocumentInbox inbound={inboundReview} mark={mark} records={records} onNote={onNote} close={closeList} />
         </Suspense> : <p className="mobile-empty" role="status">{t("Events.loading")}</p>}
       </div>
     </MobileSheet>}
@@ -203,7 +216,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
       footer={<button type="button" className="btn-primary wide" onClick={passportAction}>{t("Documents.openVehicleCard")}</button>}>
       <div className="mobile-documents-list"><div className="r-list mobile-flat-list">
         {panel.policy.policyNumber && <div className="r-row"><div className="r-main"><div className="r-title">{t("Documents.policyNumber")}</div><div className="r-meta">{panel.policy.policyNumber}</div></div></div>}
-        <div className="r-row"><div className="r-main"><div className="r-title">{policyExpiry.text}</div>{policyExpiry.remaining !== null && policyExpiry.remaining > 0 && <div className="r-meta">{expiryHint("osago", policyExpiry.remaining)}</div>}</div>{status(policyExpiry.status)}</div>
+        <div className="r-row"><div className="r-main"><div className="r-title">{policyExpiry.text}</div>{panel.policy.startDate > today && <div className="r-meta">{expiry(panel.policy.endDate, true).text}</div>}{policyExpiry.remaining !== null && policyExpiry.remaining > 0 && <div className="r-meta">{expiryHint("osago", policyExpiry.remaining)}</div>}</div>{status(policyExpiry.status)}</div>
         {panel.policy.notes && <p className="home-note-text">{panel.policy.notes}</p>}
       </div></div>
     </MobileSheet>}

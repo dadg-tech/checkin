@@ -207,7 +207,7 @@
 [data-platform] .mobile-document-date .mobile-expiry-countdown { @apply text-content system-weight-semibold; }
 [data-platform] .mobile-document-date .mobile-expiry-countdown:empty { @apply hidden; }
 [data-platform] .mobile-document-date :is(.mobile-document-error, .mobile-expiry-countdown[data-status="expired"]) { @apply text-danger; }
-[data-platform] .mobile-document-date .input { @apply block min-w-0 min-h-[46px] text-label-copy; }
+[data-platform] .mobile-document-date .input { @apply block min-w-0 min-h-[46px]; font-size: max(16px, var(--text-body)); }
 
 [data-layout="compact"] .mobile-doc-card[data-valid] .mobile-doc-card-date::before {
   content: "";

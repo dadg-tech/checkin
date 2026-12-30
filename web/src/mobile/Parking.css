@@ -50,7 +50,7 @@
   @apply text-warning;
 }
 [data-platform] .mobile-parking-content .parking-actions button {
-  @apply max-w-full wrap-anywhere;
+  @apply min-w-tap min-h-tap max-w-full wrap-anywhere;
 }
 
 [data-layout="compact"] #parking-start .home-form > label:not(label + label):not(:has(+ label)) {

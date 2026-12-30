@@ -1,6 +1,12 @@
 @reference "../../styles/utilities.css";
 
 [data-platform] .mobile-trip-current { padding-block: 4px 14px; }
+[data-layout="compact"] .mobile-trip-current {
+  padding: var(--space-4);
+  border-radius: var(--card-radius);
+  border: 0.5px solid var(--line);
+  background: var(--grouped-row);
+}
 [data-platform] .mobile-trip-current h2 { @apply text-size-24; line-height: 1.1; letter-spacing: -.035em; @apply weight-bold wrap-anywhere; }
 [data-platform] .mobile-trip-status { @apply mb-[5px] text-content text-caption weight-semibold; }
 [data-platform] .mobile-trip-budget { @apply mt-[16px] grid gap-[8px] text-secondary text-caption; }
@@ -10,7 +16,7 @@
 [data-platform] .mobile-trip-budget progress::-webkit-progress-value { @apply surface-accent rounded-ui-xs; }
 [data-platform] .mobile-trip-budget progress::-moz-progress-bar { @apply surface-accent; }
 [data-platform] .mobile-trip-actions { @apply flex flex-wrap items-center; gap: 6px 16px; @apply mt-[15px]; }
-[data-platform] .mobile-trip-actions .btn-primary { @apply min-h-[44px] text-caption; }
+[data-platform] .mobile-trip-actions .btn-primary { @apply min-h-[44px] text-label-copy; }
 [data-platform] .road-new > .ic { @apply absolute right-[16px]; top: calc(50% - 12px); }
 [data-platform] .road-new { @apply w-full pr-[52px]; }
 [data-platform] .road-new span { @apply flex items-center gap-[6px] text-content text-caption weight-semibold mb-[7px]; }
@@ -18,9 +24,9 @@
 
 /* Mobile trip sheets and expense lists. */
 [data-platform] .trip-form.home-form { @apply gap-[12px]; }
-[data-platform] .trip-form .trip-form-error { @apply text-content weight-semibold; }
+[data-platform] .trip-form .trip-form-error { @apply text-danger weight-semibold; }
 [data-platform] .trip-form-error:empty { @apply hidden; }
-[data-platform] .trip-form .input[aria-invalid="true"] { @apply border-content; }
+[data-platform] .trip-form .input[aria-invalid="true"] { @apply border-danger; }
 [data-platform] .trip-form .input { @apply min-w-0; }
 [data-platform] .mobile-trip-status {
   @apply text-secondary text-size-11 weight-bold;

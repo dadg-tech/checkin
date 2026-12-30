@@ -179,12 +179,17 @@
   @apply text-secondary text-caption;
   line-height: 1.4;
 }
-[data-platform] .money-operation-confirm > p[role="alert"] { @apply text-content; }
+[data-platform] .money-operation-confirm > p[role="alert"] {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  @apply text-danger system-weight-medium;
+}
 [data-platform] .money-operation-confirm > div {
-  @apply flex justify-end flex-wrap gap-[6px];
+  @apply flex justify-end flex-wrap gap-2;
 }
 [data-platform] .money-operation-dest {
-  @apply flex items-center justify-start flex-wrap gap-[5px] w-full min-h-tap rounded-ui-sm text-start;
+  @apply flex items-center justify-start flex-wrap gap-2 w-full min-h-tap rounded-ui-sm text-start;
 }
 [data-platform] .money-operation-dest .ic { @apply flex-none text-muted; }
 @media (hover: hover) {

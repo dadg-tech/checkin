@@ -58,6 +58,14 @@ function MoneyAttachments({ expense }: { expense: Expense }) {
   </>;
 }
 
+function LinkedExpenseLabel({ id, original }: { id: number; original: boolean }) {
+  const { data } = useExpenseQuery(id);
+  const { currency } = useCarScope();
+  return <>{original ? t("MoneyExpenseDetails.originalExpense") : t("MoneyExpenseDetails.linkedExpense")}
+    {data && ` · ${formatExpenseDateRu(data.date, data.datePrecision, Number(todayIso().slice(0, 4)))} · ${formatKopecks(signedMoneyAmount(data), { currency: data.ledgerCurrency ?? currency })}`}
+  </>;
+}
+
 function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack, onEdit, backLabel, opener, trip, onOpenTrip, onOpenExpense }: Props & {
   backLabel: string; opener: HTMLElement | null; onOpenExpense: (id: number) => void;
 }) {
@@ -129,7 +137,7 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
       {!isOnline && <p role="status">{t("MoneyExpenseDetails.anInternetConnectionIsNeededToDeleteAn")}</p>}
       <div>
         <button type="button" ref={keepRef} className="btn-ghost" disabled={busy} onClick={cancelDelete}>{t("MoneyExpenseDetails.keep")}</button>
-        <button type="button" className="btn-ghost" data-delete-expense="" disabled={busy || !isOnline || !writable} onClick={() => void remove()}>{busy ? t("MoneyExpenseDetails.deleting") : t("MoneyExpenseDetails.delete")}</button>
+        <button type="button" className="btn-ghost text-danger" data-delete-expense="" disabled={busy || !isOnline || !writable} aria-busy={busy || undefined} onClick={() => void remove()}>{busy ? t("MoneyExpenseDetails.deleting") : t("MoneyExpenseDetails.delete")}</button>
       </div>
     </div> : <div className="expense-actions">
       {writable && <button type="button" className="btn-ghost" aria-label={t("MoneyExpenseDetails.editExpense")}
@@ -155,7 +163,7 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
       openServiceBook();
     }}>{t("MoneyExpenseDetails.workInTheServiceBook")} <Glyph name="chevron-right" className="sm" /></button>}
     {[...linkedExpenses].map(id => <button key={id} type="button" className="expense-link money-operation-dest" onClick={() => onOpenExpense(id)}>
-      {id === expense.refundOfExpenseId ? t("MoneyExpenseDetails.originalExpense") : t("MoneyExpenseDetails.linkedExpense")} №{id} <Glyph name="chevron-right" className="sm" />
+      <LinkedExpenseLabel id={id} original={id === expense.refundOfExpenseId} /> <Glyph name="chevron-right" className="sm" />
     </button>)}
     <RecordByline author={expense.createdBy} />
     {expense.exchange && <p className="expense-link">{exchangeLabel(expense.exchange, currency)}</p>}
@@ -166,7 +174,14 @@ function ExpenseDetail({ expense, confirmDelete, mode = "sheet", onClose, onBack
     </li>)}</ul>}
     {expense.attachmentCount > 0 && <MoneyAttachments expense={expense} />}
   </>;
-  if (mode === "inline") return <aside className="master-detail-pane" aria-label={t("Journal.operationDetails")}>
+  if (mode === "inline") return <aside className="master-detail-pane" aria-label={t("Journal.operationDetails")}
+    onKeyDown={event => {
+      if (event.key === "Escape" && !busy) {
+        event.stopPropagation();
+        if (confirming) cancelDelete();
+        else onClose();
+      }
+    }}>
     <header className="master-detail-head">
       <div className="master-detail-titles">
         <h2>{title}</h2>
@@ -200,7 +215,7 @@ export function MoneyExpenseDetails({ expense, confirmDelete, mode = "sheet", on
   if (!operation) {
     const loading = linked.isError || linked.isPaused ? <div className="mobile-empty">
       <p role="alert">{linked.error ? getErrorMessage(linked.error) : t("MoneyExpenseDetails.thisExpenseIsUnavailableOffline")}</p>
-      <button type="button" className="mobile-text-button" onClick={() => void linked.refetch()}>{t("MoneyExpenseDetails.retry")}</button>
+      <button type="button" className="mobile-text-button" disabled={linked.isFetching} aria-busy={linked.isFetching || undefined} onClick={() => void linked.refetch()}>{t("MoneyExpenseDetails.retry")}</button>
     </div> : <p className="mobile-empty" role="status">{t("MoneyExpenseDetails.loadingExpense")}</p>;
     const footer = <div className="money-operation-foot"><div className="expense-actions">
       <button type="button" className="btn-ghost wide" onClick={goUp}>{backLabel}</button>
@@ -221,7 +236,7 @@ export function MoneyExpenseDetails({ expense, confirmDelete, mode = "sheet", on
     </MobileSheet>;
   }
 
-  return <ExpenseDetail key={operation.id} expense={operation} mode={mode} opener={opener} onClose={id == null ? onClose : goUp} onEdit={onEdit ?? onClose}
+  return <ExpenseDetail key={operation.id} expense={operation} mode={mode} opener={opener} onClose={onClose} onEdit={onEdit ?? onClose}
     confirmDelete={id == null && confirmDelete}
     onBack={id == null ? onBack : goUp} backLabel={backLabel} trip={id == null ? trip : undefined} onOpenTrip={onOpenTrip}
     onOpenExpense={target => {

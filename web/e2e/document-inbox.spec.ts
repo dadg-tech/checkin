@@ -44,6 +44,10 @@ test("document review groups uploads, survives reload and reopens on new evidenc
   await expect(mark).toHaveAccessibleDescription("Полировка");
   expect((await mark.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await mark.click();
+  await expect(row).toHaveCount(1);
+  await inbox.getByRole("button", { name: "Отмена", exact: true }).click();
+  await mark.click();
+  await inbox.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect(row).toHaveCount(0);
   await expect(inbox.getByRole("status")).toHaveText("Все документы проверены.");
   await page.reload();

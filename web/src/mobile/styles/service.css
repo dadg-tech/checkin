@@ -54,7 +54,8 @@
   @apply elevation-focus;
 }
 .app-viewport[data-platform] .mobile-service-form .input:is(:disabled, [readonly]) {
-  @apply text-secondary;
+  @apply text-secondary surface-group;
+  border-style: dashed;
   opacity: 1;
 }
 [data-layout="compact"] .mobile-service-form > :is(.mobile-service-hint, .service-task-tools) {

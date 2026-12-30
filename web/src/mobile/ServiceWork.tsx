@@ -104,7 +104,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   // The newest dated reading becomes the current odometer, even for a past repair.
   const readingError = reading && odometerKm === null
     ? t("ServiceWork.checkTheOdometerReadingOrLeaveItBlank")
-    : odometerKm && odometerKm < car.odometerKm && doneDate > (car.odometerUpdatedAt ?? "")
+    : odometerKm && odometerKm < car.odometerKm && doneDate >= (car.odometerUpdatedAt ?? "").slice(0, 10)
       ? t("ServiceWork.mileageIsBelowThePreviousReadingCheckThe")
       : undefined;
   const invalidWork = !workTitle || !doneDate || doneDate > today || !!readingError;
@@ -127,7 +127,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const creating = payment === "new";
   const linking = payment === "existing";
   const invalidTask = !!taskId && !selectedTask;
-  const invalidPayment = payment === "" || (linking && !existing) || (creating && (amountKopecks === null || !trips.data || !paymentMap.data));
+  const invalidPayment = payment === "" || (linking && !existing) || (creating && amountKopecks === null);
   const dirty = Boolean(draft || doneDate !== today || reading !== undefined || name?.trim() || taskId || expenseId || amount || inTrip || payment !== initialPayment || retry || attachmentRetry);
   const fixedLabels = fixedTask && taskLabels(fixedTask, currency, hasFreshMileage(car.odometerUpdatedAt));
 
@@ -246,16 +246,20 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
         <option value="new">{t("ServiceWork.recordANewExpense")}</option>
       </select>
     </label>
-    {!linking && !!similar.length && <p className={serviceHint} data-payment-match role="status">
-      {t("ServiceWork.aSimilarExpenseWasFoundLinkItWithout")}
-    </p>}
+    {!linking && !!similar.length && <div className="flex flex-wrap items-center justify-between gap-2" data-payment-match>
+      <p className={serviceHint} role="status">{t("ServiceWork.aSimilarExpenseWasFoundLinkItWithout")}</p>
+      {!formLocked && <button type="button" className="btn-ghost min-h-tap" onClick={() => {
+        setPaymentOverride("existing");
+        setExpenseId(similar.length === 1 ? similar[0]!.expense.id : undefined);
+      }}>{t("ServiceWork.linkAnExistingExpense")}</button>}
+    </div>}
     {creating && paymentMap.isPending && <p className={serviceHint} role="status">
       {t("ServiceWork.checkingRecordedExpenses")}
     </p>}
-    {writable && paymentMap.isError && !paymentMap.data && <p className={serviceHint} role="status">
-      {t("ServiceWork.couldNotLoadServiceExpenses")} {" "}
-      <button type="button" className="link" onClick={() => void paymentMap.refetch()}>{t("ServiceWork.retry")}</button>
-    </p>}
+    {writable && paymentMap.isError && !paymentMap.data && <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className={serviceHint} role="status">{t("ServiceWork.couldNotLoadServiceExpenses")}</p>
+      <button type="button" className="btn-ghost min-h-tap" onClick={() => void paymentMap.refetch()}>{t("ServiceWork.retry")}</button>
+    </div>}
     {linking && <label className={serviceField}>{t("ServiceWork.serviceExpense")}
       <select className="input" name="existing" value={expenseId ?? ""} disabled={formLocked} required
         onChange={event => setExpenseId(Number(event.target.value) || undefined)}>
@@ -278,7 +282,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
         required={!formLocked} readOnly={formLocked} aria-invalid={!!amount && amountKopecks === null}
         aria-describedby={!!amount && amountKopecks === null ? amountErrorId : undefined}
         onChange={event => setAmount(event.target.value)} />
-      {!!amount && amountKopecks === null && <span id={amountErrorId} className="mobile-service-error" role="status">
+      {!!amount && amountKopecks === null && <span id={amountErrorId} className="mobile-service-error" role="alert">
         {t("ServiceWork.enterAnAmountAboveZeroWithAtMost")}
       </span>}
     </label>}
@@ -287,11 +291,13 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
         onChange={event => setTripOverride(event.target.checked ? activeTrip.id : 0)} />
       <span>{t("ServiceWork.includeInTheActiveTrip")}<small>{activeTrip.name}</small></span>
     </label>}
-    {creating && !trips.data && <p className={serviceHint} role="status">
-      {trips.isError ? <>{t("ServiceWork.couldNotCheckTheActiveTrip")} {" "}
-        <button type="button" className="link" onClick={() => void trips.refetch()}>{t("ServiceWork.retry")}</button></>
-        : t("ServiceWork.checkingActiveTrips")}
-    </p>}
+    {creating && !trips.data && (trips.isError
+      ? <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className={serviceHint} role="status">{t("ServiceWork.couldNotCheckTheActiveTrip")}</p>
+          <button type="button" className="btn-ghost min-h-tap" onClick={() => void trips.refetch()}>{t("ServiceWork.retry")}</button>
+        </div>
+      : <p className={serviceHint} role="status">{t("ServiceWork.checkingActiveTrips")}</p>)}
+    {retry && !busy && <button type="button" className="btn-ghost min-h-tap" onClick={() => { setRetry(undefined); setError(undefined); }}>{t("PendingDrafts.edit")}</button>}
     {draft?.file && <p className={serviceHint}>{t("ServiceWork.attachment")}: {draft.file.name}</p>}
     {!writable && <p className={serviceHint} role="status">{t("ServiceWork.yourAccessDoesNotAllowChangesToThis")}</p>}
     {writable && !isOnline && <p className={serviceHint} role="status">{t("ServiceWork.connectToTheInternetToRecordWork")}</p>}

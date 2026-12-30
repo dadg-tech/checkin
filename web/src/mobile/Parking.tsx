@@ -31,6 +31,7 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
   onFinish?: () => void;
   onSaved: (amount: number, finish: boolean) => void;
 }) {
+  const { notify } = useMobile();
   const active = "expenseId" in session ? session : undefined;
   const pending = mutation.isPending;
   const trips = useTripsQuery(true);
@@ -48,7 +49,8 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
   const recordedRef = useRef(false);
   const hasExpense = active?.expenseId != null || Boolean(expenseRecorded);
   const tripId = activeTrip && selectedTrip === activeTrip.id ? activeTrip.id : 0;
-  const canSave = writable && !pending && !!trips.data && !trips.isError;
+  const canSave = writable && !pending;
+  const [confirmFree, setConfirmFree] = useState(false);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,13 +80,13 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
       <p>{t("Parking.theCheckInTimerDoesNotControlPayment")}</p>
       {writable && <button className="btn-ghost" type="button" data-action="extend-parking" disabled={pending} onClick={() => mutation.mutate({
         kind: "update", id: session.id, body: active.expiresAt ? { extendMinutes: 60 } : { durationMinutes: 60 },
-      })}>{active.expiresAt ? t("Parking.extendTimerByAnHour") : t("Parking.setAOneHourTimer")}</button>}
+      }, { onSuccess: () => notify(t("Home.parkingExtended")) })}>{active.expiresAt ? t("Parking.extendTimerByAnHour") : t("Parking.setAOneHourTimer")}</button>}
     </>}
     {hasExpense ? <p className="parking-recorded justify-self-start px-3 py-2 rounded-(--radius-sm) text-(--success) bg-(--success-soft)">{t("ParkingSheet.expenseRecorded")}</p> : writable && <>
       <label>{ledgerLabel(t("Parking.expense"))}
         <input ref={costInput} className="input" name="cost" inputMode="decimal" required value={cost} disabled={pending}
           aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined}
-          onChange={event => { setCost(event.currentTarget.value); setError(""); }} />
+          onChange={event => { setCost(event.currentTarget.value); setConfirmFree(false); setError(""); }} />
       </label>
       {error && <p id={errorId} role="alert">{error}</p>}
       {activeTrip && <label className="parking-trip">
@@ -101,8 +103,12 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
         {pending ? t("ParkingSheet.saving") : session.endedAt ? t("ParkingSheet.saveExpense") : t("Parking.finishAndRecordExpense")}
       </button>
     </>}
-    {writable && onFinish && <button type="button" className="btn-ghost" data-action="parking-free" disabled={pending} onClick={onFinish}>
-      {!active ? t("Parking.skipExpense") : !hasExpense ? t("Parking.iLeftWithoutAnExpense") : t("ParkingSheet.iLeft")}
+    {writable && onFinish && <button type="button" className="btn-ghost" data-action="parking-free" disabled={pending} onClick={() => {
+      if (!hasExpense && !confirmFree) { setConfirmFree(true); return; }
+      setConfirmFree(false);
+      onFinish();
+    }}>
+      {confirmFree ? t("FamilyAccessSection.confirm") : !active ? t("Parking.skipExpense") : !hasExpense ? t("Parking.iLeftWithoutAnExpense") : t("ParkingSheet.iLeft")}
     </button>}
   </form>;
 }
@@ -137,6 +143,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   const close = () => {
     if (mutation.isPending) return;
     if (viewing) setPhoto(undefined);
+    else if (finished) setFinished(undefined);
     else onClose();
   };
   const onFinish = (leaveOpen: boolean) => {

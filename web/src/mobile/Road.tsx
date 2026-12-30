@@ -23,7 +23,7 @@ type Overlay = { kind: "start" }
   | { kind: "expense"; id: number; expense: Expense; standalone?: boolean };
 
 export default function Road() {
-  const { back, car, user, isArchived, isOnline, notify, platform, openExpense, openParking, sheets } = useMobile();
+  const { back, car, user, isArchived, isOnline, notify, openExpense, openParking, sheets } = useMobile();
   const { readOnly, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const { data: parking } = useParkingQuery(car.id);
@@ -66,15 +66,16 @@ export default function Road() {
             <div className="mobile-trip-budget tabular-nums" data-over={balance !== null && balance < 0 ? "" : undefined}>
               <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> <span>{t("Road.of")} {money(budget)}</span></>}</span>
               {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
-                aria-label={t("Road.budgetUsed")} />}
+                aria-label={t("Road.budgetUsed")}
+                aria-valuetext={`${money(active.totalKopecks)} ${t("Road.of")} ${money(budget)}${balance !== null && balance < 0 ? ` · ${t("Road.overBudget")}` : ""}`} />}
             </div>
             <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto">
               {balance !== null && <div><dt>{balance < 0 ? t("Road.overBudget") : t("Road.remaining")}</dt><dd>{money(Math.abs(balance))}</dd></div>}
               <div><dt>{tripCostLabel()}</dt><dd>{tripCostPerDistance(active)}</dd></div>
             </dl>
-            {writable && (canFinish || platform !== "mobile") && <div className="mobile-trip-actions">
-              {platform !== "mobile" && <button className="btn-primary" type="button" data-action="add-expense" disabled={disabled}
-                onClick={() => openExpense(active.id)}>{t("Road.addExpense")}</button>}
+            {writable && <div className="mobile-trip-actions">
+              <button className="btn-primary" type="button" data-action="add-expense" disabled={disabled}
+                onClick={() => openExpense(active.id)}>{t("Road.addExpense")}</button>
               {canFinish && <button className="mobile-text-button" type="button" data-action="end-trip" aria-haspopup="dialog" disabled={disabled}
                 onClick={() => setOverlay({ kind: "finish", id: active.id })}>{t("Road.finish")}</button>}
             </div>}
@@ -87,7 +88,7 @@ export default function Road() {
               setOverlay({ kind: "expense", expense, id: active.id });
             }}
               empty={writable ? t("Road.noExpensesYetAddTheFirstOneTo") : t("TripsSheet.noExpensesForThisTrip")} />
-            <button className="mobile-text-button" type="button" onClick={() => setOverlay({ kind: "split", id: active.id })}>
+            <button className="mobile-text-button" type="button" aria-haspopup="dialog" onClick={() => setOverlay({ kind: "split", id: active.id })}>
               {t("TripsSheet.sharedExpensesAndTransfers")}
             </button>
           </section>

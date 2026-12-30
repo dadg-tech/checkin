@@ -232,3 +232,42 @@ test("аналитика показывает динамику, сравнива
     }
   }
 });
+
+test("mobile expense breakdown filters totals and days and opens the matching record", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact expenses only");
+  await page.clock.setFixedTime(new Date("2026-12-03T12:00:00Z"));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749658000 + width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  for (const data of [
+    { category: "wash", amountKopecks: 20000, date: "2026-12-03", comment: "Wash" },
+    { category: "parking", amountKopecks: 60000, date: "2026-12-02", comment: "Parking" },
+    { category: "wash", amountKopecks: 10000, date: "2026-11-30", comment: "November" },
+  ]) await expect(await page.request.post(path + "/expenses", { data })).toBeOK();
+  await page.goto("/");
+  await page.locator("#tab-expenses").click();
+  const summary = page.locator(".spend");
+  await expect(summary.locator(".mobile-month-total strong")).toContainText("800");
+  await summary.getByRole("button", { name: "Аналитика расходов" }).click();
+  await expect(summary.locator(".spend-plot")).toContainText("75%");
+  await summary.getByRole("button", { name: "Неделя", exact: true }).click();
+  await expect(summary.locator(".mobile-month-total strong")).toContainText("900");
+  await expect(summary.locator(".spend-day")).toHaveCount(3);
+  await expect(summary.locator(".spend-week")).toContainText("27 ноября – 3 декабря");
+  await summary.getByRole("button", { name: "Месяц", exact: true }).click();
+  await expect(summary.locator(".mobile-month-total strong")).toContainText("800");
+  await summary.getByRole("button", { name: "Динамика" }).click();
+  await expect(summary.locator(".spend-plot rect")).toHaveCount(2);
+  await summary.locator(".spend-legend button").filter({ hasText: "600" }).click();
+  await expect(summary.locator(".mobile-month-total strong")).toContainText("600");
+  await expect(summary.locator(".spend-day")).toHaveCount(1);
+  await summary.getByRole("button", { name: /Parking/ }).click();
+  await expect(page.locator("[data-edit-expense]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await summary.locator(".expense-month").selectOption("2026-11");
+  await expect(summary.locator(".mobile-month-total strong")).toContainText("100");
+  await expect(summary.locator(".spend-day")).toContainText("November");
+  expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});

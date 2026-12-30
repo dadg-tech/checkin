@@ -29,6 +29,7 @@ import {
 } from "./empty-states.ts";
 import { isMoneyRefund, moneyCategories, moneyMonth } from "./MoneyData.ts";
 import "./Money.css";
+import { ExpenseSummary } from "./ExpenseSummary.tsx";
 
 const MonthlyReportPanel = lazy(() => import("../components/MonthlyReportPanel.tsx").then(m => ({ default: m.MonthlyReportPanel })));
 
@@ -150,7 +151,8 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency,
     {active && <div className="chart-readout mt-2">
       <span className="sr-only" aria-live="polite" aria-atomic="true">{moneyMonth(active.month, "heading")}: {money(active.totalKopecks)}</span>
       <button type="button" className="chart-open-month grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-tap max-w-full"
-        aria-label={`${t("Expenses.openMonth")}: ${moneyMonth(active.month, "heading")}, ${money(active.totalKopecks)}`}
+        aria-description={t("Expenses.openMonth")}
+        aria-label={`${moneyMonth(active.month, "heading")}, ${money(active.totalKopecks)}`}
         onClick={() => onOpenMonth(active.month)}>
         <span><span>{moneyMonth(active.month, "heading")}</span><strong>{money(active.totalKopecks)}</strong></span>
         <Glyph name="chevron-right" className="sm" />
@@ -261,7 +263,7 @@ function AnalyticsTools({ onClose, onOpenOwnershipCost, month }: { onClose: () =
 
 export default function Expenses() {
   const {
-    selectedCar, car, journal, journalMemory, maintenance, forms, sheets,
+    selectedCar, car, journal, journalMemory, maintenance, forms, sheets, back, openSearch,
     openJournal, openExpense, readOnly, canAddExpense, manageCar, isArchived, isOnline, platform,
     openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
   } = useMobile();
@@ -289,7 +291,10 @@ export default function Expenses() {
     journalMemory.period = nextMonth;
     openJournal();
   }, [journal.setMonth, journalMemory, openJournal]);
-  return <ExpenseOverview carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
+  return <ExpenseOverview back={back} openSearch={openSearch} carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
+    itemsStatus={platform === "mobile" && !journal.expensesQuery.data && (journal.expensesQuery.isError || journal.expensesQuery.isPaused
+      ? <MoneyLoadError error={journal.expensesQuery.error} offline={!isOnline} retrying={journal.expensesQuery.isFetching} retry={() => void journal.expensesQuery.refetch()} />
+      : <p role="status">{t("Journal.loadingOperations")}</p>)}
     items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
     templates={journal.templatesQuery.data?.items}
     setMonth={journal.setMonth} openJournalMonth={openJournalMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
@@ -302,9 +307,10 @@ export default function Expenses() {
 }
 
 type OverviewProps = Pick<MobileWorkspace,
-  "openJournal" | "openExpenseCategory" | "openExpenseTemplate" | "openReceipt" | "openBank" | "openCsvImport" | "openLastOrder"
+  "back" | "openSearch" | "openJournal" | "openExpenseCategory" | "openExpenseTemplate" | "openReceipt" | "openBank" | "openCsvImport" | "openLastOrder"
 > & {
   carId: number;
+  itemsStatus: ReactNode;
   items?: readonly Expense[];
   templates?: readonly ExpenseTemplate[];
   month: string;
@@ -351,7 +357,7 @@ function ReportSection({ children }: { children: ReactNode }) {
 
 // Keep the report mounted without redrawing it when a sheet opens over it.
 const ExpenseOverview = memo(function ExpenseOverview({
-  carId, month, overviewMonth, items, templates, setMonth, openJournalMonth, role, isArchived, isOnline, compact,
+  back, openSearch, carId, month, overviewMonth, itemsStatus, items, templates, setMonth, openJournalMonth, role, isArchived, isOnline, compact,
   hasMileage, staleMileage, onOpenOdometer, onOpenExpense, onOpenMaintenanceItem, onAddExpense,
   openJournal, openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
 }: OverviewProps) {
@@ -433,11 +439,20 @@ const ExpenseOverview = memo(function ExpenseOverview({
     onChange={event => setMonth(event.target.value)}>
     {periods.map(period => <option key={period} value={period}>{moneyMonth(period, compact ? "heading" : undefined)}</option>)}
   </select>;
+  const showSummary = compact && emptyState === null && summary;
+  const reading = <div className="mobile-month-total">
+    <strong><AnimatedMoney kopecks={total} currency={currency} /></strong>
+    {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
+  </div>;
   return <>
-    <MobileHead title={t("Expenses.expenses")} sub={compact && picker
+    {showSummary ? <header className="spend-header">
+      <button type="button" aria-label={t("ui.back")} onClick={back}><Glyph name="back" /></button>
+      <h1>{t("Expenses.expenses")}</h1>
+      <button type="button" aria-label={t("WorkspaceChrome.searchTheApp")} onClick={openSearch}><Glyph name="search" /></button>
+    </header> : <MobileHead title={t("Expenses.expenses")} sub={compact && picker
       ? <span className="month-picker-label"><span aria-hidden="true">{moneyMonth(month, "heading")}</span>{picker}<Glyph name="chevron-down" className="sm" /></span>
       : moneyMonth(month, "heading")}
-      onSwipe={compact ? changePeriod : undefined} />
+      onSwipe={compact ? changePeriod : undefined} />}
     <div className="money-overview">
       <PendingDraftsQueue />
       <div className="money-overview-summary" {...monthSwipe}>
@@ -446,10 +461,10 @@ const ExpenseOverview = memo(function ExpenseOverview({
           {emptyState === "offline" ? <MoneyLoadError error={query.error} offline retry={() => void query.refetch()} />
             : emptyState === "error" ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />
             : emptyState === "loading" ? <p className="mobile-empty" role="status">{loading}</p>
-            : emptyState === null && summary ? <div className="mobile-month-total">
-              <strong><AnimatedMoney kopecks={total} currency={currency} /></strong>
-              {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
-            </div> : <div className="mobile-empty money-empty-card grid gap-2 justify-items-start text-start" data-empty-state={emptyState ?? undefined}>
+            : showSummary ? <ExpenseSummary key={carId + ":" + month} month={month} today={today} currency={currency}
+                categories={categories} count={showSummary.entryCount} items={items} itemsStatus={itemsStatus} total={reading} picker={picker}
+                openJournal={openJournal} openYear={() => setReport(true)} />
+            : emptyState === null && summary ? reading : <div className="mobile-empty money-empty-card grid gap-2 justify-items-start text-start" data-empty-state={emptyState ?? undefined}>
               <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
               {emptyState === "readonly" ? (
                 <>
