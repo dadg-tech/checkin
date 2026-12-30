@@ -60,8 +60,18 @@ func Load(path string) (*Registry, error) {
 }
 
 func (r *Registry) Digest(telegramID int64) string {
+	return r.digest(strconv.FormatInt(telegramID, 10))
+}
+
+// DigestDADG identifies an account that has no Telegram ID.
+// The prefix keeps it apart from decimal Telegram IDs.
+func (r *Registry) DigestDADG(issuer, subject string) string {
+	return r.digest("dadg\x00" + issuer + "\x00" + subject)
+}
+
+func (r *Registry) digest(identity string) string {
 	hash := hmac.New(sha256.New, r.Key)
-	hash.Write([]byte(strconv.FormatInt(telegramID, 10)))
+	hash.Write([]byte(identity))
 	return hex.EncodeToString(hash.Sum(nil))
 }
 

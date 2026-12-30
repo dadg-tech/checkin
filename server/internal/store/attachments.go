@@ -154,7 +154,7 @@ func (s *carCore) deleteAttachment(ctx context.Context, db *sql.Tx, id int64) (s
 	if err := s.requireAuthor(ctx, db, "attachments", id); err != nil {
 		return "", err
 	}
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		a, err := scanAttachment(db.QueryRowContext(ctx, "SELECT "+attachmentColumns+" FROM attachments WHERE car_id=? AND id=?", carID, id))
 		if err != nil {
 			return "", err

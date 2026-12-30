@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CreateExpenseRequest, CreateOdometerRequest, SavedPlace, ServiceZone, SessionResponse } from "@shared/types";
+import { isCurrentBrowserAccount } from "./browser-account.ts";
 import { carKey } from "./car-scope.ts";
 import { todayIso } from "./date.ts";
 import { queryKeys } from "./queries/keys.ts";
@@ -88,6 +89,7 @@ export function OfflineQueueProvider({
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const savingSavedPlaces = useRef(new Set<number>());
+  const mounted = useRef(false);
   const canSyncRef = useRef(canSync);
   canSyncRef.current = canSync;
 
@@ -103,6 +105,7 @@ export function OfflineQueueProvider({
     storage,
     userId,
     send: sendOfflineOperation,
+    canSend: () => mounted.current && isCurrentBrowserAccount(userId),
     onSynced: (operation) => {
       setLastSyncedAt(Date.now());
       void queryClient.invalidateQueries({ queryKey: carKey(userId, operation.carId) });
@@ -138,6 +141,11 @@ export function OfflineQueueProvider({
       // Individual send errors are persisted on the operation.
     }
   }, [engine]);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,7 +193,8 @@ export function OfflineQueueProvider({
   }, [canSync, engine, runDrain]);
 
   useEffect(() => {
-    if (!canSync) return;
+    // A blocked drain leaves the operation due, so another timer would fire at once.
+    if (!canSync || !isCurrentBrowserAccount(userId)) return;
     const earliest = nextPendingDueAt(operations);
     if (earliest === null) return;
     const delay = Math.max(0, earliest - Date.now());
@@ -193,7 +202,7 @@ export function OfflineQueueProvider({
       void runDrain(false);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [operations, canSync, runDrain]);
+  }, [operations, canSync, runDrain, userId]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;

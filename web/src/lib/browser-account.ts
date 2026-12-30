@@ -93,6 +93,15 @@ export function loadBrowserAccounts(): number[] {
   return Array.from(accounts);
 }
 
+/** Another tab can switch the shared session before this one refreshes. */
+export function isCurrentBrowserAccount(userId: number): boolean {
+  try {
+    return window.localStorage.getItem(browserAccountKey) === String(userId);
+  } catch {
+    return true;
+  }
+}
+
 export function rememberBrowserAccount(userId: number | null) {
   for (const name of accountStores) {
     try {

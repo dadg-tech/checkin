@@ -65,7 +65,7 @@ func (s *carCore) parkingActor() domain.UserID {
 }
 
 func (s *ParkingRepo) parkingAuthor(p domain.ParkingSession) error {
-	if s.scope.Role == string(domain.RoleEditor) && (p.CreatedBy == nil || p.CreatedBy.ID != s.parkingActor()) {
+	if s.scope.IsMember() && (p.CreatedBy == nil || p.CreatedBy.ID != s.parkingActor()) {
 		return ErrRecordForbidden
 	}
 	return nil

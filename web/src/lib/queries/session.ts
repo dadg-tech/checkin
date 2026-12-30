@@ -8,7 +8,7 @@ import type {
 import { api, ApiError } from "../api.ts";
 import { carKey, carsKey } from "../car-scope.ts";
 import { clearOfflineEnvelope } from "../offline-envelope.ts";
-import { deleteOfflineQueueDatabase } from "../offline-queue.ts";
+import { clearOfflineQueueForUser } from "../offline-queue.ts";
 import { unsubscribeBrowserPush } from "../web-push.ts";
 import {
   clearAccountQueries,
@@ -124,7 +124,8 @@ export function useLogoutMutation(onLoggedOut: () => void) {
       onLoggedOut();
       clearAccountQueries(qc);
       clearOfflineEnvelope();
-      void deleteOfflineQueueDatabase();
+      const departed = qc.getQueryData<SessionResponse>(queryKeys.session)?.user?.id;
+      if (departed !== undefined) void clearOfflineQueueForUser(departed);
       qc.setQueryData<SessionResponse>(queryKeys.session, (previous) =>
         previous && { ...previous, authenticated: false, isAdmin: false, user: null },
       );

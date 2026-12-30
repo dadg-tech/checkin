@@ -16,7 +16,7 @@ import {
   sessionFromOfflineEnvelope,
   type OfflineEnvelope,
 } from "../lib/offline-envelope.ts";
-import { clearOfflineQueueExceptUser, deleteOfflineQueueDatabase } from "../lib/offline-queue.ts";
+import { pruneOtherAccountsQueue } from "../lib/offline-queue.ts";
 import { queryKeys } from "../lib/queries.ts";
 import { hasTransferOIDCResume, type TransferLink } from "../lib/history-transfer-location.ts";
 
@@ -66,9 +66,8 @@ export function useBrowserAccountSync({
         browserAccount !== undefined && browserAccount !== sessionAccount) {
       clearOfflineEnvelope();
       setOfflineEnvelope(null);
-      void deleteOfflineQueueDatabase();
     }
-    if (sessionAccount !== null) void clearOfflineQueueExceptUser(sessionAccount);
+    if (sessionAccount !== null) void pruneOtherAccountsQueue(sessionAccount);
     rememberBrowserAccount(sessionAccount);
     setBrowserAccount(sessionAccount);
   }, [Boolean(sessionData), sessionAccount, browserAccount, browserAccountReady, clearTransfer]);

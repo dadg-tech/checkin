@@ -28,7 +28,7 @@ func (a *integrationsAPI) registerClub(mux *http.ServeMux) {
 
 func (a *integrationsAPI) clubReport(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if scope.ActorID != scope.UserID {
+	if !scope.IsOwner() {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}

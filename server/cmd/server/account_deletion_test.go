@@ -226,6 +226,36 @@ func TestAccountDeletionSurvivesOlderEncryptedBackup(t *testing.T) {
 	}
 }
 
+func TestAccountDeletionConfirmsDADGID(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	live := t.TempDir()
+	db := storetest.OpenSQLite(t, filepath.Join(live, "checkin.sqlite"))
+	if _, err := db.EnsureDADGUserWithDefaultCar(ctx, "https://id.example", "subject-1", "Удаляемый"); err != nil {
+		t.Fatal(err)
+	}
+	run := func(action, input string) (string, error) {
+		var out bytes.Buffer
+		err := runAccountDeletion(ctx, db, live, action, strings.NewReader(input), &out)
+		return out.String(), err
+	}
+	if _, err := run("init", ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []string{"", "0", "subject-1", "dadg:", "dadg:unknown", "dadg:" + strings.Repeat("x", 600)} {
+		if _, err := run("confirm", input); err == nil {
+			t.Errorf("%.20q was accepted", input)
+		}
+	}
+	registry, err := accountdeletion.Load(filepath.Join(live, accountdeletion.RegistryName))
+	if err != nil || len(registry.Entries) != 0 {
+		t.Fatalf("rejected input reached the registry: %v", err)
+	}
+	if out, err := run("confirm", "dadg:subject-1\n"); err != nil || !strings.Contains(out, `"accountsRemoved":1`) {
+		t.Fatalf("deletion = %s, %v", out, err)
+	}
+}
+
 func TestAccountDeletionAllowsReturnAndProtectsNewerBackup(t *testing.T) {
 	t.Parallel()
 	env := testEnv{}

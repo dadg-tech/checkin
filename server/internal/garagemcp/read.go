@@ -150,7 +150,7 @@ func (a *adapter) listCars(ctx context.Context, includeOwner bool) (carList, err
 	out := carList{Items: make([]listedCar, 0, len(cars))}
 	grant := carGrant(ctx)
 	for _, c := range cars {
-		if !grant.Allows(c.ID) || (grant.TokenID != 0 && c.AccessRole != domain.RoleOwner) {
+		if !grant.Allows(c.ID) || (grant.TokenID != 0 && !c.IsOwner()) {
 			continue
 		}
 		item := listedCar{

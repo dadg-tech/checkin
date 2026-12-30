@@ -54,7 +54,7 @@ func (s *MaintenanceRepo) RecentAgreedEstimate(ctx context.Context) (AgreedEstim
 			SELECT 1 FROM work_orders w WHERE w.car_id = e.car_id AND w.estimate_id = e.id
 		)`
 	args := []any{s.scope.CarID, cutoff}
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		if s.scope.ActorID == 0 {
 			return AgreedEstimate{}, false, nil
 		}

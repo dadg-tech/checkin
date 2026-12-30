@@ -217,7 +217,7 @@ func (s *chatSession) forwardIntentAllowed(draft forwardRouteDraft, intent Forwa
 	case ForwardIntentEstimate, ForwardIntentExpense:
 		return domain.LedgerCurrency(s.active.Currency) == "RUB"
 	case ForwardIntentPartsCart:
-		return !draft.HasPhoto && draft.DocFileID == "" && s.active.AccessRole == domain.RoleOwner
+		return !draft.HasPhoto && draft.DocFileID == "" && s.active.IsOwner()
 	case ForwardIntentSymptom:
 		return !draft.HasPhoto && draft.DocFileID == ""
 	default:

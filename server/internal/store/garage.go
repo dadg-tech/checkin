@@ -431,7 +431,7 @@ func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.C
 			OwnerDisplayName:  row.OwnerName,
 			OwnerUserID:       domain.UserID(row.OwnerID),
 		}
-		if car.AccessRole == domain.RoleOwner {
+		if car.IsOwner() {
 			car.OwnerDisplayName = ""
 			car.OwnerUserID = userID
 			car.WritesAllowed = actor.Access.AllowsWrite()
@@ -440,7 +440,7 @@ func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.C
 				TelegramID: row.OwnerTelegram, OwnerTelegramID: s.ownerTelegramID,
 				Whitelisted: row.Whitelisted == 1 || s.envWhitelist[row.OwnerTelegram], ChannelMember: row.ChannelMember == 1, HasActiveInvite: row.Invited,
 			})
-			car.WritesAllowed = car.AccessRole != domain.RoleViewer && access.AllowsWrite()
+			car.WritesAllowed = car.AccessRole.CanRecord() && access.AllowsWrite()
 		}
 		cars = append(cars, car)
 	}
