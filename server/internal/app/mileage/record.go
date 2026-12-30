@@ -29,6 +29,9 @@ func Record(ctx context.Context, repo ReadingStore, km int64, recordedDate *stri
 	if err := domain.ValidateReading(km, date); err != nil {
 		return Result{}, err
 	}
+	if date > domain.MaxClientToday() {
+		return Result{}, &domain.ValidationError{Field: "recordedDate", Message: "Дата не может быть в будущем."}
+	}
 	reading, created, err := repo.CreateReadingIdempotent(ctx, km, date, key, digest)
 	if err != nil {
 		return Result{}, err

@@ -348,6 +348,16 @@ func (s *CarRepo) CreateReadingWithKey(ctx context.Context, km int64, date, key 
 	}
 	defer tx.Rollback()
 
+	existing, err := manualReadingByKey(ctx, tx, s.scope.CarID, key)
+	if err == nil {
+		return existing, false, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return domain.Reading{}, false, err
+	}
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.Reading{}, false, err
+	}
 	reading, created, err := insertManualReading(ctx, tx, s.scope.CarID, km, date, key)
 	if err != nil || !created {
 		return reading, false, err
@@ -386,6 +396,10 @@ func (s *CarRepo) CreateReadingIdempotent(ctx context.Context, km int64, date, k
 		}
 	}
 
+	// A replay of a stored reading is answered above, even on an archived car.
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.Reading{}, false, err
+	}
 	reading, err := insertManualReadingRow(ctx, tx, s.scope.CarID, km, date, key, insertHTTPReadingSQL)
 	if errors.Is(err, sql.ErrNoRows) && key != "" {
 		existing, err := httpReadingByKey(ctx, tx, s.scope.CarID, key)

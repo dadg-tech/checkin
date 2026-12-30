@@ -348,7 +348,7 @@ The car owner and family editors can read notes and download their files. The dr
 ## Odometer, tires, and travel mode
 
 - `GET /api/v1/cars/{carId}/odometer`: `200` `OdometerListResponse` (`source`: `manual|expense|service`).
-- `POST /api/v1/cars/{carId}/odometer`: `CreateOdometerRequest` (`odometerKm` `1..9999999`, `recordedDate` default today). Optional `Idempotency-Key`; identical replay returns `200` with the original reading, mismatched reuse returns `400 validation_error` (`Idempotency-Key`). Returns `201`/`200` `CreateOdometerResponse`.
+- `POST /api/v1/cars/{carId}/odometer`: `CreateOdometerRequest` (`odometerKm` `1..9999999`, non-future `recordedDate` default today). An archived car returns `404` for a new reading. Optional `Idempotency-Key`; identical replay returns `200` with the original reading, mismatched reuse returns `400 validation_error` (`Idempotency-Key`). Returns `201`/`200` `CreateOdometerResponse`.
 
 - `GET /api/v1/cars/{carId}/tires`: `200` `TiresResponse` (`summer`, `winter` sets + `changeovers` + `treadLogs`). Each set returns monotonic `accruedKm` and set-mileage-based rotation/tread status (GET computes the active set's delta in memory without writing); `weatherChangeover` recommends switching after 5 consecutive days below +7 C on summer tires or above +7 C on winter tires.
 - `PUT /api/v1/cars/{carId}/tires/sets/{season}`: `TireSetDetails` (`summer|winter`; optional `purchaseExpenseId` + `lifespanKm` pair for TCO wear, owner standalone `service|other|tires` expense on `purchaseDate` only). Returns `204`.
