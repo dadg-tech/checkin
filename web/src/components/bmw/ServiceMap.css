@@ -212,7 +212,7 @@
 .map-controls, .map-detail > .map-heading { @apply scroll-mt-3; }
 
 @container (width < 660px) {
-  .map-detail > .map-heading { scroll-margin-bottom: clamp(12px, 100dvh - 630px, 104px); }
+  .map-detail > .map-heading { scroll-margin-bottom: clamp(12px, 100dvh - 610px, 120px); }
 }
 
 .map-edit svg { @apply flex-none; }
@@ -568,6 +568,9 @@
 
 [data-layout="compact"] [data-garage-view] :is(.map-list-switch, .map-detail) {
   @apply frame-none elevation-flat surface-group;
+}
+[data-layout="compact"] [data-garage-view] .map-detail {
+  padding-bottom: var(--space-6);
 }
 .map-grip { @apply hidden; }
 .map-empty-caption { @apply m-0 text-secondary text-label-copy; }

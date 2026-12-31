@@ -40,7 +40,8 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
           const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
             : (current + direction + buttons.length) % buttons.length;
           buttons[next]?.focus({ preventScroll: true });
-          buttons[next]?.scrollIntoView({ block: "nearest" });
+          buttons[next]?.scrollIntoView({ block: next === 0 ? "start" : "nearest" });
+          if (next === 0) event.currentTarget.scrollTop = 0;
         }
       }}>
       <button type="button" ref={first} data-action="add-service" aria-label={t("Service.recordWork")} aria-description={workHint} onClick={() => { choose("work"); }}>

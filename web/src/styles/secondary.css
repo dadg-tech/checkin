@@ -105,6 +105,10 @@
   [data-layout="compact"] .ios-sheet .sheet-nav .sheet-glass-btn.sheet-glass-primary {
     @apply surface-action text-on-action;
   }
+  .app-viewport[data-layout="compact"] .panel-sheet :is(.panel-head, .compose-head) > :is(.panel-save, .compose-next):disabled {
+    background: var(--sheet-row);
+    @apply text-muted opacity-100;
+  }
   .app-viewport[data-layout="compact"] .panel-sheet .panel-body { padding-inline: var(--space-4); }
   .app-viewport[data-layout="compact"] .panel-sheet .panel-foot { padding-inline: var(--space-4); @apply surface-none; border-top: 0; }
 

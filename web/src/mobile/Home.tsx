@@ -212,7 +212,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
 
   function showMap(photo: HTMLButtonElement) {
     if (mobile.platform === "mobile" && !prefersReducedMotion()) captureAnchor("vehicle-stage", photo);
-    mobile.openVehicleView("diagram", null);
+    mobile.openVehicleView(mobile.isOnline ? "diagram" : "overview", null);
   }
 
   function closeExpense(restoreFocus: boolean) {

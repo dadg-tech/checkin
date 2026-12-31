@@ -38,9 +38,9 @@ for (const theme of ["light", "dark"] as const) {
     for (const tab of ["overview", "maintenance", "expenses", "journal"] as const) {
       await openTools(page, tab);
       const panel = page.locator("#mobile-view");
-      await expect(panel.locator(":scope > :not(.loading-shell, .garage-notice)").first()).toBeVisible();
+      await expect(panel.locator(":scope > :not(.loading-shell, .garage-notice, .m-head)").first()).toBeVisible();
       await expect(panel).toHaveCSS("color", accent);
-      expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await expect.poll(() => panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     }
   });
 }

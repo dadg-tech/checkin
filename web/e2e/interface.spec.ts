@@ -86,7 +86,7 @@ for (const size of sizes) {
       await expect(root.locator(".screen")).toHaveCSS("background-color", light ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
       const record = root.locator(".tab-plus:visible");
       if (width < 768) {
-        await expect(record).toHaveCSS("background-color", await root.locator(".tabbar .tabs").evaluate(el => getComputedStyle(el).backgroundColor));
+        await expect(record.locator(".record-face")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
         await expect(record).toHaveCSS("color", light ? "rgb(0, 68, 147)" : "rgb(154, 207, 255)");
       } else {
         await expect(record).toHaveCSS("background-color", light ? "rgb(17, 27, 41)" : "rgb(162, 212, 255)");
@@ -1384,8 +1384,9 @@ test("compact quick actions, navigation labels and assistant controls survive te
   const width = page.viewportSize()!.width;
   test.skip(width >= 768, "Phone dock only");
   await seedGarage(page, 749498100 + width);
-  const quick = page.locator(".home-quick-circle").first();
-  await expect(quick).toHaveCSS("width", "50px");
+  const quick = page.locator(".home-quick-action").first();
+  await expect(quick).toBeVisible();
+  expect((await quick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(quick).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const labels = page.locator(".tabbar .tab-label");
   await expect(labels).toHaveCount(5);

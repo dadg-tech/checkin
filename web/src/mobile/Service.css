@@ -68,12 +68,15 @@
   max-width: min(var(--available-width), calc(100vw - 24px));
 }
 [data-layout="compact"] .service-menu button {
-  @apply shrink-0 py-2 text-start;
+  @apply shrink-0 text-start;
+  padding-block: 4px;
+  line-height: 1.12;
 }
 
 [data-layout="compact"] .service-menu small {
   @apply block mt-[2px] text-caption;
   font-weight: 400;
+  line-height: 1.15;
   @apply text-secondary;
 }
 [data-layout="compact"] .service-menu button,
