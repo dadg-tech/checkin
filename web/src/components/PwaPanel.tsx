@@ -65,10 +65,12 @@ export function PwaPanel({ install, online }: { install: PwaInstallState; online
         {t("PwaPanel.openTheBrowserMenuChooseInstallAppOr")}
       </div>}
       {install.kind === "installed" && <div className="pwa-hint-cell">{t("PwaPanel.appInstalled")}</div>}
+      {install.kind === "unavailable" && !dismissed && <div className="pwa-hint-cell">{t("PwaPanel.installUnavailable")}</div>}
       <div className="pwa-hint-cell">
-        {controlled
-          ? t("PwaPanel.offlineYouCanLogExpensesFuelMileageAnd")
-          : t("PwaPanel.offlineModeIsUnavailableOpenTheGarageWhile")}
+        {controlled ? t("PwaPanel.offlineLaunch") : t("PwaPanel.offlineLaunchUnavailable")}
+      </div>
+      <div className="pwa-hint-cell">
+        {t("PwaPanel.offlineYouCanLogExpensesFuelMileageAnd")}
         {" "}{t("PwaPanel.vehicleDetailsAndPendingEntriesStayOnThis")}
       </div>
       {controlled && <button type="button" className="pwa-install-row" disabled={!online || checking} onClick={check}>

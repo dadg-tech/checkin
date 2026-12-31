@@ -282,14 +282,17 @@ test("рентген загружается по запросу, вращает�
   await expect(diagram.getByRole("button", { name: "Тормоза" })).toHaveAttribute("aria-pressed", "true");
   expect(chunks).toHaveLength(0);
   if (browserName === "webkit") {
+    await diagram.getByRole("button", { name: "Колёса", exact: true }).click();
+    await expect(map.getByRole("heading", { name: "Колёса", exact: true })).toBeVisible();
     await page.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   }
   await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Рентген" }).click();
+  const canvas = map.getByRole("group", { name: /Модель BMW/ });
   if (browserName === "chromium") {
-    const canvas = map.getByRole("group", { name: /Модель BMW/ });
+    // A cold WebGL stage compiles its shaders before mounting the controls.
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
     const slider = map.getByRole("slider", { name: "Прозрачность кузова" });
     await expect(slider).toHaveValue("76");
-    await expect(canvas).toBeVisible();
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     const picker = map.getByRole("combobox", { name: "Узлы автомобиля" });
@@ -314,16 +317,35 @@ test("рентген загружается по запросу, вращает�
     const initial = await canvas.screenshot();
     await canvas.press("ArrowRight");
     await expect.poll(async () => (await canvas.screenshot()).equals(initial)).toBe(false);
+    const adjustments = map.getByRole("group", { name: "Поворот и масштаб" });
+    const zoomIn = adjustments.getByRole("button", { name: "Приблизить модель" });
+    const zoomOut = adjustments.getByRole("button", { name: "Отдалить модель" });
+    await expect(zoomOut).toBeDisabled();
+    await zoomIn.press("Enter");
+    await expect(adjustments.getByRole("status")).toHaveText("125%");
+    await expect(map.locator(".bmw-xray-canvas-host")).toHaveCSS("transform", /matrix\(1\.25/);
+    await adjustments.getByRole("button", { name: "Повернуть влево" }).click();
+    await map.getByRole("button", { name: "Сбросить поворот" }).click();
+    await expect(zoomOut).toBeDisabled();
+    await expect(map.locator(".bmw-xray-canvas-host")).toHaveCSS("transform", "none");
     await picker.selectOption("body");
     await expect(slider).toHaveValue("0");
     await slider.press("End");
     await expect(slider).toHaveValue("100");
-    await picker.selectOption("brakes");
+    await picker.selectOption("wheels");
+    await expect(map.getByRole("heading", { name: "Колёса", exact: true })).toBeVisible();
     await canvas.dispatchEvent("webglcontextlost");
   }
-  await expect(map.getByText(/3D недоступно/)).toBeVisible();
+  // The active stage allows five seconds for WebGL to recover before switching to the diagram.
+  await expect(map.getByRole("status").filter({ hasText: "3D недоступно" })).toBeVisible({ timeout: 10_000 });
   expect(chunks).toHaveLength(1);
+  await expect(canvas).toHaveCount(0);
+  await expect(diagram.getByRole("button")).toHaveCount(8);
+  await expect(diagram.getByRole("button", { pressed: true })).toHaveAccessibleName("Колёса");
+  await expect(map.getByRole("heading", { name: "Колёса", exact: true })).toBeVisible();
+  await diagram.getByRole("button", { name: "Тормоза", exact: true }).click();
   await expect(diagram.getByRole("button", { name: "Тормоза" })).toHaveAttribute("aria-pressed", "true");
+  await expect(map.getByRole("article", { name: "Замена передних дисков" })).toBeVisible();
 });
 
 test("для другой марки работает адаптивный список узлов без 3D-сцены и ассетов BMW", async ({ page }) => {

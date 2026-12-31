@@ -1,12 +1,14 @@
-import { createContext, createElement, useContext, type ReactNode, type RefObject } from "react";
-import type { ExpenseCategory, ExpenseTemplate, ServiceZone } from "@shared/types";
-import type { GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
-import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
+import { createContext, createElement, useContext, type ComponentProps, type ReactNode, type RefObject } from "react";
+import type { CarNote, ExpenseCategory, ExpenseTemplate, ServiceLog, ServiceZone } from "@shared/types";
+import type { ActivationChecklist, GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
+import type { ProfileSection } from "../components/UserProfile.tsx";
+import type { ExpenseForms, ExpenseSheetControls } from "../features/expenses/useExpenseForms.ts";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
-import type { GarageSheetsState } from "../features/garage/useGarageSheets.ts";
+import type { CarSheetFocus } from "../features/garage/useCarDetails.ts";
 import type { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
 import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
 import type { ChecklistAction } from "../lib/onboarding.ts";
+import type { WrappedCard } from "../lib/wrapped.ts";
 import {
   WorkspaceSessionContext,
   useWorkspaceSession,
@@ -15,10 +17,14 @@ import {
 } from "../lib/workspace-session.ts";
 import type { ComposeKind } from "./draft.ts";
 
+import type { WorkspaceDetail } from "./navigation.ts";
+
+export { useWorkspaceSession };
+
 export type MobilePage = "garage" | "service" | "assistant" | "expenses" | "journal" | "more" | "road" | "market" | "profile";
 export type ComposeSource = WorkspaceComposeSource;
-export type ToolsPage = "overview" | "expenses" | "journal" | "maintenance";
 export type ServiceTab = "plan" | "history" | "diag";
+export type Setting = Exclude<ProfileSection, "garage"> | "goal" | "telegram" | "export" | "backup" | "install";
 
 export interface ServiceTabRequest {
   tab: ServiceTab;
@@ -27,8 +33,9 @@ export interface ServiceTabRequest {
 
 export interface WorkspaceNavigation {
   page: MobilePage;
+  detail?: WorkspaceDetail;
   profileRef: (button: HTMLButtonElement | null) => void;
-  journalMemory: { period?: string; query?: string };
+  journalMemory: { period?: string; query?: string; jobsOnly?: boolean };
   journalRevision: number;
   journalOrigin?: MobilePage;
   scrollRef: RefObject<HTMLElement | null>;
@@ -38,9 +45,12 @@ export interface WorkspaceNavigation {
   back: () => void;
   openHistory: () => void;
   openJournal: (category?: ExpenseCategory) => void;
-  openTools: (section: ToolsPage) => void;
-  openVehicleView: (view: "xray" | "diagram", zone: ServiceZone | null) => void;
+  openImportedJournal: (month: string) => void;
+  openSeasonalTires: () => void;
+  openVehicleView: (view: "overview" | "xray" | "diagram", zone: ServiceZone | null) => void;
   openProfile: () => void;
+  setting?: Setting;
+  openSetting: (setting?: Setting) => void;
   openGarage: () => void;
   openParking: () => void;
   openServiceBook: () => void;
@@ -59,11 +69,27 @@ export interface WorkspaceNavigation {
 }
 
 export interface WorkspaceFeatures {
+  autoOpenMaintenancePlan: boolean;
+  billingEnabled: boolean;
+  showInstall: boolean;
+  canChooseGoal: boolean;
+  showGoalPrompt: boolean;
+  onboardingChecklist: ComponentProps<typeof ActivationChecklist>;
   journal: ReturnType<typeof useExpenseJournal>;
-  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense" | "showToast">;
+  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense" | "showToast" | "handleQuickTemplateTap" | "pendingQuickTemplateId" | "handleOpenTemplatesSheet">;
   maintenance: ReturnType<typeof useGarageMaintenance>;
   forms: MaintenanceForms;
-  sheets: GarageSheetsState;
+  sheets: Pick<ExpenseSheetControls, "expenseSheet" | "setExpenseSheet" | "rememberSheetOpener" | "handleCloseSheets"> & {
+    anySheetOpen: boolean;
+    handleOpenCarSheet: (focus?: CarSheetFocus, resume?: () => void, abandon?: () => void) => void;
+    handleOpenCheatSheet: () => void;
+    handleOpenNote: (note: CarNote) => void;
+    handleOpenQueue: () => void;
+    handleOpenServiceBook: (opener: HTMLElement, origin?: "car" | "service") => void;
+    handleOpenServiceLog: (log: ServiceLog) => void;
+    handleOpenVoice: (mode?: "capture" | "manual") => void;
+    handleOpenWrapped: (card: WrappedCard) => void;
+  };
   goalActivation: Omit<GoalActivationProps, "onAction" | "compact">;
   runOnboardingAction: (action: ChecklistAction | "manual" | "passport" | "tires") => void;
 }

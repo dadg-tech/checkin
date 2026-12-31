@@ -1,8 +1,8 @@
 import "../styles/secondary.css";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { ReadingInput } from "../components/ReadingInput.tsx";
-import { SheetHost } from "../components/SheetHost.ts";
+import { SheetHost } from "../ui/SheetHost.ts";
+import { cycleDialogFocus } from "../ui/cycleDialogFocus.ts";
 import { ExpenseAnomalyGuard } from "../features/expenses/sheet/ExpenseAnomalyGuard.tsx";
 import type { ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
 import { getErrorMessage } from "../lib/api.ts";
@@ -12,7 +12,7 @@ import { todayIso } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
-import { distanceLabel, formatKopecks, formatOdometerKm, ledgerLabel, parseOdometerKm } from "../lib/money.ts";
+import { formatOdometerKm, parseOdometerKm } from "../lib/money.ts";
 import { useExpenseHistoryQuery, useTripsQuery } from "../lib/queries.ts";
 import { regional } from "../lib/regional.ts";
 import { useDrag } from "@use-gesture/react";
@@ -20,44 +20,16 @@ import { resistance, shouldCommit } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
+import { ComposerReviewForm, KindOptions, kindLabel } from "./ComposerReviewForm.tsx";
 import { ComposerDecision, useComposerDialog } from "./ComposerDialog.tsx";
-import { composeAmount, ComposerSaveError, expenseKinds, useComposerSave, type ReviewField, type ReviewFields } from "./ComposerSave.ts";
+import { composeAmount, ComposerSaveError, useComposerSave, type ReviewField, type ReviewFields } from "./ComposerSave.ts";
 import { Dictation } from "./Dictation.tsx";
-import { parseComposeDraft, type ComposeKind } from "./draft.ts";
+import { composeReview, expenseKinds, parseComposeDraft, type ComposeKind } from "./draft.ts";
 import { findLastFuelExpense, fuelRepeatPrefill } from "./fuel-repeat.ts";
 import { isMoneyRefund } from "./MoneyData.ts";
 import { useMobile, type ComposeSource } from "./context.ts";
 import { Glyph } from "./ui.tsx";
 import "./Composer.css";
-
-const DashboardMileageScan = lazy(() => import("../components/DashboardMileageScan.tsx").then(m => ({ default: m.DashboardMileageScan })));
-
-type KindOption = [ComposeKind, string, string];
-const groups: [string, string, KindOption[]][] = [
-  ["Расходы", "Expenses", [
-    ["fuel", "Заправка", "Fuel"], ["wash", "Мойка", "Car wash"], ["parking", "Оплата парковки", "Parking payment"],
-    ["insurance", "Страховка", "Insurance"], ["service", "Сервис", "Service"], ["expense", "Другой расход", "Other expense"],
-  ]],
-  ["Автомобиль", "Car", [
-    ["note", "Заметка", "Note"], ["odometer", "Пробег", "Mileage"], ["issue", "Замечание", "Issue"],
-    ["work", "Выполненная работа", "Completed work"], ["reminder", "Задача обслуживания", "Maintenance task"],
-  ]],
-  ["В дороге", "On the road", [["park", "Таймер парковки", "Parking timer"], ["trip", "Начало поездки", "Start a trip"]]],
-];
-
-function KindOptions() {
-  return groups.map(([ru, en, options]) => <optgroup key={en} label={t(ru, en)}>
-    {options.map(([value, russian, english]) => <option key={value} value={value}>{t(russian, english)}</option>)}
-  </optgroup>);
-}
-
-function kindLabel(kind: ComposeKind) {
-  for (const [, , options] of groups) {
-    const match = options.find(([value]) => value === kind);
-    if (match) return t(match[1], match[2]);
-  }
-  return "";
-}
 
 interface Props { source: ComposeSource; initialKind?: ComposeKind | null; onClose: () => void }
 type Draft = ReturnType<typeof parseComposeDraft>;
@@ -71,38 +43,42 @@ const maxFileSize = 10 * 1024 * 1024;
 const append = (base: string, added: string) => [base.trim(), added.trim()].filter(Boolean).join(" ");
 const editKey = (type: ComposeKind, field: ReviewField) =>
   field === "date" || field === "odometerKm" || (field === "amount" && type !== "trip") ? field : `${type}:${field}`;
+type RepeatDraft = { kind: ComposeKind; values: ReviewFields; price?: number | null };
 
 export default function Composer(props: Props) {
   const viewport = useContext(SheetHost)?.viewport;
-  const { readOnly } = useGarageAccess();
+  const { canAddExpense } = useGarageAccess();
   useEffect(() => {
-    if (readOnly) props.onClose();
-  }, [readOnly]);
-  if (readOnly || !viewport) return null;
+    if (!canAddExpense) props.onClose();
+  }, [canAddExpense]);
+  if (!canAddExpense || !viewport) return null;
   return createPortal(<ComposerEntry {...props} />, viewport);
 }
 
 function ComposerEntry({ source, initialKind, onClose }: Props) {
   const mobile = useMobile();
+  const { canWriteNonFuel } = useGarageAccess();
+  const fuelOnly = !canWriteNonFuel;
   const [now] = useState(() => new Date());
   const [date] = useState(todayIso);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
-  const [review, setReview] = useState<{ draft: Draft; kind: ComposeKind; repeated?: boolean } | null>(
-    initialKind ? { draft: { kind: "note" }, kind: initialKind } : null);
+  const [review, setReview] = useState<{ draft: Draft; kind: ComposeKind } | null>(
+    initialKind && (canWriteNonFuel || initialKind === "fuel") ? { draft: { kind: "note" }, kind: initialKind } : null);
   const [manual, setManual] = useState<ComposeKind | null>(null);
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useState<Record<string, { value: string; initial: string }>>({});
+  const [repeated, setRepeated] = useState<RepeatDraft>();
+  const [resetRepeat, setResetRepeat] = useState(false);
   const [voice, setVoice] = useState(source === "voice");
   const [entered, setEntered] = useState(source !== "voice");
   const [voiceUsed, setVoiceUsed] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const [message, setMessage] = useState("");
-  const [invalid, setInvalid] = useState<ReviewField | null>(null);
+  const [invalid, setInvalid] = useState<{ field: ReviewField; error: string } | null>(null);
   const [discard, setDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [anomalyWarnings, setAnomalyWarnings] = useState<{ warnings: ExpenseAnomalyWarning[]; signature: string } | null>(null);
-  const [fuelPriceHint, setFuelPriceHint] = useState<number | null>(null);
   const anomalyConfirmed = useRef<string | null>(null);
   const anomalyBox = useRef<HTMLDivElement>(null);
   const [workSheet, setWorkSheet] = useState<WorkSheet | null>(null);
@@ -118,17 +94,21 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const persistence = useComposerSave();
   const { currency } = useCarScope();
   const history = useExpenseHistoryQuery(entered && mobile.isOnline);
-  const recent = history.data?.items.slice(0, 50).filter(expense => !isMoneyRefund(expense)) ?? [];
+  const recent = history.data?.items.slice(0, 50).filter(expense => !isMoneyRefund(expense) &&
+    (canWriteNonFuel || expense.category === "fuel") && expense.energyWh == null && !expense.chargingType) ?? [];
   const counts = new Map<string, number>();
   for (const { category } of recent) counts.set(category, (counts.get(category) ?? 0) + 1);
-  const frequent = [...quickKinds].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0)).slice(0, 3);
+  const frequent = quickKinds.filter(kind => canWriteNonFuel || kind === "fuel")
+    .sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0)).slice(0, 3);
   const repeat = recent.find(expense => expense.amountKopecks > 0 &&
     (expense.ledgerCurrency ?? currency) === currency && repeatKinds.some(kind => expenseKinds[kind] === expense.category));
   const lastFuel = findLastFuelExpense(recent, currency);
   const trips = useTripsQuery(true);
   const activeTrip = trips.data?.items[0];
   const [tripChoice, setTripChoice] = useState<{ id: number; checked: boolean } | null>(null);
-  const hasDraft = Boolean(text || file || manual || Object.keys(edits).length || tripChoice);
+  const hasEdits = Object.keys(edits).length > 0;
+  const hasDraft = Boolean(text || file || manual || hasEdits || tripChoice);
+  const fuelPriceHint = repeated?.price ?? null;
   const tripId = activeTrip?.id;
   const checked = tripId !== undefined && (tripChoice?.id === tripId ? tripChoice.checked : mobile.page === "road");
   const reviewKind = review?.kind;
@@ -143,7 +123,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const displayedTrip = replay ? replay.input.tripId : tripMembership;
   const parkConflict = reviewKind === "park" && persistence.activeParking;
   const tripConflict = reviewKind === "trip" && activeTrip;
-  const blocked = pending || saving ? "" : parkConflict ?
+  const blocked = fuelOnly && reviewKind && reviewKind !== "fuel" ? t("R5Capture.fuelOnly") :
+    !mobile.isOnline && file ? t("ComposerSave.connectToTheInternetToSaveTheAttachment") :
+    pending || saving ? "" : parkConflict ?
     t("Composer.parkingIsAlreadyActiveEndItOnThe") : tripConflict ?
     t("Composer.aTripIsAlreadyActiveEndItIn") : "";
 
@@ -181,11 +163,15 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     else onClose();
   }
 
-  function openReview(override = manual, raw = text, repeated = false) {
+  function openReview(override = manual, raw = text) {
     const draft = parseComposeDraft(raw, date, mobile.car.odometerKm, regional.distance);
+    const next = composeReview(draft, override, !!raw.trim(), canWriteNonFuel);
+    if (!next) {
+      setMessage(t("R5Capture.fuelReview"));
+      return;
+    }
     setManual(override);
-    setReview({ draft, repeated, kind: override ?? (raw.trim() ? draft.kind : "expense") });
-    setFuelPriceHint(null);
+    setReview(next);
     setMessage("");
     setInvalid(null);
     setAnomalyWarnings(null);
@@ -197,18 +183,16 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     const kind = repeatKinds.find(kind => expenseKinds[kind] === repeat.category);
     if (!kind) return;
     const prefill = repeatExpense(repeat, date);
-    openReview(kind, "", true);
-    setEdits({ amount: prefill.amountInput, [editKey(kind, "text")]: prefill.comment,
-      [editKey(kind, "liters")]: prefill.litersInput });
+    setRepeated({ kind, values: { amount: prefill.amountInput, text: prefill.comment, liters: prefill.litersInput } });
+    openReview(kind, "");
   }
 
   function repeatLastRefuel() {
     if (!lastFuel || hasDraft) return;
     const prefill = fuelRepeatPrefill(lastFuel);
-    openReview("fuel", "", true);
-    setEdits({ amount: prefill.amountInput, [editKey("fuel", "text")]: prefill.comment,
-      [editKey("fuel", "liters")]: prefill.litersInput });
-    setFuelPriceHint(prefill.pricePerLiterKopecks);
+    setRepeated({ kind: "fuel", price: prefill.pricePerLiterKopecks,
+      values: { amount: prefill.amountInput, text: prefill.comment, liters: prefill.litersInput } });
+    openReview("fuel", "");
   }
 
   function recognized(value: string) {
@@ -245,6 +229,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   }
 
   function pickFile(picker: "camera" | "file") {
+    if (!mobile.isOnline || navigator.onLine === false) return;
     if (picker === "camera") camera.current?.click();
     else filePicker.current?.click();
   }
@@ -252,7 +237,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   function attach(event: ChangeEvent<HTMLInputElement>) {
     const picked = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (!picked || activeSave.current || !editingNote) return;
+    if (!picked || !mobile.isOnline || activeSave.current || !editingNote) return;
     if (!acceptedFiles.has(picked.type)) {
       setMessage(t("Composer.chooseAJPEGPNGWebPImageOrA"));
       return;
@@ -268,16 +253,17 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   function defaultValue(field: ReviewField) {
     if (!review) return "";
     const { kind, draft } = review;
+    const previous = repeated?.kind === kind ? repeated.values[field] : undefined;
     if (field === "date") return draft.date ?? date;
     if (field === "tank") return "unknown";
-    if (field === "text") return expenseKinds[kind] || kind === "note" || kind === "issue" || kind !== draft.kind ? text.trim() : "";
+    if (field === "text") return expenseKinds[kind] || kind === "note" || kind === "issue" || kind !== draft.kind ? text.trim() || previous || "" : "";
     if (field === "name" && (kind === "work" || kind === "reminder")) return draft.name || text.trim();
     if (field === "km" && kind === "trip") return carMileage ? String(carMileage) : "";
-    return draft[field] === undefined ? "" : String(draft[field]);
+    return draft[field] === undefined ? previous ?? "" : String(draft[field]);
   }
 
   function fieldValue(field: ReviewField) {
-    return review ? edits[editKey(review.kind, field)] ?? defaultValue(field) : "";
+    return review ? edits[editKey(review.kind, field)]?.value ?? defaultValue(field) : "";
   }
 
   function updateField(field: ReviewField, value: string) {
@@ -287,20 +273,19 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     setEdits((previous) => {
       const next = { ...previous };
       if (initial === value) delete next[key];
-      else next[key] = value;
+      else next[key] = { value, initial };
       return next;
     });
     setMessage("");
-    setInvalid(current => current === field ? null : current);
+    setInvalid(current => current?.field === field || (field === "date" && current?.field === "odometerKm") ? null : current);
     setAnomalyWarnings(null);
     anomalyConfirmed.current = null;
   }
 
   function changeKind(kind: ComposeKind) {
-    if (!review) return;
+    if (!review || (fuelOnly && kind !== "fuel")) return;
     setManual(kind);
     setReview({ ...review, kind });
-    if (kind !== "fuel") setFuelPriceHint(null);
     setMessage("");
     setInvalid(null);
     setAnomalyWarnings(null);
@@ -308,16 +293,30 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   }
 
   function back() {
+    if (activeSave.current) return;
     if (!review || pending) {
       requestClose();
       return;
     }
-    if (review.repeated) {
-      setEdits({});
+    if (repeated && !hasEdits && !file && !tripChoice && !text && review.kind === repeated.kind) {
+      setRepeated(undefined);
       setManual(null);
+    } else if (hasEdits && !manual && !text.trim() && review.kind !== "note" && review.kind !== "issue") {
+      setManual(review.kind);
+    } else if (review.kind === "note" || review.kind === "issue") {
+      const key = editKey(review.kind, "text");
+      const edited = edits[key]?.value;
+      if (edited !== undefined) {
+        setText(edited);
+        setManual(review.kind);
+        setEdits(previous => {
+          const next = { ...previous };
+          delete next[key];
+          return next;
+        });
+      }
     }
     setReview(null);
-    setFuelPriceHint(null);
     setMessage("");
     setInvalid(null);
     setAnomalyWarnings(null);
@@ -326,7 +325,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!review || activeSave.current || blocked || unconfirmed || mobile.readOnly) return;
+    if (!review || activeSave.current || blocked || unconfirmed || !mobile.canAddExpense) return;
     setInvalid(null);
     const kind = review.kind;
     const values: ReviewFields = {};
@@ -345,9 +344,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         const min = kind === "reminder" || entryDate < date ? 1 : carMileage || 1;
         if (km === null || km < min) {
           const range = `${formatOdometerKm(min)} — ${formatOdometerKm(9_999_999)}`;
-          setInvalid(reading);
-          setMessage(t("RoadTripForm.enterAnOdometerReadingBetweenRange", { range }));
-          form.current?.querySelector<HTMLInputElement>(`input[name="${reading}"]`)?.focus();
+          setMessage("");
+          setInvalid({ field: reading, error: t("RoadTripForm.enterAnOdometerReadingBetweenRange", { range }) });
           return;
         }
         if (tripEligible) odometerKm = km;
@@ -355,9 +353,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       }
     }
     if (!replay && (kind === "issue" || kind === "note") && !file && !values.text) {
-      setInvalid("text");
-      setMessage(t("Composer.enterTextOrAddAnAttachment"));
-      form.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+      setMessage("");
+      setInvalid({ field: "text", error: t("Composer.enterTextOrAddAnAttachment") });
       return;
     }
     activeSave.current = true;
@@ -421,20 +418,13 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   }
 
   const carMileage = replay?.carMileage ?? mobile.car.odometerKm;
-  const tripMileageMissing = reviewKind === "trip" && !carMileage;
-  const plain = reviewKind === "note" || reviewKind === "issue";
-  const numberField = (name: ReviewField, label: string, options: { min?: number; max?: number; step?: string; required?: boolean; placeholder?: string }) =>
-    <label>{label}<input type="number" inputMode={options.step ? "decimal" : "numeric"} name={name} {...options}
-      aria-invalid={invalid === name || undefined}
-      readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
-  const distanceField = (name: "km" | "odometerKm", label: string) =>
-    <label>{distanceLabel(label)}<ReadingInput name={name} unit={regional.distance} required={name === "km"}
-      aria-invalid={invalid === name || undefined}
-      readOnly={!editing} value={fieldValue(name)} onReading={value => updateField(name, value)} /></label>;
-  const line = (name: ReviewField, label: string, required = false, maxLength = 120) =>
-    <label>{label}<input type="text" name={name} maxLength={maxLength} required={required} pattern={required ? ".*\\S.*" : undefined}
-      aria-invalid={invalid === name || undefined}
-      readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
+  function suggestedValue(field: ReviewField) {
+    if (!review || !editing || !text.trim()) return undefined;
+    const edit = edits[editKey(review.kind, field)];
+    const parsed = defaultValue(field);
+    if (!edit || !parsed || parsed === edit.initial || parsed === edit.value) return undefined;
+    return parsed;
+  }
   const focusEditor = () => textarea.current?.focus({ preventScroll: true });
 
   if (!entered) return <Dictation onText={recognized} onError={recognitionError} onCancel={cancelVoice} />;
@@ -444,18 +434,20 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     mobile.notify(feedback);
   }} />;
 
-  const iconSave = mobile.platform === "mobile" && review && !replay;
+  const compact = mobile.platform === "mobile";
   const sampleAmount = currency === "RUB" ? "2 080 ₽" : `60 ${currency}`;
-  const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : review ? t("Composer.save") : t("Composer.next");
-  const proceed = <button type="button" className={iconSave ? "compose-next compose-save" : "compose-next"}
+  const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : reviewKind === "work" ? t("Composer.next") : review ? t("Composer.save") : t("Composer.next");
+  const backLabel = review && !pending ? t("Composer.back") : t("Composer.cancel");
+  const proceed = <button type="button" className="compose-next" title={proceedLabel}
     aria-label={proceedLabel} aria-describedby={review ? undefined : "compose-next-hint"}
-    disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
+    aria-busy={saving || undefined}
+    disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file && !hasEdits && !repeated)}
     onClick={() => review ? form.current?.requestSubmit() : openReview()}>
-    {iconSave ? <Glyph name="check" /> : proceedLabel}
+    {compact ? <Glyph name={review ? "check" : "chevron-right"} /> : proceedLabel}
   </button>;
 
-  return <ComposerFrame review={Boolean(review)} panelRef={root} onDragStart={cancelMorph} onClose={requestClose} onFocusEditor={focusEditor} onOpen={() => {
-    if (source !== "camera" && source !== "file") {
+  return <ComposerFrame review={Boolean(review)} panelRef={root} onDragStart={cancelMorph} onClose={back} onFocusEditor={focusEditor} onOpen={() => {
+    if (!mobile.isOnline || (source !== "camera" && source !== "file")) {
       focusEditor();
       return;
     }
@@ -464,23 +456,26 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     if (navigator.userActivation?.isActive !== false) pickFile(source);
   }}>
     <header className="compose-head">
-      <button type="button" className="compose-back" disabled={saving} onClick={back}>
-        {review && !pending ? t("Composer.back") : t("Composer.cancel")}
+      <button type="button" className="compose-back" aria-label={backLabel} title={backLabel} disabled={saving} onClick={back}>
+        {compact ? <Glyph name={review && !pending ? "chevron-left" : "xmark"} /> : backLabel}
       </button>
       <h2 id="compose-heading" tabIndex={-1}>{review ? t("Composer.review") : t("Composer.newEntry")}</h2>
       {proceed}
     </header>
     <div className="compose-body">
       <p className="compose-context">{displayCarName(mobile.car.name)}{!tripEligible && <> · {t("Composer.today")}, {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</>}</p>
+      {fuelOnly && <p className="compose-context">{t("R5Capture.fuelOnly")}</p>}
+      {!mobile.isOnline && !file && <p className="compose-context" role="status">{t("R5Capture.filesOffline")}</p>}
+      {(message || blocked) && <p id="compose-message" className="compose-message" role="alert">{message || blocked}</p>}
       <div className="compose-voice-fallback" hidden={!voiceError || Boolean(review)}>
         <p className="compose-voice-message" role="status">{voiceError && `${voiceError} ${t("Composer.youCanEnterTextManually")}`}</p>
         <button type="button" className="compose-retry" onClick={() => setVoice(true)}>{t("Composer.retryDictation")}</button>
       </div>
       <textarea className="compose-text" ref={textarea} hidden={Boolean(review)} aria-label={t("Composer.entryText")}
         placeholder={t("Composer.refueled31LForSampleAmount", { sampleAmount: sampleAmount })}
-        rows={2} value={text} onChange={(event) => setText(event.target.value)} />
+        rows={2} value={text} onChange={(event) => { setText(event.target.value); setMessage(""); }} />
       {!review && <p className="compose-context" id="compose-next-hint">
-        {t("Composer.tapNextToReviewTheEntry")}
+        {repeated ? t("Composer.repeatEditsKept") : t("Composer.tapNextToReviewTheEntry")}
       </p>}
       {!review && <div className="compose-quick" role="group" aria-label={t("Composer.frequentCategories")}>
         {frequent.map(kind => <button type="button" key={kind} onClick={() => openReview(kind)}>{kindLabel(kind)}</button>)}
@@ -488,68 +483,20 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           <button type="button" data-repeat-fuel="" onClick={repeatLastRefuel}>{t("Composer.repeatLastRefuel")}</button>}
         {repeat && !hasDraft && repeat.id !== lastFuel?.id &&
           <button type="button" onClick={repeatLastExpense}>{t("Composer.repeatLastExpense")}</button>}
+        {repeated && <>
+          <button type="button" data-repeat-fuel={repeated.kind === "fuel" ? "" : undefined} onClick={() => openReview(repeated.kind)}>
+            {repeated.kind === "fuel" ? t("Composer.repeatLastRefuel") : t("Composer.repeatLastExpense")}
+          </button>
+          <button type="button" onClick={() => setResetRepeat(true)}>{t("Composer.resetRepeat")}</button>
+        </>}
       </div>}
-      {review && <form className="compose-review" ref={form} onSubmit={(event) => void submit(event)} aria-busy={saving}
-        aria-describedby="compose-message" onKeyDown={(event) => {
-          const target = event.target;
-          if (event.key !== "Enter" || event.nativeEvent.isComposing || !(target instanceof HTMLInputElement)) return;
-          if (target.type === "checkbox" || target.type === "radio" || target.type === "date" || target.type === "file") return;
-          event.preventDefault();
-          form.current?.requestSubmit();
-        }}>
-        <label>{t("Composer.category")}<select name="kind" value={review.kind} disabled={!editing} onChange={(event) => changeKind(event.target.value as ComposeKind)}>
-          <KindOptions />
-        </select></label>
-        <div className="compose-fields">
-          {reviewKind === "trip" && line("name", t("Composer.route"), true, 80)}
-          {tripMileageMissing && distanceField("km", t("Composer.startingOdometerKm"))}
-          {reviewKind === "work" && line("name", t("Composer.work"), true)}
-          {reviewKind === "reminder" && <>{line("name", t("Composer.task"), true)}
-            {distanceField("km", t("Composer.dueInKm"))}</>}
-          {reviewKind === "odometer" && <>
-            {regional.distance === "km" ? numberField("km", t("Composer.mileageKm"), { required: true, min: carMileage || 1, max: 9_999_999 })
-              : distanceField("km", t("Composer.mileageKm"))}
-            <Suspense fallback={null}>
-              <DashboardMileageScan minimum={carMileage} disabled={!editing} onConfirm={km => updateField("km", String(km))} />
-            </Suspense>
-          </>}
-          {reviewKind === "park" && <>{line("name", t("Composer.location"))}
-            {numberField("minutes", t("Composer.timerMin"), { min: 5, max: 1440, placeholder: t("Composer.noTimer") })}</>}
-          {(reviewKind === "trip" || tripEligible) && numberField("amount", ledgerLabel(reviewKind === "trip" ? t("Composer.budget") : t("Composer.amount")), {
-            step: "0.01", min: reviewKind === "work" ? 0 : 0.01, max: 100_000_000, required: reviewKind !== "work",
-            placeholder: reviewKind === "work" ? t("Composer.noExpense") : undefined,
-          })}
-          {reviewKind === "fuel" && <>
-            {fuelPriceHint !== null && <p className="compose-fuel-price" role="status">
-              {t("Composer.lastPricePerLiter", { price: formatKopecks(fuelPriceHint, { currency, alwaysShowKopecks: true }) })}
-            </p>}
-            {numberField("liters", t("Composer.volumeL"), { min: 0.001, max: 9999.999, step: "0.001" })}
-            {line("fuel", t("Composer.fuel"))}{line("station", t("Composer.station"))}
-            <label>{t("Composer.tankAfterRefueling")}
-              <select name="tank" value={fieldValue("tank")} disabled={!editing} onChange={event => updateField("tank", event.target.value)}>
-                <option value="unknown">{t("ExpenseRow.tankUnknown")}</option>
-                <option value="full">{t("ExpenseSheet.fullTank")}</option>
-                <option value="partial">{t("CsvPreview.partialTank")}</option>
-              </select>
-            </label>
-          </>}
-          {tripEligible && <>
-            <label>{t("Composer.date")}<input type="date" name="date" required max={date} readOnly={!editing}
-              value={fieldValue("date")} onChange={event => updateField("date", event.target.value)} /></label>
-            {distanceField("odometerKm", t("Composer.mileageKm"))}
-          </>}
-          {displayedTrip !== undefined && <label className="compose-trip">
-            {t("Composer.addToTheActiveTrip")}
-            <input type="checkbox" name="inTrip" disabled={!editing} checked={displayedTrip > 0} onChange={(event) => {
-              if (tripId !== undefined) setTripChoice({ id: tripId, checked: event.target.checked });
-            }} />
-          </label>}
-          <label className="compose-comment">{plain ? t("Composer.text") : t("Composer.comment")}
-            <textarea rows={2} name="text" required={plain && !file} aria-invalid={invalid === "text" || undefined} readOnly={!editingNote}
-              value={fieldValue("text")} onChange={(event) => updateField("text", event.target.value)} />
-          </label>
-        </div>
-      </form>}
+      {review && <ComposerReviewForm reviewKind={review.kind} form={form} onSubmit={submit} onKindChange={changeKind}
+        fuelOnly={fuelOnly} saving={saving} editing={editing} editingNote={editingNote} invalid={invalid}
+        carMileage={carMileage} currency={currency} date={date} fuelPriceHint={fuelPriceHint} hasAttachment={Boolean(file)}
+        tripEligible={tripEligible} displayedTrip={displayedTrip} onTripChange={checked => {
+          if (tripId !== undefined) setTripChoice({ id: tripId, checked });
+        }}
+        fieldValue={fieldValue} suggestedValue={suggestedValue} updateField={updateField} />}
       {file && <div className="compose-file"><span>{preview ? <img src={preview} alt="" /> : <Glyph name="doc" />}{file.name}</span>
         <button type="button" aria-label={t("Composer.removeAttachment")} disabled={!editingNote} onClick={() => {
           setFile(null);
@@ -571,21 +518,30 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           anomalyConfirmed.current = null;
         }}
       />
-      <p id="compose-message" className="compose-message" role="status">{message || blocked}</p>
+      {!message && !blocked && <p id="compose-message" className="compose-message" role="status" />}
     </div>
-    <footer className="compose-tools" hidden={Boolean(review) && !canCorrectNote}>
-      <button type="button" aria-label={t("Composer.photographAReceipt")} data-picker="camera" disabled={!editingNote} onClick={() => pickFile("camera")}><Glyph name="camera" /><span>{t("Composer.camera")}</span></button>
-      <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={attach} />
-      <button type="button" aria-label={t("Composer.attachAPhotoOrPDF")} data-picker="file" disabled={!editingNote} onClick={() => pickFile("file")}><Glyph name="clip" /><span>{t("Composer.file")}</span></button>
-      <input hidden ref={filePicker} type="file" accept="image/*,application/pdf" onChange={attach} />
+    <footer className="compose-tools" hidden={Boolean(review) && !editingNote}>
+      <button type="button" aria-label={`${t("Composer.camera")} · ${t("Composer.photographAReceipt")}`} data-picker="camera" disabled={!mobile.isOnline || !editingNote} onClick={() => pickFile("camera")}><Glyph name="camera" /><span>{t("Composer.camera")}</span></button>
+      <input hidden disabled={!mobile.isOnline} ref={camera} type="file" accept="image/*" capture="environment" onChange={attach} />
+      <button type="button" aria-label={`${t("Composer.file")} · ${t("Composer.attachAPhotoOrPDF")}`} data-picker="file" disabled={!mobile.isOnline || !editingNote} onClick={() => pickFile("file")}><Glyph name="clip" /><span>{t("Composer.file")}</span></button>
+      <input hidden disabled={!mobile.isOnline} ref={filePicker} type="file" accept="image/*,application/pdf" onChange={attach} />
       {!review && <>
         <label>{t("Composer.category")}<select aria-label={t("Composer.chooseACategory")} value="" onChange={(event) => openReview(event.target.value as ComposeKind)}>
-          <option value="" disabled>{t("Composer.category")}</option><KindOptions />
+          <option value="" disabled>{t("Composer.category")}</option><KindOptions fuelOnly={fuelOnly} />
         </select></label>
-        <button type="button" className="compose-mic" aria-label={t("Composer.dictate")} onClick={() => setVoice(true)}><Glyph name="mic" /><span>{t("Composer.voice")}</span></button>
+        <button type="button" className="compose-mic" aria-label={`${t("Composer.voice")} · ${t("Composer.dictate")}`} onClick={() => setVoice(true)}><Glyph name="mic" /><span>{t("Composer.voice")}</span></button>
       </>}
     </footer>
     {voice && <Dictation onText={recognized} onError={recognitionError} onCancel={cancelVoice} />}
+    {resetRepeat && <ComposerDecision title={t("Composer.resetRepeatConfirm")} keep={t("Composer.keepEditing")}
+      discard={t("Composer.resetRepeat")} onKeep={() => setResetRepeat(false)} onDiscard={() => {
+        setResetRepeat(false);
+        setRepeated(undefined);
+        setManual(null);
+        setEdits({});
+        setTripChoice(null);
+        requestAnimationFrame(focusEditor);
+      }} />}
     {discard && <ComposerDecision title={replay || unconfirmed
       ? t("Composer.theSaveIsUnconfirmedTheEntryMightAlready")
       : partial ? t("Composer.theEntryIsSavedCloseWithoutTheAccompanying") : t("Composer.closeWithoutSaving")}
@@ -634,7 +590,9 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, panelRef, onDra
     first.current = false;
   }, [review]);
 
-  return <dialog ref={dialog} className="composer-overlay" aria-labelledby="compose-heading" onClick={(event) => {
+  return <dialog ref={dialog} className="composer-overlay" aria-labelledby="compose-heading" onKeyDown={event => {
+    if (event.key === "Tab" && !event.defaultPrevented && !event.nativeEvent.isComposing) cycleDialogFocus(event, event.currentTarget);
+  }} onClick={(event) => {
     if (event.target === event.currentTarget) onClose();
   }} onCancel={(event) => {
     event.preventDefault();

@@ -28,6 +28,46 @@ const csv = {
 31.03.2026 09:30:00;*7685;OK;-1300;RUB;ТО;7538;FIT SERVICE`),
 };
 
+test("invalid notification stays editable in English and cancellation returns to Journal tools", async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
+  await login(page, 743551000 + page.viewportSize()!.width);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Expenses", exact: true }).click();
+  await page.getByRole("button", { name: /Journal of transactions$/ }).click();
+  const tools = page.getByRole("button", { name: "Journal tools" });
+  const open = async () => {
+    await tools.click();
+    await page.getByRole("button", { name: "Bank statement reconciliation" }).click();
+  };
+  await open();
+  const notice = page.getByLabel("Purchase notification");
+  const read = page.getByRole("button", { name: "Read notification" });
+  await notice.fill("park 400");
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(page.getByRole("button", { name: "Choose statement" })).toBeDisabled();
+  await expect(read).toBeDisabled();
+  await expect(page.getByText("Connect to the internet to reconcile a bank statement.")).toBeVisible();
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(notice).toHaveValue("park 400");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await read.click();
+    await expect(notice).toBeFocused();
+    await expect(notice).toHaveValue("park 400");
+    await expect(notice).toHaveAccessibleDescription(/merchant and amount in rubles/);
+  }
+  await page.keyboard.press("Escape");
+  await expect(tools).toBeFocused();
+  await open();
+  await expect(notice).toHaveValue("");
+  await notice.fill("Payment 400 RUB Shell");
+  await read.click();
+  await expect(page.getByRole("dialog", { name: "Reconciliation" })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(notice).toHaveValue("");
+});
+
 test("сверка Т-Банка сохраняет только выбранный месяц и чек, повтор и отмена безопасны", async ({ page }) => {
   const { path } = await login(page, 991271);
   const response = await page.request.post(`${path}/expenses`, {
@@ -44,6 +84,8 @@ test("сверка Т-Банка сохраняет только выбранн�
     keys.push(req.headers()["idempotency-key"]!);
     if (body.length === 1) {
       await expect(await route.fetch()).toBeOK();
+      await route.fulfill({ status: 500, body: "" });
+    } else if (body.length === 2) {
       await route.abort();
     } else await route.continue();
   });
@@ -66,19 +108,26 @@ test("сверка Т-Банка сохраняет только выбранн�
   await dialog.getByRole("checkbox", { name: "Татнефть" }).check();
   await expect(confirmMonth).not.toBeChecked();
   await expect(dialog.getByLabel("Действие при совпадении")).toHaveValue("link");
-  await dialog.getByRole("button", { name: "Парковка · 2" }).click();
+  const parking = dialog.getByRole("button", { name: "Парковка · 2" });
+  await expect(parking).toBeVisible();
+  expect((await parking.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await parking.click();
   await expect(dialog.getByRole("button", { name: "Связать с журналом" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Парковка · 2" }).click();
+  await parking.click();
   expect(await dialog.locator(".sheet-body").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(body).toHaveLength(0);
   await dialog.getByLabel("Пробег, км (необязательно)", { exact: true }).first().fill("84000");
   await confirmMonth.check();
   await dialog.getByRole("button", { name: /Добавить 180\s₽/ }).click();
-  await dialog.getByRole("button", { name: "Повторить сохранение" }).click();
+  const retry = dialog.getByRole("button", { name: "Повторить сохранение" });
+  await expect(retry).toBeEnabled();
+  await expect(confirmMonth).toBeDisabled();
+  await retry.click();
+  await retry.click();
   await dialog.getByRole("button", { name: "К расходам" }).click();
   expect(keys[0]).toBeTruthy();
-  expect(keys[0]).toEqual(keys[1]);
-  expect(body[0]).toEqual(body[1]);
+  expect(keys).toEqual([keys[0], keys[0], keys[0]]);
+  expect(body).toEqual([body[0], body[0], body[0]]);
   expect(body[0]).not.toMatch(/Личная покупка|FIT SERVICE|\*7685|Возврат|СБП|Мой чек/);
   const items: BankItem[] = JSON.parse(body[0]!).items;
   expect(JSON.parse(body[0]!).reconciliation).toMatchObject({ month: "2026-04", revision: expect.any(Number) });
@@ -137,7 +186,15 @@ test("покупка из бота сверяется с PDF Сбера без �
   const imports = posts.filter((post) => post.pathname === `${path}/bank-imports`);
   expect(imports).toHaveLength(1);
   expect(JSON.parse(imports[0]!.body)).not.toHaveProperty("reconciliation");
-  expect(posts.filter((post) => post.pathname !== `${path}/bank-imports`)
+  for (const post of posts.filter(post => post.pathname === "/api/v1/client-errors")) {
+    expect(JSON.parse(post.body)).toEqual({
+      name: expect.stringMatching(/^(CLS|FCP|INP|LCP|TTFB)$/),
+      value: expect.any(Number),
+      rating: expect.stringMatching(/^(good|needs-improvement|poor)$/),
+      runtimeMode: "browser",
+    });
+  }
+  expect(posts.filter(post => post.pathname !== `${path}/bank-imports` && post.pathname !== "/api/v1/client-errors")
     .map(({ pathname, body }) => ({ pathname, body: JSON.parse(body) }))).toEqual([
     { pathname: `${path}/analytics/events`, body: { event: "monthly_summary_viewed", month: "2026-04" } },
   ]);
@@ -249,4 +306,34 @@ test("одинаковые покупки различаются по време
   await expect(dialog.getByRole("button", { name: "К расходам" })).toBeVisible();
   const history: BankHistory = await (await page.request.get(`${path}/bank-imports?from=2026-04-01&to=2026-04-01`)).json();
   expect(history.entries.map((entry) => [entry.time, entry.category])).toEqual([["15:20", "wash"], ["17:35", "wash"]]);
+});
+
+test("выход из сверки с изменёнными решениями требует подтверждения", async ({ page }) => {
+  const { car } = await login(page, 991276);
+  await page.goto(`/?car=${car.id}&tab=expenses&bank=1`);
+  const dialog = page.getByRole("dialog");
+  const load = () => dialog.getByLabel("Выписка банка").setInputFiles(csv);
+  const confirmMonth = dialog.getByLabel("Период импорта");
+  const leave = page.locator(".record-discard");
+  await load();
+  await confirmMonth.selectOption("2026-04");
+  const check = dialog.getByRole("checkbox", { name: "Татнефть" });
+  await expect(check).toBeChecked();
+  await check.uncheck();
+  await dialog.getByRole("button", { name: "Назад" }).click();
+  await expect(leave).toBeVisible();
+  await expect(leave).toContainText("Выйти из сверки без сохранения изменений?");
+  await leave.getByRole("button", { name: "Продолжить сверку" }).click();
+  await expect(leave).toHaveCount(0);
+  await expect(check).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Назад" }).click();
+  await leave.getByRole("button", { name: "Выйти из сверки", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Выбрать выписку" })).toBeVisible();
+  await load();
+  await confirmMonth.selectOption("2026-04");
+  await check.uncheck();
+  await page.keyboard.press("Escape");
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Выйти из сверки", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

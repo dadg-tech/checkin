@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { SavedPlacesResponse } from "@shared/types";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { useOfflineQueue } from "../../lib/offline-queue-context.tsx";
 import { queryKeys, useSavedPlacesQuery } from "../../lib/queries.ts";
 import {
@@ -26,6 +27,7 @@ export function useSavedPlaces(userId: number, carId: number, carName = "", onIm
   const { key: carScopedKey } = useCarScope();
   const queryKey = carScopedKey(queryKeys.savedPlaces);
   const query = useSavedPlacesQuery();
+  const { canWriteSavedPlaces } = useGarageAccess();
   const { operations, enqueueSavedPlaces, isSavingSavedPlaces } = useOfflineQueue();
   const [state, setState] = useState(() => ({
     scopeKey,
@@ -40,6 +42,7 @@ export function useSavedPlaces(userId: number, carId: number, carName = "", onIm
   const queueName = carName.trim() || `#${carId}`;
 
   const persist = useCallback((places: SavedPlace[], basePlaces: SavedPlace[], resolved: SavedPlaceConflict[] = []) => {
+    if (!canWriteSavedPlaces) return Promise.resolve(false);
     const revision = nextSavedPlacesRevision(userId, carId);
     return enqueueSavedPlaces({
       id: generateIdempotencyKey(), carId, carName: queueName, places, basePlaces, revision,
@@ -61,7 +64,7 @@ export function useSavedPlaces(userId: number, carId: number, carName = "", onIm
       setState({ scopeKey, places, conflicts: loadSavedPlaceConflicts(userId, carId) });
       setFailedImport(null);
     });
-  }, [userId, carId, scopeKey, queueName, queryClient, queryKey, enqueueSavedPlaces]);
+  }, [userId, carId, scopeKey, queueName, queryClient, queryKey, enqueueSavedPlaces, canWriteSavedPlaces]);
 
   useEffect(() => {
     const refresh = () => setState({
@@ -82,7 +85,7 @@ export function useSavedPlaces(userId: number, carId: number, carName = "", onIm
     if (lastApplied.current === marker) return;
     const local = loadSavedPlaces(userId, carId);
     if (data.updatedAt === null && local.length > 0) {
-      if (failedImport === scopeKey) return;
+      if (!canWriteSavedPlaces || failedImport === scopeKey) return;
       lastApplied.current = marker;
       void persist(local, []).then(saved => {
         if (saved) return;
@@ -99,7 +102,7 @@ export function useSavedPlaces(userId: number, carId: number, carName = "", onIm
       places: data.places,
       conflicts: loadSavedPlaceConflicts(userId, carId),
     });
-  }, [query.data, query.dataUpdatedAt, unsynced, scopeKey, userId, carId, failedImport, isSavingSavedPlaces, persist, onImportError]);
+  }, [query.data, query.dataUpdatedAt, unsynced, scopeKey, userId, carId, failedImport, isSavingSavedPlaces, persist, onImportError, canWriteSavedPlaces]);
 
   const save = useCallback(async (next: SavedPlace[], resolved?: SavedPlaceConflict[]) => {
     const parsed = parseSavedPlaces(next);
@@ -132,6 +135,10 @@ export function useSavedPlaces(userId: number, carId: number, carName = "", onIm
 
   return {
     places: state.scopeKey === scopeKey ? state.places : [],
+    loading: query.isPending,
+    loadFailed: query.isError || query.isPaused,
+    refreshing: query.isFetching,
+    retryLoad: query.refetch,
     conflicts: state.scopeKey === scopeKey ? state.conflicts : [],
     importFailed: failedImport === scopeKey,
     retryImport: () => {

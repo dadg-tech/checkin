@@ -1,13 +1,8 @@
-import { GlassButton } from "../ui/GlassSurface.tsx";
-import { cloneElement, type ButtonHTMLAttributes, type ReactElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Sheet } from "../ui/Sheet.tsx";
-import { SheetPresence } from "../components/SheetHost.ts";
+import { lazy, Suspense, useState, type ComponentProps, type ComponentPropsWithRef, type ReactNode } from "react";
 import { t } from "../lib/i18n.ts";
-import { syncTelegramBackButton } from "../lib/telegram.ts";
-import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
 import { useMobile } from "./context.ts";
 import { Glyph } from "../ui/Icon.tsx";
-import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
+import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
 
 export { Glyph };
 
@@ -19,14 +14,10 @@ export function AvatarImage() {
     : user.displayName.trim().slice(0, 1).toUpperCase() || <Glyph name="person" />;
 }
 
-export function MobileAvatar() {
-  const { platform, openProfile, profileRef } = useMobile();
-  if (platform !== "mobile") return null;
-  return (
-    <GlassButton ref={profileRef} className="avatar" type="button" onClick={openProfile} aria-label={t("ui.profileAndSettings")}>
-      <AvatarImage />
-    </GlassButton>
-  );
+export function BackButton({ className = "", ...props }: ComponentPropsWithRef<"button">) {
+  return <button type="button" className={`m-back icon-only ${className}`.trim()} aria-label={t("ui.back")} {...props}>
+    <Glyph name="chevron-left" />
+  </button>;
 }
 
 export function MobileHead({ title, sub, onBack, action, onSwipe }: {
@@ -36,74 +27,27 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   action?: ReactNode;
   onSwipe?: (step: number) => void | false;
 }) {
-  const { page, platform, openSearch } = useMobile();
+  const { platform } = useMobile();
+  const Heading = platform === "mobile" ? "h1" : "h2";
   const swipe = useHorizontalSwipe(Boolean(onSwipe), step => onSwipe?.(step), true);
   return (
     <header className={onBack ? "m-head has-back" : "m-head"}>
       <div className="m-head-main" {...(onSwipe && swipe)}>
         <div className="m-title-row">
-          {onBack && <GlassButton className="m-back icon-only" type="button" aria-label={t("ui.back")} onClick={onBack}>
-            <Glyph name="back" className="sm" />
-          </GlassButton>}
+          {onBack && <BackButton onClick={onBack} />}
           <div>
-            <h1 className="m-title">{title}</h1>
+            <Heading className="m-title">{title}</Heading>
             {sub && <div className="m-sub">{sub}</div>}
           </div>
         </div>
       </div>
-      {action === undefined && !onBack ? <div className="m-actions">
-        {platform === "mobile" && <GlassButton type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
-          title={t("WorkspaceChrome.searchTheApp")} onClick={openSearch}><Glyph name="search" /></GlassButton>}
-        {(page !== "more" || platform !== "mobile") && <MobileAvatar />}
-      </div> : action}
+      {action}
     </header>
   );
 }
 
-export function MobileSheet({ title, sub, onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false, sharedOriginKey, sharedHeaderKey }: {
-  title: string;
-  sub?: string;
-  onClose: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
-  submitAction?: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>> | false;
-  headerAction?: ReactNode;
-  className?: string;
-  footerClassName?: string;
-  registered?: boolean;
-  busy?: boolean;
-  sharedOriginKey?: string;
-  sharedHeaderKey?: string;
-}) {
-  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
-  const save = compact && submitAction && cloneElement(submitAction, {
-    className: "panel-save",
-    children: <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
-  });
-  const visible = useContext(SheetPresence)?.open ?? true;
-  const close = useRef(onClose);
-  useLayoutEffect(() => { close.current = onClose; }, [onClose]);
-  useLayoutEffect(() => {
-    if (!visible) return;
-    const trigger = document.activeElement;
-    return () => queueMicrotask(() => {
-      if (trigger instanceof HTMLElement && trigger.isConnected && document.activeElement === document.body) {
-        trigger.focus({ preventScroll: true });
-      }
-    });
-  }, [visible]);
-  useEffect(() => {
-    if (visible) return syncTelegramBackButton(true, () => { if (!busy) close.current(); }, 1);
-  }, [visible, busy]);
+const LazyMobileSheet = lazy(() => import("./MobileSheet.tsx").then(m => ({ default: m.MobileSheet })));
 
-  return (
-    <Sheet open title={title} mobilePanel={{ className, sub, footerClassName, registered, sharedHeaderKey }}
-      dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onClose} leftAction={save || headerAction}
-      bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
-      rightAction={<GlassButton type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
-        <Glyph name="xmark" className="sm" />
-      </GlassButton>}>
-      {children}
-    </Sheet>
-  );
+export function MobileSheet(props: ComponentProps<typeof LazyMobileSheet>) {
+  return <Suspense fallback={null}><LazyMobileSheet {...props} /></Suspense>;
 }

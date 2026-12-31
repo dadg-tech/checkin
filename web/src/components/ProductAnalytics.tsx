@@ -111,9 +111,9 @@ export function ProductAnalytics({ userId, enabled }: { userId: number; enabled:
   const filterSummary = summaryParts.filter(Boolean).join(" · ");
 
   function applyPreset(days: number) {
-    const period = range(days);
-    setDraft({ ...draft, ...period });
-    setFilters({ ...filters, ...period });
+    const dates = range(days);
+    setDraft(current => ({ ...current, ...dates }));
+    setFilters(current => ({ ...current, ...dates }));
     setValidation("");
   }
 
@@ -180,7 +180,7 @@ export function ProductAnalytics({ userId, enabled }: { userId: number; enabled:
       {query.error && enabled && (
         <div className="sheet-error-box" role="alert">
           <span>{getErrorMessage(query.error)}{report && t("ProductAnalytics.showingThePreviousReport")}</span>
-          <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("ProductAnalytics.retry")}</button>
+          <button type="button" className="sheet-retry-btn min-h-tap min-w-tap shrink-0" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("ProductAnalytics.retry")}</button>
         </div>
       )}
       {query.isFetching && !query.data && <p className="admin-empty" role="status">{t("ProductAnalytics.loadingAnalytics")}</p>}

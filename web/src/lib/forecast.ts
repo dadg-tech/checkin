@@ -1,16 +1,10 @@
 import type { ExpenseTemplate, ForecastEntry, ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
-import { daysBetweenIsoDates } from "./date.ts";
+import { addDays, daysBetweenIsoDates } from "./date.ts";
 import { nextMaintenanceDate } from "./maintenance-format.ts";
 
 export type ForecastMonths = 3 | 6 | 12;
 
 export type { ForecastEntry } from "@shared/types";
-
-function addDays(iso: string, days: number) {
-  const date = new Date(iso + "T00:00:00Z");
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
 
 // Match the maintenance API: highest reading on each of the two boundary days.
 export function mileageRate(readings: OdometerReading[], today: string) {

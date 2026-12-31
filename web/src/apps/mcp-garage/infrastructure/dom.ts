@@ -1,4 +1,5 @@
 import { safeAttachmentUrl } from "../domain/format";
+import { t } from "../domain/locale";
 import type { ActionTrigger } from "../domain/ports";
 import type { BarItem, InputOptions, SummaryRow } from "../domain/types";
 
@@ -29,6 +30,9 @@ export function button(
 
 export function actionTrigger(button: HTMLButtonElement): ActionTrigger {
   return {
+    focus() {
+      button.focus();
+    },
     setDisabled(disabled) {
       button.disabled = disabled;
     },
@@ -118,9 +122,12 @@ export function summaryRows(parent: ParentNode, rows: readonly SummaryRow[]) {
   }
 }
 
-export function bars(parent: ParentNode, items: readonly BarItem[]) {
+export function bars(
+  parent: ParentNode,
+  items: readonly BarItem[],
+  max = Math.max(1, ...items.map((x) => Number(x.value) || 0)),
+) {
   const box = el("div", "", parent, "bars");
-  const max = Math.max(1, ...items.map((x) => Number(x.value) || 0));
   for (const item of items) {
     const row = el("div", "", box, "bar-row");
     const head = el("div", "", row, "bar-label");
@@ -148,7 +155,7 @@ function row(
   const box = el("details", "", parent),
     summary = el("summary", title, box);
   el("span", subtitle, summary);
-  el("p", body || "Дополнительных сведений нет", box);
+  el("p", body || t("Дополнительных сведений нет", "No additional details"), box);
   return { box, summary, bodyHost: el("div", "", box) };
 }
 

@@ -12,6 +12,7 @@ import type {
   ExpenseCategory,
   ExpenseListResponse,
   ExpenseSummaryPeriod,
+  MonthlySummaryResponse,
   SearchScope,
   UpdateExpenseRequest,
   UpdateExpenseTemplateRequest,
@@ -19,6 +20,7 @@ import type {
 } from "@shared/types";
 import { ApiError } from "../api.ts";
 import { useCarScope } from "../car-scope.ts";
+import { computePresetRanges, monthComparisonRange } from "../date-ranges.ts";
 import { tripMayIncludeDate } from "../trips.ts";
 import {
   attachmentQueries,
@@ -283,7 +285,7 @@ export function useDeleteExpenseMutation() {
   return useMutation({
     networkMode: "always",
     mutationFn: async (target: number | Expense) => {
-      const undo = typeof target === "number"
+      const undo = typeof target === "number" || target.attachmentCount > 0
         ? { tripId: undefined, canUndo: false }
         : await tripForUndo(target);
       await carApi.deleteExpense(typeof target === "number" ? target : target.id);
@@ -372,6 +374,17 @@ export function useCompareAnalyticsQuery(
     enabled,
     staleTime: 15_000,
   });
+}
+
+export function useMonthComparison(month: string, today: string, summary?: MonthlySummaryResponse, headline = summary?.totalKopecks) {
+  const ranges = summary?.entryCount ? monthComparisonRange(month, today) : null;
+  const query = useCompareAnalyticsQuery(ranges ?? computePresetRanges("month_prev", month), Boolean(ranges));
+  const result = query.data;
+  // Future-dated entries and independently refreshed queries can change the headline.
+  return ranges && result && !query.isError && !query.isPaused && summary &&
+    result.previous.entryCount > 0 && result.previous.totalKopecks > 0 && result.current.totalKopecks >= 0 &&
+    result.current.totalKopecks === headline && result.current.entryCount === summary.entryCount &&
+    summary.trackingStartedOn && summary.trackingStartedOn <= ranges.compareTo ? result : undefined;
 }
 
 export function useBankHistoryQuery() {

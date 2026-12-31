@@ -1,24 +1,36 @@
 @reference "../styles/utilities.css";
 
-[data-layout="compact"] .compose-sheet .compose-head .compose-save {
-  @apply grid place-items-center size-tap rounded-circle text-on-action surface-action;
+[data-platform] .compose-sheet #compose-heading:focus { @apply elevation-flat; }
+[data-platform] .compose-sheet .compose-text:focus-visible,
+[data-platform] .compose-head button:focus-visible,
+[data-platform] .compose-quick button:focus-visible,
+[data-platform] .compose-tools button:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+  @apply rounded-ui-xs;
 }
-[data-layout="compact"] .compose-head .compose-save:disabled { @apply opacity-50; }
-
-[data-platform] .compose-sheet #compose-heading:focus, [data-platform] .compose-sheet .compose-text:focus { @apply elevation-flat; }
-[data-platform] .compose-review :is(input, textarea, select):focus { box-shadow: inset 0 -2px var(--accent); }
+[data-platform] .compose-review :is(input, textarea, select):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+  @apply rounded-ui-xs;
+}
 [data-platform] .compose-review :is(input, textarea, select)[aria-invalid="true"] { box-shadow: inset 0 -2px var(--danger); }
-[data-platform] .compose-sheet { padding: 0 20px max(14px, var(--safe-bottom)); }
+[data-platform] .compose-sheet { container: composer / inline-size; padding: 0 20px max(14px, var(--safe-bottom)); }
 [data-platform] .compose-sheet [hidden] { @apply hidden; }
 [data-platform] .compose-head, [data-platform] .compose-tools, [data-platform] .compose-file, [data-platform] .compose-file span { @apply flex items-center; }
-[data-platform] .compose-head { @apply flex-none grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); @apply items-center min-h-[54px]; }
+[data-platform] .compose-head { @apply flex-none grid items-center min-h-[54px] gap-x-2; grid-template-columns: 1fr minmax(0, auto) 1fr; }
 [data-platform] .compose-head h2 { @apply min-w-0 overflow-hidden text-body-copy; letter-spacing: -.025em; @apply weight-semibold text-ellipsis whitespace-nowrap; }
 [data-platform] .compose-head button { @apply min-w-tap min-h-tap text-label-copy; }
 [data-platform] .compose-head button:active { @apply opacity-62; }
 [data-platform] .compose-back { justify-self: start; @apply text-secondary; }
 [data-platform] .compose-next { justify-self: end; @apply text-content weight-semibold; }
 [data-platform] .compose-next:disabled { @apply text-muted; }
-[data-platform] .compose-body { @apply flex-1 min-h-0 overflow-y-auto overscroll-contain; }
+[data-platform] .compose-body {
+  @apply flex-1 min-h-0 overflow-y-auto overscroll-contain;
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  scroll-padding-block: var(--space-1);
+}
 [data-platform] .compose-context { margin: 2px 0 10px; @apply text-secondary text-caption; }
 [data-platform] .compose-sheet :is(textarea, input, select) { font: inherit; @apply text-inherit frame-none surface-none p-0 m-0 min-w-0 caret-accent; }
 [data-platform] .compose-sheet textarea { @apply block w-full resize-none; }
@@ -28,20 +40,38 @@
 [data-platform] .compose-tools button:active { @apply opacity-62; }
 [data-platform] .compose-tools :is(button, label), [data-platform] .compose-file button { @apply min-w-[44px] min-h-[44px] grid place-items-center; }
 [data-platform] .compose-tools .ic { @apply size-[24px]; }
-[data-platform] .compose-tools label { @apply relative text-label-copy weight-medium; padding-inline: 6px; }
+[data-platform] .compose-tools label { @apply relative overflow-hidden text-label-copy weight-medium; padding-inline: 6px; }
 [data-platform] .compose-tools label:focus-within { outline: 2px solid var(--accent); @apply rounded-ui-sm; }
-[data-platform] .compose-tools select { @apply absolute inset-0 w-full; opacity: 0; @apply cursor-pointer; }
+[data-platform] .compose-tools select {
+  @apply absolute inset-0 size-full min-w-0 max-w-full appearance-none cursor-pointer;
+  font-size: max(16px, var(--text-body));
+  opacity: 0;
+}
 [data-platform] .compose-mic { @apply ml-auto text-content; }
 [data-platform] .compose-mic .ic { @apply size-[28px]; }
 [data-platform] .compose-message:not(:empty), [data-platform] .compose-voice-message { @apply text-caption; line-height: 1.4; @apply text-secondary wrap-anywhere; }
-[data-platform] .compose-message:not(:empty) { margin: 12px 0; @apply text-content weight-medium; }
+[data-platform] .compose-message:not(:empty) {
+  margin: 0 0 12px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: var(--danger-soft);
+  @apply text-danger weight-medium;
+}
 [data-platform] .compose-voice-fallback { @apply mb-[14px]; padding: 12px 12px 2px; @apply frame-outline rounded-ui-sm surface-base; }
 [data-platform] .compose-retry { @apply min-h-[44px] text-content text-caption weight-semibold text-left; }
+[data-platform] .compose-suggestion { @apply min-h-tap max-w-full text-start text-caption text-accent weight-medium wrap-anywhere; }
 [data-platform] .compose-file { @apply text-caption justify-between mt-[8px]; }
 [data-platform] .compose-file span { @apply gap-[10px] wrap-anywhere min-w-0; }
 [data-platform] .compose-file img { @apply w-[42px] h-[48px] object-cover rounded-ui-xs; }
 [data-platform] .compose-review label { @apply flex items-center justify-between min-w-0 min-h-[54px] gap-[8px]; border-top: 1px solid var(--line); @apply text-secondary text-label-copy; }
-[data-platform] .compose-review :is(input, select, textarea) { @apply min-w-0 text-content text-label-copy; }
+[data-platform] .compose-review :is(input, select, textarea) {
+  @apply min-w-0 text-content;
+  font-size: max(16px, var(--text-body));
+}
+[data-platform] .compose-review input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
 [data-platform] .compose-review :is(input, select) { @apply flex-1 w-[50%]; text-align: right; text-align-last: right; @apply h-tap; }
 [data-layout="compact"] .compose-review input[type="date"] { @apply flex-none w-auto ms-auto; }
 [data-platform] .compose-review .compose-trip input { flex: 0 0 auto; @apply size-[20px] accent-accent; }
@@ -54,13 +84,18 @@
   [data-platform] .compose-head button { @apply text-caption; }
   [data-platform] .compose-head h2 { @apply text-label-copy; }
 }
+.app-viewport[data-layout="compact"] .panel-sheet.compose-sheet { padding-inline: var(--space-4); }
+.app-viewport[data-layout="compact"] .panel-sheet .compose-head { padding-inline: 0; }
+.app-viewport[data-layout="compact"] .compose-sheet .compose-body .compose-text {
+  padding: 10px 14px;
+  background: var(--sheet-row);
+  @apply rounded-ui-md;
+}
+.app-viewport[data-layout="compact"] .compose-sheet .compose-quick button { @apply frame-reset rounded-control; background: var(--sheet-row); }
+[data-layout="compact"] .compose-sheet #compose-heading:focus { outline: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] .compose-sheet:not([data-dragging]) { transition: translate .32s var(--ease-spring); }
-}
-
-[data-layout="compact"] .compose-head .compose-next:not(.compose-save):disabled {
-  @apply text-muted;
 }
 
 [data-platform] .composer-overlay {
@@ -88,6 +123,24 @@
 [data-platform] .compose-tools button {
   @apply px-2 text-size-12;
 }
+@container composer (width < 18rem) {
+  [data-layout="wide"] .compose-head { @apply grid-cols-2; }
+  [data-layout="wide"] .compose-head h2 {
+    @apply col-span-full row-start-1 text-center whitespace-normal wrap-anywhere;
+  }
+  [data-platform] .compose-head button { @apply max-w-full wrap-anywhere; }
+  [data-platform] .compose-tools { @apply grid grid-cols-2 gap-2; }
+  [data-platform] .compose-tools :is(button, label) {
+    @apply min-w-0 mx-0 px-0 text-caption text-center wrap-anywhere;
+  }
+  [data-platform] .compose-review label:not(.compose-trip, .compose-comment) {
+    @apply grid grid-cols-1 gap-1 py-2 wrap-anywhere;
+  }
+  [data-platform] .compose-review label:not(.compose-trip) :is(input, select) {
+    @apply w-full max-w-full text-start;
+    text-align-last: start;
+  }
+}
 [data-platform] .compose-quick {
   @apply flex flex-wrap gap-2 my-2;
 }
@@ -100,4 +153,5 @@
 }
 [data-platform] .compose-fuel-price {
   @apply col-span-full m-0 text-secondary text-caption;
+  font-variant-numeric: tabular-nums;
 }

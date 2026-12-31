@@ -1,4 +1,5 @@
 import { checkEstimate, estimateRowKey, estimateTenderQuantity, mechanicQuestions, type EstimateReview, type EstimateRow } from "./estimate.ts";
+import { t } from "./i18n.ts";
 
 export interface TenderOffer {
   id: string;
@@ -140,10 +141,10 @@ export function compareEstimateTender(
     const differenceQuestions = result.rows.flatMap(row => {
       const cell = row.cells[offer.id];
       return cell && row.minKopecks !== null && cellPrice(cell, row.unit) > row.minKopecks
-        ? [`Что входит в цену позиции «${row.label}»?`] : [];
+        ? [t("EstimateTender.itemPriceQuestion", { item: row.label })] : [];
     });
     return [offer.id, [
-      ...missingLabels.map(label => `Входит ли в эту сумму «${label}»? Если нет, сколько это будет стоить?`),
+      ...missingLabels.map(item => t("EstimateTender.missingItemQuestion", { item })),
       ...differenceQuestions,
       ...mechanicQuestions(offer.review),
     ]];

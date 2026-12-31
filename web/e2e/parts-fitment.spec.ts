@@ -65,26 +65,33 @@ test("карта → позиция → выбор → личный план →
   await expect(dialog).not.toContainText("RIGHT-1");
   await expect(history).toContainText(/До замены 13\s?100\sкм/);
   await expect(history).toContainText(/После установки 22\s?800\sкм/);
-  await expect(dialog.getByText("Источник не подключён")).toHaveCount(2);
+  await expect(dialog.getByText("Источник не подключён")).toHaveCount(0);
+  await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: "Открыть каталог Autodoc ↗" }))
+    .toHaveAttribute("href", "https://www.autodoc.ru/catalogs/original");
   await capture("fitment");
   await history.getByRole("article").first().evaluate(el => el.scrollIntoView({ block: "start" }));
   await capture("history");
-  await dialog.getByLabel("Артикул", { exact: true }).fill("00A10b");
-  await dialog.getByLabel("Производитель").fill("al-TO");
-  await expect(history.getByRole("article")).toHaveCount(1);
-  await button("Скопировать артикул").click();
+  const latest = history.getByRole("article").first();
+  await expect(latest.getByRole("link", { name: "Autodoc ↗" }))
+    .toHaveAttribute("href", "https://www.autodoc.ru/price?article=00a-10+%2F+B&brand=Alto");
+  await latest.getByRole("button", { name: "Скопировать артикул" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-copied", disk.sku);
-  await button("В план покупки").click();
+  await latest.getByRole("button", { name: "В план покупки" }).click();
   await expect(dialog).toContainText("Деталь в плане покупки");
   releasePlan();
   await expect(dialog).toContainText("Совместимость не проверена");
   await capture("plan");
+  await expect(button("К подбору")).toBeHidden();
+  await dialog.getByText("Действия с вариантом", { exact: true }).click();
   await button("К подбору").click();
   await expect(button("Уже в плане")).toBeDisabled();
+  await button("Добавить вручную").click();
   await dialog.getByLabel("Артикул", { exact: true }).fill(disk.sku);
   await dialog.getByLabel("Производитель").fill("Boreal");
-  await button("Добавить вручную").click();
-  await expect(history).toContainText("Совпадений нет");
+  await expect(history.getByRole("article")).toHaveCount(2);
+  await expect(dialog.locator("form").getByRole("link", { name: "Autodoc ↗" }))
+    .toHaveAttribute("href", "https://www.autodoc.ru/price?article=00a-10+%2F+B&brand=Boreal");
   await button("Сохранить в план").click();
   const position = dialog.getByRole("article");
   const variants = position.locator(".part-plan-variant");
@@ -97,6 +104,7 @@ test("карта → позиция → выбор → личный план →
   await openCarTab(page);
   await page.getByRole("button", { name: "Детали и артикулы" }).first().click();
   await button("План покупки · 2").click();
+  await variants.filter({ hasText: "Boreal" }).getByText("Действия с вариантом", { exact: true }).click();
   await variants.filter({ hasText: "Boreal" }).getByRole("button", { name: "Убрать из плана" }).click();
   await button("Да, убрать").click();
   await expect(variants).toHaveCount(1);
@@ -129,6 +137,7 @@ test("подбор с нуля и повтор после потери отве�
   await openCarTab(page);
   await page.getByRole("button", { name: "Детали и артикулы" }).click();
   const dialog = page.getByRole("dialog", { name: "Детали и артикулы" });
+  await dialog.getByRole("button", { name: "План покупки", exact: true }).click();
   await dialog.getByRole("button", { name: "Запланировать покупку" }).click();
   await dialog.getByRole("combobox", { name: "Узел", exact: true }).selectOption("front");
   await dialog.getByLabel("Деталь и положение").fill("Рычаг");

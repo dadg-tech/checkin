@@ -1,5 +1,5 @@
 import { ModuleFeaturesContext } from "../../lib/module-features.ts";
-import { useContext, useCallback, useEffect, useState } from "react";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CarOption, SessionAccess, User } from "@shared/types";
 import { isConnectionError } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -24,10 +24,24 @@ export function useCarDetails({ user, access, cars }: CarDetailsOptions) {
   // Keep the last section mounted while the sheet animates closed.
   const [sheet, setSheet] = useState<{ focus: CarSheetFocus; open: boolean } | null>(null);
   const carSheetOpen = sheet?.open ?? false;
-  const openCarSheet = useCallback((focus: CarSheetFocus) => setSheet({ focus, open: true }), []);
+  const returnTarget = useRef<{ carId: number; resume: () => void; abandon?: () => void } | null>(null);
+  const openCarSheet = useCallback((focus: CarSheetFocus, resume?: () => void, abandon?: () => void) => {
+    returnTarget.current = resume ? { carId, resume, abandon } : null;
+    setSheet({ focus, open: true });
+  }, [carId]);
   const closeCarSheet = useCallback(() => {
+    const target = returnTarget.current;
+    returnTarget.current = null;
     setSheet(current => current?.open ? { ...current, open: false } : current);
-  }, []);
+    if (target?.carId === carId) target.abandon?.();
+  }, [carId]);
+
+  const finishCarSheet = useCallback(() => {
+    const target = returnTarget.current;
+    returnTarget.current = null;
+    closeCarSheet();
+    if (target?.carId === carId) target.resume();
+  }, [carId, closeCarSheet]);
 
   const carQuery = useCarQuery();
   const odometerQuery = useOdometerQuery(carSheetOpen);
@@ -48,8 +62,13 @@ export function useCarDetails({ user, access, cars }: CarDetailsOptions) {
     }
   }, [carQuery.data, carId, user, access, cars, features]);
 
-  return {
-    car, carQuery, odometerQuery, connectionIssue, openCarSheet, closeCarSheet,
-    carSheetOpen, carSheetEverOpened: sheet !== null, carSheetFocus: sheet?.focus ?? "odometer",
-  };
+  const carSheetEverOpened = sheet !== null;
+  const carSheetFocus = sheet?.focus ?? "odometer";
+  return useMemo(() => ({
+    car, carQuery, odometerQuery, connectionIssue, openCarSheet, closeCarSheet, finishCarSheet,
+    carSheetOpen, carSheetEverOpened, carSheetFocus,
+  }), [
+    car, carQuery, odometerQuery, connectionIssue, openCarSheet, closeCarSheet, finishCarSheet,
+    carSheetOpen, carSheetEverOpened, carSheetFocus,
+  ]);
 }

@@ -7,6 +7,7 @@ import type {
   OwnershipCost,
 } from "@shared/types";
 import { buildForecast, mergeEstimatedObligations, type ForecastMonths } from "./forecast.ts";
+import { addDays } from "./date.ts";
 import { nextMaintenanceDate } from "./maintenance-format.ts";
 import { marketCost, ownershipRates } from "./ownership-cost.ts";
 
@@ -79,12 +80,6 @@ export interface CostReadModelInput {
   readings: OdometerReading[] | undefined;
   today: string;
   months: ForecastMonths;
-}
-
-function addDays(iso: string, days: number): string {
-  const date = new Date(iso + "T00:00:00Z");
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
 }
 
 /** Same inclusive-to-exclusive horizon as buildForecast, available before the plan loads. */

@@ -1,8 +1,9 @@
 import { loginWithCar } from "./fixtures/seed-car.ts";
-import { expect, openCarTab, openServiceSection, test } from "./garage.ts";
+import { expect, installTelegramBackButton, openCarTab, openServiceSection, test } from "./garage.ts";
 
 test("склад учитывает покупку один раз и возвращает списанное при удалении ТО", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
+  await installTelegramBackButton(page);
   const path = await loginWithCar(page.request, 7811000 + page.viewportSize()!.width);
   await expect(await page.request.post(`${path}/maintenance`, {
     data: { title: "Замена масла", kind: "service", intervalMonths: 12, dueDate: "2025-10-01" },
@@ -13,7 +14,9 @@ test("склад учитывает покупку один раз и возвр
   })).toBeOK();
   await page.goto("/?tab=maintenance");
   await openServiceSection(page);
-  await expect(page.getByText("Замена масла", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Замена масла", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator(".plan-recommendations > summary")).toBeVisible();
+  await expect(page.locator(".plan-recommendations")).not.toHaveAttribute("open");
   await openCarTab(page);
   const list = page.locator(".supply-list-embedded");
   await expect(list.getByRole("heading", { name: /Расходники/ })).toBeVisible();
@@ -21,19 +24,35 @@ test("склад учитывает покупку один раз и возвр
   await list.getByRole("button", { name: "Добавить расходник" }).click();
   const add = page.getByRole("dialog", { name: "Новый расходник" });
   await add.getByLabel("Название").fill("Масло 5W-30");
+  await add.getByLabel("Артикул", { exact: true }).fill("005-OIL");
   await add.getByLabel("Единица").selectOption("ml");
   await add.getByLabel("Количество, л").fill("4");
   await add.getByLabel("Место хранения").selectOption("trunk");
   await add.getByLabel("Сумма покупки, ₽").fill("3200,05");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(add.getByLabel("Количество, л")).toHaveValue("4");
+  await expect(add.getByLabel("Сумма покупки, ₽")).toHaveValue("3200,05");
+  let release!: () => void;
+  const response = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/supplies", async (route) => {
     expect((await route.fetch()).status()).toBe(201);
+    await response;
     await route.abort("connectionreset");
   }, { times: 1 });
   await add.getByRole("button", { name: "Сохранить" }).click();
+  try {
+    await expect(add.locator("form")).toHaveAttribute("aria-busy", "true");
+    await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+    await expect(add).toBeVisible();
+    await expect(add.getByLabel("Название")).toHaveValue("Масло 5W-30");
+  } finally {
+    release();
+  }
   await expect(add.getByLabel("Сумма покупки, ₽")).toBeDisabled();
   await add.getByRole("button", { name: "Повторить" }).click();
   await expect(add).toBeHidden();
-  await expect(list).toContainText(/Масло 5W-30.*Багажник.*4\sл/);
+  await expect(list).toContainText(/Масло 5W-30.*005-OIL.*Багажник.*4\sл/);
   const summary = async () => (await page.request.get(`${path}/summary?period=all`)).json();
   expect(await summary()).toMatchObject({ totalKopecks: 320005, entryCount: 1, serviceVisitCount: 0 });
 
@@ -54,7 +73,7 @@ test("склад учитывает покупку один раз и возвр
   await expect(work).toBeHidden();
   await openServiceSection(page, "История");
   const history = page.getByRole("region", { name: "История ремонтов и ТО" });
-  await expect(history).toContainText(/Масло 5W-30 × 3,75\sл/);
+  await expect(history).toContainText(/Масло 5W-30 SKU: 005-OIL × 3,75\sл/);
   await expect(history).toContainText(/Масляный фильтр × 1\sшт/);
   expect(await summary()).toMatchObject({ totalKopecks: 370005, entryCount: 2, serviceVisitCount: 1 });
   await openCarTab(page);

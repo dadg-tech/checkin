@@ -14,9 +14,10 @@ var dossierEntryTemplate = template.Must(template.New("entry").Parse(dossierEntr
 
 func dossierEntry(w http.ResponseWriter, r *http.Request) {
 	nonce := rand.Text()
+	lang := readerLanguage(w, r, "")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; img-src 'self'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	if r.Method != http.MethodHead {
-		_ = dossierEntryTemplate.Execute(w, nonce)
+		_ = dossierEntryTemplate.Execute(w, shareEntryPage{Nonce: nonce, Language: lang})
 	}
 }

@@ -53,6 +53,22 @@ test("90-day horizon counts today and day 90, then excludes day 91", () => {
   assert.equal(model.monthlyReserveKopecks, 1_334);
 });
 
+test("the next known payment combines costs on the same day and differs from the monthly average", () => {
+  const model = buildHomeReserve({
+    today: "2026-12-30",
+    items: [
+      plan({ id: 1, dueDate: "2027-01-01" }),
+      plan({ id: 2, dueDate: "2027-01-09", expectedAmountKopecks: 1_800_000 }),
+      plan({ id: 3, dueDate: "2027-02-09", expectedAmountKopecks: 300_000 }),
+    ],
+    templates: [{ id: 1, name: "Parking", nextDueDate: "2027-01-09", recurrenceKind: "yearly", recurrenceDay: 9, recurrenceMonth: 1, amountKopecks: 60_000 }],
+    readings: [],
+  });
+  assert.deepEqual(model.nextPayment, { date: "2027-01-09", amountKopecks: 1_860_000 });
+  assert.equal(model.monthlyReserveKopecks, 720_000);
+  assert.equal(model.unknownCount, 1);
+});
+
 test("an overdue item counts once today and then only future intervals", () => {
   const model = buildHomeReserve({
     today: "2027-01-01",
@@ -160,6 +176,7 @@ test("unknown prices and missing mileage are gaps, not zero-cost items", () => {
     readings: [],
   });
   assert.equal(allUnknown.totalKopecks, 0);
+  assert.equal(allUnknown.nextPayment, undefined);
   assert.equal(allUnknown.pricedCount, 0);
   assert.equal(allUnknown.unknownCount, 1);
 });
@@ -260,6 +277,7 @@ test("overlap review matches in the exact window and preserves distinct payments
   assert.equal(model.hasOverlaps, true);
   assert.equal(model.incomplete, true);
   assert.equal(model.totalKopecks, 80_000);
+  assert.deepEqual(model.nextPayment, { date: "2027-05-01", amountKopecks: 80_000 });
   assert.equal(model.unknownCount, 1);
   assert.deepEqual(model.entries.map(entry => entry.key), [
     "maintenance:1:2027-05-01", "maintenance:2:2027-05-01",

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, expenseAmount, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, getActiveCar, openSearch, test } from "./garage.ts";
 
 // Use the bundled typeface for the pixel comparisons on both macOS and Linux.
 // The full size matrix below also runs with unmodified platform fonts.
@@ -19,7 +19,10 @@ async function seedGarage(page: Page, telegramId: number, long = false) {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(`${path}/onboarding`, {
-    data: { name: long ? "BMW 530i xDrive · Семейный автомобиль" : "BMW 530i", odometerKm: 84312 },
+    data: { name: long ? "BMW 530i xDrive · Семейный автомобиль" : "BMW 530i" },
+  })).toBeOK();
+  await expect(await page.request.post(path + "/odometer", {
+    data: { recordedDate: "2026-12-12", odometerKm: 84312 },
   })).toBeOK();
   for (const data of [
     { category: "fuel", amountKopecks: 318050, liters: 44.2, comment: "АИ-95", date: "2026-12-12" },
@@ -29,8 +32,8 @@ async function seedGarage(page: Page, telegramId: number, long = false) {
       comment: long ? "ДлинноеНазваниеБезПробелов".repeat(10) : "Замена масла", date: "2026-12-08" },
   ]) await expect(await page.request.post(`${path}/expenses`, { data })).toBeOK();
   await page.goto("/");
-  await expect(page.locator(".last-refuel")).toContainText(/44,2/);
-  await expect(page.locator(".auto-id button")).toContainText("BMW 530i");
+  if (page.viewportSize()!.width >= 768) await expect(page.locator(".last-refuel")).toContainText(/44,2/);
+  await expect(page.locator(".auto-id :is(h1, h2) button")).toContainText("BMW 530i");
   await page.locator(".auto-photo").evaluate(async frame => { await frame.querySelector("img")?.decode(); });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
@@ -83,8 +86,8 @@ for (const size of sizes) {
       await expect(root.locator(".screen")).toHaveCSS("background-color", light ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
       const record = root.locator(".tab-plus:visible");
       if (width < 768) {
-        await expect(record).toHaveCSS("background-color", await root.locator(".tabbar .tabs").evaluate(el => getComputedStyle(el).backgroundColor));
-        await expect(record).toHaveCSS("color", light ? "rgb(0, 100, 215)" : "rgb(100, 173, 255)");
+        await expect(record.locator(".record-face")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        await expect(record).toHaveCSS("color", light ? "rgb(0, 68, 147)" : "rgb(154, 207, 255)");
       } else {
         await expect(record).toHaveCSS("background-color", light ? "rgb(17, 27, 41)" : "rgb(162, 212, 255)");
         await expect(record).toHaveCSS("color", light ? "rgb(162, 212, 255)" : "rgb(10, 10, 10)");
@@ -94,7 +97,7 @@ for (const size of sizes) {
         const screen = prefix + "-" + name;
         if (!referenceScreens.has(screen)) return;
         if (name === "garage") await page.getByText("План ТО не задан", { exact: true }).waitFor();
-        if (name === "expenses") await page.locator(".monthly-report").getByText("За этот месяц расходов нет", { exact: true }).waitFor();
+        if (name === "expenses" && width >= 768) await page.locator(".monthly-report").getByText("За этот месяц расходов нет", { exact: true }).waitFor();
         const suffix = process.platform === "darwin" ? "-darwin" : "";
         await expect(page).toHaveScreenshot(["mvp", screen + suffix + ".png"], {
           stylePath: visualStyle, maxDiffPixelRatio: 0.015,
@@ -140,8 +143,18 @@ for (const size of sizes) {
       for (const question of await questions.all()) await expect(question).toBeInViewport({ ratio: 1 });
       await capture("assistant");
       await tab("Ещё").click();
-      await expect(page.locator(".more-grid button")).toHaveCount(5);
+      const more = page.locator(".more-grid");
+      const marketplace = more.getByRole("link", { name: /^Запчасти/ });
+      await expect(marketplace).toHaveAttribute("href", /\/parts\/\?car=\d+/);
+      for (const name of ["В пути", "Мои авто", "Чеки и черновики", "Семья", "Настройки"]) {
+        await expect(more.getByRole("button", { name: new RegExp("^" + name) })).toBeVisible();
+      }
       await capture("more");
+      const inbox = more.getByRole("button", { name: /^Чеки и черновики/ });
+      await inbox.press("Enter");
+      await expect(page.getByRole("dialog", { name: "Чеки и черновики" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(inbox).toBeFocused();
       for (const name of ["В пути", "Настройки"]) {
         await page.locator(".more-grid").getByRole("button", { name: new RegExp("^" + name) }).click();
         await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
@@ -149,8 +162,14 @@ for (const size of sizes) {
         await capture(name === "Настройки" ? "profile" : name);
         await page.getByRole("button", { name: "Назад", exact: true }).click();
       }
-      await page.locator(".more-grid").getByRole("button", { name: /^Маркетплейс/ }).click();
-      await expect(page).toHaveURL(/\/parts\/\?car=\d+/);
+      const moreUrl = page.url();
+      await marketplace.click();
+      await expect(page.getByRole("heading", { name: "Запчасти", exact: true })).toBeVisible();
+      await expect(page).toHaveURL(moreUrl);
+      await expect(tab("Ещё")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("button", { name: "Запчасти · Autodoc", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Назад", exact: true }).click();
+      await expect(marketplace).toBeFocused();
     });
   }
 }
@@ -165,11 +184,9 @@ test("инструменты открываются поверх текущег�
     await expect(dialog(name)).toBeHidden();
   }
 
-  await tab("Ещё").click();
-  await page.locator(".more-grid").getByRole("button", { name: /^Мои авто/ }).click();
-  await dialog("Автомобили").getByRole("button", { name: "Масла, лампы и шины", exact: true }).click();
+  await page.getByRole("button", { name: "Масла, лампы и шины", exact: true }).click();
   await close("Шпаргалка по машине");
-  await expect(tab("Ещё")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Авто")).toHaveAttribute("aria-selected", "true");
 
   await tab("Сервис").click();
   await tab("Диагностика").click();
@@ -178,7 +195,7 @@ test("инструменты открываются поверх текущег�
   const vehicleTools = service.getByRole("group", { name: "Автомобиль" });
   await expect(vehicleTools.getByRole("button", { name: "Симптомы и записи", exact: true })).toBeVisible();
   const records = service.getByRole("group", { name: "Планирование и документы" });
-  const book = records.getByRole("button", { name: "Сервисная книжка и QR для покупателя" });
+  const book = records.getByRole("button", { name: /Сервисная книжка\s*QR для покупателя/ });
   await expect(book.locator("small")).toHaveText("QR для покупателя");
   await service.getByRole("button", { name: "Шины", exact: true }).click();
   await expect(dialog("Шины").getByRole("heading", { name: "Сезонные шины" })).toBeVisible();
@@ -186,6 +203,7 @@ test("инструменты открываются поверх текущег�
   await expect(tab("Диагностика")).toHaveAttribute("aria-selected", "true");
 
   await tab("Расходы").click();
+  if (page.viewportSize()!.width < 768) await page.locator("[data-show-report]").click();
   await page.getByRole("button", { name: "Аналитика и выписки" }).click();
   const analytics = dialog("Аналитика и выписки");
   await expect(analytics.getByRole("button", { name: "Сверка банковской выписки" })).toBeVisible();
@@ -199,10 +217,22 @@ test("инструменты открываются поверх текущег�
   await close("Прогноз расходов");
   await expect(page.getByRole("heading", { name: "Операции", exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]tools=/);
+});
 
-  await page.goto("/?tools=overview");
-  await expect(page.locator('.mobile-tools .tab-panel[data-tab="overview"]')).toBeVisible();
-  await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("АИ-95");
+test("старые ссылки tools открывают текущие разделы", async ({ page }) => {
+  await seedGarage(page, 749215000 + page.viewportSize()!.width);
+  for (const [tools, route, entry] of [
+    ["overview", "garage", ".home-dashboard"],
+    ["maintenance", "service", "#m-svc-plan"],
+    ["expenses", "expenses", ".money-overview"],
+    ["journal", "journal", "[data-journal-period]"],
+  ] as const) {
+    await page.goto(`/?tools=${tools}`);
+    await expect(page.locator(".app-viewport")).toHaveAttribute("data-route", route);
+    await expect(page.locator(entry)).toBeVisible();
+    await expect(page).not.toHaveURL(/[?&]tools=/);
+    if (tools === "overview") await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("АИ-95");
+  }
 });
 
 test("стрелки переключают разделы вдоль оси панели", async ({ page }) => {
@@ -383,6 +413,10 @@ test("контраст основных текстовых токенов на �
 test("dock clearance, events, empty plan and appearance controls", async ({ page }) => {
   const width = page.viewportSize()!.width;
   await seedGarage(page, 749400000 + width);
+  const deadlines = page.locator(".mobile-documents");
+  await expect(deadlines.locator(".deadline-dial")).toHaveCount(2);
+  await expect(deadlines.locator("[data-documents]")).toBeVisible();
+  await expect(page.locator("[data-documents-inbox]")).toHaveCount(0);
   if (width < 768) {
     const scroll = page.locator(".mobile-scroll");
     await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -392,6 +426,11 @@ test("dock clearance, events, empty plan and appearance controls", async ({ page
     expect(bounds.y + bounds.height).toBeLessThanOrEqual((await page.locator(".tabbar").boundingBox())!.y);
   } else {
     await expect(page.locator(".workspace-toolbar .events-trigger")).toBeVisible();
+    for (const size of [1024, width]) {
+      await page.setViewportSize({ ...page.viewportSize()!, width: size });
+      await expect.poll(() => deadlines.locator(".deadline-rings").evaluate(row => row.scrollWidth - row.clientWidth)).toBe(0);
+      expect((await deadlines.boundingBox())!.width).toBeGreaterThan((await page.locator(".home-dashboard").boundingBox())!.width * .95);
+    }
   }
   await page.locator(".events-trigger").click();
   await expect(page.locator(".events-panel")).toBeVisible();
@@ -474,6 +513,7 @@ test("mobile assistant keeps entry and voice controls usable across dock changes
 });
 
 test("empty chat history returns to the current car's question field without clearing a draft", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 768, "Phones show history only after a question");
   await seedGarage(page, 749439000 + page.viewportSize()!.width);
   await page.locator("#tab-assistant").click();
   const input = page.locator("#chat-input");
@@ -510,15 +550,26 @@ test("mobile expense requires a positive amount and keeps it visible over receip
   await page.getByRole("button", { name: "Новый расход", exact: true }).click();
   const amount = expenseAmount(page);
   const save = page.locator("#rec-submit");
+  const sheet = page.locator(".mobile-record-sheet");
+  const grip = sheet.getByRole("button", { name: /^(Развернуть|Свернуть) форму$/ });
+  await expect(sheet).toHaveAttribute("data-medium", "");
+  await expect(grip).toHaveAttribute("aria-expanded", "false");
+  await expect(sheet.getByRole("button", { name: "Отмена", exact: true })).toBeVisible();
+  await expect(amount).toBeFocused();
+  await grip.click();
+  await expect(grip).toHaveAttribute("aria-expanded", "true");
+  await expect(sheet).not.toHaveAttribute("data-medium");
+  await grip.press("Enter");
+  await expect(sheet).toHaveAttribute("data-medium", "");
   await expect(save).toBeDisabled();
   await amount.fill("0");
   await expect(save).toBeDisabled();
-  const muted = await save.evaluate(el => getComputedStyle(el).backgroundColor);
+  const muted = await save.evaluate(el => getComputedStyle(el).color);
   await amount.fill("0,01");
   await expect(save).toBeEnabled();
-  await expect(save).not.toHaveCSS("background-color", muted);
+  await expect(save).not.toHaveCSS("color", muted);
   await amount.fill("2080");
-  await page.getByRole("button", { name: "Комментарий и чек" }).click();
+  await page.getByRole("button", { name: "Добавить чек или комментарий" }).click();
   const body = page.locator(".mobile-record-sheet .panel-body");
   const summary = page.locator(".mobile-record-sheet .panel-head .sub");
   await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -529,18 +580,15 @@ test("mobile expense requires a positive amount and keeps it visible over receip
   await expect(summary).toBeHidden();
 });
 
-test("mobile tires selection is a status, not an extra tab stop", async ({ page }) => {
+test("mobile expense offers tires alongside other categories", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Mobile expense sheet only");
   await seedGarage(page, 749417000 + page.viewportSize()!.width);
   await page.getByRole("tab", { name: "Расходы" }).click();
   await page.getByRole("button", { name: "Журнал операций" }).click();
   await page.getByRole("button", { name: "Новый расход", exact: true }).click();
-  await page.getByRole("button", { name: "Комментарий и чек" }).click();
-  await page.getByText("Дополнительно", { exact: true }).click();
-  await page.getByRole("button", { name: "Шины", exact: true }).press("Enter");
-  const selected = page.locator(".cat-pick-row [aria-current=true]");
-  await expect(selected).toHaveText("Шины");
-  expect(await selected.evaluate(el => (el as HTMLElement).tabIndex)).toBe(-1);
+  const tires = page.locator(".cat-pick-row").getByRole("button", { name: "Шины", exact: true });
+  await tires.press("Enter");
+  await expect(tires).toHaveAttribute("aria-pressed", "true");
 });
 
 test("garage map keeps short actions and long service history clear of the tabs", async ({ page }) => {
@@ -836,7 +884,9 @@ test("document expiry returns focus to the row and then the garage", async ({ pa
   await expect(opener).toBeFocused();
   const card = page.locator('[data-document-expiry="license"]');
   await expect(card).toContainText("05.05.2025");
-  for (const label of [card.locator(".mobile-doc-card-date"), card.locator("strong"), page.locator(".garage-bar .m-title")]) {
+  const carTitle = page.locator(".auto-id :is(h1, h2) button");
+  expect(await carTitle.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  for (const label of [card.locator(".mobile-doc-card-date"), card.locator("strong")]) {
     expect(await label.evaluate(el => {
       const range = document.createRange();
       range.selectNodeContents(el);
@@ -849,11 +899,12 @@ test("vehicle picker keeps large titles readable and restores focus", async ({ p
   test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
   await seedGarage(page, 749498000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  const trigger = page.locator(".auto-id button");
+  const trigger = page.locator(".auto-id :is(h1, h2) button");
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog");
   const manage = dialog.getByRole("button", { name: /Добавление и архив машин/ });
-  for (const title of ["Автомобили", "Управление гаражом"]) {
+  const title = "Мои авто";
+  for (const managing of [false, true]) {
     const heading = dialog.getByRole("heading", { name: title, exact: true });
     await expect(heading).toBeVisible();
     expect(await heading.evaluate(el => {
@@ -861,7 +912,8 @@ test("vehicle picker keeps large titles readable and restores focus", async ({ p
       range.selectNodeContents(el);
       return range.getClientRects().length;
     })).toBeLessThanOrEqual(title.split(" ").length);
-    if (title === "Автомобили") await manage.press("Enter");
+    if (!managing) await manage.press("Enter");
+    else await expect(manage).toBeHidden();
   }
   await dialog.getByRole("button", { name: "Назад", exact: true }).press("Enter");
   await expect(manage).toBeFocused();
@@ -889,6 +941,11 @@ test("odometer validation respects miles and clears after correction", async ({ 
   await expect(page.locator("#car-odo-error")).toBeHidden();
   await expect(page.locator(".odo-save-btn")).toBeEnabled();
   await page.keyboard.press("Escape");
+  const confirm = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await confirm.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(field).toHaveValue("52400");
+  await page.keyboard.press("Escape");
+  await confirm.getByRole("button", { name: "Не сохранять" }).click();
   await expect(mileage).toBeFocused();
 });
 
@@ -920,7 +977,7 @@ test("large text keeps journal rows and expense fields distinct", async ({ page 
     return label.bottom <= field.top || label.right <= field.left;
   })).toBe(true);
   const categories = page.locator(".cat-pick-row button");
-  await expect(categories).toHaveCount(6);
+  await expect(categories).toHaveCount(7);
   expect(await categories.evaluateAll(buttons => buttons.every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
   await page.getByRole("button", { name: "Парковка", exact: true }).click();
   await expect(page.getByRole("button", { name: "Парковка", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -934,15 +991,27 @@ test("compact screens reflow at double text size", async ({ page }) => {
     data: { kind: "service", title: "Замена тормозной жидкости", dueDate: "2027-01-10", expectedAmountKopecks: 450000 },
   })).toBeOK();
   await page.reload();
+  const vehicle = page.getByRole("heading", { name: "BMW 530i xDrive · Семейный автомобиль" }).getByRole("button");
+  await expect(vehicle).toBeVisible();
+  const normalSize = await vehicle.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await checkWidth(page);
-  await expect(page.locator(".garage-bar .m-title")).toHaveCSS("font-size", "68px");
+  await expect(vehicle).toHaveCSS("font-size", normalSize * 2 + "px");
+  expect(await vehicle.evaluate(el => {
+    const text = document.createRange();
+    text.selectNodeContents(el.querySelector("span")!);
+    const bounds = el.getBoundingClientRect();
+    const lines = Array.from(text.getClientRects());
+    return lines.length > 1 && lines.every(line => line.left >= bounds.left - 1 && line.right <= bounds.right + 1
+      && line.top >= bounds.top - 1 && line.bottom <= bounds.bottom + 1);
+  })).toBe(true);
   await expect(page.locator(".auto-mileage strong")).toContainText(/84\s312\s*км/);
   await page.locator("#tab-assistant").click();
   await expect(page.locator(".ask-ideas button").first()).toBeVisible();
   expect(await page.locator(".ask-ideas button").evaluateAll(items =>
     items.every(el => el.scrollHeight <= el.clientHeight + 1))).toBe(true);
   await page.getByRole("tab", { name: "Расходы" }).click();
+  await page.locator("[data-show-reserve]").click();
   await expect(page.getByRole("region", { name: "Резерв на 90 дней" }).getByRole("listitem")).toHaveCount(1);
   await page.addStyleTag({ content: ".home-reserve-link { letter-spacing: 0.12em; }" });
   const reserve = page.locator(".home-reserve");
@@ -952,16 +1021,18 @@ test("compact screens reflow at double text size", async ({ page }) => {
   const scroll = page.locator(".mobile-scroll");
   await scroll.evaluate(el => el.scrollTo(0, 100));
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-  const title = page.getByRole("heading", { name: "Расходы", exact: true });
+  await expect(page.getByRole("heading", { name: "Расходы", exact: true })).toHaveCount(1);
+  const title = page.locator("[data-show-report] strong");
+  await title.scrollIntoViewIfNeeded();
   await expect(title).toBeInViewport({ ratio: 1 });
   function lineCount(el: Element) {
     const range = document.createRange();
     range.selectNodeContents(el);
     return range.getClientRects().length;
   }
-  await expect.poll(() => title.evaluate(lineCount)).toBe(1);
+  expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await title.evaluate(el => { el.style.letterSpacing = "0.12em"; });
-  await expect.poll(() => title.evaluate(lineCount)).toBe(1);
+  expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await checkWidth(page);
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.locator(".more-grid [data-route=profile]").click();
@@ -1009,7 +1080,13 @@ test("month switching keeps totals and category links in sync", async ({ page })
   const picker = page.locator(".expense-month");
   await picker.selectOption("2026-11");
   await expect(page.locator(".mobile-month-total")).toContainText("987");
-  await expect(page.locator(".mobile-category-list button")).toHaveCount(1);
+  async function expectCategories(count: number) {
+    const mobile = page.viewportSize()!.width < 768;
+    if (mobile) await page.getByRole("button", { name: "Аналитика расходов" }).click();
+    await expect(page.locator(mobile ? ".spend-legend > *" : ".mobile-category-list button")).toHaveCount(count);
+    if (mobile) await page.locator(".spend-heading").getByRole("button", { name: "Свернуть" }).click();
+  }
+  await expectCategories(1);
   await page.locator(".chart-col.cur").click();
   await expect(page.locator(".chart-readout")).toContainText("987");
   await page.locator(".chart-col.cur").press("ArrowLeft");
@@ -1019,15 +1096,16 @@ test("month switching keeps totals and category links in sync", async ({ page })
   await expect(page.locator(".chart-readout")).toContainText("987");
   await picker.selectOption("2026-12");
   await expect(page.locator(".mobile-month-total")).toContainText(/11\s030,50/);
-  await expect(page.locator(".mobile-category-list button")).toHaveCount(4);
+  await expectCategories(4);
   const plot = page.locator(".chart-plot");
   await plot.scrollIntoViewIfNeeded();
   await expect(page.locator(".chart-readout")).toContainText(/11\s030,50/);
-  const box = (await plot.boundingBox())!;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width * 6.5 / 7, y);
+  const december = (await plot.locator(".chart-col").nth(6).boundingBox())!;
+  const november = (await plot.locator(".chart-col").nth(5).boundingBox())!;
+  const y = december.y + december.height / 2;
+  await page.mouse.move(december.x + december.width / 2, y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 5.5 / 7, y, { steps: 4 });
+  await page.mouse.move(november.x + november.width / 2, y, { steps: 4 });
   await expect(page.locator(".chart-readout")).toContainText("987");
   await page.mouse.up();
   await page.mouse.move(4, 4);
@@ -1095,7 +1173,7 @@ test("service action capsules preserve separate touch targets and keep icons abo
   await expect(done).toBeEnabled();
   expect(completions).toEqual([]);
   await later.click();
-  const notice = page.getByRole("status").filter({ hasText: "Задача отложена на 7 дней" });
+  const notice = page.getByRole("status").filter({ hasText: "Переносим дату на 7 дней" });
   await expect(notice.getByRole("button", { name: "Отменить" })).toBeVisible();
 });
 
@@ -1129,6 +1207,22 @@ test("dragging a service task allows undo in both directions", async ({ page }) 
   }
 });
 
+test("composer keeps focus inside when cycling past the first and last controls", async ({ page }) => {
+  await seedGarage(page, 749894000 + page.viewportSize()!.width);
+  const trigger = page.locator(".tab-plus");
+  await trigger.press("Enter");
+  const dialog = page.locator(".composer-overlay");
+  await expect(dialog.locator(".compose-text")).toBeFocused();
+  const cancel = dialog.locator(".compose-back");
+  await cancel.press("Shift+Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await expect(cancel).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
 test("composer grip cancels a small drag and dismisses on a full drag", async ({ page }) => {
   const width = page.viewportSize()!.width;
   test.skip(width >= 768, "Compact composer only");
@@ -1149,4 +1243,167 @@ test("composer grip cancels a small drag and dismisses on a full drag", async ({
     if (distance === 20) await expect(panel).toBeVisible();
   }
   await expect(panel).toBeHidden();
+});
+
+test("journal filters and the selected operation fit at large text sizes", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 768, "Master and detail layout");
+  await seedGarage(page, 749498001);
+  await page.locator("#tab-expenses").click();
+  await page.locator(".mobile-month-total .mobile-journal-link").click();
+  const period = page.locator("[data-journal-period]");
+  const reset = page.locator("[data-journal-reset]");
+  const first = page.locator(".money-day-operations [data-op]").first();
+  await expect(first).toBeVisible();
+  await expect(reset).toBeVisible();
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const size of [100, 200]) {
+      await page.evaluate(scale => { document.documentElement.style.fontSize = scale + "%"; }, size);
+      await expect.poll(() => page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const select = box("[data-journal-period]");
+        const clear = box("[data-journal-reset]");
+        const list = document.querySelector(".money-journal")!;
+        const heading = box(".workspace-toolbar h1");
+        const search = box(".workspace-find");
+        return select.width >= 150 && (clear.left >= select.right || clear.top >= select.bottom)
+          && list.scrollWidth <= list.clientWidth + 1 && box(".money-day-operations").width >= 300
+          && heading.right <= search.left;
+      })).toBe(true);
+    }
+  }
+  await expect(first).not.toHaveAttribute("aria-haspopup", "dialog");
+  await first.press("Enter");
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(first).toHaveAttribute("aria-controls", "journal-operation-details");
+  await expect(page.locator("#journal-operation-details h2")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(first).toBeFocused();
+  await page.locator("[data-journal-select]").click();
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".journal-selection-done").click();
+  await reset.click();
+  await expect(period).toBeFocused();
+  await expect(period).toHaveValue("all");
+});
+
+test("nested pages restore the initiating control and Escape ends selection before leaving the journal", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  await seedGarage(page, 749886000 + width);
+  const content = page.locator("#garage-content");
+  const map = page.locator(".auto-photo");
+  await map.press("Enter");
+  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  await expect(content).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(map).toBeFocused();
+  const search = page.locator('[data-route-opener="search"]');
+  await openSearch(page);
+  await page.getByRole("option", { name: "Журнал операций", exact: true }).click();
+  await expect(page.locator("[data-journal-period]")).toBeVisible();
+  await expect(content).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  await page.locator("#tab-more").click();
+  for (const opener of [page.locator(".more-road"), page.locator('.more-grid [data-route="profile"]')]) {
+    await opener.press("Enter");
+    await expect(content).toBeFocused();
+    await expect(opener).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+  }
+  await page.locator("#tab-expenses").click();
+  const journal = page.locator(".mobile-month-total .mobile-journal-link");
+  await journal.press("Enter");
+  await expect(content).toBeFocused();
+  const select = page.locator("[data-journal-select]");
+  await select.press("Enter");
+  await page.locator(".op-row[data-op]").first().press("Enter");
+  await expect(page.locator("[data-journal-selected-total]")).toBeVisible();
+  if (width < 768) {
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await expect(page.locator(".journal-batch-bar")).toHaveCSS("position", "static");
+    await checkWidth(page);
+  }
+  await page.keyboard.press("Escape");
+  await expect(select).toBeFocused();
+  await expect(page.locator(".journal-batch-bar")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(journal).toBeFocused();
+});
+
+test("keyboard focus reveals each action and document in both directions", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact carousels");
+  await seedGarage(page, 749888000 + width);
+  for (const rail of [".home-quick-carousel", ".deadline-rings"]) {
+    const controls = page.locator(rail + " > button");
+    await expect(controls.first()).toBeVisible();
+    const count = await controls.count();
+    expect(count).toBeGreaterThan(1);
+    await controls.first().focus();
+    for (let step = 1; step < count * 2 - 1; step++) {
+      const target = controls.nth(step < count ? step : count * 2 - step - 2);
+      await page.keyboard.press(step < count ? "Tab" : "Shift+Tab");
+      await expect(target).toBeFocused();
+      await expect.poll(() => target.evaluate(node => {
+        const parent = node.parentElement!.getBoundingClientRect();
+        const box = node.getBoundingClientRect();
+        return box.left >= parent.left - 1 && box.right <= parent.right + 1;
+      })).toBe(true);
+    }
+  }
+});
+
+test("expense fields stay visible when tabbing past receipt actions at large text sizes", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact record form");
+  await seedGarage(page, 749890000 + width);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "180%"; });
+  await page.locator("#tab-expenses").click();
+  await page.getByRole("button", { name: "Новый расход", exact: true }).click();
+  await expenseAmount(page).fill("2060");
+  await page.getByRole("button", { name: "Добавить чек или комментарий" }).click();
+  const form = page.locator(".mobile-record-sheet");
+  await expenseAmount(page).focus();
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let turn = 0; turn < 10; turn++) {
+      await page.keyboard.press(key);
+      await expect.poll(() => form.evaluate(dialog => {
+        const node = document.activeElement;
+        if (!node || !dialog.contains(node)) return false;
+        const box = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })).toBe(true);
+    }
+  }
+});
+
+test("compact quick actions, navigation labels and assistant controls survive text zoom", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Phone dock only");
+  await seedGarage(page, 749498100 + width);
+  const quick = page.locator(".home-quick-action").first();
+  await expect(quick).toBeVisible();
+  expect((await quick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(quick).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const labels = page.locator(".tabbar .tab-label");
+  await expect(labels).toHaveCount(5);
+  const normal = await labels.first().evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize));
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect.poll(() => labels.evaluateAll((nodes, before) => nodes.every(node =>
+    node.scrollWidth <= node.clientWidth + 1 && Number.parseFloat(getComputedStyle(node).fontSize) > before,
+  ), normal)).toBe(true);
+  await page.locator("#tab-assistant").click();
+  await expect(page.locator("#chat-input")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const attach = document.querySelector("[data-chat-add]")?.getBoundingClientRect();
+    const dictate = document.querySelector("[data-chat-voice]")?.getBoundingClientRect();
+    return Boolean(attach && dictate && attach.right <= dictate.left + 0.5);
+  })).toBe(true);
+  for (const selector of ["[data-chat-add]", "[data-chat-voice]", "#chat-input", ".ask-ideas button:first-child"]) {
+    await page.locator(selector).click({ trial: true });
+  }
+  await checkWidth(page);
 });

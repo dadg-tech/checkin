@@ -58,10 +58,6 @@
   @apply flex-none max-w-[36%] text-label-copy text-content;
 }
 
-[data-layout="wide"] .view .road-parking-action .road-time[data-urgent] {
-  @apply text-content;
-}
-
 [data-layout="wide"] .view .road-history .r-row {
   grid-template-columns: auto minmax(0, 1fr) fit-content(42%) auto;
 }

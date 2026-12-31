@@ -1,6 +1,48 @@
 import type { CreateExpenseRequest, Expense } from "../../shared/types.ts";
 import { expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openJournal, test } from "./garage.ts";
 
+test("clearing the journal search keeps the period and category until all filters are reset", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact journal only");
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(new Date("2026-11-30T12:00:00Z"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749536000 + width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+  for (const [date, category] of [["2026-11-14", "parking"], ["2026-10-12", "wash"]]) {
+    await expect(await page.request.post(path + "/expenses", {
+      data: { date, category, amountKopecks: 10_000, comment: "Test" },
+    })).toBeOK();
+  }
+  await page.goto("/");
+  await page.locator("#tab-expenses").click();
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  const search = page.locator("[data-journal-search]");
+  const period = page.locator("[data-journal-period]");
+  const category = page.getByRole("combobox", { name: "Категория операций" });
+  await category.selectOption("parking");
+  await search.fill("Test");
+  await page.getByRole("button", { name: "Очистить поиск", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(period).toHaveValue("2026-11");
+  await expect(category).toHaveValue("parking");
+  await search.fill("Test");
+  await page.getByRole("button", { name: /Сбросить фильтры.*поиск.*периоды.*категории/ }).click();
+  await expect(search).toHaveValue("");
+  await expect(period).toHaveValue("all");
+  await expect(category).toHaveValue("");
+  await expect(page.locator(".op-row")).toHaveCount(2);
+  await period.selectOption("2026-10");
+  await category.selectOption("wash");
+  await search.fill("Test");
+  await page.locator(".m-head").getByRole("button", { name: "Назад", exact: true }).click();
+  await page.getByRole("button", { name: /Журнал операций$/ }).click();
+  await expect(period).toHaveValue("2026-11");
+  await expect(search).toHaveValue("");
+  await expect(category).toHaveValue("");
+  await expect(page.locator(".op-row")).toHaveCount(1);
+});
+
 test("журнал отделяет сумму выбранных операций и сохраняет карточку при отмене удаления", async ({ page }) => {
   const width = page.viewportSize()!.width;
   test.skip(width >= 768, "Compact journal only");
@@ -26,8 +68,8 @@ test("журнал отделяет сумму выбранных операци
     const add = page.getByRole("button", { name: "Новый расход", exact: true });
     await page.getByRole("button", { name: "Выбрать", exact: true }).click();
     await expect(add).toBeHidden();
-    await expect(row(15).locator(".op-amt")).toHaveText(/210\s₽/);
-    await expect(row(14).locator(".op-amt")).toHaveText(/100,50\s₽/);
+    await expect(row(15).locator(".op-amt")).toHaveText(/^−210\s₽/);
+    await expect(row(14).locator(".op-amt")).toHaveText(/^−100,50\s₽/);
     await row(14).click();
     await row(15).click();
     await expect(page.locator("[data-journal-selected-total]")).toHaveText(/310,50\s₽/);
@@ -131,4 +173,36 @@ test("поиск и категория сохраняются после исп�
   } finally {
     for (const id of ids) await page.request.delete(`${path}/expenses/${id}`);
   }
+});
+
+test("a bulk change from fuel discloses the volume loss and can be cancelled", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(new Date("2026-11-30T12:00:00Z"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749535000 + width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+  const created = await page.request.post(path + "/expenses", {
+    data: { category: "fuel", date: "2026-11-14", amountKopecks: 200000, liters: 40, comment: "Station" },
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  await page.goto("/");
+  await page.locator("#tab-expenses").click();
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  await page.getByRole("button", { name: "Выбрать", exact: true }).click();
+  await page.locator(".op-row").filter({ hasText: "Station" }).click();
+  await page.getByRole("button", { name: "Сменить категорию", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Выберите категорию" });
+  const wash = picker.getByRole("button", { name: "Мойка", exact: true });
+  await wash.click();
+  await expect(picker.getByRole("alert")).toContainText("При смене категории на «Мойка» удалится объём топлива. Записей с объёмом: 1");
+  await picker.getByRole("button", { name: "Оставить", exact: true }).click();
+  await expect(wash).toBeVisible();
+  const getEntry = async () => (await page.request.get(path + "/expenses/" + id)).json();
+  expect(await getEntry()).toMatchObject({ category: "fuel", liters: 40 });
+  await wash.click();
+  await picker.getByRole("button", { name: "Сменить категорию", exact: true }).click();
+  await expect(picker).toBeHidden();
+  expect(await getEntry()).toMatchObject({ category: "wash", liters: null });
 });

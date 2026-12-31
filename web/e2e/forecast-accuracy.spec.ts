@@ -6,7 +6,14 @@ const dayMs = 86_400_000;
 
 async function openBudget(page: Page) {
   await openAnalytics(page);
-  await page.getByRole("button", { name: /Прогноз расходов/ }).click();
+  const opener = page.getByRole("button", { name: /^(Аналитика и выписки|Analytics & statements)$/ });
+  const showReport = page.locator("[data-show-report]");
+  await expect(opener.or(showReport).first()).toBeVisible();
+  if (!await opener.isVisible() && await showReport.isVisible()) {
+    await showReport.click();
+  }
+  await opener.click();
+  await page.getByRole("button", { name: /Прогноз (расходов|обслуживания)/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("Бюджет расходов", { exact: true }).click();
   return dialog;
@@ -81,7 +88,16 @@ test("сравнивает исходный бюджет с расходами �
   await expect(dialog).toContainText(/По бюджету 15\s000\s₽/);
   await expect(dialog).toContainText(/По записям 16\s000\s₽ · разница \+1\s000\s₽/);
   await expect(dialog).toContainText(/Расходы вне бюджета: 2\s500\s₽/);
-  await dialog.getByRole("button", { name: "Удалить этот бюджет" }).click();
+  const remove = dialog.getByRole("button", { name: "Удалить этот бюджет" });
+  await remove.click();
+  const confirmation = page.getByRole("alertdialog", { name: /Удалить бюджет за период/ });
+  await expect(confirmation.getByRole("button", { name: "Отмена" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toContainText("Сравнено периодов: 1 из 3");
+  await remove.click();
+  await confirmation.getByRole("button", { name: "Удалить этот бюджет" }).click();
+  await expect(dialog).toContainText("Бюджет удалён.");
+  await expect(dialog.getByText("Сохранённые бюджеты и фактические расходы", { exact: true })).toBeFocused();
   await expect(dialog).toContainText("Для этого авто и валюты пока нет сохранённых бюджетов.");
 });
 

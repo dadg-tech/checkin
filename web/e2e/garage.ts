@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test as base, request as playwrightRequest, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test as base, request as playwrightRequest, type APIRequestContext, type FrameLocator, type Page } from "@playwright/test";
 
 import type { CarsResponse } from "../../shared/types.ts";
 
@@ -129,10 +129,53 @@ export async function isMobileGarage(page: Page) {
   return await viewport.getAttribute("data-platform") === "mobile";
 }
 
-type Section = "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
+/** Settings live under More on phones and in the sidebar on wide screens. */
+export async function openSettings(page: Page | FrameLocator) {
+  const viewport = page.locator(".app-viewport[data-platform]");
+  await expect(viewport).toBeVisible();
+  if (await viewport.getAttribute("data-platform") === "mobile") {
+    await page.getByRole("tab", { name: /^(Ещё|More)$/ }).click();
+    await page.locator('.more-grid [data-route="profile"]').press("Enter");
+  } else await page.locator(".rail-profile").press("Enter");
+}
+
+/** On phones search is in the menu that opens when the plus on the home screen is held. */
+export async function openSearch(page: Page) {
+  if (!await isMobileGarage(page)) {
+    await page.locator(".workspace-find").click();
+    return;
+  }
+  await page.locator("#tab-overview").click();
+  await expect(page.locator(".home-dashboard .auto-head")).toBeVisible();
+  await expect(page.locator(".home-settling")).toHaveCount(0);
+  // An empty home replaces the plus with its own first-record buttons.
+  if (await page.locator(".home-first").isVisible()) {
+    const { path } = await getActiveCar(page.request);
+    await expect(await page.request.post(path + "/expenses", {
+      data: { date: "2026-01-01", category: "wash", amountKopecks: 65000 },
+    })).toBeOK();
+    await page.reload();
+    await expect(page.locator(".home-settling")).toHaveCount(0);
+  }
+  await page.locator(".tab-plus").press("ArrowUp");
+  await page.locator('.record-menu [data-source="search"]').click();
+}
+
+type Section = "data" | "subscription" | "install" | "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "shortcuts" | "calendar" | "mail";
+
+async function dismissGaragePicker(page: Page) {
+  const picker = page.getByRole("dialog").and(page.locator(".more-garage-sheet"));
+  if (!await picker.isVisible()) return false;
+  await picker.getByRole("button", { name: /^(Закрыть|Close)$/ }).click();
+  await expect(picker).toBeHidden();
+  return true;
+}
 
 async function openMobileMore(page: Page) {
-  if (await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) await page.keyboard.press("Escape");
+  const dismissedPicker = await dismissGaragePicker(page);
+  if (!dismissedPicker && await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) {
+    await page.keyboard.press("Escape");
+  }
   if (await page.locator('.app-viewport[data-route="profile"]').isVisible()) {
     await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
   }
@@ -143,12 +186,19 @@ export async function openProfile(page: Page, section: Section = "security") {
   await openMobileMore(page);
   if (section === "family") {
     await page.getByRole("button", { name: /^(Семья|Family)/ }).click();
+  } else if (section === "reminders") {
+    await page.locator('.more-grid [data-report="reminders"]').click();
   } else if (section === "garage") {
     await page.getByRole("button", { name: /^(Мои авто|My cars)/ }).click();
     await page.getByRole("button", { name: /^(Добавление и архив машин|Add and archive cars)/ }).click();
   } else {
     await page.locator(".more-grid").getByRole("button", { name: /^(Настройки|Settings)/ }).click();
-    await page.locator('button[data-report="' + section + '"]').click();
+    if (section === "data") {
+      const group = page.locator('.settings-group').filter({ has: page.locator('[data-report="export"]') });
+      await expect(group).toBeVisible();
+      return group;
+    }
+    await page.locator('button[data-report="' + (section === "backup" ? "export" : section) + '"]').click();
   }
   const dialog = page.getByRole("dialog").and(page.locator(".mobile-profile-sheet"));
   await expect(dialog).toBeVisible();
@@ -156,7 +206,7 @@ export async function openProfile(page: Page, section: Section = "security") {
 }
 
 export async function closeProfile(page: Page) {
-  await page.keyboard.press("Escape");
+  if (!await dismissGaragePicker(page) && await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   if (await page.locator('.app-viewport[data-route="profile"]').isVisible()) {
     await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
@@ -174,33 +224,47 @@ export async function openCarSettings(page: Page) {
 }
 
 export async function openTools(page: Page, tab: "overview" | "maintenance" | "journal" | "expenses") {
-  const panel = page.locator(`.mobile-tools .tab-panel[data-tab="${tab}"]`);
-  if (await panel.isVisible()) return;
-  // A launch link can still be switching tabs, which closes tools opened too early.
-  await expect(async () => {
-    await page.evaluate(tools => {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tools", tools);
-      window.history.replaceState(window.history.state, "", url);
-      window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
-    }, tab);
-    await expect(panel).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
+  if (tab === "journal") {
+    await openJournal(page);
+    return;
+  }
+  const routes = { overview: "garage", maintenance: "service", expenses: "expenses" };
+  const viewport = page.locator(".app-viewport");
+  await expect(viewport).toBeVisible();
+  if (await viewport.getAttribute("data-route") !== routes[tab] || await viewport.getAttribute("data-detail")) {
+    await page.locator("#tab-" + tab).click();
+  }
+  await expect(viewport).toHaveAttribute("data-route", routes[tab]);
 }
 
-export const openJournal = (page: Page) => openTools(page, "journal");
+export async function openJournal(page: Page) {
+  const journal = page.locator("[data-journal-period]");
+  if (!await journal.isVisible()) {
+    await openTools(page, "expenses");
+    await page.locator(".mobile-journal-link[data-route=journal]").first().click();
+  }
+  await expect(journal).toBeVisible();
+}
+
 export const openAnalytics = (page: Page) => openTools(page, "expenses");
 
 export async function chooseCostMode(page: Page, mode: "cash" | "ownership") {
-  if (await page.locator('.app-viewport[data-layout="compact"]').count()) {
-    const picker = page.getByRole("combobox", { name: /^(Расчёт расходов|Expense calculation)$/ });
-    await picker.selectOption(mode);
-    await expect(picker).toHaveValue(mode);
-  } else {
-    const button = page.getByRole("button", { name: mode === "cash" ? /^(По оплате|Payments)$/ : /^(Стоимость владения|Ownership cost)$/, exact: true });
-    await button.press("Enter");
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+  const ownership = page.getByRole("dialog", { name: /^(Стоимость владения|Ownership cost)$/ });
+  if (mode === "cash") {
+    if (await ownership.isVisible()) await ownership.getByRole("button", { name: /^(Закрыть|Close)$/ }).click();
+    return;
   }
+  if (!await ownership.isVisible()) {
+    const opener = page.getByRole("button", { name: /^(Аналитика и выписки|Analytics & statements)$/ });
+    const showReport = page.locator("[data-show-report]");
+    await expect(opener.or(showReport).first()).toBeVisible();
+    if (!await opener.isVisible() && await showReport.isVisible()) {
+      await showReport.click();
+    }
+    await opener.click();
+    await page.getByRole("button", { name: /^(Стоимость владения|Ownership cost)/ }).click();
+  }
+  await expect(ownership).toBeVisible();
 }
 
 export function expenseAmount(page: Page) {
@@ -227,32 +291,31 @@ export async function openCarTab(page: Page) {
 }
 
 export async function openVehicleView(page: Page) {
-  await openTools(page, "overview");
-  const opener = page.getByRole("button", { name: /^(Вид автомобиля|Car view)$/ });
   const card = page.getByRole("region", { name: /^(Карточка автомобиля|Car card)$/ });
-  await expect(opener.or(card).first()).toBeVisible();
-  if (await opener.isVisible() && await opener.getAttribute("aria-expanded") === "false") await opener.click();
-  await expect(card).toBeVisible();
+  if (!await card.isVisible()) {
+    await openTools(page, "overview");
+    await page.locator(".auto-photo").click();
+    await expect(card).toBeVisible();
+  }
+  const overview = card.getByRole("button", { name: /^(Обзор|Overview)$/ });
+  if (await overview.getAttribute("aria-pressed") === "false") await overview.click();
+  await expect(card).toHaveAttribute("data-garage-mode", "overview");
   return card;
 }
 
 export async function openQuickActions(page: Page) {
   await openTools(page, "overview");
-  const opener = page.getByRole("button", { name: /^(Быстрые действия|Quick actions)$/ });
-  const group = page.getByRole("group", { name: /^(Быстрые действия|Quick actions)$/ });
-  await expect(opener.or(group).first()).toBeVisible();
-  if (await opener.isVisible() && await opener.getAttribute("aria-expanded") === "false") await opener.click();
+  const group = page.getByRole("region", { name: /^(Быстрые действия|Quick actions)$/ });
   await expect(group).toBeVisible();
   return group;
 }
 
 export async function openServiceSection(page: Page, section: "План" | "Проблемы" | "История" | "Plan" | "Issues" | "History" = "План") {
   await openTools(page, "maintenance");
-  const group = page.getByRole("group", { name: /Разделы сервиса|Service sections/ });
-  await expect(group).toBeVisible();
-  if (section !== "План" && section !== "Plan") {
-    await group.getByRole("button", { name: section, exact: true }).click();
-  }
+  const id = section === "Проблемы" || section === "Issues" ? "diag" : section === "История" || section === "History" ? "history" : "plan";
+  const tab = page.locator("#svc-tab-" + id);
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 export async function openCompactMore(page: Page) {

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import {
+  clearWorkshopDrafts,
   normalizeVisitSelection,
   readWorkshopDraft,
+  readWorkshopFile,
   workshopDraftKey,
   writeWorkshopDraft,
   type VisitDraftSelection,
@@ -50,4 +52,40 @@ test("visit selection persists and drops malformed or duplicate IDs", (t) => {
     selectedSymptomIds: [3, 9],
     selectedTaskIds: [4, 7],
   });
+});
+
+test("work order drafts are private to one payment, account, vehicle and currency", (t) => {
+  storage(t);
+  const scope = { userId: 7, carId: 12, currency: "RUB" };
+  const key = workshopDraftKey(scope, "order:23");
+  const value = { text: "Oil", key: "same-order" };
+  assert.equal(writeWorkshopDraft(key, value), true);
+  assert.deepEqual(readWorkshopDraft(key), value);
+  assert.equal(readWorkshopDraft(workshopDraftKey(scope, "order:24")), undefined);
+  for (const other of [{ userId: 8 }, { carId: 13 }, { currency: "USD" }]) {
+    assert.equal(readWorkshopDraft(workshopDraftKey({ ...scope, ...other }, "order:23")), undefined);
+  }
+  clearWorkshopDrafts(scope.userId);
+  assert.equal(readWorkshopDraft(key), undefined);
+});
+
+test("a workshop file stays in memory only for its draft, vehicle and account", (t) => {
+  const stored = storage(t);
+  const scope = { userId: 7, carId: 12, currency: "RUB" };
+  const key = workshopDraftKey(scope, "estimate");
+  const file = new File(["file contents"], "estimate.pdf");
+  const draft = { text: "Фильтр 2400", hasFile: true };
+  assert.equal(writeWorkshopDraft(key, draft, file), true);
+  assert.equal(stored.getItem(key), JSON.stringify(draft));
+  assert.equal(readWorkshopFile(key), file);
+  assert.equal(readWorkshopFile(workshopDraftKey({ ...scope, carId: 13 }, "estimate")), undefined);
+  assert.equal(readWorkshopFile(workshopDraftKey({ ...scope, currency: "USD" }, "estimate")), undefined);
+  clearWorkshopDrafts(8);
+  assert.equal(readWorkshopFile(key), file);
+  writeWorkshopDraft(key, undefined);
+  assert.equal(readWorkshopFile(key), undefined);
+  writeWorkshopDraft(key, draft, file);
+  clearWorkshopDrafts(7);
+  assert.equal(readWorkshopFile(key), undefined);
+  assert.equal(stored.getItem(key), null);
 });

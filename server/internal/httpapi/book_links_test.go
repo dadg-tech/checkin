@@ -12,6 +12,43 @@ import (
 
 type bookLinkResponse struct{ Path string }
 
+func TestDossierPreviewBrowserRecovery(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	const preview = "/api/v1/cars/1/service-book/share-preview"
+	const browser = "text/html,application/xhtml+xml,*/*;q=0.8"
+	expired := request(api, "GET", preview+"?lang=en&hideAmounts=false", "", nil, "Accept", browser)
+	requireStatus(t, expired, http.StatusUnauthorized)
+	if !strings.HasPrefix(expired.Header().Get("Content-Type"), "text/html") ||
+		!strings.Contains(expired.Body.String(), "Sign in to Check-in") ||
+		!strings.Contains(expired.Body.String(), `href="/"`) || strings.Contains(expired.Body.String(), "unauthorized") {
+		t.Fatal("expired session needs a sign-in page without the API response")
+	}
+	owner := devLogin(t, api)
+	missing := request(api, "GET", "/api/v1/cars/unknown/service-book/share-preview", "", owner, "Accept", browser)
+	requireStatus(t, missing, http.StatusNotFound)
+	if !strings.Contains(missing.Body.String(), "доступ к машине") || !strings.Contains(missing.Header().Get("Cache-Control"), "no-store") {
+		t.Fatal("missing car should show a private, localized recovery page")
+	}
+	for _, accept := range []string{"*/*", "application/json", "text/html;q=0", "application/json, text/html;q=0.5"} {
+		result := request(api, "GET", preview, "", nil, "Accept", accept)
+		requireStatus(t, result, http.StatusUnauthorized)
+		if !strings.HasPrefix(result.Header().Get("Content-Type"), "application/json") {
+			t.Fatalf("unexpected preview response for %q", accept)
+		}
+	}
+	for _, path := range []string{"/api/v1/cars/1/service-book", "/api/v1/elsewhere/service-book/share-preview"} {
+		if !strings.Contains(request(api, "GET", path, "", nil, "Accept", browser).Body.String(), "unauthorized") {
+			t.Fatal("unrelated APIs must keep their original errors")
+		}
+	}
+	page := request(api, "GET", preview, "", owner, "Accept", browser)
+	requireStatus(t, page, http.StatusOK)
+	if !strings.Contains(page.Body.String(), "Хроника пока пуста") {
+		t.Fatal("authorized preview no longer renders the dossier")
+	}
+}
+
 func TestPublicDossier(t *testing.T) {
 	t.Parallel()
 	f := openGarage(t, t.TempDir(), devConfig(), "")
@@ -69,6 +106,18 @@ func TestPublicDossier(t *testing.T) {
 	body := page.Body.String()
 	if !strings.Contains(body, "Home Assistant") || strings.Contains(body, "private-dossier-sensor") || strings.Contains(body, "13:43") {
 		t.Fatal("dossier must identify a sensor reading without exposing its key or time")
+	}
+	english := request(api, "GET", proxy, "", nil, "X-Dossier-Token", token, "Accept-Language", "en-GB")
+	requireStatus(t, english, http.StatusOK)
+	for _, label := range []string{`lang="en"`, "Print / PDF", "Mileage history", "3 odometer readings", "2 years 4 months", "12 May 2024", "78,000 km", "From the owner’s archive", "Ремонт …", "&lt;script&gt;"} {
+		if !strings.Contains(english.Body.String(), label) {
+			t.Errorf("missing English service book label %q", label)
+		}
+	}
+	preview := request(api, "GET", previewPath+"?hideAmounts=false&lang=en", "", owner, "Accept-Language", "ru")
+	requireStatus(t, preview, http.StatusOK)
+	if preview.Header().Get("Content-Language") != "en" || !strings.Contains(preview.Body.String(), "53,219.01 ₽") {
+		t.Fatal("priced preview did not use its explicit language")
 	}
 	for _, priced := range []bool{false, true} {
 		preview := request(api, "GET", fmt.Sprintf("%s?hideAmounts=%t", previewPath, !priced), "", owner)

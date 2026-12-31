@@ -14,6 +14,13 @@ export function serviceDay(day: string) {
     : formatDateRu(day, Number(today.slice(0, 4)));
 }
 
+export function serviceReading(observedAt: string, now = new Date()) {
+  const reading = new Date(observedAt);
+  const day = todayIso(reading);
+  const label = day === todayIso(now) ? t("ServiceData.today") : formatDateRu(day, 0);
+  return `${label}, ${serviceTime.format(reading)}`;
+}
+
 export const serviceKm = (km: number) => `${countFormat.format(km)} ${t("ServiceData.km")}`;
 
 function monthsLabel(months: number) {
@@ -25,6 +32,10 @@ function monthsLabel(months: number) {
 
 export function unscheduledTask(task: MaintenanceItem) {
   return task.intervalKm === null && task.intervalMonths === null && task.dueDate === null && task.dueOdometerKm === null;
+}
+
+export function canPostponeByWeek(task: Pick<MaintenanceItem, "dueDate" | "dueOdometerKm" | "intervalKm">) {
+  return task.dueDate !== null && task.dueOdometerKm === null && task.intervalKm === null;
 }
 
 export const isPlanTask = (task: MaintenanceItem) => task.kind === "service" && !(task.lastDoneDate && unscheduledTask(task));

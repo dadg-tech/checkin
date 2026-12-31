@@ -10,6 +10,7 @@ import {
   classifyQueueError,
   createOfflineQueueStorage,
   OfflineQueueEngine,
+  queueFailureMessage,
   sendOfflineOperation,
 } from "./offline-queue.ts";
 import {
@@ -41,9 +42,9 @@ export interface OfflineQueueContextValue {
   isOnline: boolean;
   lastSyncedAt: number | null;
   syncNow: (force?: boolean) => Promise<void>;
-  retryOperation: (seq: number) => Promise<void>;
-  removeOperation: (seq: number) => Promise<void>;
-  enqueueExpense: (input: EnqueueBase & { body: CreateExpenseRequest }) => Promise<OfflineOperation>;
+  retryOperation: (seq: number, id: string) => Promise<void>;
+  removeOperation: (seq: number, id: string) => Promise<boolean>;
+  enqueueExpense: (input: EnqueueBase & { body: CreateExpenseRequest; replacementFor?: OfflineOperation }) => Promise<OfflineOperation>;
   enqueueOdometer: (input: EnqueueBase & { body: CreateOdometerRequest }) => Promise<OfflineOperation>;
   enqueueSymptom: (input: EnqueueBase & {
     note: string;
@@ -70,6 +71,13 @@ export function useOfflineQueue(): OfflineQueueContextValue {
 type NavigatorLocks = {
   request: <T>(name: string, callback: () => Promise<T>) => Promise<T>;
 };
+
+function withQueueLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined"
+    ? (navigator as Navigator & { locks?: NavigatorLocks }).locks
+    : undefined;
+  return locks && typeof locks.request === "function" ? locks.request(QUEUE_CHANNEL, task) : task();
+}
 
 export function OfflineQueueProvider({
   userId,
@@ -127,16 +135,8 @@ export function OfflineQueueProvider({
 
   const runDrain = useCallback(async (force = false) => {
     if (!canSyncRef.current) return;
-    const task = () => engine.drain({ force }).catch(() => undefined);
     try {
-      const locks = typeof navigator !== "undefined"
-        ? (navigator as Navigator & { locks?: NavigatorLocks }).locks
-        : undefined;
-      if (locks && typeof locks.request === "function") {
-        await locks.request("checkin-offline-queue", task);
-      } else {
-        await task();
-      }
+      await withQueueLock(() => engine.drain({ force }));
     } catch {
       // Individual send errors are persisted on the operation.
     }
@@ -228,6 +228,7 @@ export function OfflineQueueProvider({
   const enqueuePayload = useCallback(async (input: EnqueueBase & {
     date: string;
     payload: OfflineQueuePayload;
+    replacementFor?: OfflineOperation;
   }, onPersisted?: () => void): Promise<OfflineOperation> => {
     let retryOptions: { attempts?: number; nextAttemptAt?: number; lastError?: string } = {};
     if (input.afterFailure !== undefined) {
@@ -238,7 +239,8 @@ export function OfflineQueueProvider({
         lastError: failure.message,
       };
     }
-    const operation = await engine.enqueue({
+    const enqueue = () => engine.enqueue({
+      replacementFor: input.replacementFor,
       id: input.id,
       carId: input.carId,
       carName: input.carName,
@@ -246,11 +248,12 @@ export function OfflineQueueProvider({
       payload: input.payload,
       ...retryOptions,
     }, onPersisted);
+    const operation = await (input.replacementFor ? withQueueLock(enqueue) : enqueue());
     if (canSyncRef.current) void runDrain(false);
     return operation;
   }, [engine, runDrain]);
 
-  const enqueueExpense = useCallback((input: EnqueueBase & { body: CreateExpenseRequest }) => {
+  const enqueueExpense = useCallback((input: EnqueueBase & { body: CreateExpenseRequest; replacementFor?: OfflineOperation }) => {
     const date = input.body.date ?? todayIso();
     const body = { ...input.body, date };
     const payload: OfflineQueuePayload = kindForCategory(body.category) === "fuel"
@@ -319,25 +322,31 @@ export function OfflineQueueProvider({
     }
   }, [enqueuePayload, isSavingSavedPlaces, queryClient, userId]);
 
-  const retryOperation = useCallback(async (seq: number) => {
-    const updated = await engine.retry(seq);
-    if (updated && canSyncRef.current) await runDrain(true);
-  }, [engine, runDrain]);
+  const retryOperation = useCallback(async (seq: number, id: string) => {
+    await engine.retry(seq, id);
+  }, [engine]);
 
-  const removeOperation = useCallback(async (seq: number) => {
-    const operation = (await engine.list()).find((item) => item.seq === seq);
-    await engine.remove(seq);
+  const removeOperation = useCallback(async (seq: number, id: string) => {
+    const operation = await withQueueLock(async () => {
+      const item = (await engine.list()).find(candidate => candidate.seq === seq && candidate.id === id);
+      return item && await engine.remove(seq, id) ? item : undefined;
+    });
     if (operation?.payload.kind === "savedPlaces") {
       clearSavedPlacesPending(userId, operation.carId, operation.payload.revision);
       void queryClient.invalidateQueries({ queryKey: carKey(userId, operation.carId) });
     }
+    return Boolean(operation);
   }, [engine, queryClient, userId]);
 
   const syncNow = useCallback((force = false) => runDrain(force), [runDrain]);
 
   const counts = useMemo(() => queueCounts(operations), [operations]);
+  // Keep the raw server detail on disk so changing language also updates older failures.
+  const localized = useMemo(() => operations.map(operation => operation.state.status === "failed"
+    ? { ...operation, state: { ...operation.state, message: queueFailureMessage(operation.state) } }
+    : operation), [operations]);
   const value = useMemo<OfflineQueueContextValue>(() => ({
-    operations,
+    operations: localized,
     counts,
     hasUnsent: async () => {
       if (savingSavedPlaces.current.size || typeof indexedDB === "undefined" ||
@@ -358,7 +367,7 @@ export function OfflineQueueProvider({
     enqueueSavedPlaces,
     reload,
   }), [
-    engine, operations, counts, activeSeqs, isOnline, lastSyncedAt, syncNow, retryOperation, removeOperation,
+    engine, localized, counts, activeSeqs, isOnline, lastSyncedAt, syncNow, retryOperation, removeOperation,
     enqueueExpense, enqueueOdometer, enqueueSymptom, isSavingSavedPlaces, enqueueSavedPlaces, reload,
   ]);
 

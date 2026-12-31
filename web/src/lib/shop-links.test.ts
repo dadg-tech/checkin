@@ -73,6 +73,20 @@ test("parts app links merge car, tab and zone into validated configured URLs", (
   }
 });
 
+test("restock links carry just the car and supply IDs on the web and in Telegram", () => {
+  const selection = { carId: 42, tab: "parts", supplyId: 7 } as const;
+  assert.equal(buildPartsAppHref(selection), "/parts/?car=42&tab=parts&supply=7");
+  const telegram = buildPartsAppHref(selection, "https://t.me/garage_bot/parts");
+  assert.equal(telegram, "https://t.me/garage_bot/parts?startapp=c42-parts-s7");
+  assert.deepEqual(parsePartsStartParam("c42-parts-s7"), { ...selection, zone: undefined });
+  assert.equal(buildPartsAppHref({ ...selection, supplyId: -1 }), "/parts/?car=42&tab=parts");
+  assert.equal(buildPartsAppHref({ ...selection, tab: "tires" }), "/parts/?car=42&tab=tires");
+  assert.equal(buildPartsAppHref({ supplyId: 7 }), "/parts/");
+  for (const invalid of ["c42-tires-s7", "c42-parts-s0", "c42-parts-s9007199254740992"]) {
+    assert.equal(parsePartsStartParam(invalid), undefined);
+  }
+});
+
 test("rejects embedded, nested and repeatedly encoded VINs and broken escapes", () => {
   const vin = "WBA12345678901234";
   for (const sku of [`prefix${vin}suffix`, "%252557BA12345678901234", "%25ZZ", "SKU%5"]) {

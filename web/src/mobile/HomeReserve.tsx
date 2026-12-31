@@ -19,6 +19,9 @@ const stateRow = "home-reserve-state flex flex-wrap items-center justify-between
 const reserveRow = "home-reserve-row flex min-h-tap w-full items-center gap-2 text-start";
 
 interface HomeReserveProps {
+  compact?: boolean;
+  expanded?: boolean;
+  onToggle?: () => void;
   templateQuery: ReturnType<typeof useTemplatesQuery>;
   serverForecast?: HomeReserveInput["serverForecast"];
   summaryPending?: boolean;
@@ -29,6 +32,7 @@ interface HomeReserveProps {
 }
 
 function ReservePrice({ item }: { item: MaintenanceItem }) {
+  const { isOnline } = useMobile();
   const update = useUpdateMaintenanceItemMutation();
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +43,7 @@ function ReservePrice({ item }: { item: MaintenanceItem }) {
   }
   return <form className="home-reserve-price flex w-full flex-wrap gap-2 pb-2" onSubmit={event => {
     event.preventDefault();
-    if (update.isPending) return;
+    if (!isOnline || update.isPending) return;
     const result = optionalCostRubles.safeParse(value);
     if (!result.success || result.data == null) {
       setError(t("maintenance.enterAnAmountWithUpToTwoDecimal"));
@@ -52,13 +56,15 @@ function ReservePrice({ item }: { item: MaintenanceItem }) {
   }}>
     <input aria-label={ledgerLabel(t("MaintenanceItemSheet.expectedCost"))} placeholder={ledgerLabel(t("HomeReserve.price"))}
       inputMode="decimal" value={value} disabled={update.isPending} onChange={event => { setValue(event.target.value); setError(null); }} />
-    <button className={reserveLink} type="submit" disabled={update.isPending}>{t("CarSheet.save")}</button>
+    <button className={reserveLink} type="submit" disabled={!isOnline || update.isPending}>{t("CarSheet.save")}</button>
     <button className={reserveLink} type="button" disabled={update.isPending} onClick={() => { setValue(null); setError(null); }}>{t("CarSheet.cancel")}</button>
+    {!isOnline && <span role="status">{t("RoadTripDetails.youAreOffline")}</span>}
     {error && <span role="alert">{error}</span>}
   </form>;
 }
 
 export function HomeReserve({
+  compact, expanded, onToggle,
   templateQuery,
   serverForecast,
   summaryPending = false,
@@ -142,9 +148,6 @@ export function HomeReserve({
       ? t("HomeReserve.knownThrough", { date: formatDateRu(model.until, year) })
       : t("HomeReserve.through", { date: formatDateRu(model.until, year) }));
   }
-  if (!model.partialCoverage && !model.hasOverlaps && model.monthlyReserveKopecks > 0) {
-    captions.push(t("HomeReserve.monthly", { amount: money(model.monthlyReserveKopecks, { currency }).replaceAll(" ", "\u00a0") }));
-  }
   if (model.unknownCount > 0 && model.pricedCount > 0) {
     captions.push(t("HomeReserve.excludedUnknown", { count: model.unknownCount }));
   }
@@ -152,15 +155,20 @@ export function HomeReserve({
   const staleAction = canWrite
     ? hasMileage ? t("CarHeroCard.updateMileage") : t("Home.setMileage")
     : t("CarHeroCard.mileageHistory");
+  const singlePayment = model.entries.length === 1 && model.pricedCount === 1 && !model.hasOverlaps;
 
-  return (
-    <section className="home-reserve grid min-w-0 gap-2 p-3" aria-labelledby={headingId}>
-      <header className="home-reserve-head flex items-start justify-between gap-2">
+  return <>
+    {compact && <button type="button" className="expense-shortcut" data-show-reserve="" aria-expanded={expanded} onClick={onToggle}>
+      <Glyph name="calendar" /><strong>{t("HomeReserve.title")}</strong>
+      <span>{model.hasData ? totalText : pending ? t("HomeReserve.loading") : isOnline ? t("HomeReserve.failed") : t("HomeReserve.offline")}</span>
+    </button>}
+    {(!compact || expanded) && <section className="home-reserve grid min-w-0 gap-2 p-3" aria-labelledby={headingId}>
+      <header className="home-reserve-head flex items-center justify-between gap-2">
         <div className="home-reserve-heading grid min-w-0 gap-[3px]">
-          <span className="home-reserve-title-row flex min-w-0 items-center gap-2">
-            <Glyph name="calendar" className="sm" />
+          <div className={compact && captions.length > 0 ? "sr-only" : "home-reserve-title-row flex min-w-0 items-center gap-2"}>
+            {!compact && <Glyph name="calendar" className="sm" />}
             <h2 id={headingId} className="home-reserve-title">{t("HomeReserve.title")}</h2>
-          </span>
+          </div>
           {model.hasData && captions.length > 0 && (
             <p className="home-reserve-caption">{captions.join(" · ")}</p>
           )}
@@ -182,7 +190,16 @@ export function HomeReserve({
         </div>
       ) : (
         <>
-          <p className="home-reserve-total tnum wrap-anywhere">{totalText}</p>
+          {!(compact && singlePayment) && <p className="home-reserve-total tnum wrap-anywhere">{totalText}</p>}
+          {model.nextPayment && !model.hasOverlaps && <div className="grid gap-1 wrap-anywhere">
+            {!singlePayment && <strong className="text-label">{t("HomeReserve.nextPayment", {
+              date: formatDateRu(model.nextPayment.date, year),
+              amount: money(model.nextPayment.amountKopecks, { currency }),
+            })}</strong>}
+            {!model.partialCoverage && model.monthlyReserveKopecks > 0 && <p className="home-reserve-caption">
+              {t("HomeReserve.monthly", { amount: money(model.monthlyReserveKopecks, { currency }) })}
+            </p>}
+          </div>}
           {model.partialCoverage && (
             <div className={stateRow} data-status={status} role="status">
               <span className={stateCopy}>
@@ -214,7 +231,7 @@ export function HomeReserve({
                 const item = entry.source === "recurring" ? undefined : itemById.get(entry.itemId);
                 const overdue = entry.source !== "recurring" && entry.reason === "overdue";
                 const unpriced = entry.amountKopecks == null;
-                const canPrice = item && unpriced && canWrite && isOnline && canAssignMaintenance && canChangeRecord(item.createdBy);
+                const canPrice = item && unpriced && canWrite && canAssignMaintenance && canChangeRecord(item.createdBy);
                 const template = entry.source === "recurring" ? templateById.get(entry.templateId) : undefined;
                 const content = (
                   <>
@@ -282,6 +299,6 @@ export function HomeReserve({
           )}
         </>
       )}
-    </section>
-  );
+    </section>}
+  </>;
 }

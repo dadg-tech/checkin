@@ -153,6 +153,16 @@ func TestSymptomPhotoIsServedAndEmbeddedInReport(t *testing.T) {
 	}
 	report := request(api, "GET", path+"/symptom-report", "", cookie)
 	requireStatus(t, report, 200)
+	englishReport := request(api, "GET", path+"/symptom-report?lang=en", "", cookie, "Accept-Language", "ru")
+	requireStatus(t, englishReport, http.StatusOK)
+	for _, label := range []string{`lang="en"`, "Symptom diary for the workshop", "mileage not recorded", "Пятно на коврике", "img-src data:"} {
+		if !strings.Contains(englishReport.Body.String(), label) {
+			t.Errorf("missing English symptom report label %q", label)
+		}
+	}
+	if englishReport.Header().Get("Content-Language") != "en" || englishReport.Header().Get("Content-Disposition") != report.Header().Get("Content-Disposition") {
+		t.Fatal("localization changed the download contract")
+	}
 	html := report.Body.String()
 	const prefix = `<img alt="Пятно на коврике" src="data:image/jpeg;base64,`
 	start := strings.Index(html, prefix)

@@ -37,13 +37,12 @@ export function useAdminNavigation(allowed: boolean | undefined, tgReadyTick: nu
 
   useLayoutEffect(() => {
     if (section) returning.current = allowed === true;
-    if (section && allowed === false) toGarage();
   }, [section, allowed]);
 
   useEffect(() => {
-    if (!section || !allowed) return;
+    if (!section || allowed === undefined) return;
     return syncTelegramBackButton(true, () => {
-      if (window.history.state?.adminDepth) window.history.back();
+      if (allowed && window.history.state?.adminDepth) window.history.back();
       else toGarage();
     });
   }, [section, allowed, tgReadyTick]);
@@ -68,5 +67,5 @@ export function useAdminNavigation(allowed: boolean | undefined, tgReadyTick: nu
     else toGarage();
   }
 
-  return { section: allowed ? section : undefined, navigate, exit, profileRef };
+  return { section: allowed ? section : undefined, denied: Boolean(section) && allowed === false, navigate, exit, profileRef };
 }

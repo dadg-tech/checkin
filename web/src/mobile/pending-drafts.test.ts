@@ -71,6 +71,18 @@ test("an edited inbound refuel keeps unknown tank status through save and local 
   assert.equal(recovered?.tankStatus, "unknown");
 });
 
+test("the selected inbound category controls category-specific defaults", () => {
+  const fuel = inboundDraftToExpenseDraft(inbound({ category: "service", liters: null }), { category: "fuel", mileage: "84000" });
+  assert.equal(fuel.category, "fuel");
+  assert.equal(fuel.odometerInput, "84000");
+  assert.equal(fuel.isFullTank, false);
+  assert.equal(fuel.tankStatus, "unknown");
+
+  const wash = inboundDraftToExpenseDraft(inbound(), { category: "wash" });
+  assert.equal(wash.litersInput, "");
+  assert.equal(wash.tankStatus, undefined);
+});
+
 test("inbound merchant is added when the source comment omits it", () => {
   assert.equal(inboundDraftComment(inbound({ comment: "Яндекс Заправки", merchant: "Лукойл" })), "Яндекс Заправки · Лукойл");
   assert.equal(inboundDraftComment(inbound({ comment: "", merchant: "Пятёрочка" })), "Пятёрочка");

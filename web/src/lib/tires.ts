@@ -1,6 +1,16 @@
-import type { CarResponse, TireChangeover, TireSet } from "@shared/types";
+import type { CarResponse, Expense, TireChangeover, TireSet } from "@shared/types";
+import { isMoneyRefund } from "./money.ts";
 
 type TireOdometer = Pick<CarResponse, "odometerKm" | "odometerUpdatedAt">;
+
+export function matchesTirePurchase(
+  item: Pick<Expense, "id" | "date" | "category" | "createdBy" | "isRefund" | "refundOfExpenseId">,
+  date: string, userId: number, otherPurchase?: number | null,
+) {
+  return item.date === date && item.id !== otherPurchase && !isMoneyRefund(item) &&
+    (!item.createdBy || item.createdBy.id === userId) &&
+    (item.category === "service" || item.category === "other" || item.category === "tires");
+}
 
 export function tireSetUsage(
   set: TireSet,

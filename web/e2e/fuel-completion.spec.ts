@@ -90,7 +90,9 @@ test("из динамики в редактор и обратно без нов�
   await expect(trend).toContainText("Расчёт за 7–12 декабря");
   await expect(trend).toContainText(/8,0\sл\/100\sкм/);
   await expect(trend).toContainText(/63,00\s₽\/л/);
-  await expect(trend.getByRole("img", { name: "Расход топлива, график" })).toBeVisible();
+  const consumptionChart = trend.getByRole("slider", { name: "Расход топлива, график" });
+  await expect(consumptionChart.locator("svg").first()).toBeVisible();
+  await expect(consumptionChart).toHaveAttribute("aria-valuetext", /8,0\sл\/100\sкм/);
   await expect(complete).toHaveCount(0);
   await expect(trend).not.toContainText("Не хватает");
   await expect(summary).toContainText(/25\s520\s₽/);

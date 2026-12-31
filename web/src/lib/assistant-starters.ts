@@ -20,6 +20,7 @@ export interface AssistantStarterDocument {
 
 export interface AssistantStarterInput {
   today: string;
+  demoGarage?: boolean;
   currency?: string;
   tasks?: readonly Pick<MaintenanceItem, "id" | "title" | "kind" | "status" | "dueDate">[];
   warranties?: readonly Pick<Warranty, "id" | "title" | "expired" | "dueSoon" | "endDate">[];
@@ -74,12 +75,14 @@ export function buildAssistantStarters(input: AssistantStarterInput): AssistantS
     a.id - b.id);
   const serviceTask = tasks.find(task => task.kind === "service");
   if (serviceTask) {
+    const useGenericLabel = input.demoGarage && language === "en" && /[а-яё]/i.test(serviceTask.title);
     const question = (title: string) => serviceTask.status === "overdue"
       ? t("assistant-starters.isTitleOverdue", { title: title })
       : t("assistant-starters.whenIsTheNextServiceForTitle", { title: title });
     add({
       id: "task:" + serviceTask.id, icon: "wrench",
-      label: question(shorten(serviceTask.title)), prompt: question(serviceTask.title),
+      label: useGenericLabel ? t("Assistant.whatMaintenanceIsDue") : question(shorten(serviceTask.title)),
+      prompt: question(serviceTask.title),
     });
     seen.add("maintenance");
   }
@@ -135,7 +138,7 @@ export function buildAssistantStarters(input: AssistantStarterInput): AssistantS
   return starters;
 }
 
-export function useAssistantStarters(): AssistantStarter[] {
+export function useAssistantStarters(demoGarage = false): AssistantStarter[] {
   const { currency } = useCarScope();
   const today = todayIso();
   const maintenance = useMaintenanceQuery();
@@ -149,6 +152,7 @@ export function useAssistantStarters(): AssistantStarter[] {
   if (records.data?.osagoExpiry) documents.push({ key: "osago", title: t("Documents.osago"), expiry: records.data.osagoExpiry });
   return buildAssistantStarters({
     today,
+    demoGarage,
     currency,
     tasks: maintenance.data?.items,
     warranties: warranties.data?.items,

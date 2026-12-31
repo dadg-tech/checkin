@@ -10,15 +10,16 @@ import { Icon } from "../../../ui/Icon.tsx";
 import type { CarSheetFocus } from "../useCarDetails.ts";
 
 interface CarDataSectionProps {
-  section?: "backup" | "export";
+  transfer?: boolean;
   open: boolean;
   focusSection: CarSheetFocus;
   car: CarResponse;
   carLocked: boolean;
   onImportCsv: () => void;
+  onOpenJournal: (month: string) => void;
 }
 
-export function CarDataSection({ section, open, focusSection, car, carLocked, onImportCsv }: CarDataSectionProps) {
+export function CarDataSection({ transfer, open, focusSection, car, carLocked, onImportCsv, onOpenJournal }: CarDataSectionProps) {
   const { api } = useCarScope();
   const queue = useOfflineQueue();
   const [advancedDataOpen, setAdvancedDataOpen] = useState(false);
@@ -47,7 +48,7 @@ export function CarDataSection({ section, open, focusSection, car, carLocked, on
 
   return (
     <div className="car-data">
-      {section !== "backup" && <><h3 className="form-group-label">{t("CarSheet.recordsAndTransfer")}</h3>
+      {!transfer && <h3 className="form-group-label">{t("CarSheet.recordsAndTransfer")}</h3>}
       <div className="form-group">
         {queue.isOnline ? <a
           href={api.exportExpensesCsvUrl()}
@@ -56,13 +57,13 @@ export function CarDataSection({ section, open, focusSection, car, carLocked, on
         >
           <span>
             <Icon name="download" size={15} />
-            <span>{t("CarSheet.downloadExpenseSpreadsheet")}</span>
+            <span>{t("CarSheet.downloadExpenseSpreadsheet")}{transfer && " · CSV"}</span>
           </span>
           <span className="chevron">
             <Icon name="next" size={12} weight="bold" />
           </span>
         </a> : <p className="pwa-hint-cell" role="status">{t("CarSheet.connectToTransfer")}</p>}
-        {!section && <button
+        {!transfer && <button
           type="button"
           className="pwa-install-row btn-control mcp-toggle"
           aria-expanded={advancedDataOpen}
@@ -74,8 +75,8 @@ export function CarDataSection({ section, open, focusSection, car, carLocked, on
             <Icon name="next" size={12} weight="bold" />
           </span>
         </button>}
-        <div id={advancedDataId} hidden={!section && !advancedDataOpen}>
-          {(section || advancedDataOpen) && <>
+        <div id={advancedDataId} hidden={!transfer && !advancedDataOpen}>
+          {(transfer || advancedDataOpen) && <>
             <button type="button" className="pwa-install-row btn-control" onClick={exportExcel} disabled={excelBusy || !queue.isOnline}>
               <span><Icon name="download" size={15} /><span>{excelBusy ? t("CarSheet.preparingExcel") : t("CarSheet.downloadExpensesAsExcel")}</span></span>
             </button>
@@ -89,12 +90,10 @@ export function CarDataSection({ section, open, focusSection, car, carLocked, on
             </button>}
           </>}
         </div>
-      </div></>}
-      {section !== "export" && <>
-      {!car.archivedAt && <JournalTransfer />}
+      </div>
+      {!car.archivedAt && <JournalTransfer expanded={transfer} onOpenJournal={onOpenJournal} />}
       <RecoveryGuide pending={queue.counts.pending + queue.counts.failed}
         onImport={carLocked || car.archivedAt ? undefined : onImportCsv} />
-      </>}
     </div>
   );
 }

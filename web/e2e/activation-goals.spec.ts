@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openSearch, test } from "./garage.ts";
 
 async function loginCar(
   page: Page,
@@ -76,9 +76,10 @@ test("goal selection, skip, resume after expense and reload, and vehicle isolati
     await expect(page.locator(`[data-activation-goal="${goal}"]`)).toBeVisible();
   }
 
-  // Toggle unknown history and select service goal -> persists across reload without premature action_selected
-  await page.getByLabel("Не помню прошлую историю обслуживания").check();
+  // Ask about unknown history after the service goal is selected.
+  await expect(page.getByLabel("Не помню прошлую историю обслуживания")).toHaveCount(0);
   await page.locator('[data-activation-goal="service"]').click();
+  await page.getByLabel("Не помню прошлую историю обслуживания").check();
   await expect(page.getByRole("button", { name: "Начать план с сегодня" })).toBeVisible();
   const goalActions = page.locator(".goal-activation-head-actions").getByRole("button");
   const changeBounds = await goalActions.nth(0).boundingBox();
@@ -90,11 +91,25 @@ test("goal selection, skip, resume after expense and reload, and vehicle isolati
   await expect(page.getByRole("button", { name: "Начать план с сегодня" })).toBeVisible();
   await expect(page.getByLabel("Не помню прошлую историю обслуживания")).toBeChecked();
 
+  await page.getByRole("tab", { name: "Ещё" }).click();
+  await expect(page.locator('[data-action="choose-goal"]')).toHaveCount(0);
+  await openSearch(page);
+  const search = page.getByRole("dialog", { name: "Поиск по приложению" });
+  await search.getByRole("combobox").fill("Цель");
+  await search.getByRole("option", { name: "Выбрать цель", exact: true }).click();
+  const goalSheet = page.getByRole("dialog", { name: "Выбрать цель", exact: true });
+  await expect(goalSheet.getByRole("button", { name: "Начать план с сегодня" })).toBeVisible();
+  await goalSheet.getByRole("button", { name: "Сменить цель" }).click();
+  await expect(goalSheet.locator('[data-activation-goal="expenses"]')).toBeVisible();
+  await goalSheet.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(goalSheet.getByLabel("Не помню прошлую историю обслуживания")).toBeChecked();
+
   // Switching to Car B keeps Car B's goal state isolated
   await page.goto(`/?car=${second.id}`);
   await expect(page.locator(".auto-id")).toContainText("VW Polo");
   await page.getByRole("button", { name: "Помогите начать" }).click();
   await expect(page.locator('[data-activation-goal="expenses"]')).toBeVisible();
+  await page.locator('[data-activation-goal="service"]').click();
   await expect(page.getByLabel("Не помню прошлую историю обслуживания")).not.toBeChecked();
 
   // Back to Car A: skip goal, record an expense (ending first-run), reload -> resume button remains available
@@ -119,6 +134,9 @@ test("goal selection, skip, resume after expense and reload, and vehicle isolati
   await expect(page.locator('[data-activation-goal="estimates"]')).toBeVisible();
   await page.reload();
   await expect(page.locator('[data-activation-goal="estimates"]')).toBeVisible();
+  await page.locator('[data-activation-goal="expenses"]').click();
+  await expect(page.getByRole("button", { name: "Добавить расход", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Записать первый расход", exact: true })).toHaveCount(0);
 });
 
 test("goals route to real expense, service unknown-history, estimate, import (RUB & USD), and resale actions", async ({ page }) => {
@@ -181,8 +199,8 @@ test("goals route to real expense, service unknown-history, estimate, import (RU
 
   // 5. Service goal with unknown history -> opens calendar setup directly with unknown-history active
   await page.getByRole("button", { name: "Сменить цель" }).click();
-  await page.getByLabel("Не помню прошлую историю обслуживания").check();
   await page.locator('[data-activation-goal="service"]').click();
+  await page.getByLabel("Не помню прошлую историю обслуживания").check();
   await page.getByRole("button", { name: "Начать план с сегодня" }).click();
   await expect(page.getByRole("button", { name: "Не помню / ТО ещё не было" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Дата следующего ТО")).toBeVisible();
@@ -211,7 +229,7 @@ test("Service empty states preserve mileage template intervals, clear hidden due
 
   // Plan empty state offers starter templates, work order upload, and estimate check
   await expect(page.getByText("В плане пока нет работ.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
+  await expect(page.locator(".plan-empty").getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Проверить смету" })).toBeVisible();
 
   // Oil template preserves both 12 mo and 10,000 km; unchecking unknown history drops custom dueDate
@@ -243,14 +261,14 @@ test("Service empty states preserve mileage template intervals, clear hidden due
   await page.getByRole("tab", { name: "История", exact: true }).click();
   await expect(page.getByText("Выполненных работ пока нет.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Записать работу", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
+  await expect(page.locator(".plan-empty").getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Проверить смету" })).toBeVisible();
 
   // Offline with no cached history data shows unavailable status, NOT empty-history copy.
   // Switch to the second car in-app so the Service JS chunk is already loaded while its queries are uncached.
   await page.getByRole("tab", { name: "Авто", exact: true }).click();
-  await page.locator(".auto-id button").click();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  await page.locator(".auto-id :is(h1, h2) button").click();
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await expect(picker).toBeVisible();
   await picker.getByRole("button", { name: /Audi A4/ }).click();
   await expect(page.locator(".auto-id")).toContainText("Audi A4");

@@ -4,7 +4,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
 import "./GaragePortfolioView.css";
-import { useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   CarOption,
   GarageCohortMode,
@@ -24,7 +24,10 @@ import {
   computeSubsetRatioOfSums,
   incompleteKindLabel,
   sharedPortfolioCurrency,
+  toggleComparisonCar,
 } from "../lib/garage-overview.ts";
+
+const NO_EXCLUSIONS: ReadonlySet<number> = new Set();
 
 interface GaragePortfolioViewProps {
   userId: number;
@@ -58,8 +61,9 @@ function PortfolioSparkline({
   onSelectMonth: (month: string) => void;
 }) {
   const money = currencyFormatter(currency);
-  const width = 128;
-  const height = 34;
+  const step = 24;
+  const width = points.length * step;
+  const height = 50;
   const padY = 3;
   const innerH = height - padY * 2;
   const hoveredPoint = hoveredMonth ? points.find((pt) => pt.month === hoveredMonth) : undefined;
@@ -80,13 +84,14 @@ function PortfolioSparkline({
       </div>
     );
   }
-  const barW = Math.max(4, Math.floor((width - (points.length - 1) * 2) / points.length));
-  const step = points.length > 1 ? (width - barW) / (points.length - 1) : 0;
+  const barW = step - 8;
 
   return (
     <div className="gp-spark flex flex-col gap-1">
       <svg
         className="gp-spark-svg"
+        preserveAspectRatio="none"
+        style={{ width: `calc(var(--month-target) * ${points.length})` }}
         viewBox={`0 0 ${width} ${height}`}
         width={width}
         height={height}
@@ -97,7 +102,7 @@ function PortfolioSparkline({
         {points.map((pt, idx) => {
           const val = Math.max(0, pt.cashKopecks);
           const h = val > 0 ? Math.max(2, Math.round((val / sharedMax) * innerH)) : 0;
-          const x = Math.round(idx * step);
+          const x = idx * step;
           const y = height - padY - h;
           const monthLabel = `${formatMonthRu(pt.month)}: ${money(pt.cashKopecks)}`;
           return (
@@ -121,7 +126,7 @@ function PortfolioSparkline({
               }}
             >
               <rect
-                x={x}
+                x={x + (step - barW) / 2}
                 y={y}
                 width={barW}
                 height={h}
@@ -130,7 +135,7 @@ function PortfolioSparkline({
                 data-hovered={pt.month === hoveredMonth ? "" : undefined}
                 data-selected={pt.month === selectedMonth ? "" : undefined}
               />
-              <rect x={x} y={padY} width={barW} height={innerH} className="gp-spark-hit" fill="transparent" />
+              <rect x={x} y={padY} width={step} height={innerH} rx={3} className="gp-spark-hit" fill="transparent" />
               <title>{monthLabel}</title>
             </g>
           );
@@ -142,6 +147,8 @@ function PortfolioSparkline({
 }
 
 export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: GaragePortfolioViewProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const maxMonth = currentMonthIso();
   const [month, setMonth] = useState(maxMonth);
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
@@ -150,10 +157,20 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
   const [basis, setBasis] = useState<"cash" | "accrual">("accrual");
   const [includeMarket, setIncludeMarket] = useState(true);
   const [calendarFilter, setCalendarFilter] = useState<"all" | "maintenance" | "tires" | "insurance">("all");
-  const [excludedCarIds, setExcludedCarIds] = useState<Set<number>>(() => new Set());
+  const [excludedSelection, setExcludedSelection] = useState<{ key: string; ids: Set<number> }>(() => ({
+    key: "",
+    ids: new Set(),
+  }));
+  const comparisonHintId = useId();
 
   const query = useGarageOverviewQuery(userId, { month, role: roleFilter, cohort: cohortMode });
   const data = query.data;
+
+  const comparisonKey = useMemo(
+    () => data?.comparison.cars.map((car) => car.carId).join(",") ?? "",
+    [data],
+  );
+  const excludedCarIds = excludedSelection.key === comparisonKey ? excludedSelection.ids : NO_EXCLUSIONS;
 
   const hasEditorCars = useMemo(() => cars.some((c) => c.accessRole === "editor"), [cars]);
 
@@ -188,17 +205,16 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
   }, [data, calendarFilter]);
 
   function toggleCarInComparison(carId: number) {
-    setExcludedCarIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(carId)) {
-        next.delete(carId);
-      } else {
-        // Keep at least one car selected.
-        if (data && data.comparison.cars.filter((car) => !prev.has(car.carId)).length <= 1) return prev;
-        next.add(carId);
-      }
-      return next;
-    });
+    if (!data) return;
+    const carIds = data.comparison.cars.map((car) => car.carId);
+    setExcludedSelection((prev) => ({
+      key: comparisonKey,
+      ids: toggleComparisonCar(
+        carIds,
+        prev.key === comparisonKey ? prev.ids : NO_EXCLUSIONS,
+        carId,
+      ),
+    }));
   }
 
   function handleStepMonth(delta: number) {
@@ -237,7 +253,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
 
         <div className="gp-title-row flex items-end justify-between gap-3 flex-wrap">
           <div>
-            <h1 className="gp-title">{t("GaragePortfolioView.entireGarage")}</h1>
+            <h1 ref={heading} tabIndex={-1} className="gp-title">{t("GaragePortfolioView.entireGarage")}</h1>
             <p className="gp-subtitle">
               {t("GaragePortfolioView.portfolioSummaryMaintenanceCalendarAndOwnershipCostComparison")}
             </p>
@@ -265,7 +281,9 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
         </div>
       </header>
 
-      {query.isLoading ? (
+      {query.isPaused && !data ? (
+        <div className="gp-status-card" role="status">{t("GaragePortfolioView.offline")}</div>
+      ) : query.isLoading ? (
         <div className="gp-status-card" role="status" aria-busy="true">
           {t("GaragePortfolioView.loadingTheGarageOverview")}
         </div>
@@ -469,7 +487,12 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             </div>
 
             {filteredEvents.length === 0 ? (
-              <p className="gp-empty-note">{t("GaragePortfolioView.noEventsScheduledForTheNextThreeMonths")}</p>
+              <p className="gp-empty-note" role="status">
+                {calendarFilter === "all" || !data.calendar.events.length
+                  ? t("GaragePortfolioView.noEventsScheduledForTheNextThreeMonths")
+                  : t("R5Service.emptyCategory", { category: calendarFilter === "maintenance" ? t("GaragePortfolioView.service2")
+                    : calendarFilter === "tires" ? t("GaragePortfolioView.tires2") : t("GaragePortfolioView.policies2") })}
+              </p>
             ) : (
               <ul className="gp-calendar-list tnum">
                 {filteredEvents.map((ev) => (
@@ -573,12 +596,16 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
               <div className="gp-car-chips flex flex-wrap gap-2" role="group" aria-label={t("GaragePortfolioView.carsInComparison")}>
                 {data.comparison.cars.map((car) => {
                   const selected = !excludedCarIds.has(car.carId);
+                  const lockedSelected = selected && comparedCars.length <= 1 && data.comparison.cars.length > 0;
                   return (
                     <button
                       key={car.carId}
                       type="button"
                       className="gp-car-chip inline-flex items-center gap-1.5"
                       aria-pressed={selected}
+                      aria-describedby={lockedSelected ? comparisonHintId : undefined}
+                      title={lockedSelected ? t("GaragePortfolioView.atLeastOneCarStaysInComparison") : undefined}
+                      disabled={lockedSelected}
                       onClick={() => toggleCarInComparison(car.carId)}
                     >
                       <span>{car.carName}</span>
@@ -587,6 +614,11 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                   );
                 })}
               </div>
+              {data.comparison.cars.length > 0 && comparedCars.length <= 1 && (
+                <span id={comparisonHintId} className="gp-muted">
+                  {t("GaragePortfolioView.atLeastOneCarStaysInComparison")}
+                </span>
+              )}
 
               <label className="gp-inline-check inline-flex items-center gap-1.5">
                 <input

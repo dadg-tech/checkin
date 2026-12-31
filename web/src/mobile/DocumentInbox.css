@@ -15,8 +15,9 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-[data-platform] .mobile-inbox-item .r-val {
+[data-platform] .mobile-inbox .r-val {
   @apply max-w-[40%] text-label-copy text-end whitespace-normal wrap-anywhere;
+  font-variant-numeric: tabular-nums;
 }
 [data-platform] .mobile-inbox .mobile-inbox-item:not(:first-child) {
   border-top: 1px solid var(--line);
@@ -30,7 +31,8 @@
 [data-platform] .mobile-inbox .mobile-inbox-warranty .maintenance-meta { margin: var(--space-2) 0; }
 [data-platform] .mobile-inbox .mobile-inbox-disclosure[aria-expanded="true"] .chev { transform: rotate(90deg); }
 @media (prefers-reduced-motion: no-preference) {
-  [data-platform] .mobile-inbox .mobile-inbox-disclosure .chev { transition: transform var(--duration-state) var(--ease-out); }
+  [data-platform] .mobile-inbox .mobile-inbox-disclosure .chev,
+  .inbox-draft > summary .chev { transition: transform var(--duration-state) var(--ease-out); }
 }
 
 .inbox-draft > summary::-webkit-details-marker {
@@ -43,4 +45,5 @@
 
 .inbox-draft-fields .input {
   @apply min-inline-0 w-full;
+  font-size: max(16px, var(--text-body));
 }

@@ -416,6 +416,9 @@ func TestSummaryDistanceAndCostPerKm(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if got.DistanceCoverage != (domain.PeriodCoverage{FromDate: "2026-10-02", ToDate: "2026-10-25"}) {
+			t.Fatalf("expected partial distance: %+v", got.DistanceCoverage)
+		}
 		// 1002 / 4 = 250.5 -> half-up rounds to 251 kopecks/km.
 		if got.DistanceKm == nil || *got.DistanceKm != 4 {
 			t.Fatalf("DistanceKm = %v, want 4", got.DistanceKm)
@@ -734,6 +737,31 @@ func TestSummaryServiceVisitCount(t *testing.T) {
 		}
 		if got.ServiceVisitCount != tc.want {
 			t.Errorf("car %d, %s %s: got %d visits, want %d", tc.car.scope.CarID, tc.month, tc.period, got.ServiceVisitCount, tc.want)
+		}
+	}
+}
+
+func TestSummaryDistanceCoverage(t *testing.T) {
+	t.Parallel()
+	s := openMigratedStore(t)
+	for index, day := range []string{"2023-12-25", "2024-01-31", "2024-04-01", "2024-04-20", "2024-05-02", "2024-06-30", "2024-12-31", "2025-07-01"} {
+		if _, _, err := s.CreateReading(t.Context(), int64(index+1)*100, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		month  string
+		period domain.SummaryPeriod
+		want   domain.PeriodCoverage
+	}{
+		{"2024-01", domain.SummaryMonth, domain.PeriodCoverage{FromDate: "2023-12-25", ToDate: "2024-01-31", Complete: true}},
+		{"2024-04", domain.SummaryMonth, domain.PeriodCoverage{FromDate: "2024-04-01", ToDate: "2024-05-02", Complete: true}},
+		{"2024-01", domain.SummaryYear, domain.PeriodCoverage{FromDate: "2023-12-25", ToDate: "2024-12-31", Complete: true}},
+		{"2025-01", domain.SummaryYear, domain.PeriodCoverage{FromDate: "2024-12-31", ToDate: "2025-07-01"}},
+	} {
+		got, err := s.SummaryForPeriod(t.Context(), tc.month, tc.period)
+		if err != nil || got.DistanceCoverage != tc.want {
+			t.Fatalf("%s %s: coverage %+v, want %+v, err %v", tc.month, tc.period, got.DistanceCoverage, tc.want, err)
 		}
 	}
 }

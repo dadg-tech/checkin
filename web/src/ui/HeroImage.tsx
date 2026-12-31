@@ -10,12 +10,16 @@ type HeroImageProps = ComponentPropsWithoutRef<"img"> & { src: string; fallback?
 
 export function HeroImage({ src, fallback, ...props }: HeroImageProps) {
   const [failed, setFailed] = useState<string>();
-  // Setting src before React inserts the image into <picture> makes WebKit fetch both files.
+  const avif = src === studioCar ? studioAvif : src === garageCover ? garageAvif : undefined;
+  // A detached picture can start a download even if React discards that render.
+  // Attach both URLs on commit, with the AVIF source first so WebKit skips the fallback.
+  const attachSource = useCallback((node: HTMLSourceElement | null) => {
+    if (node && avif && node.srcset !== avif) node.srcset = avif;
+  }, [avif]);
   const attach = useCallback((node: HTMLImageElement | null) => {
-    if (node) node.src = src;
+    if (node && node.getAttribute("src") !== src) node.src = src;
   }, [src]);
   if (failed === src) return fallback ?? null;
-  const avif = src === studioCar ? studioAvif : src === garageCover ? garageAvif : undefined;
   const picture = avif && failed !== avif;
   const image = <img ref={attach} alt="" fetchPriority="high" {...props} onError={event => {
     const selected = event.currentTarget;
@@ -25,7 +29,7 @@ export function HeroImage({ src, fallback, ...props }: HeroImageProps) {
   if (!picture) return image;
   return (
     <picture style={{ display: "contents" }}>
-      <source type="image/avif" srcSet={avif} />
+      <source ref={attachSource} type="image/avif" />
       {image}
     </picture>
   );

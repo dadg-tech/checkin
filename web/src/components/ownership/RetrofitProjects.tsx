@@ -39,7 +39,7 @@ function RetrofitComparison({ project, carName }: { project: RetrofitProject; ca
   });
   const lastExpenseDate = project.expenses.reduce((latest, expense) => expense.date > latest ? expense.date : latest, "");
   return <>
-    {photos.isPending && <p role="status">{t("RetrofitProjects.loadingExpensePhotos")}</p>}
+    {photos.isPending && <p role="status">{photos.isPaused ? t("App.waitingForConnection") : t("RetrofitProjects.loadingExpensePhotos")}</p>}
     {(photos.isError || photos.data?.incomplete) && <p role="alert">
       {t("RetrofitProjects.couldNotLoadAllExpensePhotos")}{" "}
       <button type="button" disabled={photos.isFetching} onClick={() => void photos.refetch()}>{t("RetrofitProjects.retry")}</button>
@@ -50,7 +50,9 @@ function RetrofitComparison({ project, carName }: { project: RetrofitProject; ca
   </>;
 }
 
-export default function RetrofitProjects({ carName, onBusy }: { carName: string; onBusy: (busy: boolean) => void }) {
+export default function RetrofitProjects({ carName, onBusy, onDirty }: {
+  carName: string; onBusy: (busy: boolean) => void; onDirty: (dirty: boolean) => void;
+}) {
   const { api, key } = useCarScope();
   const client = useQueryClient();
   const { readOnly, canChangeRecord } = useGarageAccess();
@@ -63,6 +65,7 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
   const [compare, setCompare] = useState<number>();
   const [confirm, setConfirm] = useState(false);
   const container = useRef<HTMLDivElement>(null);
+  const returnToNew = useRef(false);
   const save = useMutation({
     networkMode: "always",
     gcTime: 0,
@@ -96,6 +99,11 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
     const target = container.current;
     if (!target) return;
     if (editor) target.querySelector("input")?.focus({ preventScroll: true });
+    else if (returnToNew.current) {
+      returnToNew.current = false;
+      target.querySelector<HTMLButtonElement>(".retrofit-new")?.focus();
+      return;
+    }
     else if (expanded) {
       const row = target.querySelector<HTMLElement>('[aria-expanded="true"]');
       row?.focus({ preventScroll: true });
@@ -109,6 +117,7 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
   function edit(project?: RetrofitProject | "new") {
     save.reset();
     setConfirm(false);
+    returnToNew.current = editor === "new" && !project;
     setEditor(project);
   }
 
@@ -120,9 +129,9 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
       {getErrorMessage(projects.error)}{" "}
       <button type="button" onClick={() => void projects.refetch()}>{t("RetrofitProjects.retry")}</button>
     </div>}
-    {projects.isPending && <p role="status">{t("RetrofitProjects.loadingProjects")}</p>}
+    {projects.isPending && <p role="status">{projects.isPaused ? t("App.waitingForConnection") : t("RetrofitProjects.loadingProjects")}</p>}
     {editor && !readOnly && (!initial || canChangeRecord(initial.createdBy)) ? (
-      <RetrofitEditor initial={initial} projects={list} busy={busy} error={save.error}
+      <RetrofitEditor initial={initial} projects={list} busy={busy} error={save.error} onDirty={onDirty}
         onCancel={() => edit()}
         onSave={(body, requestKey) => save.mutate(initial
           ? { kind: "update", id: initial.id, body: { ...body, version: initial.version } }
@@ -158,7 +167,7 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
           <div className="retrofit-totals grid gap-2">
             <div className="own-row"><span>{t("RetrofitProjects.spent")}</span><strong>{totals.spent === null ? t("RetrofitProjects.amountIsTooLarge") : money(totals.spent)}</strong></div>
             {budgetKopecks !== null && <>
-              {totals.spent !== null && <progress max={budgetKopecks} value={Math.min(totals.spent, budgetKopecks)} aria-label={t("RetrofitProjects.budgetUsed")} />}
+              {totals.spent !== null && <progress max={budgetKopecks} value={Math.max(0, Math.min(totals.spent, budgetKopecks))} aria-label={t("RetrofitProjects.budgetUsed")} />}
               <div className="own-row own-note">
                 <span>{t("RetrofitProjects.budget")} {money(budgetKopecks)}</span>
                 {totals.remaining !== null && (totals.remaining < 0

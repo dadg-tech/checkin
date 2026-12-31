@@ -16,7 +16,7 @@ import {
 } from "../../../lib/queries.ts";
 import { photoFrame } from "../../../components/CarCover.tsx";
 import { Icon } from "../../../ui/Icon.tsx";
-import { StudioLightsEditor } from "../../../components/StudioLightsEditor.tsx";
+import { StudioLightsEditor } from "./StudioLightsEditor.tsx";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);

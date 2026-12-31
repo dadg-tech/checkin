@@ -1,7 +1,7 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
-import { t } from "../lib/i18n.ts";
-import { useRef, useState } from "react";
+import { language, t } from "../lib/i18n.ts";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { ServiceZone, Symptom } from "@shared/types";
 import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
@@ -16,6 +16,7 @@ import { RECURRENCE_WINDOW_DAYS } from "../lib/recurrence.ts";
 import { CopyableAIDraft } from "./CopyableAIDraft.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { useSheetTelegramBack } from "../ui/useDiscardChanges.tsx";
 import { MaintenanceField, MaintenanceFormSheet } from "./MaintenanceFormSheet.tsx";
 import { RecurrenceNotice, useRecurrenceHistory } from "./RecurrenceNotice.tsx";
 import { OptionalZones } from "./bmw/ZoneSheets.tsx";
@@ -27,8 +28,10 @@ export function SymptomsSheet({
   carOdometerKm,
   initialZone,
   startAdding = false,
+  entryId,
   isOffline,
   onNotify,
+  onSaved,
   onClose,
 }: {
   bmw?: boolean;
@@ -36,27 +39,42 @@ export function SymptomsSheet({
   carOdometerKm: number;
   initialZone?: ServiceZone;
   startAdding?: boolean;
+  entryId?: number;
   isOffline: boolean;
   onNotify?: (message: string) => void;
+  onSaved: (entryId: number) => void;
   onClose: () => void;
 }) {
   const { api, carId } = useCarScope();
-  const { manageCar, readOnly } = useGarageAccess();
+  const { manageCar, canWriteNonFuel } = useGarageAccess();
   const queue = useOfflineQueue();
   const query = useSymptomsQuery();
-  const [adding, setAdding] = useState(() => Boolean(startAdding));
+  const [adding, setAdding] = useState(() => startAdding && manageCar);
   const [confirm, setConfirm] = useState<number | null>(null);
   const remove = useDeleteSymptomMutation();
   const items = query.data?.items;
-  const aiStatus = useAssistantStatusQuery(!isOffline && !readOnly);
+  const savedEntry = useRef<HTMLElement>(null);
+  const focused = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const target = savedEntry.current;
+    if (!target || entryId === focused.current) return;
+    const frame = requestAnimationFrame(() => {
+      focused.current = entryId;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [entryId, items]);
+  const aiStatus = useAssistantStatusQuery(!isOffline && canWriteNonFuel);
   const brief = useMutation({ networkMode: "always", mutationFn: () => api.workshopBriefAI({ consent: true }) });
   const history = useRecurrenceHistory();
   const today = todayIso();
   const localOperations = queue.operations.filter((operation) =>
     operation.carId === carId && operation.payload.kind === "symptom" && operation.state.status !== "synced");
 
-  const canDraft = !isOffline && !readOnly && aiStatus.data?.symptomDraftAvailable === true;
-  if (adding && (manageCar || canDraft)) return (
+  const canDraft = !isOffline && canWriteNonFuel && aiStatus.data?.symptomDraftAvailable === true;
+  useSheetTelegramBack(() => { if (!remove.isPending) onClose(); }, !adding);
+  if (adding) return (
     <AddSymptom
       history={history}
       canSave={manageCar}
@@ -66,6 +84,7 @@ export function SymptomsSheet({
       initialZone={initialZone}
       isOffline={isOffline}
       onNotify={onNotify}
+      onSaved={onSaved}
       onClose={() => startAdding ? onClose() : setAdding(false)}
     />
   );
@@ -151,14 +170,15 @@ export function SymptomsSheet({
       {items?.length ? (
         <>
           <div className="form-group maintenance-sheet-summary">
-            <a className="maintenance-action primary symptom-download" href={api.symptomReportUrl} download>
+            <a className="maintenance-action primary symptom-download" href={`${api.symptomReportUrl}?lang=${language}`} download>
               <Icon name="document" size={18} /> {t("SymptomsSheet.downloadWorkshopSummary")}
             </a>
             <p className="maintenance-meta">{t("SymptomsSheet.aMechanicCanOpenAllEntriesInA")}</p>
           </div>
           <div className="form-group">
             {items.map((entry) => (
-              <article className="maintenance-row symptom-entry" key={entry.id}>
+              <article className="maintenance-row symptom-entry" key={entry.id}
+                ref={entryId === entry.id ? savedEntry : undefined} tabIndex={entryId === entry.id ? -1 : undefined}>
                 <div className="maintenance-detail">
                   <strong className="tnum">
                     {formatDateRu(entry.date, Number(todayIso().slice(0, 4)))} · {entry.odometerKm == null ? t("SymptomsSheet.noOdometerReading") : formatOdometerKm(entry.odometerKm)}
@@ -215,6 +235,7 @@ function AddSymptom({
   initialZone,
   isOffline,
   onNotify,
+  onSaved,
   onClose,
 }: {
   history: ReturnType<typeof useRecurrenceHistory>;
@@ -225,6 +246,7 @@ function AddSymptom({
   initialZone?: ServiceZone;
   isOffline: boolean;
   onNotify?: (message: string) => void;
+  onSaved: (entryId: number) => void;
   onClose: () => void;
 }) {
   const create = useCreateSymptomMutation();
@@ -236,7 +258,7 @@ function AddSymptom({
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const [key] = useState(generateIdempotencyKey);
+  const [originalSaved, setOriginalSaved] = useState(false);
   const oversized = file && file.size > 10 * 1024 * 1024;
   const disabled = !note.trim() || oversized;
   const today = todayIso();
@@ -255,11 +277,34 @@ function AddSymptom({
     },
   });
   const busyNow = busy || create.isPending || draft.isPending;
+  const dirty = !!note || !!file || zones.length !== (initialZone ? 1 : 0) || zones[0] !== initialZone;
+  const retry = create.isError && isRetryableWriteError(create.error) ? create.variables : null;
+  const revised = retry && (retry.body.note !== note.trim() || retry.body.file !== file ||
+    (retry.body.zones ?? []).join() !== zones.join());
 
   async function submit() {
-    if (!canSave || disabled || busyNow) return;
+    if (!canSave || busyNow || (retry ? offlineNow : disabled)) return;
     setErrorMessage(undefined);
     setBusy(true);
+    if (retry) {
+      try {
+        const saved = await create.mutateAsync(retry);
+        if (!revised) {
+          onSaved(saved.id);
+          onClose();
+        }
+        else {
+          setOriginalSaved(true);
+          setErrorMessage(t("SymptomsSheet.originalSaved"));
+        }
+      } catch (err) {
+        setErrorMessage(getErrorMessage(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    const key = generateIdempotencyKey();
     const noteText = note.trim();
     const body = {
       note: noteText,
@@ -294,7 +339,8 @@ function AddSymptom({
       return;
     }
     try {
-      await create.mutateAsync({ body, idempotencyKey: key });
+      const saved = await create.mutateAsync({ body, idempotencyKey: key });
+      onSaved(saved.id);
       onClose();
     } catch (err) {
       if (isRetryableWriteError(err)) {
@@ -328,10 +374,13 @@ function AddSymptom({
 
   return (
     <MaintenanceFormSheet title={canSave ? t("SymptomsSheet.newEntry") : t("SymptomsSheet.symptomDraft")} hideSave={!canSave} busy={busyNow} error={create.error} errorMessage={errorMessage}
-      saveDisabled={disabled} onClose={onClose} onSubmit={(event) => {
+      dirty={dirty || !!retry} saveDisabled={retry ? offlineNow : disabled}
+      saveLabel={retry ? t("SymptomsSheet.retryOriginal") : originalSaved ? t("SymptomsSheet.saveSeparate") : undefined}
+      onClose={onClose} onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}>
+      {retry && <p className="maintenance-note" role="status">{t("SymptomsSheet.originalOnly")}</p>}
       <fieldset className="form-group maintenance-fields" disabled={busyNow}>
         <MaintenanceField label={t("SymptomsSheet.whatHappensAndWhen")}>
           {(attrs) => <textarea {...attrs} rows={4} maxLength={500} required placeholder={t("SymptomsSheet.rattlingAt20003000RpmWhen")}

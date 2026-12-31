@@ -17,8 +17,20 @@ test("EUR car stores original USD payment and historical rate on reload", async 
   const form = page.getByRole("dialog", { name: "Новый расход" });
   await openCompactMore(page);
   await form.getByText("Другая валюта", { exact: true }).click();
+  const official = form.getByRole("button", { name: "Взять официальный курс" });
+  await page.route("**/fx/rate?*", route => route.fulfill({ status: 503, body: "" }));
+  await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
+  await official.click();
+  await expect(form.getByText("Курс пока недоступен")).toBeVisible();
+  expect(await official.evaluate(button => {
+    const details = button.closest("details")!;
+    const box = button.getBoundingClientRect();
+    return details.scrollWidth <= details.clientWidth + 1 && box.left >= 0 && box.right <= innerWidth;
+  })).toBe(true);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
   await form.getByLabel("Сумма (USD)").fill("10");
   await form.getByLabel("EUR / USD").fill("0.95");
+  await expect(form.getByText("Курс пока недоступен")).toBeHidden();
   await form.getByRole("button", { name: /Применить.*9,50.*EUR/ }).click();
   await expect(expenseAmount(page)).toBeEditable({ editable: false });
   await expenseSave(page).click();
@@ -26,7 +38,7 @@ test("EUR car stores original USD payment and historical rate on reload", async 
   await page.reload();
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   await expect(page.locator(".mobile-month-total")).toContainText(/9,50.*EUR/);
-  await page.getByRole("button", { name: "Журнал операций", exact: true }).click();
+  await page.getByRole("button", { name: /9,50.*EUR.*Журнал операций$/ }).click();
   async function openPayment() {
     await page.getByRole("button", { name: /EUR\/USD/ }).click();
     await page.getByRole("button", { name: "Изменить расход", exact: true }).click();

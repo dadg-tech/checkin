@@ -77,7 +77,7 @@ async function refreshFromServer(page: Page, elapsed = 60_000) {
 
 test("review and save a backdated oil change with one payment and one mileage reading", async ({ page }) => {
   const path = await setup(page, 797200000);
-  const { review, save } = await openComposer(page);
+  const { review } = await openComposer(page);
   const yesterday = await page.evaluate(() => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
   const next = page.getByRole("button", { name: "Далее", exact: true });
   await expect(next).toBeDisabled();
@@ -94,11 +94,12 @@ test("review and save a backdated oil change with one payment and one mileage re
   await expect(reading).toHaveValue("84700");
   await reading.fill("84000");
   await review.getByLabel("Дата").fill(await page.evaluate(() => new Date().toISOString().slice(0, 10)));
-  await save.click();
-  await expect(review.getByRole("status")).toContainText("Допустимые показания");
+  const continueToWork = review.getByRole("button", { name: "Далее", exact: true });
+  await continueToWork.click();
+  await expect(review.getByRole("alert")).toContainText("Допустимые показания");
   // The same reading is valid for an earlier day.
   await review.getByLabel("Дата").fill(yesterday);
-  await save.click();
+  await continueToWork.click();
   const work = page.getByRole("dialog", { name: "Записать работу" });
   await work.getByRole("combobox", { name: "Расход", exact: true }).selectOption("new");
   await work.getByRole("button", { name: "Сохранить работу" }).click();
@@ -120,7 +121,7 @@ test("a quick expense with a receipt can be confirmed after a lost response and 
   await review.getByLabel("Сумма, ₽").fill("547");
   const attempts = await forwardPosts(page, path + "/expenses", true);
   await save.click();
-  await expect(review.getByRole("status")).toContainText(disconnected);
+  await expect(review.getByRole("alert")).toContainText(disconnected);
   await expect(retry).toBeVisible();
   expect((await attempts.jsonValue()).statuses).toEqual([201]);
   await page.reload();
@@ -134,6 +135,51 @@ test("a quick expense with a receipt can be confirmed after a lost response and 
   await page.reload();
   await expect(page.locator(".auto-mileage")).toContainText(/84\s312/);
   await expect(toast.getByRole("button", { name: "Проверить расход" })).toHaveCount(0);
+});
+
+test("a fuel-only actor can enter a fill-up from Assistant without opening offline attachment pickers", async ({ page, context }) => {
+  await setup(page, 797254000);
+  for (const endpoint of ["/api/v1/cars", "/api/v1/auth/session"]) {
+    await page.route(`**${endpoint}`, async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const car of body.cars ?? []) {
+        car.accessRole = "fuel_only";
+        car.writesAllowed = true;
+      }
+      await route.fulfill({ response, json: body });
+    });
+  }
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Помощник", exact: true }).click();
+  const add = page.getByRole("button", { name: "Добавить запись в журнал" });
+  await add.click();
+  const panel = page.getByRole("dialog", { name: "Добавить в журнал" });
+  const manual = panel.getByRole("button", { name: "Новая запись" });
+  await manual.click();
+  const editor = page.getByRole("dialog", { name: "Новая запись" });
+  await expect(editor.getByRole("group", { name: "Частые категории" }).getByRole("button", { name: "Мойка" })).toHaveCount(0);
+  await expect(editor.getByRole("combobox", { name: "Выбрать категорию" }).locator("option:not([disabled])")).toHaveText(["Заправка"]);
+  await editor.getByRole("button", { name: "Отмена", exact: true }).click();
+  await add.click();
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(panel.getByRole("button", { name: "Сфотографировать чек" })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Выбрать файл" })).toBeDisabled();
+  await manual.click();
+  await expect(editor.getByRole("button", { name: /Прикрепить фото или PDF/ })).toBeDisabled();
+  const input = editor.getByRole("textbox", { name: "Текст записи" });
+  await input.fill("Мойка 900");
+  await editor.getByRole("button", { name: "Далее" }).click();
+  await expect(editor.getByRole("alert")).toContainText("Не удалось распознать заправку");
+  await input.fill("Заправил 30 л за 1800 ₽");
+  await editor.getByRole("button", { name: "Далее" }).click();
+  const review = page.getByRole("dialog", { name: "Проверка" });
+  await expect(review.locator("select[name=kind] option")).toHaveText(["Заправка"]);
+  await expect(review.getByLabel("Сумма, ₽")).toHaveValue("1800");
+  await review.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(review).toBeHidden();
+  await expect(page.locator(".offline-banner")).toContainText("Ждёт отправки · 1");
 });
 
 test.describe("offline quick entry", () => {
@@ -210,7 +256,7 @@ test("расход с чеком повторяется с исходной по
   await review.getByLabel("Пробег, км").fill(String(mileage));
   const expenseLog = await forwardPosts(page, path + "/expenses", true);
   await save.click();
-  await expect(review.getByRole("status")).toContainText(disconnected);
+  await expect(review.getByRole("alert")).toContainText(disconnected);
   await expect(remove).toBeDisabled();
 
   await expect(await page.request.post(path + "/trips/" + originalTrip.id + "/finish", { data: { odometerKm: mileage } })).toBeOK();
@@ -248,7 +294,7 @@ test("потерянный старт повторяется при уже ак�
   const tripLog = await forwardPosts(page, path + "/trips", true);
   const noteLog = await forwardPosts(page, path + "/mobile-records/notes", true);
   await save.click();
-  await expect(review.getByRole("status")).toContainText(disconnected);
+  await expect(review.getByRole("alert")).toContainText(disconnected);
   await expect(page.locator(".road-now")).toContainText(name);
   expect((await noteLog.jsonValue()).requests).toHaveLength(0);
   await expect(await page.request.post(path + "/odometer", { data: { odometerKm: 84500 } })).toBeOK();
@@ -256,7 +302,7 @@ test("потерянный старт повторяется при уже ак�
   await expect(page.locator(".auto-mileage")).toContainText(/84\s500/);
   await expect(retry).toBeEnabled();
   await retry.click();
-  await expect(review.getByRole("status")).toContainText("Не удалось сохранить связанную заметку");
+  await expect(review.getByRole("alert")).toContainText("Не удалось сохранить связанную заметку");
   await expect(comment).not.toBeEditable();
   await expect(remove).toBeDisabled();
   await retry.click();
@@ -287,14 +333,14 @@ test("после повтора пробега можно исправить о�
   const odometerLog = await forwardPosts(page, path + "/odometer", true);
   const noteLog = await forwardPosts(page, path + "/mobile-records/notes");
   await save.click();
-  await expect(review.getByRole("status")).toContainText(disconnected);
+  await expect(review.getByRole("alert")).toContainText(disconnected);
   await expect(comment).not.toBeEditable();
   await expect(remove).toBeDisabled();
   await expect(await page.request.post(path + "/odometer", { data: { odometerKm: 84700 } })).toBeOK();
   await refreshFromServer(page);
   await expect(page.locator(".auto-mileage")).toContainText(/84\s700/);
   await retry.click();
-  await expect(review.getByRole("status")).toContainText(/Не удалось сохранить связанную заметку.*Поддерживаются JPEG/);
+  await expect(review.getByRole("alert")).toContainText(/Не удалось сохранить связанную заметку.*Поддерживаются JPEG/);
   await expect(km).toHaveValue("84500");
   await expect(km).not.toBeEditable();
   await expect(review.getByLabel("Категория")).toBeDisabled();
@@ -379,6 +425,80 @@ test("фото одометра распознаётся локально и т�
   const readings = await read<OdometerListResponse>(page, path + "/odometer");
   expect(readings.items[0]?.odometerKm).toBe(84352);
   expect(uploaded).toEqual([path + "/odometer"]);
+});
+
+test("после возврата из заметки можно дополнить её текст и сохранить одну запись", async ({ page }) => {
+  const path = await setup(page, 797330000);
+  const { choose, review, save } = await openComposer(page);
+  await choose("note");
+  const note = review.getByRole("textbox", { name: "Текст", exact: true });
+  await note.fill("Запасной ключ");
+  await review.getByRole("button", { name: "Назад", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Новая запись" });
+  const entry = editor.getByRole("textbox", { name: "Текст записи" });
+  await expect(entry).toHaveValue("Запасной ключ");
+  const next = editor.getByRole("button", { name: "Далее", exact: true });
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(note).toHaveValue("Запасной ключ");
+  await note.fill("Запасной ключ в гараже");
+  await page.keyboard.press("Escape");
+  await expect(entry).toHaveValue("Запасной ключ в гараже");
+  await entry.press("End");
+  await page.keyboard.insertText(", ящик 5");
+  await next.click();
+  await expect(note).toHaveValue("Запасной ключ в гараже, ящик 5");
+  await save.click();
+  await expect(review).toBeHidden();
+  expect((await read<MobileRecords>(page, path + "/mobile-records")).notes).toMatchObject([{ text: "Запасной ключ в гараже, ящик 5" }]);
+});
+
+test("повтор заправки сохраняет правки и показывает допустимый пробег рядом с полем", async ({ page }) => {
+  const path = await setup(page, 797314000);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "fuel", amountKopecks: 274000, liters: 40, date: new Date().toISOString().slice(0, 10) },
+  })).toBeOK();
+  const { review, save } = await openComposer(page, "Новая запись");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "160%"; });
+  const repeat = page.getByRole("button", { name: "Повторить последнюю заправку" });
+  await repeat.click();
+  const amount = review.getByLabel("Сумма, ₽");
+  const station = review.getByLabel("АЗС");
+  await amount.fill("4250");
+  await station.fill("Северная");
+  await review.getByRole("button", { name: "Назад" }).click();
+  await repeat.click();
+  await expect(amount).toHaveValue("4250");
+  await expect(station).toHaveValue("Северная");
+  const mileage = review.getByLabel("Пробег, км");
+  await mileage.fill("40");
+  await save.click();
+  await expect(mileage).toBeFocused();
+  await expect(mileage).toHaveAccessibleDescription(/Допустимые показания/);
+  await expect(mileage).toBeInViewport({ ratio: 1 });
+  await expect(review.getByRole("alert")).toBeInViewport({ ratio: 1 });
+});
+
+test("при изменении текста подставляется только выбранная правка", async ({ page }) => {
+  await setup(page, 797315000);
+  const { review } = await openComposer(page);
+  const text = page.getByLabel("Текст записи");
+  const next = page.getByRole("button", { name: "Далее", exact: true });
+  await text.fill("Заправка 2200");
+  await next.click();
+  const amount = review.getByLabel("Сумма, ₽");
+  const station = review.getByLabel("АЗС");
+  await amount.fill("2420");
+  await station.fill("Северная");
+  await review.getByRole("button", { name: "Назад" }).click();
+  await text.fill("Заправка 2300 руб 32 л");
+  await next.click();
+  await expect(amount).toHaveValue("2420");
+  await expect(station).toHaveValue("Северная");
+  await expect(review.locator('[name="liters"]')).toHaveValue("32");
+  await review.getByRole("button", { name: "Подставить «2300» из текста" }).click();
+  await expect(amount).toHaveValue("2300");
+  await expect(station).toHaveValue("Северная");
 });
 
 test("возврат из повтора не переносит старую сумму в новый расход", async ({ page }) => {

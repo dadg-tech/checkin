@@ -1,0 +1,215 @@
+{
+  "R5Parts.ru-bmw-e46-takata": {
+    "title": "Driver airbag inflator",
+    "scope": "Some BMW 3 Series E46 cars sold in Russia from January 1998 to December 2000.",
+    "check": "Check the VIN to find out whether the NADI inflator needs inspection and replacement.",
+    "campaignCode": "Rosstandart notice 6673",
+    "source": "Rosstandart"
+  },
+  "R5Parts.cn-chery-rear-axle": {
+    "title": "Rear axle weld",
+    "scope": "Some Chinese-market Chery Tiggo 5x and Omoda vehicles built from 6 June 2022 to 31 December 2023.",
+    "check": "Check the VIN to see whether the rear axle production date needs checking and whether an axle from a faulty batch needs replacing."
+  },
+  "R5Parts.ru-exeed-rx-infotainment": {
+    "title": "EXEED RX infotainment update",
+    "scope": "RX models with an eight-speed automatic and IOV telematics. The owners’ club cites a bulletin dated 20 March 2025 and a list of eligible VINs.",
+    "check": "Ask the dealer whether TB2025225 applies and which infotainment software version is installed."
+  },
+  "R5Parts.ru-geely-atlas-parking": {
+    "title": "Parking sensor circuit",
+    "scope": "Some Geely Atlas FX11-J1 cars sold in Russia from December 2023 until the April 2026 announcement.",
+    "check": "Ask Geely to check the VIN to see whether the parking sensor circuit fuse needs replacing.",
+    "campaignCode": "Rosstandart notice 10204",
+    "source": "Rosstandart"
+  },
+  "R5Parts.cn-li-mega-coolant": {
+    "title": "Traction battery coolant",
+    "scope": "Model year 2024 Li Auto MEGA vehicles built from 18 February to 27 December 2024.",
+    "check": "Check the VIN for the recall covering coolant, the battery and the front motor controller."
+  },
+  "R5Parts.us-mercedes-48v-ground": {
+    "title": "48 V ground connection",
+    "scope": "Some model year 2019–2024 Mercedes-Benz GLE and GLS vehicles on platform 167. Eligible years vary by version.",
+    "check": "Check the VIN to see whether the ground connection under the passenger seat needs inspection and tightening."
+  },
+  "R5Parts.ru-tank-500-fuel": {
+    "title": "Fuel tank outlet pipe",
+    "scope": "Some TANK 500 Blacktrail vehicles built from December 2023 to November 2024.",
+    "check": "Check the VIN to find out whether the fuel tank outlet pipe needs inspection and replacement.",
+    "campaignCode": "Rosstandart notice 9680",
+    "source": "Rosstandart"
+  },
+  "R5Parts.us-toyota-lexus-v35a": {
+    "title": "V35A engine stall risk",
+    "scope": "Some model year 2022–2023 Toyota Tundra and Lexus LX 600 vehicles with a V35A engine.",
+    "check": "Check the VIN for the engine recall and arrange any necessary work with the dealer."
+  },
+  "R5Parts.us-toyota-corolla-takata": {
+    "title": "Takata airbag inflator",
+    "scope": "Some US-market Toyota Corolla and Matrix cars from model years 2003–2008.",
+    "check": "Check the VIN and Toyota’s current instructions. Some vehicles with an outstanding recall must not be driven until repaired."
+  },
+  "R5Parts.ru-toyota-lc300-transmission": {
+    "title": "Automatic transmission software update",
+    "scope": "Some officially imported Toyota Land Cruiser 300 vehicles built from 26 April 2021 to 8 February 2022.",
+    "check": "Ask Toyota to check the VIN for a transmission control unit update.",
+    "campaignCode": "Toyota campaign of 31 May 2024"
+  },
+  "R5Parts.us-vw-tiguan-airbag": {
+    "title": "Front passenger airbag",
+    "scope": "Some model year 2025 Volkswagen Tiguan vehicles built between 24 March and 12 May 2025.",
+    "check": "Ask Volkswagen to check the VIN for the front passenger airbag recall."
+  },
+  "R5Parts.us-vw-water-pump": {
+    "title": "Extended warranty for the water pump and thermostat",
+    "scope": "Some US-market Volkswagens from model years 2014–2021. Time, mileage and VIN limits apply.",
+    "check": "Ask Volkswagen to check the VIN and confirm the extended warranty terms for the water pump and thermostat."
+  },
+  "R5Parts.us-audi-takata-69r7": {
+    "title": "Takata passenger airbag inflator",
+    "scope": "Some model year 2005–2011 Audi A4, A6, S4, S6 and RS4 cars. Years and body styles vary by model.",
+    "check": "Check the VIN to find out whether the front passenger airbag inflator needs replacing."
+  },
+  "R5Parts.cn-starter-relay": {
+    "title": "Water in the starter relay",
+    "scope": "Some BMW 3 Series cars assembled in China from 9 October 2018 to 14 May 2020. The regulator lists production dates. BMW can confirm specific VINs.",
+    "check": "Ask BMW to check the VIN for campaign S2025M0176V and confirm whether the starter was replaced."
+  },
+  "R5Parts.cn-ac-harness": {
+    "title": "Damage to the climate control wiring",
+    "scope": "China, selected VINs only. Local 5 Series built 5 December 2023 to 12 April 2025, imported 5 Series built 17 October 2023 to 8 April 2025, 7 Series built 9 June 2022 to 3 April 2025 and M5 built 4 July 2024 to 2 April 2025.",
+    "check": "Ask BMW to check the recall status by VIN and confirm the wiring harness inspection.",
+    "campaignCode": "S2026M0032V and S2026M0033V"
+  },
+  "R5Parts.oil-filter-housing": {
+    "title": "Coolant leak at the oil filter housing",
+    "scope": "US vehicles with a four-cylinder B46D, B48P or XB1G hybrid engine only. The exact B48 variant matters.",
+    "check": "Confirm the exact engine variant. Ask the technician to locate the leak and inspect the housing insert."
+  },
+  "R5Parts.coolant-vent-line": {
+    "title": "Coolant line connection at the cylinder head",
+    "scope": "US vehicles built from 24 April 2015 to 24 September 2019. Only VINs listed by BMW qualify.",
+    "check": "Ask a BMW dealer to check the VIN in AIR or DCSnet. Confirm whether the connection was inspected and the line replaced."
+  },
+  "R5Parts.coolant-frost": {
+    "title": "Coolant loss in extreme cold",
+    "scope": "US vehicles built through 31 March 2019, at temperatures of −15 °C or below.",
+    "check": "Report the outside temperature when the leak occurred. Ask the technician to identify the affected circuit and check connections against the diagram for your engine."
+  },
+  "R5Parts.driveshaft-cold": {
+    "title": "Whistling under the car at 50–60 km/h",
+    "scope": "US vehicles with a B46, B48 or B58 engine, including applicable plug-in hybrids. The bulletin covers temperatures of 0 °C or below.",
+    "check": "Tell the technician the speed, temperature and duration of the noise. Ask them to check the driveshaft center support."
+  },
+  "R5Parts.xdrive-shudder": {
+    "title": "Low-speed xDrive shudder",
+    "scope": "US xDrive vehicles with the ATX13-X transfer case only. Bulletin revised 2 May 2024.",
+    "check": "Ask the technician to compare sizes and actual wear on all four tires, then check the transfer case as specified in the bulletin."
+  },
+  "R5Parts.fuel-vent": {
+    "title": "Clicking fuel tank vent valve",
+    "scope": "US vehicles built before March 2019 with engines listed by BMW. For the i3, only the range extender version is covered.",
+    "check": "Ask the technician to read DME fault codes and check the valve. The bulletin specifically lists codes 124103 and 124101 for the i3."
+  },
+  "R5Parts.pump-rattle": {
+    "title": "Rattle near the oil pan in neutral",
+    "scope": "US X2 M35i, 330i, 330i xDrive and Z4 sDrive30i vehicles built from 1 April 2018 to 30 September 2019.",
+    "check": "Ask the technician to locate the noise and compare it with the reference recording in the BMW bulletin."
+  },
+  "R5Parts.b58-pcv": {
+    "title": "Whistling and smoke after starting the B58M",
+    "scope": "US vehicles with listed B58M engines, select model years from 2016 to 2021. Warranty extension eligibility depends on the VIN.",
+    "check": "Ask the technician to check the crankcase ventilation valve and diaphragm. This warranty bulletin applies to the US market."
+  },
+  "R5Parts.n20-oil-pump-drive": {
+    "title": "Oil pump drive chain whine",
+    "scope": "US vehicles with an N20 or N26 engine built before March 2013. The list includes X1 28i, Z4 sDrive28i, 528i, X3, 320i and 328i.",
+    "check": "Ask the technician to compare the noise with BMW’s recording and identify which chain drive is responsible."
+  },
+  "R5Parts.n54-hpfp": {
+    "title": "Long cranking and the N54 fuel pump",
+    "scope": "Some US vehicles with an N54 engine from model years 2007–2010. Emissions campaign status depends on the VIN.",
+    "check": "Check campaign 10E-A02 and the high-pressure fuel pump replacement history. Ask the technician to check fuel pressure and related fault codes."
+  },
+  "R5Parts.vanos-fasteners": {
+    "title": "VANOS fasteners",
+    "scope": "Some US vehicles with N51, N52K, N52T and N55 engines built from 2 September 2009 to 12 July 2012. Previous unit replacements matter.",
+    "check": "Ask BMW to check the VIN for recall 23V-707 and review the service history of both VANOS units."
+  },
+  "R5Parts.pcv-heater": {
+    "title": "Short circuit in the crankcase ventilation heater",
+    "scope": "Some US vehicles with N51, N52 or N52K engines from model years 2006–2013. BMW lists dates by chassis.",
+    "check": "Ask BMW about recall 22V-119 specifically, even if the crankcase ventilation system was serviced before."
+  },
+  "R5Parts.n63-valve-seals": {
+    "title": "N63 oil consumption and valve stem seals",
+    "scope": "Early US N63 vehicles. Dates vary by chassis from July 2008 to June 2014. For the F10, March 2010 to July 2013.",
+    "check": "Show oil top-up and mileage records. Ask the technician to identify the cause of oil consumption before approving seal replacement."
+  },
+  "R5Parts.n47-egr": {
+    "title": "Internal EGR cooler leak on the N47T",
+    "scope": "US N47T diesels with listed VINs only. F30 built 12 September 2012 to 5 September 2018 and F31 built 16 April 2013 to 3 September 2018.",
+    "check": "Ask BMW about recall 21V-907. Earlier recall 18V-755 may have covered the same car."
+  },
+  "R5Parts.n57-egr": {
+    "title": "N57T exhaust gas recirculation cooler",
+    "scope": "US N57T diesels with listed VINs only. F10 built 12 February 2013 to 24 October 2016 and F15 built 12 July 2015 to 30 June 2018.",
+    "check": "Ask BMW to check the VIN and confirm whether the updated cooler was installed under campaign 21V-907."
+  },
+  "R5Parts.eight-hp-delay": {
+    "title": "Delayed response after slowing down with the 8HP45",
+    "scope": "US vehicles with the 8HP45 only. N55 in E70, E71, F07 and F10 before March 2012. N52T in F10 before September 2011 and F25 before April 2012.",
+    "check": "Confirm the transmission type, build date and EGS and DME software versions. Ask the technician to rule out other causes of power loss."
+  },
+  "R5Parts.m3-dct-downshift": {
+    "title": "M3 engine stalls while slowing down",
+    "scope": "Some US M3 cars from model years 2008–2009 with the M DCT dual-clutch transmission only.",
+    "check": "Contact BMW immediately to check the VIN for recall 08V-595. Do not try to reproduce the fault on the road."
+  },
+  "R5Parts.s55-pump-signal": {
+    "title": "Brief drivetrain warning on the S55",
+    "scope": "US M3 and M4 cars with the S55 engine. The July 2018 bulletin depends on the installed software version.",
+    "check": "Ask the technician to check fault codes and engine control software, and rule out an actual pump fault."
+  },
+  "R5Parts.zf-inner-joint": {
+    "title": "Dull knock at the front at low speed",
+    "scope": "US vehicles with the standard ZF steering rack and CTR tie rods. SA2VL vehicles and Lemförder rods are excluded.",
+    "check": "Confirm the steering rack and tie rod manufacturers, then ask the technician to check the inner joint for corrosion."
+  },
+  "R5Parts.tkps-tie-rod": {
+    "title": "Squeak or crack when turning the steering wheel at a standstill",
+    "scope": "US vehicles with ThyssenKrupp Presta Steering (TKPS) electric power steering only. G20, G22, G23, G26 and G42 models also use other suppliers.",
+    "check": "Confirm the power steering manufacturer and ask the technician to locate the noise in the left or right tie rod."
+  },
+  "R5Parts.cid-blackout": {
+    "title": "Intermittent central display blackout",
+    "scope": "US vehicles with a multifunction display listed in the service bulletin dated 28 April 2025.",
+    "check": "Describe which part of the screen goes dark. Ask the technician to inspect the wiring harness near connector A664*1B."
+  },
+  "R5Parts.panorama-water-noise": {
+    "title": "Water or noise near the panoramic roof",
+    "scope": "US vehicles with a panoramic roof. Diagnostic guide revised 8 December 2021.",
+    "check": "Describe the exact location, roof position and conditions when water or noise appears. Ask the technician to check the relevant section of the guide."
+  },
+  "R5Parts.i3-left-mount": {
+    "title": "Rear knock on the i3 when the load changes",
+    "scope": "US BMW i3 and i3 REx vehicles with the I01 chassis. Bulletin dated February 2016.",
+    "check": "If you suspect a broken mount, stop driving and arrange a tow. Ask an EV workshop to inspect the left mount and bracket."
+  },
+  "R5Parts.ev-power-loss": {
+    "title": "Software-related high-voltage shutdown",
+    "scope": "Selected US EVs only. Model years 2022–2024 for iX and i4, 2023–2024 for i7 and 2024 for i5. Some 2025 i4 eDrive35 and eDrive40 vehicles also qualify.",
+    "check": "Ask BMW to check the VIN for recall 25V-395 and confirm whether the software fix is installed."
+  },
+  "R5Parts.n52-lifter-noise": {
+    "title": "Hydraulic lifter ticking on the N51 and N52",
+    "scope": "US vehicles with N51, N52 and N52K engines built until approximately late November 2008. Updated parts were phased in during October and November.",
+    "check": "Ask the technician to locate the ticking in the valve train and check the cylinder head casting number for the transition period."
+  },
+  "R5Parts.n54-wastegate": {
+    "title": "Metallic rattle near the N54 turbochargers",
+    "scope": "BMW technical information for E9x 3 Series and E6x 5 Series cars with an N54 engine. Check the equipment on the specific version.",
+    "check": "Ask the technician to locate the noise and check turbocharger wastegate actuator operation."
+  }
+}

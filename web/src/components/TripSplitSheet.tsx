@@ -1,5 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { useRef, useState } from "react";
+import { useMediaQuery } from "usehooks-ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Trip, TripPayment, TripSplitInput, TripSplitReport } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -9,7 +10,9 @@ import { formatDateRu } from "../lib/date.ts";
 import { formatWrappableKopecks as money } from "../lib/money.ts";
 import { queryKeys } from "../lib/queries.ts";
 import { settlementText, settleTrip, withoutParticipant } from "../lib/trip-split.ts";
+import { AlertDialog } from "../ui/AlertDialog.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
+import { useSheetTelegramBack } from "../ui/useDiscardChanges.tsx";
 import "./TripSplitSheet.css";
 
 function Entry({ expense, people, payment, onChange }: {
@@ -64,6 +67,11 @@ type Confirmation = { message: string } & (
   | { action: "delete" | "leave" | "refresh" }
   | { action: "removeTraveler"; proceed: () => void }
 );
+
+function splitValues({ participants, payments }: TripSplitReport) {
+  return JSON.stringify([participants, payments.toSorted((a, b) => a.expenseId - b.expenseId)
+    .map(({ expenseId, payer, shares }) => [expenseId, payer, shares.toSorted((a, b) => a - b)])]);
+}
 
 function Editor({ data, onChange, ask }: {
   ask: (confirmation: Confirmation) => void;
@@ -190,6 +198,8 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
   });
   const [confirm, ask] = useState<Confirmation | null>(null);
   const [draft, setDraft] = useState<TripSplitReport | null>(null);
+  const initialValues = useRef("");
+  const short = useMediaQuery("(max-height: 480px)");
   const submitting = useRef(false);
   const save = useMutation({
     networkMode: "always",
@@ -205,9 +215,12 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
   const close = () => {
     if (save.isPending) return;
     if (confirm) ask(null);
-    else if (draft && writable) ask({ action: "leave", message: t("TripSplitSheet.leaveWithoutSavingTheSplit") });
+    else if (draft && writable && splitValues(draft) !== initialValues.current) {
+      ask({ action: "leave", message: t("TripSplitSheet.leaveWithoutSavingTheSplit") });
+    }
     else onClose();
   };
+  useSheetTelegramBack(close);
   const names = draft?.participants.map((name) => name.trim().toLowerCase()) ?? [];
   const invalid = draft && (!names.every(Boolean) || new Set(names).size !== names.length
     ? t("TripSplitSheet.giveEachTravelerADifferentName") : draft.payments.some((p) => !p.shares.length)
@@ -229,7 +242,9 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
   const submit = () => {
     if (busy || !current || !writable || stale || invalid) return;
     if (!draft) {
-      setDraft(current.participants.length ? current : { ...current, participants: ["", ""] });
+      const initial = current.participants.length ? current : { ...current, participants: ["", ""] };
+      initialValues.current = splitValues(initial);
+      setDraft(initial);
       return;
     }
     void saveSplit({ revision: draft.revision, participants: draft.participants, payments: draft.payments });
@@ -248,30 +263,15 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
       }
     }
   };
+  const action = current && writable && <button className="sheet-primary-btn trip-primary-action" type="button"
+    disabled={busy || !!stale || !!invalid} onClick={submit}>
+    {save.isPending ? t("TripSplitSheet.saving") : draft ? t("TripSplitSheet.saveSplit") : current.participants.length ? t("TripSplitSheet.editSplit") : t("TripSplitSheet.splitExpenses")}
+  </button>;
   return (
     <Sheet key={draft ? "edit" : "result"} open formLayout focusOnOpen focusableBody
       title={t("TripSplitSheet.sharedExpenses2")} onClose={close} dismissDisabled={save.isPending}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={close} disabled={save.isPending}>{t("TripSplitSheet.back")}</button>}
-      bottomAction={current && writable && (confirm ? <>
-        <div role="alert" className="sheet-error-box">{confirm.message}</div>
-        <div className="trip-actions flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
-          <button type="button" className="maintenance-action" onClick={() => ask(null)}>{t("TripSplitSheet.cancel")}</button>
-          <button type="button" className="maintenance-action danger"
-            disabled={confirm.action === "delete" ? busy || !!stale : confirm.action === "refresh" ? disconnected || query.isFetching : false}
-            onClick={() => void confirmAction(confirm)}>{t("TripSplitSheet.confirm")}</button>
-        </div>
-      </> : <>
-        {stale && <div className="sheet-error-box">
-          <span role="alert">{t("TripSplitSheet.theDataHasChanged")}</span>{" "}
-          <button className="section-action" type="button" disabled={disconnected || query.isFetching}
-            onClick={() => ask({ action: "refresh", message: t("TripSplitSheet.replaceYourEditsWithTheSavedData") })}>{t("TripSplitSheet.refreshSplit")}</button>
-        </div>}
-        {save.error && !stale && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}</div>}
-        {invalid && <div className="maintenance-meta">{invalid}</div>}
-        <button className="sheet-primary-btn trip-primary-action" type="button" disabled={busy || !!stale || !!invalid} onClick={submit}>
-          {save.isPending ? t("TripSplitSheet.saving") : draft ? t("TripSplitSheet.saveSplit") : current.participants.length ? t("TripSplitSheet.editSplit") : t("TripSplitSheet.splitExpenses")}
-        </button>
-      </>)}>
+      bottomAction={!short && action}>
       <div className="trip-split">
         <div className="trip-title flex gap-3 items-start wrap-anywhere"><h3>{trip.name}</h3></div>
         {(query.error || disconnected) && <div className="maintenance-query-state trip-query-state">
@@ -280,14 +280,25 @@ export function TripSplitSheet({ trip, writable, offline, onClose }: {
         </div>}
         {query.isLoading && !disconnected && <p className="maintenance-meta" role="status">{t("TripSplitSheet.loadingExpenses")}</p>}
         {draft && writable ? (
-          <fieldset disabled={save.isPending || !!confirm || !!stale}>
+          <fieldset disabled={save.isPending || !!stale}>
             <Editor data={draft} ask={ask} onChange={(next) => { setDraft(next); if (save.error) save.reset(); }} />
             {!!report?.participants.length && <button className="maintenance-action danger trip-split-delete justify-self-start" type="button" disabled={busy || !!stale}
               onClick={() => ask({ action: "delete", message: t("TripSplitSheet.deleteTravelersAndTheSplitExpensesWillRemain") })}>{t("TripSplitSheet.deleteSplit")}</button>}
           </fieldset>
         ) : report && <Result key={report.revision} data={report} name={trip.name} />}
         {!writable && <p className="maintenance-meta">{t("TripSplitSheet.thisSplitIsReadOnly")}</p>}
+        {writable && stale && <div className="sheet-error-box">
+          <span role="alert">{t("TripSplitSheet.theDataHasChanged")}</span>{" "}
+          <button className="section-action" type="button" disabled={disconnected || query.isFetching}
+            onClick={() => ask({ action: "refresh", message: t("TripSplitSheet.replaceYourEditsWithTheSavedData") })}>{t("TripSplitSheet.refreshSplit")}</button>
+        </div>}
+        {writable && save.error && !stale && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}</div>}
+        {writable && invalid && <div className="maintenance-meta" role="status">{invalid}</div>}
+        {short && action}
       </div>
+      {confirm && writable && <AlertDialog title={confirm.message} cancelLabel={t("TripSplitSheet.cancel")}
+        confirmLabel={t("TripSplitSheet.confirm")} onCancel={() => ask(null)}
+        onConfirm={() => void confirmAction(confirm)} />}
     </Sheet>
   );
 }

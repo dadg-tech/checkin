@@ -48,7 +48,7 @@ test("Telegram SDK scans one receipt and leaves the expense unsaved", async ({ p
   await page.goto("/#" + launch);
   await expect.poll(events).toContain("web_app_request_safe_area");
   const dialog = await openExpense(page);
-  const details = dialog.getByRole("button", { name: /Комментарий и чек/ });
+  const details = dialog.getByRole("button", { name: /Добавить чек или комментарий/ });
   if (await details.getAttribute("aria-expanded") !== "true") await details.click();
   const writes: string[] = [];
   page.on("request", request => {

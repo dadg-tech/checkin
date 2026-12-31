@@ -1,0 +1,779 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T14:35:00Z",
+  "title": "Design System: Check-in",
+  "extensions": {
+    "colorMeta": {
+      "bavarian-steel": {
+        "role": "primary",
+        "displayName": "Bavarian Steel Blue",
+        "canonical": "#225783",
+        "tonalRamp": [
+          "#0a1d2e",
+          "#12304a",
+          "#194366",
+          "#225783",
+          "#3e74a1",
+          "#6b9bc2",
+          "#a8cae3",
+          "#e0efff"
+        ]
+      },
+      "bavarian-steel-deep": {
+        "role": "primary",
+        "displayName": "Bavarian Steel Deep",
+        "canonical": "#163d60",
+        "tonalRamp": [
+          "#071624",
+          "#0d243a",
+          "#163d60",
+          "#22537d",
+          "#3d6f9a",
+          "#6d98bd",
+          "#a9c7e0",
+          "#e3eef8"
+        ]
+      },
+      "sky-instrument": {
+        "role": "primary",
+        "displayName": "Sky Instrument Blue",
+        "canonical": "#a2d4ff",
+        "tonalRamp": [
+          "#0f2233",
+          "#1b3a54",
+          "#28557a",
+          "#3e79a8",
+          "#65a4d6",
+          "#a2d4ff",
+          "#cde7ff",
+          "#edf6ff"
+        ]
+      },
+      "cobalt-signal": {
+        "role": "primary",
+        "displayName": "Cobalt Signal",
+        "canonical": "#0064d7",
+        "tonalRamp": [
+          "#001c40",
+          "#00316b",
+          "#00499e",
+          "#0064d7",
+          "#2b82eb",
+          "#64adff",
+          "#a8d2ff",
+          "#e0edff"
+        ]
+      },
+      "bavarian-wash": {
+        "role": "primary",
+        "displayName": "Bavarian Wash",
+        "canonical": "#e0efff",
+        "tonalRamp": [
+          "#112233",
+          "#1b334b",
+          "#294c6e",
+          "#3e6c96",
+          "#6493bd",
+          "#95bde0",
+          "#c2ddf5",
+          "#e0efff"
+        ]
+      },
+      "bavarian-wash-dark": {
+        "role": "primary",
+        "displayName": "Bavarian Wash Dark",
+        "canonical": "#1b334b",
+        "tonalRamp": [
+          "#0c1926",
+          "#1b334b",
+          "#274869",
+          "#39618a",
+          "#5882ad",
+          "#85abcf",
+          "#b6d1e8",
+          "#e3eef7"
+        ]
+      },
+      "graphite-showroom": {
+        "role": "neutral",
+        "displayName": "Graphite Showroom",
+        "canonical": "#111b29",
+        "tonalRamp": [
+          "#090f17",
+          "#111b29",
+          "#1d2c40",
+          "#2d415c",
+          "#475d7a",
+          "#7287a3",
+          "#aab9cc",
+          "#e3e9f2"
+        ]
+      },
+      "porcelain-ice": {
+        "role": "neutral",
+        "displayName": "Porcelain Ice",
+        "canonical": "#f4f8fd",
+        "tonalRamp": [
+          "#1a222b",
+          "#2c3745",
+          "#445263",
+          "#647487",
+          "#8c9cad",
+          "#b5c3d1",
+          "#dbe4ee",
+          "#f4f8fd"
+        ]
+      },
+      "canvas-light": {
+        "role": "neutral",
+        "displayName": "Pure White Canvas",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#1f1f1f",
+          "#383838",
+          "#575757",
+          "#7a7a7a",
+          "#9e9e9e",
+          "#c2c2c2",
+          "#e3e3e3",
+          "#ffffff"
+        ]
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "True Black Canvas",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#000000",
+          "#141414",
+          "#262626",
+          "#404040",
+          "#6b6b6b",
+          "#a3a3a3",
+          "#d4d4d4",
+          "#fafafa"
+        ]
+      },
+      "surface-alabaster": {
+        "role": "neutral",
+        "displayName": "Alabaster Card",
+        "canonical": "#fafbfd",
+        "tonalRamp": [
+          "#1b2026",
+          "#2d353e",
+          "#444e59",
+          "#64707d",
+          "#8c97a3",
+          "#b6c0ca",
+          "#dce2e8",
+          "#fafbfd"
+        ]
+      },
+      "surface-mist": {
+        "role": "neutral",
+        "displayName": "Mist Group Surface",
+        "canonical": "#eff3f7",
+        "tonalRamp": [
+          "#1a2026",
+          "#2b343d",
+          "#424e59",
+          "#606e7c",
+          "#8795a3",
+          "#b1bdc9",
+          "#d6dfe8",
+          "#eff3f7"
+        ]
+      },
+      "surface-frost": {
+        "role": "neutral",
+        "displayName": "Frost Press Surface",
+        "canonical": "#e5ebf2",
+        "tonalRamp": [
+          "#192028",
+          "#2a3440",
+          "#3f4c5c",
+          "#5c6c7e",
+          "#8293a6",
+          "#abb9c9",
+          "#cfd9e4",
+          "#e5ebf2"
+        ]
+      },
+      "surface-carbon": {
+        "role": "neutral",
+        "displayName": "Carbon Dark Card",
+        "canonical": "#13171d",
+        "tonalRamp": [
+          "#0a0d10",
+          "#13171d",
+          "#202731",
+          "#333d4a",
+          "#4e5b6c",
+          "#778496",
+          "#adb7c4",
+          "#e4e8ee"
+        ]
+      },
+      "surface-slate": {
+        "role": "neutral",
+        "displayName": "Slate Dark Group",
+        "canonical": "#1c222a",
+        "tonalRamp": [
+          "#0d1014",
+          "#1c222a",
+          "#2b333f",
+          "#3e4959",
+          "#5b687a",
+          "#838fa1",
+          "#b5becb",
+          "#e6eaf0"
+        ]
+      },
+      "surface-graphite": {
+        "role": "neutral",
+        "displayName": "Graphite Dark Press",
+        "canonical": "#282f38",
+        "tonalRamp": [
+          "#111519",
+          "#1f252c",
+          "#282f38",
+          "#3d4754",
+          "#5c6878",
+          "#8591a1",
+          "#b6bfcc",
+          "#e7ebf0"
+        ]
+      },
+      "surface-sheet-dark": {
+        "role": "neutral",
+        "displayName": "Dark Sheet Surface",
+        "canonical": "#161b21",
+        "tonalRamp": [
+          "#0b0e12",
+          "#161b21",
+          "#242c36",
+          "#374250",
+          "#546172",
+          "#7d8a9b",
+          "#b1bac7",
+          "#e5e9ef"
+        ]
+      },
+      "ink-obsidian": {
+        "role": "neutral",
+        "displayName": "Obsidian Ink",
+        "canonical": "#0a0a0a",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#1f1f1f",
+          "#363636",
+          "#545454",
+          "#787878",
+          "#a1a1a1",
+          "#cccccc",
+          "#f5f5f5"
+        ]
+      },
+      "ink-steel": {
+        "role": "neutral",
+        "displayName": "Steel Secondary Ink",
+        "canonical": "#49596a",
+        "tonalRamp": [
+          "#151c24",
+          "#24303d",
+          "#354454",
+          "#49596a",
+          "#67798c",
+          "#8e9fae",
+          "#bcc8d4",
+          "#e8eef3"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Meta Ink",
+        "canonical": "#5b6773",
+        "tonalRamp": [
+          "#191e24",
+          "#2b333b",
+          "#414b55",
+          "#5b6773",
+          "#798591",
+          "#9da7b2",
+          "#c5ccd4",
+          "#ebeff2"
+        ]
+      },
+      "ink-snow": {
+        "role": "neutral",
+        "displayName": "Snow Dark Ink",
+        "canonical": "#fafafa",
+        "tonalRamp": [
+          "#1a1a1a",
+          "#333333",
+          "#525252",
+          "#757575",
+          "#9c9c9c",
+          "#c2c2c2",
+          "#e0e0e0",
+          "#fafafa"
+        ]
+      },
+      "ink-silver": {
+        "role": "neutral",
+        "displayName": "Silver Dark Secondary",
+        "canonical": "#b6bfcb",
+        "tonalRamp": [
+          "#1b1f24",
+          "#2e353d",
+          "#47505c",
+          "#667180",
+          "#8c97a6",
+          "#b6bfcb",
+          "#d6dce4",
+          "#f0f3f7"
+        ]
+      },
+      "ink-ash": {
+        "role": "neutral",
+        "displayName": "Ash Dark Muted",
+        "canonical": "#98a4b4",
+        "tonalRamp": [
+          "#181d24",
+          "#29313b",
+          "#3f4a59",
+          "#5c687a",
+          "#7c899c",
+          "#98a4b4",
+          "#c5cdd8",
+          "#eaedf2"
+        ]
+      },
+      "signal-danger": {
+        "role": "semantic",
+        "displayName": "Signal Danger",
+        "canonical": "#c8231b",
+        "tonalRamp": [
+          "#3d0907",
+          "#69110d",
+          "#991a14",
+          "#c8231b",
+          "#e04c45",
+          "#f0817c",
+          "#f9bbb8",
+          "#fdecea"
+        ]
+      },
+      "signal-danger-dark": {
+        "role": "semantic",
+        "displayName": "Signal Danger Dark",
+        "canonical": "#ff6b63",
+        "tonalRamp": [
+          "#381816",
+          "#661d19",
+          "#9c2822",
+          "#d43d35",
+          "#ff6b63",
+          "#ff9690",
+          "#ffc5c2",
+          "#ffeceb"
+        ]
+      },
+      "signal-success": {
+        "role": "semantic",
+        "displayName": "Signal Success",
+        "canonical": "#14783a",
+        "tonalRamp": [
+          "#062914",
+          "#0b4220",
+          "#0f5c2c",
+          "#14783a",
+          "#2e9957",
+          "#62bc84",
+          "#a3dab8",
+          "#e7f6ec"
+        ]
+      },
+      "signal-success-dark": {
+        "role": "semantic",
+        "displayName": "Signal Success Dark",
+        "canonical": "#4ade80",
+        "tonalRamp": [
+          "#10321d",
+          "#154f2b",
+          "#1c733d",
+          "#289c54",
+          "#4ade80",
+          "#82ebaa",
+          "#bbf5d0",
+          "#e9fcf0"
+        ]
+      },
+      "signal-warning": {
+        "role": "semantic",
+        "displayName": "Signal Warning",
+        "canonical": "#a35200",
+        "tonalRamp": [
+          "#361a00",
+          "#592d00",
+          "#7d3f00",
+          "#a35200",
+          "#c9741e",
+          "#e39d56",
+          "#f2c99d",
+          "#fff3e0"
+        ]
+      },
+      "signal-warning-dark": {
+        "role": "semantic",
+        "displayName": "Signal Warning Dark",
+        "canonical": "#fbbf24",
+        "tonalRamp": [
+          "#35260d",
+          "#5c3f0e",
+          "#8a5c0f",
+          "#bd7e11",
+          "#f0a419",
+          "#fbbf24",
+          "#fdd975",
+          "#fef3cc"
+        ]
+      },
+      "cat-service": {
+        "role": "domain",
+        "displayName": "Service Violet",
+        "canonical": "#69558f",
+        "tonalRamp": [
+          "#1f182b",
+          "#352a4a",
+          "#4e3e6b",
+          "#69558f",
+          "#8774ab",
+          "#a898c7",
+          "#ccc2e0",
+          "#efecf7"
+        ]
+      },
+      "cat-wash": {
+        "role": "domain",
+        "displayName": "Wash Teal",
+        "canonical": "#266a61",
+        "tonalRamp": [
+          "#0b2421",
+          "#143b36",
+          "#1d524b",
+          "#266a61",
+          "#448c82",
+          "#72b0a8",
+          "#a8d2cd",
+          "#e4f2f0"
+        ]
+      },
+      "cat-parking": {
+        "role": "domain",
+        "displayName": "Parking Amber",
+        "canonical": "#965023",
+        "tonalRamp": [
+          "#2e180a",
+          "#4f2a12",
+          "#733d1a",
+          "#965023",
+          "#b87144",
+          "#d49974",
+          "#e8c2aa",
+          "#f7ebe4"
+        ]
+      },
+      "cat-insurance": {
+        "role": "domain",
+        "displayName": "Insurance Olive",
+        "canonical": "#595f36",
+        "tonalRamp": [
+          "#1d1f11",
+          "#31351d",
+          "#454a2a",
+          "#595f36",
+          "#7a8054",
+          "#9fa47d",
+          "#c6c9b0",
+          "#eff0e6"
+        ]
+      },
+      "cat-tires": {
+        "role": "domain",
+        "displayName": "Tires Burgundy",
+        "canonical": "#923b55",
+        "tonalRamp": [
+          "#2e121a",
+          "#4f1f2e",
+          "#702d41",
+          "#923b55",
+          "#b35b75",
+          "#cf889d",
+          "#e5b8c6",
+          "#f7e8ed"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Primary odometer totals, hero vehicle KPIs, and top-level monetary summaries."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Screen titles and major report headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sheet headers, section headers, and card titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose copy, notes, and zoom-safe 16px minimum form inputs."
+      },
+      "row": {
+        "displayName": "Row",
+        "purpose": "Grouped list rows, ledger entries, and navigation items."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, field labels, and tab triggers."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Timestamps, badges, and secondary helper lines."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Fine metadata and chart axis labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "elev-1",
+        "value": "0 1px 2px rgb(0 0 0 / .04), 0 4px 16px -8px rgb(0 0 0 / .08)",
+        "purpose": "Resting cards and glass buttons in light mode."
+      },
+      {
+        "name": "elev-2",
+        "value": "0 2px 6px rgb(0 0 0 / .05), 0 12px 32px -12px rgb(0 0 0 / .14)",
+        "purpose": "Floating bottom dock, popovers, toasts, and notices."
+      },
+      {
+        "name": "elev-3",
+        "value": "0 -8px 40px -8px rgb(0 0 0 / .18)",
+        "purpose": "Bottom drawers and modal sheets."
+      },
+      {
+        "name": "elev-cover",
+        "value": "0 20px 58px -24px rgb(26 48 76 / .31), 0 2px 5px rgb(26 48 76 / .05)",
+        "purpose": "Hero vehicle showroom card."
+      },
+      {
+        "name": "elev-dark-edge",
+        "value": "0 0 0 1px rgb(200 222 255 / .115)",
+        "purpose": "Crisp hairline separation for cards and sheets in dark mode."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px #ffffff, 0 0 0 4px #225783",
+        "purpose": "Double-ring keyboard focus indicator."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Standard UI entrances, micro-interactions, and press recovery."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Sheet openings, canvas recess, and iOS-like drawer curves."
+      },
+      {
+        "name": "ease-spring",
+        "value": "cubic-bezier(0.32, 1.28, 0.62, 1)",
+        "purpose": "Confirmations and playful micro-overshoot accents."
+      },
+      {
+        "name": "duration-press",
+        "value": "100ms",
+        "purpose": "Button and dock tactile press compression."
+      },
+      {
+        "name": "duration-state",
+        "value": "160ms",
+        "purpose": "State swaps, focus transitions, and icon nudges."
+      },
+      {
+        "name": "duration-tab",
+        "value": "220ms",
+        "purpose": "Tab content transitions and selection pills."
+      },
+      {
+        "name": "duration-enter",
+        "value": "250ms",
+        "purpose": "Confirm badges and element entrances."
+      },
+      {
+        "name": "duration-sheet",
+        "value": "320ms",
+        "purpose": "Modal sheets and drawers."
+      },
+      {
+        "name": "spring-snappy",
+        "value": "stiffness: 520, damping: 40, mass: 0.8",
+        "purpose": "Framer Motion snappy control transitions."
+      },
+      {
+        "name": "spring-sheet",
+        "value": "stiffness: 380, damping: 38",
+        "purpose": "Framer Motion sheet settle."
+      },
+      {
+        "name": "spring-gentle",
+        "value": "stiffness: 220, damping: 28",
+        "purpose": "Framer Motion gentle layout shifts."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-narrow",
+        "value": "360px"
+      },
+      {
+        "name": "compact-max",
+        "value": "520px"
+      },
+      {
+        "name": "wide",
+        "value": "768px"
+      },
+      {
+        "name": "content-max",
+        "value": "1180px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Showroom Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary architectural action anchored to Graphite Showroom and Porcelain Ice.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save record</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 12px 20px; border: 0; border-radius: 16px; background: #111b29; color: #f4f8fd; font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; font-size: 0.875rem; font-weight: 550; line-height: 1.4; cursor: pointer; transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 100ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover { background: #1d2c40; } .ds-btn-primary:active { transform: scale(0.96); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #225783; }"
+    },
+    {
+      "name": "Inverted Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "High-contrast pill for quick-add and primary ledger actions.",
+      "html": "<button class=\"ds-btn-accent\" type=\"button\"><svg class=\"ds-ic\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M8 3.25v9.5M3.25 8h9.5\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>Add expense</button>",
+      "css": ".ds-btn-accent { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 18px; border: 0; border-radius: 999px; background: #0a0a0a; color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; font-size: 0.875rem; font-weight: 620; cursor: pointer; transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 100ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-accent:hover { background: #262626; } .ds-btn-accent:active { transform: scale(0.96); } .ds-btn-accent:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #225783; }"
+    },
+    {
+      "name": "Glass Action Button",
+      "kind": "button",
+      "refersTo": "button-glass",
+      "description": "Translucent optical button floating over vehicle cards and scrolling sheets.",
+      "html": "<button class=\"ds-btn-glass\" type=\"button\">Filter</button>",
+      "css": ".ds-btn-glass { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 999px; background: rgb(255 255 255 / 0.72); color: #0a0a0a; font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; font-size: 0.875rem; font-weight: 550; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -8px rgb(0 0 0 / 0.08); backdrop-filter: blur(22px) saturate(190%) brightness(1.04); cursor: pointer; transition: transform 100ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-glass:hover { background: rgb(255 255 255 / 0.88); } .ds-btn-glass:active { transform: scale(0.96); } .ds-btn-glass:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #225783; }"
+    },
+    {
+      "name": "Zoom-Safe Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Minimum 16px form input preventing iOS Safari auto-zoom.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Odometer (km)</span><input class=\"ds-input\" type=\"text\" value=\"84 312\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; } .ds-field-label { font-size: 0.8125rem; font-weight: 550; color: #49596a; } .ds-input { min-height: 44px; padding: 10px 14px; border: 1px solid rgb(38 59 82 / 0.12); border-radius: 12px; background: #eff3f7; color: #0a0a0a; font-family: inherit; font-size: 1rem; font-variant-numeric: tabular-nums; transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-input:hover { border-color: rgb(38 59 82 / 0.21); } .ds-input:focus-visible { outline: none; border-color: #225783; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #225783; }"
+    },
+    {
+      "name": "Segmented Choice Group",
+      "kind": "chip",
+      "refersTo": "choice-pill",
+      "description": "Single-choice segmented control for time ranges and presets.",
+      "html": "<div class=\"ds-choice-group\" role=\"radiogroup\" aria-label=\"Period\"><button class=\"ds-choice ds-choice-active\" type=\"button\" aria-checked=\"true\">Month</button><button class=\"ds-choice\" type=\"button\" aria-checked=\"false\">Quarter</button><button class=\"ds-choice\" type=\"button\" aria-checked=\"false\">Year</button></div>",
+      "css": ".ds-choice-group { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: #eff3f7; font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; } .ds-choice { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 9px; background: transparent; color: #49596a; font-size: 0.8125rem; font-weight: 550; cursor: pointer; transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-choice:hover { color: #0a0a0a; } .ds-choice-active { background: #fafbfd; color: #0a0a0a; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); } .ds-choice:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #225783; }"
+    },
+    {
+      "name": "Grouped List Card",
+      "kind": "card",
+      "refersTo": "card-grouped",
+      "description": "Grouped settings and expense ledger rows with hairline dividers.",
+      "html": "<div class=\"ds-card-grouped\"><div class=\"ds-row\"><span class=\"ds-row-dot\" style=\"background:#225783\"></span><span class=\"ds-row-title\">Fuel · 54.2 L</span><span class=\"ds-row-amount\">3 420 ₽</span></div><div class=\"ds-row\"><span class=\"ds-row-dot\" style=\"background:#69558f\"></span><span class=\"ds-row-title\">Oil service</span><span class=\"ds-row-amount\">14 800 ₽</span></div></div>",
+      "css": ".ds-card-grouped { border-radius: 20px; background: #fafbfd; border: 1px solid rgb(38 59 82 / 0.12); box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -8px rgb(0 0 0 / 0.08); overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; } .ds-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 12px 16px; color: #0a0a0a; font-size: 0.9375rem; font-weight: 550; } .ds-row + .ds-row { border-top: 1px solid rgb(38 59 82 / 0.12); } .ds-row:hover { background: #eff3f7; } .ds-row-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; } .ds-row-title { flex: 1; } .ds-row-amount { font-variant-numeric: tabular-nums; font-weight: 620; }"
+    },
+    {
+      "name": "Vehicle Showroom Panel",
+      "kind": "custom",
+      "refersTo": "card-showroom",
+      "description": "Permanent deep graphite showcase card anchoring the active car and odometer.",
+      "html": "<section class=\"ds-showroom\"><div class=\"ds-showroom-top\"><span class=\"ds-showroom-badge\">BMW 530i</span><span class=\"ds-showroom-meta\">248 h engine</span></div><div class=\"ds-showroom-odo\">84 312 <span class=\"ds-showroom-unit\">km</span></div><div class=\"ds-showroom-sub\">Next oil service in 1 688 km</div></section>",
+      "css": ".ds-showroom { padding: 20px; border-radius: 24px; background: #111b29; color: #f4f8fd; box-shadow: 0 20px 58px -24px rgb(26 48 76 / 0.31), 0 2px 5px rgb(26 48 76 / 0.05); font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; } .ds-showroom-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .ds-showroom-badge { font-size: 0.875rem; font-weight: 620; letter-spacing: -0.01em; } .ds-showroom-meta { font-size: 0.8125rem; color: #bfd0e1; font-variant-numeric: tabular-nums; } .ds-showroom-odo { font-size: 2.125rem; font-weight: 700; line-height: 1.16; letter-spacing: -0.024em; font-variant-numeric: tabular-nums; } .ds-showroom-unit { font-size: 1rem; font-weight: 550; color: #bfd0e1; } .ds-showroom-sub { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(195 221 253 / 0.19); font-size: 0.8125rem; color: #ffc783; }"
+    },
+    {
+      "name": "Compact Glass Dock",
+      "kind": "nav",
+      "refersTo": "nav-dock",
+      "description": "Floating translucent navigation pill for compact mobile viewports (<768 px).",
+      "html": "<nav class=\"ds-dock\" aria-label=\"Primary\"><button class=\"ds-dock-tab ds-dock-active\" type=\"button\">Garage</button><button class=\"ds-dock-tab\" type=\"button\">Expenses</button><button class=\"ds-dock-tab\" type=\"button\">Service</button></nav>",
+      "css": ".ds-dock { display: inline-flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; background: rgb(255 255 255 / 0.72); border: 1px solid rgb(0 0 0 / 0.06); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 2px 6px rgb(0 0 0 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.14); backdrop-filter: blur(22px) saturate(190%) brightness(1.04); font-family: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif; } .ds-dock-tab { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: #49596a; font-size: 0.875rem; font-weight: 550; cursor: pointer; transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-dock-tab:hover { color: #0a0a0a; } .ds-dock-active { background: rgb(34 87 131 / 0.1); color: #225783; font-weight: 620; } .ds-dock-tab:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #225783; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Private Showroom",
+    "overview": "Check-in treats a personal vehicle like an engineered instrument in a quiet, private showroom. The vehicle panel sits on a deep graphite stage while every financial ledger, odometer reading, and service schedule breathes on crisp porcelain-white or true-black surfaces. Nothing competes with the car or the numbers: chrome recedes into translucent optical glass, accents stay disciplined to automotive steel blue, and every screen earns its pixels through immediate utility.\n\nThe interface adapts fluently between a thumb-first compact layout (below 768 px, tailored for mobile PWA and Telegram Mini App) and a calm wide workspace (from 768 px upward). Rather than mimicking flashy automotive gauges or neon dashboards, Check-in relies on native-feeling spring physics, tabular numerals, and crisp hairline separation so daily expense logging feels instantaneous and twelve-month ownership analysis reads like a precision ledger.\n\nWe explicitly reject neon or cyberpunk dashboards, decorative novelty speedometers, heavy muddy drop shadows in dark mode, and loud gradients layered over data.",
+    "keyCharacteristics": [
+      "Graphite Showroom Stage: Vehicle identity lives on deep graphite (#111b29) with porcelain-ice typography (#f4f8fd), anchoring the garage in both light and dark themes.",
+      "Porcelain & Obsidian Clarity: Pure white (#ffffff) and true black (#000000) canvases paired with cool blue-gray neutral steps keep numbers effortlessly scannable.",
+      "Restrained Optical Glass: Translucent floating docks, buttons, and sheets carry specular top highlights with automatic opaque fallbacks under reduced transparency.",
+      "Native-Grade Tactility: 44 px minimum touch targets, damped spring motion, and full keyboard reachability across compact and wide layouts."
+    ],
+    "rules": [
+      {
+        "name": "The Showroom Anchor Rule",
+        "body": "Keep the vehicle showcase panel on Graphite Showroom (#111b29) with Porcelain Ice (#f4f8fd) ink across both light and dark themes so the car remains the calm visual anchor of the garage.",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Literal-Color Rule",
+        "body": "Never hardcode hex or RGB values inside component stylesheets; bind exclusively to semantic tokens in web/src/styles/tokens.css and verify with npm run lint:colors.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every changing monetary amount, odometer figure, and timer must use tabular numerals (font-variant-numeric: tabular-nums) and Number rolling digits where live updates occur, while prose summaries stay plain text.",
+        "section": "typography"
+      },
+      {
+        "name": "The Crisp Dark Edge Rule",
+        "body": "In dark mode, separate cards and sheets with a 1 px cool hairline (var(--line)) instead of heavy drop shadows, reserving blur shadows strictly for floating overlays (--elev-2).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do bind every surface, text, border, and category color to semantic CSS variables in web/src/styles/tokens.css and verify with npm run lint:colors.",
+      "Do enforce a minimum 44 px touch target (--tap-size) and 16 px minimum font size on form inputs across mobile and Telegram Mini App viewports.",
+      "Do pair every status color (--danger, --warning, --success) with a text label or icon so state is never conveyed by color alone.",
+      "Do use tabular numerals (tabular-nums) for all monetary totals, fuel volumes, and odometer values.",
+      "Do provide opaque --surface-sheet fallbacks for GlassSurface under prefers-reduced-transparency: reduce and zero-duration transitions under prefers-reduced-motion: reduce.",
+      "Do keep the original BMW silhouette and checkmark app mark (/icons/icon-192.png) in its original colors."
+    ],
+    "donts": [
+      "Don't introduce neon accents, cyberpunk dark dashboards, or decorative novelty speedometers/gauges.",
+      "Don't use heavy muddy drop shadows in dark mode; use 0 0 0 1px var(--line) hairline separation instead.",
+      "Don't layer loud gradients over financial data, charts, or ledger rows.",
+      "Don't hardcode literal hex/RGB colors or custom ad-hoc box-shadow values in component stylesheets.",
+      "Don't break vertical scrolling with horizontal swipes or hide critical actions without accessible tap and keyboard equivalents.",
+      "Don't couple print layouts or exported share cards to live screen dark/light theme overrides."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "f870c9b21ef36ca3053412281d01ed89729d59eaab0ab7d1b3152a3962627c1b"
+  }
+}

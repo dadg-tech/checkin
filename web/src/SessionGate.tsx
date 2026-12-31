@@ -53,6 +53,7 @@ const loadTransferOffer = () =>
   import("./components/TransferOfferPreview.tsx").then(m => ({ default: m.TransferOfferPreview }));
 const AuthScreen = lazy(() => import("./components/AuthScreen.tsx").then(m => ({ default: m.AuthScreen })));
 const AdminPanel = lazy(() => import("./components/AdminPanel.tsx"));
+const demoKey = "checkin:demo-user";
 
 type MiniAppAuthState =
   | { status: "idle" }
@@ -73,11 +74,15 @@ export function SessionGate() {
     installState,
   } = useAppEnvironment();
   const [loggedOutManually, setLoggedOutManually] = useState(false);
-  const [demoUserId, setDemoUserId] = useState<number>();
+  const [demoUserId, setDemoUserId] = useState(() => {
+    try { return Number(sessionStorage.getItem(demoKey)) || undefined; }
+    catch { return undefined; }
+  });
   useEffect(() => {
-    if (demoUserId == null) return;
-    const timer = window.setTimeout(() => setDemoUserId(undefined), 4500);
-    return () => window.clearTimeout(timer);
+    try {
+      if (demoUserId) sessionStorage.setItem(demoKey, String(demoUserId));
+      else sessionStorage.removeItem(demoKey);
+    } catch { /* Keep the demo label in memory when storage is disabled. */ }
   }, [demoUserId]);
   const [miniAppAuth, setMiniAppAuth] = useState<MiniAppAuthState>({ status: "idle" });
   const [refreshingAccess, setRefreshingAccess] = useState(false);
@@ -109,9 +114,8 @@ export function SessionGate() {
     void api.refreshAccess()
       .then(async (session) => {
         if (!await applyAccessRefresh(queryClient, userId, session)) return;
-        if (session.access?.status !== "club_member") {
-          setAccessNotice({ userId, text: t("SessionGate.membershipUnconfirmedJoinDADGGarageWithThisTelegram") });
-        }
+        setAccessNotice({ userId, text: accountReadOnly(session.access)
+          ? t("R5Account.accessUnconfirmed") : t("R5Account.accessChecked") });
       })
       .catch(error => setAccessNotice({
         userId, text: getErrorMessage(error), unavailable: error instanceof ApiError && error.code === "access_unavailable",
@@ -227,6 +231,7 @@ export function SessionGate() {
   const handleLoggedOut = useCallback(() => {
     clearTransfer(true);
     setGarageURL(null);
+    setDemoUserId(undefined);
     setLoggedOutManually(true);
     setMiniAppAuth({ status: "idle" });
   }, [clearTransfer]);
@@ -245,7 +250,7 @@ export function SessionGate() {
     return (
       <SessionOfflineView
         isOnline={isOnline}
-        onRetryConnection={handleRetryConnection}
+        retrying={sessionQuery.isFetching}
         onRetry={() => void sessionQuery.refetch()}
       />
     );
@@ -324,6 +329,15 @@ export function SessionGate() {
     );
   }
 
+  if (admin.denied) {
+    return <main className="app-stage auth-screen">
+      <div className="auth-card">
+        <h1 className="auth-title">{t("SessionGate.adminOnly")}</h1>
+        <button type="button" className="auth-primary-btn" onClick={admin.exit}>{t("SessionGate.backToGarage")}</button>
+      </div>
+    </main>;
+  }
+
   if (admin.section) {
     return (
       <Suspense fallback={<div role="status">{t("SessionGate.loadingBetaManagement")}</div>}>
@@ -351,14 +365,12 @@ export function SessionGate() {
     <ModuleFeaturesContext.Provider value={sessionData.features}>
     <OfflineQueueProvider key={user.id} userId={user.id} isOnline={isOnline} canSync={canSyncOfflineQueue}>
     <GarageAccessProvider value={accessValue}>
-      {demoUserId === user.id && sessionData.authModes.devBypass && (
-        <div role="status" className="toast-pill demo-notice">{t("SessionGate.demoGarageSampleData")}</div>
-      )}
       {dadgNotice && (
         <DadgNoticeBanner notice={dadgNotice} onDismiss={() => setDadgNotice(null)} />
       )}
       <GarageWorkspace
         aiInsightsAvailable={sessionData.aiInsightsAvailable}
+        demoGarage={demoUserId === user.id && sessionData.authModes.devBypass}
         key={user.id}
         user={user}
         access={sessionData?.access}

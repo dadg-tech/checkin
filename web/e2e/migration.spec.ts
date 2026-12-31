@@ -7,7 +7,7 @@ async function settings(page: Page, telegramId: number) {
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.patch(path, { data: { name: "Migration car" } })).toBeOK();
   await page.goto("/");
-  const car = await openProfile(page, "backup");
+  const car = await openProfile(page, "export");
   const guide = car.locator(".recovery-guide");
   await guide.locator("summary").click();
   return { guide, path };
@@ -51,6 +51,12 @@ test("Fuelio category mapping and source metadata stay local until explicit prev
     if (request.url().includes("/expenses/csv/")) sent.push(request.url());
   });
   await sheet.getByLabel("Источник данных").selectOption("fuelio");
+  await sheet.getByLabel("Порядок даты").selectOption("dmy");
+  await page.keyboard.press("Escape");
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(sheet.getByLabel("Порядок даты")).toHaveValue("dmy");
+  await sheet.getByLabel("Порядок даты").selectOption("ymd");
   const data = [
     "## Vehicle", "Name,ImportCSVDateFormat,TankCount", "PrivateCarName,yyyy-MM-dd,1",
     "## Log", "Data,Odo (mi),Fuel (us gallons),Full,Price (optional),Notes (optional),Missed,TankNumber",
@@ -63,6 +69,10 @@ test("Fuelio category mapping and source metadata stay local until explicit prev
   await sheet.getByLabel("Пробег в файле").selectOption("mi");
   await sheet.getByLabel("Объём в файле").selectOption("us-gal");
   await sheet.getByLabel("Custom").selectOption("service");
+  await sheet.getByLabel("Источник данных").selectOption("lubelogger-repair");
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(sheet.getByLabel("Источник данных")).toHaveValue("fuelio");
+  await expect(sheet.getByLabel("Custom")).toHaveValue("service");
   const send = sheet.getByRole("button", { name: "Сверить с журналом" });
   await expect(send).toBeDisabled();
   await sheet.getByRole("checkbox").check();

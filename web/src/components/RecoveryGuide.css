@@ -15,6 +15,7 @@
 .recovery-guide select {
   @apply w-full min-h-tap surface-panel text-inherit;
   font: inherit;
+  font-size: max(16px, var(--text-body));
   @apply frame-outline;
   border-radius: var(--space-2);
 }

@@ -130,7 +130,7 @@ function MarketChart({ months }: { months: MarketPoint[] }) {
 
 type Draft = { make: string; modelId: string; year: string };
 
-function MarketEditor({ car, watch, onClose }: {
+export function MarketEditor({ car, watch, onClose }: {
   car: CarResponse;
   watch: MarketWatch | null | undefined;
   onClose: () => void;

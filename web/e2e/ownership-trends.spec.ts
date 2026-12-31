@@ -78,6 +78,12 @@ test("порог расходов сохраняется отдельно для
   await expect(section.getByRole("status")).toContainText("Все расходы на километр");
   await threshold.fill("125");
   await expect(section.getByRole("status")).toHaveCount(0);
+  await threshold.fill("-10");
+  await expect(threshold).toHaveAttribute("aria-invalid", "true");
+  await expect(section.getByRole("alert")).toContainText("125%");
+  const bounds = await threshold.boundingBox();
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
   await page.reload();
   section = await trends(page);

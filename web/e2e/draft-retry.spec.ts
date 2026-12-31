@@ -32,8 +32,8 @@ async function openGarage(page: Page, account: number) {
   return { path, add, form, amount, save, upload, resume, restore, records };
 }
 
-test("Escape сохраняет правки позиций, остаток и файл разобранного чека", async ({ page }) => {
-  const { restore, records, upload } = await openGarage(page, 742313000);
+test("Назад и Escape сохраняют правки позиций, остаток и файл разобранного чека", async ({ page }) => {
+  const { restore, records, upload, form } = await openGarage(page, 742313000);
   await page.route("**/receipts/recognize", (route) => route.fulfill({ json: {
     amountKopecks: 90000, date: "2026-12-10", items: [
       { name: "Услуга", category: "other", amountKopecks: 75000 },
@@ -42,6 +42,9 @@ test("Escape сохраняет правки позиций, остаток и �
   } }));
   await (await upload()).setInputFiles("public/icons/icon-192.png");
   const review = page.getByRole("dialog", { name: "Разбор чека" });
+  await expect(review.getByLabel("Название позиции 1")).toBeVisible();
+  const corrections = review.locator('.receipt-line input:not([type="checkbox"]), .receipt-line select');
+  expect(await corrections.evaluateAll(fields => fields.length >= 6 && fields.every(field => field.getBoundingClientRect().height >= 44))).toBe(true);
   await review.getByLabel("Учесть Кофе").uncheck();
   await review.getByLabel("Название позиции 1").fill("Мойка кузова");
   await review.getByLabel("Категория, Мойка кузова").selectOption("wash");
@@ -49,6 +52,15 @@ test("Escape сохраняет правки позиций, остаток и �
   await review.getByLabel("Дата расхода").fill("2026-12-11");
   const remainder = review.getByLabel(/Не учитывать остаток 0,50/);
   await remainder.check();
+  await review.getByRole("button", { name: "Назад" }).click();
+  await form.getByRole("button", { name: "Разделить чек" }).click();
+  await expect(review.getByLabel("Учесть Кофе")).not.toBeChecked();
+  await expect(review.getByLabel("Дата расхода")).toHaveValue("2026-12-11");
+  await expect(remainder).toBeChecked();
+  await review.getByRole("button", { name: "Назад" }).click();
+  await restore();
+  await form.getByRole("button", { name: "Разделить чек" }).click();
+  await expect(remainder).toBeChecked();
   await restore();
   await expect(review.getByLabel("Учесть Кофе")).not.toBeChecked();
   await expect(review.getByLabel("Сумма в рублях, Мойка кузова")).toHaveValue("749,50");

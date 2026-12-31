@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CompleteMaintenanceRequest,
   CreateInspectionRequest,
@@ -35,9 +35,9 @@ import {
   workQueries,
 } from "./keys.ts";
 
-export function useMaintenanceQuery() {
+export function useMaintenanceQuery(enabled = true) {
   const { api: carApi, key } = useCarScope();
-  return useQuery({ queryKey: key(queryKeys.maintenance), queryFn: ({ signal }) => carApi.getMaintenance(signal) });
+  return useQuery({ queryKey: key(queryKeys.maintenance), queryFn: ({ signal }) => carApi.getMaintenance(signal), enabled });
 }
 
 export function useRecommendationsQuery(enabled = true) {
@@ -88,7 +88,7 @@ export function usePilotActions() {
     qc.setQueryData<PilotBoard>(queryKey, (board) => board && ({
       ...board, requests: [request, ...board.requests.filter((row) => row.id !== request.id)],
     }));
-    if (request.state === "confirmed") void invalidateCarQueries(qc, key, [...workQueries, queryKeys.serviceMap]);
+    if (request.state === "confirmed") void invalidateCarQueries(qc, key, workQueries);
   }
 
   function refresh() {
@@ -370,14 +370,16 @@ export function useDeleteWarrantyMutation() {
   return useGarageMutation(carApi.deleteWarranty, [queryKeys.warranties]);
 }
 
-export function useTiresQuery(enabled = true) {
-  const { api: carApi, key } = useCarScope();
-  return useQuery({
+export function tiresOptions({ api: carApi, key }: ReturnType<typeof useCarScope>) {
+  return queryOptions({
     queryKey: key(queryKeys.tires),
     queryFn: ({ signal }) => carApi.getTires(signal),
-    enabled,
     staleTime: 30_000,
   });
+}
+
+export function useTiresQuery(enabled = true) {
+  return useQuery({ ...tiresOptions(useCarScope()), enabled });
 }
 
 export function useSaveTiresMutation() {

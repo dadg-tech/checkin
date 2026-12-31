@@ -64,15 +64,33 @@
   @apply rounded-ui-md;
 }
 
+.demo-notice {
+  @apply shrink-0 text-center text-ui-label text-secondary;
+  padding: var(--space-1) var(--page-gutter);
+}
+
+.demo-notice:first-child { padding-top: max(var(--space-1), var(--safe-top)); }
+.demo-notice ~ .screen { --safe-top: 0px; }
+
 /* Offline / network status banner */
 .offline-banner {
-  @apply surface-base text-content;
+  @apply surface-base text-content overflow-y-auto overscroll-contain;
+  align-items: safe center;
+  max-block-size: max(72px, 30dvh);
   border-bottom: 0.5px solid var(--line-strong);
   padding: calc(8px + var(--safe-top)) calc(var(--page-gutter) + var(--safe-right)) 8px calc(var(--page-gutter) + var(--safe-left));
   @apply text-ui-meta;
   line-height: 1.35;
   z-index: var(--layer-connection);
 }
+
+.offline-banner summary {
+  @apply list-none cursor-pointer;
+}
+
+.offline-banner summary::-webkit-details-marker { display: none; }
+.offline-banner details[open] summary svg { transform: rotate(180deg); }
+.offline-banner[data-status="offline"] { padding-block: max(4px, var(--safe-top)) 4px; }
 
 .offline-dot {
   @apply size-[8px] rounded-control;
@@ -337,73 +355,75 @@
   @apply min-w-0;
 }
 
-/* toast skeletons */
-/* Forgiving floating Liquid Glass Toast / Undo pill */
-.toast-pill {
-  @apply absolute;
-  left: calc(var(--page-gutter) + var(--safe-left));
-  right: calc(var(--page-gutter) + var(--safe-right));
-  @apply top-auto;
-  bottom: calc(86px + var(--safe-bottom));
-  @apply surface-glass;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 0.75px solid var(--glass-border);
-  @apply text-content text-ui-label weight-medium;
-  padding: 4px 14px;
-  @apply min-h-[48px] rounded-panel flex items-center justify-between gap-2;
-  z-index: var(--layer-toast);
-  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .saved-check path { stroke-dasharray: 1; animation: draw-check var(--duration-tab) ease-out; }
-  @keyframes draw-check { from { stroke-dashoffset: 1; } }
-}
-
-.toast-action-btn {
-  @apply appearance-none frame-none surface-clear text-content min-w-tap;
-  font: inherit;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  @apply cursor-pointer;
-  padding: 2px 6px;
-  @apply rounded-ui-sm;
-}
-
-.toast-message {
-  @apply flex-1 wrap-anywhere;
-}
-
-.toast-dismiss {
-  @apply frame-reset surface-clear text-secondary size-tap;
-  margin-right: -8px;
-  @apply rounded-control cursor-pointer;
-}
-
-.toast-action-btn:focus-visible,
-.toast-dismiss:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -3px;
-  @apply elevation-flat;
-}
-
-@media (hover: hover) {
-  .toast-action-btn:hover,
-  .toast-dismiss:hover {
-    @apply opacity-80;
+@layer components {
+  /* toast skeletons */
+  /* Forgiving floating Liquid Glass Toast / Undo pill */
+  .toast-pill {
+    @apply absolute;
+    left: calc(var(--page-gutter) + var(--safe-left));
+    right: calc(var(--page-gutter) + var(--safe-right));
+    @apply top-auto;
+    bottom: calc(86px + var(--safe-bottom));
+    @apply surface-glass;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 0.75px solid var(--glass-border);
+    @apply text-content text-ui-label weight-medium;
+    padding: 4px 14px;
+    @apply min-h-[48px] rounded-panel flex items-center justify-between gap-2;
+    z-index: var(--layer-toast);
+    box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
   }
-}
 
-.saved-check {
-  @apply size-[22px] rounded-circle;
-  background: var(--success-soft);
-  @apply text-success;
-}
+  @media (prefers-reduced-motion: no-preference) {
+    .saved-check path { stroke-dasharray: 1; animation: draw-check var(--duration-tab) ease-out; }
+    @keyframes draw-check { from { stroke-dashoffset: 1; } }
+  }
 
-.toast-dismiss:active,
-.toast-action-btn:active {
-  @apply opacity-60;
+  .toast-action-btn {
+    @apply appearance-none frame-none surface-clear text-content min-w-tap;
+    font: inherit;
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    @apply cursor-pointer;
+    padding: 2px 6px;
+    @apply rounded-ui-sm;
+  }
+
+  .toast-message {
+    @apply flex-1 wrap-anywhere;
+  }
+
+  .toast-dismiss {
+    @apply frame-reset surface-clear text-secondary size-tap;
+    margin-right: -8px;
+    @apply rounded-control cursor-pointer;
+  }
+
+  .toast-action-btn:focus-visible,
+  .toast-dismiss:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+    @apply elevation-flat;
+  }
+
+  @media (hover: hover) {
+    .toast-action-btn:hover,
+    .toast-dismiss:hover {
+      @apply opacity-80;
+    }
+  }
+
+  .saved-check {
+    @apply size-[22px] rounded-circle;
+    background: var(--success-soft);
+    @apply text-success;
+  }
+
+  .toast-dismiss:active,
+  .toast-action-btn:active {
+    @apply opacity-60;
+  }
 }
 
 /* Structural shimmer skeletons (zero layout shift on lazy tab switch) */
@@ -523,12 +543,14 @@
     @apply gap-6;
   }
 
-  .toast-pill {
-    @apply left-auto;
-    right: max(var(--space-6), var(--safe-right));
-    @apply top-auto;
-    bottom: max(var(--space-6), var(--safe-bottom));
-    @apply w-auto min-w-[260px] max-w-[420px];
+  @layer components {
+    .toast-pill {
+      @apply left-auto;
+      right: max(var(--space-6), var(--safe-right));
+      @apply top-auto;
+      bottom: max(var(--space-6), var(--safe-bottom));
+      @apply w-auto min-w-[260px] max-w-[420px];
+    }
   }
 
   .loading-shell {

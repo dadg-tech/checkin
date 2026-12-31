@@ -4,7 +4,8 @@ import { ReadingInput } from "./ReadingInput.tsx";
 import { regional } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
 import { t } from "../lib/i18n.ts";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { formatDateRu, isValidIsoDate } from "../lib/date.ts";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type {
   CarPassport,
   CarPassportItem,
@@ -23,9 +24,11 @@ import {
 } from "../lib/queries.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { VinSuggestion } from "./VinLookup.tsx";
+import "./CarPassportSection.css";
 
 const MAX_ITEMS = 12;
 const MAX_INITIAL_ODOMETER_KM = 9_999_999;
+
 const EXAMPLES = t("CarPassportSection.storeYourTireSizeOilGradeAndPolicy");
 const POLICY_KINDS: { value: InsurancePolicyKind; label: string }[] = [
   { value: "osago", label: t("CarPassportSection.compulsoryLiabilityOSAGO") },
@@ -65,7 +68,7 @@ type PolicyDraft = {
   notes: string;
 };
 type SaveError = { message: string; inputId?: string };
-type CopyStatus = { label: string; message: string };
+type CopyStatus = { key: string; message: string };
 
 function parseInitialOdometer(input: string): number | null {
   const cleaned = input.trim().replace(/[\s\u00A0\u202F]+/g, "");
@@ -77,45 +80,61 @@ function parseInitialOdometer(input: string): number | null {
 function PassportRow({
   label,
   value,
+  period,
   copyLabel,
+  copyKey = copyLabel,
+  action,
   copyStatus,
   onCopy,
 }: {
   label: string;
   value: string;
+  period?: Pick<InsurancePolicy, "startDate" | "endDate">;
   copyLabel: string;
+  copyKey?: string;
+  action?: ReactNode;
   copyStatus: CopyStatus | null;
-  onCopy: (label: string, value: string) => void;
+  onCopy: (key: string, value: string) => void;
 }) {
   return (
     <div className="passport-row grid relative wrap-anywhere">
       <dt>{label}</dt>
       <dd>
-        <span>{value}</span>
+        {value && <span>{value}</span>}
+        {period && <span className="block">
+          {t("CarPassportSection.policyPeriod")}{" "}
+          <time className="inline-block" dateTime={period.startDate}>{formatDateRu(period.startDate, 0)}</time>
+          {" – "}<time className="inline-block" dateTime={period.endDate}>{formatDateRu(period.endDate, 0)}</time>
+        </span>}
         <div className="passport-note" role="status">
-          {copyStatus?.label === copyLabel ? copyStatus.message : null}
+          {copyStatus?.key === copyKey ? copyStatus.message : null}
         </div>
         <button
           type="button"
           className="passport-copy absolute grid place-items-center"
           aria-label={copyLabel}
           title={copyLabel}
-          onClick={() => onCopy(copyLabel, value)}
+          onClick={() => onCopy(copyKey, period
+            ? [value, `${formatDateRu(period.startDate, 0)} – ${formatDateRu(period.endDate, 0)}`].filter(Boolean).join(" · ")
+            : value)}
         >
           <Icon name="copy" size={18} />
         </button>
+        {action}
       </dd>
     </div>
   );
 }
 
-export function CarPassportSection({ open, save, profileBusy, readOnly, profilePlate, onEditingChange, onPlateSaved, vinTarget }: {
+export function CarPassportSection({ open, save, profileBusy, readOnly, profilePlate, onEditingChange, onPlateSaved, vinTarget, onDirtyChange, onBusyChange }: {
   open: boolean;
   save: ReturnType<typeof useSaveCarPassportMutation>;
   profileBusy: boolean;
   readOnly: boolean;
   profilePlate?: string;
   onEditingChange?: (editing: boolean) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
   onPlateSaved?: (plate: string) => void;
   vinTarget?: (element: HTMLButtonElement | HTMLInputElement | null) => void;
 }) {
@@ -128,7 +147,9 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
   const [copyStatus, setCopyStatus] = useState<CopyStatus | null>(null);
   const [saveNotice, setSaveNotice] = useState("");
   const [policyDraft, setPolicyDraft] = useState<PolicyDraft | null>(null);
-  const [policyError, setPolicyError] = useState<string | null>(null);
+  const [policyError, setPolicyError] = useState<SaveError | null>(null);
+  const initialDraft = useRef<PassportDraft | null>(null);
+  const initialPolicy = useRef<PolicyDraft | null>(null);
   const nextRowId = useRef(0);
   const pendingFocus = useRef<string | null>(null);
   const baseId = useId();
@@ -140,6 +161,23 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
   const vinHintId = `${baseId}-vin-hint`;
   const rowsHintId = `${baseId}-rows-hint`;
   const policyErrorId = `${baseId}-policy-error`;
+  const policyIds: Record<keyof InsurancePolicyInput, string> = {
+    company: `${baseId}-policy-company`, policyNumber: `${baseId}-policy-number`, kind: `${baseId}-policy-kind`,
+    startDate: `${baseId}-policy-start`, endDate: `${baseId}-policy-end`,
+    premiumKopecks: `${baseId}-policy-premium`, notes: `${baseId}-policy-notes`,
+  };
+  const policyAddId = `${baseId}-policy-add`;
+  const policyEditId = (id: number) => `${baseId}-policy-edit-${id}`;
+
+  const policyBusy = createPolicy.isPending || updatePolicy.isPending;
+  const passportDirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(initialDraft.current);
+  const policyDirty = policyDraft !== null && JSON.stringify(policyDraft) !== JSON.stringify(initialPolicy.current);
+  const editorBusy = save.isPending || policyBusy;
+  useLayoutEffect(() => {
+    onDirtyChange?.(open && (passportDirty || policyDirty));
+    onBusyChange?.(open && editorBusy);
+    return () => { onDirtyChange?.(false); onBusyChange?.(false); };
+  }, [open, passportDirty, policyDirty, editorBusy, onDirtyChange, onBusyChange]);
 
   const fieldIds = {
     plate: `${baseId}-plate`,
@@ -154,6 +192,15 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
     initialOdometer: `${baseId}-initial-odometer`,
     receivedDate: `${baseId}-received-date`,
   };
+
+  useEffect(() => {
+    if (open) return;
+    setDraft(null);
+    setPolicyDraft(null);
+    setSaveError(null);
+    setPolicyError(null);
+    onEditingChange?.(false);
+  }, [open, onEditingChange]);
 
   useEffect(() => {
     if (profileBusy) {
@@ -186,7 +233,7 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
     setSaveNotice("");
     setPolicyDraft(null);
     setPolicyError(null);
-    updateDraft({
+    const next: PassportDraft = {
       vin: snapshot.vin,
       plate: profilePlate ?? snapshot.plate,
       engine: snapshot.engine,
@@ -200,7 +247,9 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
       initialOdometer: snapshot.ownership.initialOdometerKm !== null ? String(snapshot.ownership.initialOdometerKm) : "",
       receivedDate: snapshot.ownership.receivedDate,
       items: snapshot.items.map((item) => ({ ...item, id: nextRowId.current++ })),
-    });
+    };
+    initialDraft.current = next;
+    updateDraft(next);
   }
 
   function stopEditing() {
@@ -226,14 +275,14 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
     updateDraft({ ...current, items });
   }
 
-  async function copyValue(label: string, value: string) {
+  async function copyValue(key: string, value: string) {
     setSaveNotice("");
     setCopyStatus(null);
     try {
       await navigator.clipboard.writeText(value);
-      setCopyStatus({ label, message: t("CarPassportSection.copied") });
+      setCopyStatus({ key, message: t("CarPassportSection.copied") });
     } catch {
-      setCopyStatus({ label, message: t("CarPassportSection.couldNotCopySelectTheValueAndCopy") });
+      setCopyStatus({ key, message: t("CarPassportSection.couldNotCopySelectTheValueAndCopy") });
     }
   }
 
@@ -307,9 +356,11 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
   }
 
   function startPolicy(policy?: InsurancePolicy) {
+    if (policyDraft || policyBusy || readOnly) return;
+    pendingFocus.current = policyIds.company;
     setSaveNotice("");
     setPolicyError(null);
-    setPolicyDraft(policy ? {
+    const next: PolicyDraft = policy ? {
       id: policy.id,
       company: policy.company,
       policyNumber: policy.policyNumber,
@@ -326,26 +377,55 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
       endDate: "",
       premium: "",
       notes: "",
-    });
+    };
+    initialPolicy.current = next;
+    setPolicyDraft(next);
+  }
+
+  function stopPolicy(current: PolicyDraft) {
+    pendingFocus.current = current.id ? policyEditId(current.id) : policyAddId;
+    setPolicyDraft(null);
+    setPolicyError(null);
+  }
+
+  function failPolicy(message: string, field?: string) {
+    const inputId = field && Object.hasOwn(policyIds, field) ? policyIds[field as keyof InsurancePolicyInput] : undefined;
+    pendingFocus.current = inputId ?? policyErrorId;
+    setPolicyError({ message, inputId });
+  }
+
+  function policyInput(field: keyof InsurancePolicyInput) {
+    const id = policyIds[field];
+    const invalid = policyError?.inputId === id;
+    return { id, "aria-invalid": invalid || undefined, "aria-describedby": invalid ? policyErrorId : undefined };
+  }
+
+  function renderPolicyError(field?: keyof InsurancePolicyInput) {
+    if (!policyError || policyError.inputId !== (field ? policyIds[field] : undefined)) return null;
+    return <p className="passport-error" id={policyErrorId} role="alert" tabIndex={field ? undefined : -1}>{policyError.message}</p>;
   }
 
   async function submitPolicy(event: FormEvent<HTMLFormElement>, current: PolicyDraft) {
     event.preventDefault();
     if (readOnly || createPolicy.isPending || updatePolicy.isPending) return;
+    const startDate = current.startDate.trim();
+    const endDate = current.endDate.trim();
+    if (!isValidIsoDate(startDate)) return failPolicy(t("R5Book.policyDate"), "startDate");
+    if (!isValidIsoDate(endDate)) return failPolicy(t("R5Book.policyDate"), "endDate");
+    if (endDate < startDate) return failPolicy(t("R5Book.policyOrder"), "endDate");
     let premiumKopecks: number | null = null;
     if (current.premium.trim() !== "") {
       premiumKopecks = parseRublesToKopecks(current.premium);
       if (premiumKopecks === null) {
-        setPolicyError(ledgerLabel(t("CarPassportSection.enterThePolicyPremiumInRublesForExample")));
-        return;
+        return failPolicy(ledgerLabel(t("CarPassportSection.enterThePolicyPremiumInRublesForExample")), "premiumKopecks");
       }
     }
     const body: InsurancePolicyInput = {
       company: current.company,
       policyNumber: current.policyNumber,
       kind: current.kind,
-      startDate: current.startDate,
-      endDate: current.endDate,
+      startDate,
+      endDate,
       premiumKopecks,
       notes: current.notes,
     };
@@ -357,10 +437,9 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
         await createPolicy.mutateAsync(body);
         setSaveNotice(t("CarPassportSection.policyAdded"));
       }
-      setPolicyDraft(null);
-      setPolicyError(null);
+      stopPolicy(current);
     } catch (error) {
-      setPolicyError(getErrorMessage(error));
+      failPolicy(getErrorMessage(error), error instanceof ApiError ? error.field : undefined);
     }
   }
 
@@ -411,7 +490,6 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
   }
 
   const snapshot = passport.data;
-  const policyBusy = createPolicy.isPending || updatePolicy.isPending;
   const hasPassportData = Boolean(snapshot && (
     snapshot.vin || snapshot.plate || snapshot.engine || snapshot.engineNumber || snapshot.trim ||
     snapshot.color || snapshot.productionDate || snapshot.country ||
@@ -562,15 +640,23 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
                   ) : null}
                   {snapshot.ownership.receivedDate ? <PassportRow label={t("CarPassportSection.dateReceived")} value={snapshot.ownership.receivedDate} copyLabel={t("CarPassportSection.copyDateReceived")} copyStatus={copyStatus} onCopy={copyValue} /> : null}
                   {snapshot.insurancePolicies.map((policy) => {
-                    const value = [policy.company, policy.policyNumber, `${policy.startDate}–${policy.endDate}`,
+                    const kind = policyKindLabel(policy.kind);
+                    const period = `${formatDateRu(policy.startDate, 0)} – ${formatDateRu(policy.endDate, 0)}`;
+                    const identity = [kind, policy.company, period, policy.policyNumber].filter(Boolean).join(" · ");
+                    const value = [policy.company, policy.policyNumber,
                       policy.premiumKopecks !== null ? formatKopecks(policy.premiumKopecks) : "", policy.notes].filter(Boolean).join(" · ");
                     return (
-                      <PassportRow key={policy.id} label={t("CarPassportSection.insurancePolicyPolicyKindLabel", { policyKindLabel: policyKindLabel(policy.kind) })}
-                        value={value} copyLabel={t("CarPassportSection.copyInsurancePolicyPolicyKindLabel", { policyKindLabel: policyKindLabel(policy.kind) })} copyStatus={copyStatus} onCopy={copyValue} />
+                      <PassportRow key={policy.id} label={t("CarPassportSection.insurancePolicyPolicyKindLabel", { policyKindLabel: kind })}
+                        value={value} period={policy} copyKey={`policy-${policy.id}`}
+                        copyLabel={t("CarPassportSection.copyInsurancePolicyPolicyKindLabel", { policyKindLabel: identity })} copyStatus={copyStatus} onCopy={copyValue}
+                        action={!readOnly && <button id={policyEditId(policy.id)} type="button" className="pwa-install-row passport-action passport-policy-edit"
+                          aria-label={t("CarPassportSection.editPolicy") + identity} disabled={policyBusy || Boolean(policyDraft)} onClick={() => startPolicy(policy)}>
+                          {t("CarPassportSection.editPolicy")}{kind}
+                        </button>} />
                     );
                   })}
                   {snapshot.items.map(({ key, value }) => (
-                    <PassportRow key={key} label={key} value={value} copyLabel={t("CarPassportSection.copyKey", { key: key })} copyStatus={copyStatus} onCopy={copyValue} />
+                    <PassportRow key={key} copyKey={`custom-${key}`} label={key} value={value} copyLabel={t("CarPassportSection.copyKey", { key: key })} copyStatus={copyStatus} onCopy={copyValue} />
                   ))}
                 </dl>
               ) : (
@@ -580,60 +666,68 @@ export function CarPassportSection({ open, save, profileBusy, readOnly, profileP
                 </div>
               )}
               {snapshot.vin && <VinSuggestion vin={snapshot.vin} />}
-              {!readOnly && snapshot.insurancePolicies.map((policy) => (
-                <button key={`edit-policy-${policy.id}`} type="button" className="pwa-install-row passport-action"
-                  disabled={policyBusy} onClick={() => startPolicy(policy)}>
-                  {t("CarPassportSection.editPolicy")}{policyKindLabel(policy.kind)}
-                </button>
-              ))}
               {!readOnly && !policyDraft && (
-                <button type="button" className="pwa-install-row passport-action" disabled={policyBusy}
+                <button id={policyAddId} type="button" className="pwa-install-row passport-action" disabled={policyBusy}
                   onClick={() => startPolicy()}>{t("CarPassportSection.addPolicy")}</button>
               )}
               {policyDraft && !readOnly && (
-                <form className="passport-form" onSubmit={(event) => void submitPolicy(event, policyDraft)}>
+                <form className="passport-form" onSubmit={event => void submitPolicy(event, policyDraft)}
+                  onChange={event => {
+                    const id = event.target.id;
+                    if (!policyError?.inputId || policyError.inputId === id ||
+                      id === policyIds.startDate && policyError.inputId === policyIds.endDate) setPolicyError(null);
+                  }}>
                   <h4 className="form-group-label">{policyDraft.id ? t("CarPassportSection.editPolicy2") : t("CarPassportSection.newPolicy")}</h4>
-                  <div className="passport-field">
-                    <label htmlFor={`${baseId}-policy-company`}>{t("CarPassportSection.insurer")}</label>
-                    <input id={`${baseId}-policy-company`} value={policyDraft.company} maxLength={120}
-                      onChange={(event) => setPolicyDraft({ ...policyDraft, company: event.target.value })} />
-                  </div>
-                  <div className="passport-field">
-                    <label htmlFor={`${baseId}-policy-number`}>{t("CarPassportSection.policyNumber")}</label>
-                    <input id={`${baseId}-policy-number`} value={policyDraft.policyNumber} maxLength={80}
-                      onChange={(event) => setPolicyDraft({ ...policyDraft, policyNumber: event.target.value })} />
-                  </div>
-                  <div className="passport-field">
-                    <label htmlFor={`${baseId}-policy-kind`}>{t("CarPassportSection.policyType")}</label>
-                    <select id={`${baseId}-policy-kind`} value={policyDraft.kind}
-                      onChange={(event) => setPolicyDraft({ ...policyDraft, kind: event.target.value as InsurancePolicyKind })}>
-                      {POLICY_KINDS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                    </select>
-                  </div>
-                  <div className="passport-field">
-                    <label htmlFor={`${baseId}-policy-start`}>{t("CarPassportSection.startDate")}</label>
-                    <input id={`${baseId}-policy-start`} value={policyDraft.startDate} placeholder={t("CarPassportSection.yyyyMMDD")}
-                      onChange={(event) => setPolicyDraft({ ...policyDraft, startDate: event.target.value })} />
-                  </div>
-                  <div className="passport-field">
-                    <label htmlFor={`${baseId}-policy-end`}>{t("CarPassportSection.endDate")}</label>
-                    <input id={`${baseId}-policy-end`} value={policyDraft.endDate} placeholder={t("CarPassportSection.yyyyMMDD")}
-                      onChange={(event) => setPolicyDraft({ ...policyDraft, endDate: event.target.value })} />
-                  </div>
-                  <div className="passport-field">
-                    <label htmlFor={`${baseId}-policy-premium`}>{ledgerLabel(t("CarPassportSection.policyPremium"))}</label>
-                    <input id={`${baseId}-policy-premium`} inputMode="decimal" value={policyDraft.premium}
-                      onChange={(event) => setPolicyDraft({ ...policyDraft, premium: event.target.value })} />
-                  </div>
-                  <div className="passport-field">
-                    <label htmlFor={`${baseId}-policy-notes`}>{t("CarPassportSection.notes")}</label>
-                    <input id={`${baseId}-policy-notes`} value={policyDraft.notes} maxLength={500}
-                      onChange={(event) => setPolicyDraft({ ...policyDraft, notes: event.target.value })} />
-                  </div>
-                  {policyError && <p className="passport-error" id={policyErrorId} role="alert">{policyError}</p>}
+                  <fieldset className="contents" disabled={policyBusy}>
+                    <div className="passport-field">
+                      <label htmlFor={policyIds.company}>{t("CarPassportSection.insurer")}</label>
+                      <input {...policyInput("company")} value={policyDraft.company} maxLength={120}
+                        onChange={(event) => setPolicyDraft({ ...policyDraft, company: event.target.value })} />
+                      {renderPolicyError("company")}
+                    </div>
+                    <div className="passport-field">
+                      <label htmlFor={policyIds.policyNumber}>{t("CarPassportSection.policyNumber")}</label>
+                      <input {...policyInput("policyNumber")} value={policyDraft.policyNumber} maxLength={80}
+                        onChange={(event) => setPolicyDraft({ ...policyDraft, policyNumber: event.target.value })} />
+                      {renderPolicyError("policyNumber")}
+                    </div>
+                    <div className="passport-field">
+                      <label htmlFor={policyIds.kind}>{t("CarPassportSection.policyType")}</label>
+                      <select {...policyInput("kind")} value={policyDraft.kind}
+                        onChange={(event) => setPolicyDraft({ ...policyDraft, kind: event.target.value as InsurancePolicyKind })}>
+                        {POLICY_KINDS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                      </select>
+                      {renderPolicyError("kind")}
+                    </div>
+                    <div className="passport-field">
+                      <label htmlFor={policyIds.startDate}>{t("CarPassportSection.startDate")}</label>
+                      <input {...policyInput("startDate")} value={policyDraft.startDate} placeholder={t("CarPassportSection.yyyyMMDD")}
+                        onChange={(event) => setPolicyDraft({ ...policyDraft, startDate: event.target.value })} />
+                      {renderPolicyError("startDate")}
+                    </div>
+                    <div className="passport-field">
+                      <label htmlFor={policyIds.endDate}>{t("CarPassportSection.endDate")}</label>
+                      <input {...policyInput("endDate")} value={policyDraft.endDate} placeholder={t("CarPassportSection.yyyyMMDD")}
+                        onChange={(event) => setPolicyDraft({ ...policyDraft, endDate: event.target.value })} />
+                      {renderPolicyError("endDate")}
+                    </div>
+                    <div className="passport-field">
+                      <label htmlFor={policyIds.premiumKopecks}>{ledgerLabel(t("CarPassportSection.policyPremium"))}</label>
+                      <input {...policyInput("premiumKopecks")} inputMode="decimal" value={policyDraft.premium}
+                        onChange={event => setPolicyDraft({ ...policyDraft, premium: event.target.value })} />
+                      {renderPolicyError("premiumKopecks")}
+                    </div>
+                    <div className="passport-field">
+                      <label htmlFor={policyIds.notes}>{t("CarPassportSection.notes")}</label>
+                      <input {...policyInput("notes")} value={policyDraft.notes} maxLength={500}
+                        onChange={(event) => setPolicyDraft({ ...policyDraft, notes: event.target.value })} />
+                      {renderPolicyError("notes")}
+                    </div>
+                  </fieldset>
+                  {renderPolicyError()}
                   <div className="passport-form-actions flex flex-wrap gap-2">
                     <button type="button" className="pwa-install-row passport-action" disabled={policyBusy}
-                      onClick={() => { setPolicyDraft(null); setPolicyError(null); }}>{t("CarPassportSection.cancel")}</button>
+                      onClick={() => stopPolicy(policyDraft)}>{t("CarPassportSection.cancel")}</button>
                     <button type="submit" className="sheet-primary-btn" aria-disabled={policyBusy}>
                       {policyBusy ? t("CarPassportSection.saving") : t("CarPassportSection.savePolicy")}
                     </button>

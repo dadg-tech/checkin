@@ -57,8 +57,8 @@ function Diagnostics({ items }: { items: MigrationDiagnostic[] }) {
     </details>)}</>;
 }
 
-export function VehicleMigration({ source, currency, preview }: {
-  source: Source; currency: string; preview: (file: File) => void;
+export function VehicleMigration({ source, currency, preview, onEdit }: {
+  source: Source; currency: string; preview: (file: File) => void; onEdit: () => void;
 }) {
   const [options, setOptions] = useState<MigrationOptions>({
     source, currency, decimal: ".", delimiter: ",", distance: "km", volume: "l",
@@ -164,7 +164,7 @@ export function VehicleMigration({ source, currency, preview }: {
       </select>
     </label>;
   }
-  return <div className="csv-group migration-controls">
+  return <div className="csv-group migration-controls" onChangeCapture={onEdit}>
     <strong>{t("VehicleMigration.1CheckTheExportFormat")}</strong>
     <p>{source === "fuelio"
       ? t("VehicleMigration.useOneVehicleKeepVehicleLogCostCategoriesAnd")

@@ -21,6 +21,14 @@
   @apply min-w-0 wrap-anywhere;
 }
 
+.template-form { container: template-entry / inline-size; }
+@container template-entry (width < 18rem) {
+  .template-form .cat-pills { @apply grid-cols-2; }
+}
+@container template-entry (width < 10rem) {
+  .template-form .cat-pills { @apply grid-cols-1; }
+}
+
 .template-list-row {
   padding: 10px 12px 6px;
 }

@@ -12,6 +12,7 @@ import { supplySchema } from "../lib/maintenance.ts";
 import { formatKopecks } from "../lib/money.ts";
 import { useCreateSupplyMutation } from "../lib/queries.ts";
 import { SUPPLY_LOCATIONS } from "../lib/supplies.ts";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 
 type SupplyForm = z.input<typeof supplySchema>;
@@ -25,11 +26,12 @@ interface SupplySheetProps {
 
 export function SupplySheet({ idempotencyKey, onClose, onSaved }: SupplySheetProps) {
   const create = useCreateSupplyMutation();
-  const { control, register, handleSubmit, formState: { errors, isSubmitting } } =
+  const { control, register, handleSubmit, formState: { errors, isDirty, isSubmitting } } =
     useForm<SupplyForm, unknown, SupplyValues>({
       resolver: zodResolver(supplySchema),
       defaultValues: {
         name: "",
+        sku: "",
         unit: "pcs",
         quantity: "1",
         location: "garage",
@@ -39,6 +41,7 @@ export function SupplySheet({ idempotencyKey, onClose, onSaved }: SupplySheetPro
     });
   const liters = useWatch({ control, name: "unit" }) === "ml";
   const busy = isSubmitting || create.isPending;
+  const { requestClose, discardDialog } = useDiscardChanges({ dirty: isDirty, busy, onClose });
   const retry = create.isError && (!(create.error instanceof ApiError) || create.error.status >= 500)
     ? create.variables.body
     : null;
@@ -58,13 +61,15 @@ export function SupplySheet({ idempotencyKey, onClose, onSaved }: SupplySheetPro
       busy={busy}
       error={create.error}
       saveLabel={retry ? t("SupplySheet.retry") : t("SupplySheet.save")}
-      onClose={onClose}
+      onClose={requestClose}
       onSubmit={retry ? (event) => { event.preventDefault(); save(retry); } : handleSubmit(save)}
     >
       {retry ? <p className="maintenance-note">{t("SupplySheet.submitAgainToCheckWhetherThePurchaseWas")}</p> : null}
       <fieldset className="form-group maintenance-fields" disabled={busy || retry !== null}>
         <MaintenanceInput label={t("SupplySheet.name")} placeholder={t("SupplySheet.eG5W30Oil")} maxLength={120}
           registration={register("name")} error={errors.name?.message} />
+        <MaintenanceInput label={t("Parts.partNumber")} placeholder={t("SupplySheet.optional")} maxLength={80}
+          registration={register("sku")} error={errors.sku?.message} />
         <div className="supply-amount-fields">
           <MaintenanceField label={t("SupplySheet.unit")} error={errors.unit?.message}>
             {(attributes) => (
@@ -89,6 +94,7 @@ export function SupplySheet({ idempotencyKey, onClose, onSaved }: SupplySheetPro
           registration={register("costRubles")} error={errors.costRubles?.message} />
         <p className="maintenance-note">{t("SupplySheet.theTotalBatchCostWillBeRecordedAs")}</p>
       </fieldset>
+      {discardDialog}
     </MaintenanceFormSheet>
   );
 }

@@ -234,8 +234,3 @@
   @apply w-auto min-h-0;
   accent-color: var(--primary-action);
 }
-
-.toast-pill.demo-notice {
-  @apply pointer-events-none fixed mx-auto w-fit text-center;
-  max-width: calc(100% - var(--page-gutter) * 2);
-}

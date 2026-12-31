@@ -13,6 +13,106 @@ async function openGarage(page: Page, account: number) {
   return path;
 }
 
+test("курс принадлежит одной паре валют, а пересчёт возвращает фокус к раскрывающемуся разделу", async ({ page }) => {
+  await openGarage(page, 742366000);
+  const form = await openExpense(page);
+  await openCompactMore(page);
+  const exchange = form.locator(".exchange-amount");
+  const heading = exchange.locator("summary");
+  await heading.click();
+  const amount = exchange.getByLabel("Сумма (USD)");
+  const rate = exchange.locator(".exchange-rate input");
+  const apply = exchange.getByRole("button", { name: /^Применить/ });
+  await amount.fill("10,123");
+  await expect(amount).toHaveAccessibleDescription(/до 2 цифр/);
+  await amount.fill("10");
+  await rate.fill("100");
+  await expect(apply).toBeEnabled();
+  const pending = Promise.withResolvers<void>();
+  await page.route("**/fx/rate?*", async route => {
+    await pending.promise;
+    await route.fulfill({ json: { base: "USD", quote: "RUB", date: "2026-12-12", rateMicros: 92000000, source: "cbr" } });
+  });
+  const requested = page.waitForRequest("**/fx/rate?*");
+  await exchange.getByRole("button", { name: "Взять официальный курс" }).click();
+  await requested;
+  await exchange.getByRole("combobox").selectOption("EUR");
+  const responded = page.waitForResponse("**/fx/rate?*");
+  pending.resolve();
+  await responded;
+  await expect(rate).toHaveValue("");
+  await expect(apply).toBeDisabled();
+  await rate.fill("1.1234567");
+  await expect(rate).toHaveAccessibleDescription(/до 6/);
+  await rate.fill("125");
+  await rate.press("Enter");
+  await expect(heading).toBeFocused();
+  await expect(form.locator("#rec-amount")).toHaveValue("1250");
+});
+
+test("название шаблона переживает просмотр чека", async ({ page }) => {
+  await openGarage(page, 742367000);
+  const form = await openExpense(page);
+  await expenseAmount(page).fill("390");
+  const toggle = form.getByRole("button", { name: "Шаблоны", exact: true });
+  await toggle.click();
+  await form.getByRole("button", { name: "Сохранить как шаблон" }).click();
+  const name = form.locator("#rec-template-name");
+  await name.fill("Бак на неделю");
+  await form.getByRole("button", { name: "Добавить чек или комментарий" }).click();
+  await expect(name).toBeHidden();
+  await toggle.click();
+  await expect(name).toBeVisible();
+  await expect(name).toHaveValue("Бак на неделю");
+});
+
+test("отмена сканера возвращает фокус, ошибка позволяет проверить тот же QR ещё раз", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "BarcodeDetector", { value: undefined }));
+  await openGarage(page, 742368000);
+  const requests: string[] = [];
+  await page.route("**/receipts/parse-qr", route => {
+    requests.push(route.request().postData() ?? "");
+    return route.fulfill({ status: 503, json: {} });
+  });
+  const form = await openExpense(page);
+  await form.getByRole("button", { name: "Добавить чек или комментарий" }).click();
+  const scan = form.getByRole("button", { name: "Сканировать QR чека" });
+  await scan.click();
+  const dialog = page.getByRole("dialog", { name: "Сканировать QR чека" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(scan).toBeFocused();
+  await scan.click();
+  await dialog.getByRole("textbox").fill("test-qr-code");
+  await dialog.getByRole("button", { name: "Проверить QR" }).click();
+  const message = form.getByRole("alert").filter({ hasText: "Загрузите фото чека" });
+  await expect(message).toBeFocused();
+  await expect(message).toBeInViewport({ ratio: 1 });
+  await form.getByRole("button", { name: "Проверить этот QR-код ещё раз" }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1]).toBe(requests[0]);
+  expect(requests[1]).toContain("test-qr-code");
+});
+
+test("недоступная диктовка оставляет форму расхода и введённые поля на месте", async ({ page }) => {
+  await page.route("**/voice/status", route => route.fulfill({ json: { audioAvailable: false, aiParserAvailable: false } }));
+  await openGarage(page, 742362000);
+  await page.evaluate(() => {
+    Object.defineProperties(window, { SpeechRecognition: { value: undefined }, webkitSpeechRecognition: { value: undefined } });
+  });
+  const form = await openExpense(page);
+  const amount = expenseAmount(page);
+  await form.getByRole("button", { name: "Диктовать расход" }).click();
+  await expect(form.getByRole("alert")).toContainText("недоступно распознавание речи");
+  await expect(page.getByRole("dialog", { name: "Новая запись" })).toHaveCount(0);
+  await amount.fill("855,75");
+  await form.getByLabel("Дата расхода").fill("2026-12-11");
+  await form.getByRole("button", { name: "Диктовать комментарий" }).click();
+  await expect(form.getByRole("alert")).toContainText("недоступно распознавание речи");
+  await expect(amount).toHaveValue("855,75");
+  await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-11");
+});
+
 test("новый расход показывает способы прикрепления и сохраняет введённую сумму при замене чека", async ({ page }) => {
   await openGarage(page, 742359000);
   await page.route("**/receipts/recognize", route => route.fulfill({ json: { amountKopecks: 99900, date: null } }));
@@ -22,7 +122,7 @@ test("новый расход показывает способы прикреп
   await expect(form.locator('[name="liters"]')).toHaveAttribute("placeholder", "Например, 31");
   await expect(form.locator('[name="price"]')).toHaveAttribute("placeholder", "Например, 67,10");
   await amount.fill("855,75");
-  await form.getByRole("button", { name: "Комментарий и чек" }).click();
+  await form.getByRole("button", { name: "Добавить чек или комментарий" }).click();
   for (const name of ["Снять фото", "Выбрать файл", "Сканировать QR чека"]) {
     await expect(form.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
@@ -315,6 +415,7 @@ test("шаблон из формы подставляет поля, но не с
   const amount = expenseAmount(page);
   await form.getByLabel("Дата расхода").fill("2026-12-11");
   await form.getByRole("button", { name: "Шаблоны", exact: true }).click();
+  await expect(form.locator("#rec-presets").getByRole("button").first()).toHaveAccessibleName(/^Парковка у дома/);
   await form.getByRole("region", { name: "Мои шаблоны", exact: true }).getByRole("button", { name: /^Парковка у дома/ }).click();
   await expect(amount).toHaveValue("145");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-11");

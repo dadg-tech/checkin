@@ -1,9 +1,45 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseComposeDraft } from "./draft.ts";
+import { createEmptyDraft } from "../lib/draft.ts";
+import { applyExpenseDictation, composeReview, parseComposeDraft } from "./draft.ts";
 
 const today = "2026-03-01";
 const parse = (phrase: string) => parseComposeDraft(phrase, today, 84312);
+
+test("fuel-only review never pre-fills unrelated payments, even after explicitly choosing fuel", () => {
+  const wash = parse("Мойка 900");
+  assert.equal(composeReview(wash, null, true, false), null);
+  assert.equal(composeReview(wash, "wash", true, false), null);
+  assert.deepEqual(composeReview(wash, "fuel", true, false), { kind: "fuel", draft: { kind: "fuel" } });
+  assert.equal(composeReview(parse(""), null, false, false)?.kind, "fuel");
+  const fuel = parse("Refueled 31 L for 60 EUR");
+  assert.deepEqual(composeReview(fuel, null, true, false), { kind: "fuel", draft: fuel });
+  assert.deepEqual(composeReview(wash, null, true, true), { kind: "wash", draft: wash });
+});
+
+test("expense dictation fills the manual form and leaves unrelated speech out of financial fields", () => {
+  const initial = createEmptyDraft("fuel", today);
+  const phrase = "Заправил вчера 31 л за 2 080 ₽";
+  const options = { kind: "expense", carOdometerKm: 84312, fuelOnly: false } as const;
+  assert.deepEqual(applyExpenseDictation(initial, phrase, options), {
+    ...initial, date: "2026-02-28", amountInput: "2080", litersInput: "31", comment: phrase, source: "voice",
+  });
+  assert.equal(applyExpenseDictation(initial, "Мойка 900", options).category, "wash");
+  const limited = applyExpenseDictation(initial, "Мойка 900", { ...options, fuelOnly: true });
+  assert.deepEqual(limited, { ...initial, comment: "Мойка 900" });
+  const unrelated = "Поездка в Казань с бюджетом 20 000 ₽";
+  assert.deepEqual(applyExpenseDictation(initial, unrelated, options), { ...initial, comment: unrelated });
+  const cleared = { ...initial, date: "" };
+  assert.deepEqual(applyExpenseDictation(cleared, phrase, options), { ...cleared, comment: phrase });
+});
+
+test("failed or comment-only dictation preserves existing form fields and appends partial text", () => {
+  const draft = { ...createEmptyDraft("tires", today), amountInput: "3000", comment: "Зима" };
+  assert.equal(applyExpenseDictation(draft, "", { kind: "comment" }), draft);
+  assert.deepEqual(applyExpenseDictation(draft, "Мойка 900", { kind: "comment" }), {
+    ...draft, comment: "Зима Мойка 900",
+  });
+});
 
 test("draft review recognizes the full set of record kinds and relevant fields", () => {
   const cases = [

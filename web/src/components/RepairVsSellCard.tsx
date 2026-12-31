@@ -4,14 +4,17 @@ import { useMutation } from "@tanstack/react-query";
 import type { MarketWatch, OwnershipCost, RepairVsSellAIRequest } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
-import { formatMonthRu } from "../lib/date.ts";
+import { formatDateRu, formatMonthRu } from "../lib/date.ts";
 import { formatWrappableKopecks as money } from "../lib/money.ts";
-import { calculateRepairVsSell, REPAIR_SELL_VERDICT_LABELS } from "../lib/repair-vs-sell.ts";
+import { calculateRepairVsSell, latestMarketPrice, REPAIR_SELL_VERDICT_LABELS } from "../lib/repair-vs-sell.ts";
 import "./RepairVsSellCard.css";
 
 export interface RepairVsSellCardProps {
   cost: OwnershipCost;
   watch?: MarketWatch | null;
+  isOffline?: boolean;
+  onSetUpMarket?: () => void;
+  onRetryMarket?: () => void;
   upcomingReserveKopecks?: number;
   reserveLoading?: boolean;
   reserveFailed?: boolean;
@@ -27,6 +30,9 @@ function formatShare(value: number): string {
 export function RepairVsSellCard({
   cost,
   watch,
+  isOffline,
+  onSetUpMarket,
+  onRetryMarket,
   upcomingReserveKopecks,
   reserveLoading = false,
   reserveFailed = false,
@@ -41,7 +47,7 @@ export function RepairVsSellCard({
       : calculateRepairVsSell({ cost, watch, upcomingReserveKopecks }),
     [cost, watch, upcomingReserveKopecks],
   );
-  const advisory: RepairVsSellAIRequest | null = result && advisoryAvailable ? {
+  const advisory: RepairVsSellAIRequest | null = result?.verdict && advisoryAvailable ? {
     consent: true,
     marketValueKopecks: result.marketPriceKopecks,
     annualCostKopecks: result.annualServiceKopecks,
@@ -63,14 +69,13 @@ export function RepairVsSellCard({
       : reserveFailed
         ? t("RepairVsSellCard.couldNotLoadTheServiceScheduleForThis")
         : t("RepairVsSellCard.noServiceScheduleDataForTheNext12");
-  } else if (!result) {
-    statusText = t("RepairVsSellCard.aCurrentListingPriceIsRequiredToCalculate");
   }
+  const missingPrice = !result && !latestMarketPrice(watch);
 
   return (
     <section
       className="cost-surface repair-sell-card"
-      data-verdict={result?.verdict}
+      data-verdict={result?.verdict ?? undefined}
       aria-labelledby={headingId}
     >
       <header className="cost-surface-head flex flex-wrap items-start justify-between gap-2 min-w-0">
@@ -92,9 +97,9 @@ export function RepairVsSellCard({
               <dd>{money(result.projectedBurdenKopecks)}</dd>
             </div>
           </dl>
-          <p className="repair-sell-verdict">
+          {result.verdict ? <p className="repair-sell-verdict">
             <span className="repair-sell-badge">{result.verdictLabel}</span>
-          </p>
+          </p> : <p className="expenses-meta repair-sell-qualification" role="note">{t("R5Parts.shortHistory")}</p>}
           <div className="repair-sell-share-row tnum">
             <span>{t("RepairVsSellCard.shareOfVehicleValue")}</span>
             <strong>{formatShare(result.sharePercent)}%</strong>
@@ -107,7 +112,8 @@ export function RepairVsSellCard({
             <span style={{ inlineSize: `${Math.max(2, result.barPercent)}%` }} />
           </div>
           <p className="expenses-meta repair-sell-detail">
-            {t("RepairVsSellCard.actualAnnualServiceAndRepairCosts")} {money(result.annualServiceKopecks)} {t("RepairVsSellCard.12MonthServiceReserve")}{" "}
+            {t("R5Parts.projectedService", { from: formatDateRu(cost.from, 0), through: formatDateRu(cost.through, 0) })}{" "}
+            {money(result.annualServiceKopecks)} {t("RepairVsSellCard.12MonthServiceReserve")}{" "}
             {money(result.upcomingReserveKopecks)}.
           </p>
           <p className="expenses-meta repair-sell-detail">
@@ -120,9 +126,20 @@ export function RepairVsSellCard({
           ) : null}
           {advisory && <RepairAdvisory key={JSON.stringify(advisory)} input={advisory} />}
         </>
-      ) : (
+      ) : statusText && (
         <p role="status" className="expenses-status repair-sell-status">{statusText}</p>
       )}
+      {missingPrice && <div className="grid gap-2 justify-items-start">
+        <p role="status" className="expenses-meta">{isOffline ? t("R5Parts.pricesOffline")
+          : onRetryMarket ? t("R5Parts.priceLoadFailed")
+          : watch === undefined ? t("MarketPrices.loadingPrices")
+          : onSetUpMarket ? t("RepairVsSellCard.aCurrentListingPriceIsRequiredToCalculate") : t("R5Parts.ownerSetsPrices")}</p>
+        {!isOffline && (onRetryMarket
+          ? <button type="button" className="expenses-control" onClick={onRetryMarket}>{t("MarketPrices.retry")}</button>
+          : onSetUpMarket && <button type="button" className="expenses-control" aria-haspopup="dialog" onClick={onSetUpMarket}>
+            {t("R5Parts.setUpPrices")}
+          </button>)}
+      </div>}
     </section>
   );
 }

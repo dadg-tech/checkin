@@ -1,4 +1,4 @@
-import type { Expense, ExpenseCategory, RecordAuthor, UpdateExpenseRequest } from "@shared/types";
+import type { Expense, ExpenseCategory, UpdateExpenseRequest } from "@shared/types";
 
 /**
  * A deleted expense can be restored by re-creating it only when nothing
@@ -9,24 +9,28 @@ export function canInstantUndoDelete(entry: Expense): boolean {
   return entry.category !== "parking" && entry.attachmentCount === 0 && !(entry.links?.length) && !entry.refundOfExpenseId;
 }
 
-type CanChangeRecord = (author?: RecordAuthor | null) => boolean;
+export function volumeLossCount(entries: Expense[], category: ExpenseCategory) {
+  return category === "fuel" ? 0 : entries.filter(entry => entry.liters != null).length;
+}
+
+type CanEdit = (entry: Expense) => boolean;
 
 /**
  * Batch mode only accepts recorded expenses the current actor may change.
  * Queued expenses and service logs have no `attachmentCount` and are excluded.
  */
-export function isBatchSelectable(entry: object, canChangeRecord: CanChangeRecord): entry is Expense {
-  return "attachmentCount" in entry && canChangeRecord((entry as { createdBy?: RecordAuthor }).createdBy);
+export function isBatchSelectable(entry: object, canEdit: CanEdit): entry is Expense {
+  return "attachmentCount" in entry && canEdit(entry as Expense);
 }
 
 /** Selected ids that still resolve to an editable recorded expense in the visible list. */
 export function selectedBatchExpenses(
   entries: readonly object[],
   selectedIds: ReadonlySet<number>,
-  canChangeRecord: CanChangeRecord,
+  canEdit: CanEdit,
 ): Expense[] {
   return entries.filter((entry): entry is Expense =>
-    isBatchSelectable(entry, canChangeRecord) &&
+    isBatchSelectable(entry, canEdit) &&
     "id" in entry && selectedIds.has((entry as { id: number }).id));
 }
 

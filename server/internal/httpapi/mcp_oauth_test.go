@@ -86,6 +86,15 @@ func TestMCPOAuth(t *testing.T) {
 		t.Fatal("accepted plain PKCE")
 	}
 	q = oauthParams(verifier)
+	englishParams := oauthParams(verifier)
+	englishParams.Set("scope", "read write")
+	englishConsent := request(api, "GET", oauthAuthorize+"?"+englishParams.Encode(), "", cookie, "Accept-Language", "en-US")
+	requireStatus(t, englishConsent, http.StatusOK)
+	for _, label := range []string{`lang="en"`, "Connect ChatGPT to your garage?", "View cars, expenses", "Select at least one car you own", "Permissions for the selected cars", "Allow access", "Cancel", `name="allow_write"`, `name="decision" value="deny"`} {
+		if !strings.Contains(englishConsent.Body.String(), label) {
+			t.Errorf("missing English consent label or contract field %q", label)
+		}
+	}
 	form := func(path string, v url.Values, c *http.Cookie) *httptest.ResponseRecorder {
 		return request(api, "POST", path, v.Encode(), c, "Content-Type", "application/x-www-form-urlencoded")
 	}
@@ -394,6 +403,26 @@ func TestSiteOAuthPermissions(t *testing.T) {
 	}
 }
 
+func TestMCPOAuthStaleConsent(t *testing.T) {
+	t.Parallel()
+	api := oauthGarage(t, devConfig())
+	cookie := devLogin(t, api)
+	const form = "nonce=stale-form&decision=allow"
+	for _, accept := range []string{"application/json", "*/*", "text/html"} {
+		result := request(api, "POST", oauthAuthorize, form, cookie, "Content-Type", "application/x-www-form-urlencoded", "Accept", accept, "Accept-Language", "en")
+		requireStatus(t, result, http.StatusBadRequest)
+		body := result.Body.String()
+		if accept == "text/html" {
+			if !strings.Contains(body, "request has expired") || !strings.Contains(body, "10 minutes") ||
+				strings.Contains(body, "stale-form") || strings.Contains(body, "invalid_request") || strings.Contains(body, "<form") {
+				t.Fatal("browser needs restart instructions without the stale request")
+			}
+		} else if strings.TrimSpace(body) != `{"error":"invalid_request"}` {
+			t.Fatal("machine-facing consent error changed")
+		}
+	}
+}
+
 func TestMCPOAuthConsentLimits(t *testing.T) {
 	t.Parallel()
 	api := oauthGarage(t, devConfig())
@@ -439,6 +468,24 @@ func TestMCPOAuthConsentLimits(t *testing.T) {
 	}
 	requireStatus(t, request(api, "POST", carsPath+"/1/archive", "", cookie), 204)
 	requireStatus(t, request(api, "POST", carsPath, `{"name":"Выбрана"}`, cookie), 201)
+	page := get()
+	requireStatus(t, page, 200)
+	body := page.Body.String()
+	if !strings.Contains(body, `name="car_2"`) || !strings.Contains(body, `href="#cars"`) || !strings.Contains(body, `value="deny" formnovalidate`) {
+		t.Fatal("multi-car consent must offer vehicle selection and cancellation")
+	}
+	nonce := regexp.MustCompile(`name="nonce" value="([^"]+)"`).FindStringSubmatch(body)
+	if len(nonce) != 2 {
+		t.Fatal("missing consent form")
+	}
+	cancel := post(oauthAuthorize, url.Values{"nonce": {nonce[1]}, "decision": {"deny"}}, cookie)
+	requireStatus(t, cancel, http.StatusSeeOther)
+	if !strings.Contains(cancel.Header().Get("Location"), "error=access_denied") {
+		t.Fatal("cancel without a car did not decline access")
+	}
+	if got := decide("allow_passport"); got.Get("error") != "access_denied" || got.Has("code") {
+		t.Fatal("multi-car consent accepted an empty selection")
+	}
 	q.Set("scope", "read passport edit_car manage_cars")
 	if got := decide("car_2", "allow_passport", "allow_edit_car"); got.Get("error") != "access_denied" {
 		t.Fatal("accepted missing garage management consent")

@@ -1,10 +1,14 @@
-import { t } from "../lib/i18n.ts";
+import { language, t } from "../lib/i18n.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import type { ReactNode } from "react";
 import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
 import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 
-export const driveInPrice = "149 ₽ в месяц плюс сбор Tribute, если он применим.";
+export const driveInPrice = t("R5Account.tributePrice", {
+  price: new Intl.NumberFormat(language === "ru" ? "ru-RU" : "en", {
+    style: "currency", currency: "RUB", maximumFractionDigits: 0,
+  }).format(149).replaceAll(" ", " "),
+});
 
 interface TelegramLinkProps {
   href: string;
@@ -45,14 +49,20 @@ export function TelegramLink({ href, className, children }: TelegramLinkProps) {
   );
 }
 
-export function SupportLink({ source, children = t("TelegramLink.contactSupport") }: { source: "profile" | "login"; children?: string }) {
+export function useSupportUrl(source: "profile" | "login") {
   const supportBotUrl = useAppInfo()?.supportBotUrl;
   if (!supportBotUrl) return null;
   const href = new URL(supportBotUrl);
   href.searchParams.set("start", source);
+  return href.href;
+}
+
+export function SupportLink({ source, children = t("TelegramLink.contactSupport") }: { source: "profile" | "login"; children?: string }) {
+  const href = useSupportUrl(source);
+  if (!href) return null;
   return (
     <TelegramLink
-      href={href.href}
+      href={href}
       className={source === "profile" ? "form-cell disclosure-btn" : "support-link"}
     >
       <TelegramIcon /> {children}

@@ -23,8 +23,16 @@ test("из карты доступны артикулы, файлы и проб�
     await expect(dialog.getByLabel("Узел автомобиля")).toHaveValue("brakes");
   }
   await openParts();
+  const purchase = dialog.getByRole("button", { name: "Запланировать покупку" });
+  await purchase.press("Enter");
+  await expect(dialog.getByRole("heading", { name: "Подбор для новой позиции" })).toBeFocused();
+  await dialog.getByRole("button", { name: "К позициям" }).press("Enter");
+  await expect(purchase).toBeFocused();
   await dialog.getByRole("button", { name: "Записать установку" }).click();
   await dialog.getByLabel("Деталь и положение").fill("Суппорт");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(dialog.getByLabel("Деталь и положение")).toHaveValue("Суппорт");
   await dialog.getByRole("combobox", { name: "Сторона" }).selectOption("left");
   await dialog.getByRole("combobox", { name: "Ось" }).selectOption("front");
   await dialog.getByLabel("Выполненная работа").selectOption(String(log.id));

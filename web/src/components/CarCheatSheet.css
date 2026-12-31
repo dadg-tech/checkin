@@ -172,7 +172,7 @@
 .cheat-form .form-cell input,
 .cheat-form .form-cell select {
   flex: 1 1 7rem;
-  @apply min-w-0 w-auto min-h-[32px] text-content;
+  @apply min-w-0 w-auto min-h-tap text-content;
 }
 
 .cheat-form .form-cell select {

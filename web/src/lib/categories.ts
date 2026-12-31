@@ -42,7 +42,7 @@ export const CATEGORIES: readonly CategoryMeta[] = [
   },
   {
     id: "insurance",
-    label: t("categories.documents"),
+    label: t("categories.insurance"),
     commentPlaceholder: t("categories.insuranceTaxFees"),
     templateNamePlaceholder: t("categories.insurancePolicy"),
   },

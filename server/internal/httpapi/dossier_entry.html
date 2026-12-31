@@ -1,18 +1,21 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{.Language}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Сервисная книжка Чек-ин</title>
+  <title>{{.Language.Text "Сервисная книжка Чек-ин" "Check-in service book"}}</title>
+  <style nonce="{{.Nonce}}">
+    :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+    body { max-width: 36rem; margin: 8vh auto; padding: 0 1.25rem; }
+    button { font: inherit; min-height: 44px; padding-inline: 1rem; cursor: pointer; }
+  </style>
 </head>
 <body>
-  <p role="status">Открываем досье…</p>
-  <noscript>Чтобы открыть досье, включите JavaScript.</noscript>
-  <script nonce="{{.}}">
-    async function openBook() {
-      const nonce = document.currentScript.nonce;
-      const token = location.hash.slice(1);
-      history.replaceState(null, "", "/v/");
+  <p role="status">{{.Language.Text "Открываем досье…" "Opening the service book…"}}</p>
+  <button type="button" hidden>{{.Language.Text "Повторить" "Try again"}}</button>
+  <noscript>{{.Language.Text "Чтобы открыть досье, включите JavaScript." "Enable JavaScript to open the service book."}}</noscript>
+  <script nonce="{{.Nonce}}">
+    async function openBook(token, nonce, retry) {
       if (!/^(?:priced_)?[A-Za-z0-9_-]{43}$/.test(token)) return false;
       const response = await fetch("/api/v1/dossier", {
         headers: { "X-Dossier-Token": token },
@@ -22,7 +25,12 @@
       if (!response.ok) throw new Error();
       const book = new DOMParser().parseFromString(await response.text(), "text/html");
       book.querySelector("style").nonce = nonce;
+      const heading = document.activeElement === retry ? book.querySelector("h1") : null;
       document.documentElement.replaceWith(book.documentElement);
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
       document.getElementById("print").addEventListener("click", () => window.print());
       const readings = document.querySelector(".readings");
       if (readings) {
@@ -35,11 +43,35 @@
       }
       return true;
     }
-    openBook().then(opened => {
-      if (!opened) document.querySelector("p").textContent = "Досье недоступно. Запросите новую ссылку у владельца.";
-    }).catch(() => {
-      document.querySelector("p").textContent = "Не удалось загрузить досье. Проверьте подключение и откройте ссылку ещё раз.";
-    });
+    {
+      const nonce = document.currentScript.nonce;
+      const token = location.hash.slice(1);
+      history.replaceState(null, "", "/v/");
+      const status = document.querySelector("p");
+      const loading = status.textContent;
+      const retry = document.querySelector("button");
+      const load = async () => {
+        retry.setAttribute("aria-disabled", "true");
+        status.textContent = loading;
+        try {
+          if (!await openBook(token, nonce, retry)) {
+            status.textContent = {{.Language.Text "Досье недоступно. Запросите новую ссылку у владельца." "The service book is unavailable. Ask the owner for a new link."}};
+            if (document.activeElement === retry) {
+              status.tabIndex = -1;
+              status.focus();
+            }
+            retry.hidden = true;
+          }
+        } catch {
+          status.textContent = {{.Language.Text "Не удалось загрузить досье. Проверьте подключение и попробуйте ещё раз." "The service book could not be loaded. Check your connection and try again."}};
+          retry.hidden = false;
+          retry.removeAttribute("aria-disabled");
+          retry.addEventListener("click", load, { once: true });
+        }
+      };
+      if (token) load();
+      else status.textContent = {{.Language.Text "Чтобы снова открыть досье, перейдите по исходной ссылке из сообщения владельца." "To reopen the service book, follow the original link from the owner’s message."}};
+    }
   </script>
 </body>
 </html>

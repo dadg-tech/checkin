@@ -5,9 +5,11 @@ import { getErrorMessage } from "../../lib/api.ts";
 import { todayIso } from "../../lib/date.ts";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
-import { parseOdometerKm } from "../../lib/money.ts";
+import { distanceLabel, formatOdometerKm, parseOdometerKm } from "../../lib/money.ts";
 import { buildPickupSummary, pickupSafetyChecks } from "../../lib/pickup-checklist.ts";
 import { useCreateIssueMutation, useSaveWarrantyMutation, useUploadAttachmentMutation, useWarrantiesQuery } from "../../lib/queries.ts";
+import { regional } from "../../lib/regional.ts";
+import { ReadingInput } from "../ReadingInput.tsx";
 import "./PickupChecklistSheet.css";
 
 type WarrantyFields = {
@@ -54,14 +56,14 @@ function PickupWarrantyFields({ months, distance, onMonths, onDistance, distance
         {[1, 3, 6, 12, 24, ...(months === "36" ? [36] : [])].map(value => <option key={value} value={value}>{value} {t("PickupChecklistSheet.mo")}</option>)}
       </select>
     </label>
-    {months && distanceAllowed && <label>{t("PickupChecklistSheet.warrantyLimitKm")}
-      <input inputMode="numeric" value={distance} onChange={event => onDistance(event.target.value)} placeholder={t("PickupChecklistSheet.optional")} />
+    {months && distanceAllowed && <label>{distanceLabel(t("PickupChecklistSheet.warrantyLimitKm"))}
+      <ReadingInput unit={regional.distance} value={distance} onReading={onDistance} placeholder={t("PickupChecklistSheet.optional")} />
     </label>}
   </div>;
 }
 
-function SavedPickupWarranty({ target, title, date, odometerKm }: Pick<Props, "target" | "title" | "date" | "odometerKm">) {
-  const query = useWarrantiesQuery();
+function SavedPickupWarranty({ target, title, date, odometerKm, open }: Pick<Props, "target" | "title" | "date" | "odometerKm"> & { open: boolean }) {
+  const query = useWarrantiesQuery(open);
   const save = useSaveWarrantyMutation();
   const [id] = useState(generateIdempotencyKey);
   const [months, setMonths] = useState("");
@@ -72,19 +74,23 @@ function SavedPickupWarranty({ target, title, date, odometerKm }: Pick<Props, "t
   const distanceKm = parseOdometerKm(distance);
   const validDistance = !distance.trim() || (distanceKm !== null && distanceKm <= 1_000_000 && odometerKm !== null);
   if (existing || save.isSuccess) return <p role="status">{t("PickupChecklistSheet.warrantySaved")}{existing ? t("PickupChecklistSheet.monthsMo", { months: existing.months }) : ""}</p>;
-  if (!query.data) return query.isError
-    ? <p role="alert">{getErrorMessage(query.error)} <button type="button" onClick={() => void query.refetch()}>{t("PickupChecklistSheet.retry")}</button></p>
-    : <p role="status">{t("PickupChecklistSheet.checkingWarranty")}</p>;
+  const unavailable = query.isPaused || query.isError;
+  const warning = unavailable && <p role={query.isPaused ? "status" : "alert"}>
+    {query.isPaused ? t("PickupChecklistSheet.warrantyOffline") : getErrorMessage(query.error)}{" "}
+    <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("PickupChecklistSheet.retry")}</button>
+  </p>;
+  if (!query.data) return warning || <p role="status">{t("PickupChecklistSheet.checkingWarranty")}</p>;
 
   return <fieldset disabled={save.isPending} className="pickup-checklist-group">
     <PickupWarrantyFields months={months} distance={distance} onMonths={setMonths} onDistance={setDistance}
       distanceAllowed={odometerKm !== null} />
-    <button type="button" disabled={!months || !validDistance || date > todayIso() || query.isError}
+    {warning}
+    <button type="button" disabled={!months || !validDistance || date > todayIso() || unavailable}
       onClick={() => save.mutate({ id, body: {
         ...target, title: title.trim().slice(0, 120), startDate: date, months: Number(months),
         startKm: distanceKm ? odometerKm : null, distanceKm,
       } })}>{save.isPending ? t("PickupChecklistSheet.saving") : t("PickupChecklistSheet.saveWarranty")}</button>
-    {!validDistance && <small>{t("PickupChecklistSheet.enterALimitUpTo1000000")}</small>}
+    {months && !validDistance && <small role="alert">{t("PickupChecklistSheet.enterALimitUpTo1000000", { limit: formatOdometerKm(1_000_000) })}</small>}
     {save.isError && <p role="alert">{getErrorMessage(save.error)}</p>}
   </fieldset>;
 }
@@ -178,8 +184,9 @@ export function PickupChecklistSheet(props: Props) {
         {photoCount > 0 && <p role="status">{t("PickupChecklistSheet.photoUploaded")} {photoCount}</p>}
         {photoError && <p role="alert">{photoError}</p>}
       </>}
-      {!archived && manageCar && canChange && (warranty ? <PickupWarrantyFields {...warranty} /> : open && <SavedPickupWarranty
-        target={target} title={title} date={date} odometerKm={odometerKm} />)}
+      {!archived && manageCar && canChange && (warranty ? <PickupWarrantyFields {...warranty} /> : <SavedPickupWarranty
+        key={"expenseId" in target ? `expense-${target.expenseId}` : `log-${target.serviceLogId}`}
+        open={open} target={target} title={title} date={date} odometerKm={odometerKm} />)}
       {!archived && !readOnly && !summary.allDone && <button type="button" disabled={issuePending || savedNote === summary.noteText}
         onClick={() => void saveIssue()}>
         {issuePending ? t("PickupChecklistSheet.saving2") : t("PickupChecklistSheet.saveCommentAsAnIssue")}

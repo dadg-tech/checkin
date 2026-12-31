@@ -4,10 +4,11 @@ import { Select } from "../ui/Select.tsx";
 import { ProfileSwitch } from "../ui/Switch.tsx";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
+import { ProfileDrafts, useProfileClose } from "./ProfileDrafts.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { useAppInfo } from "../lib/app-info.ts";
 import { weatherCities } from "@shared/weather-cities";
-import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CarOption, SessionAccess, User } from "@shared/types";
 import { api, getErrorMessage } from "../lib/api.ts";
 import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
@@ -46,6 +47,7 @@ const NotificationChannelsSection = lazy(() =>
 );
 
 const switches = [
+  ["weatherAlerts", t("UserProfile.weatherReminders5C15C")],
   ["dueSoon", t("UserProfile.upcomingDeadlines")],
   ["overdue", t("UserProfile.overdueTasks")],
   ["missedFuel", t("UserProfile.missedFillUps")],
@@ -53,7 +55,6 @@ const switches = [
   ["weeklyDigest", t("UserProfile.sundayGarageDigest")],
   ["recommendations", t("UserProfile.personalRecommendations")],
   ["aiInsights", t("UserProfile.aiInsightsInReports")],
-  ["weatherAlerts", t("UserProfile.weatherReminders5C15C")],
 ] as const;
 
 export function ProfileAvatar({ user }: { user: User }) {
@@ -80,7 +81,7 @@ export function ProfileAvatar({ user }: { user: User }) {
   );
 }
 
-export type ProfileSection = "garage" | "family" | "invite" | "reminders" | "language" | "region" | "calendar" | "mail" | "shortcuts" | "mcp" | "security";
+export type ProfileSection = "garage" | "family" | "invite" | "reminders" | "language" | "region" | "calendar" | "mail" | "shortcuts" | "mcp" | "security" | "subscription";
 
 interface UserProfileProps {
   section?: ProfileSection;
@@ -97,24 +98,31 @@ interface UserProfileProps {
   billingEnabled?: boolean;
   activeCar: CarOption | null;
   cars: CarOption[];
+  onSelectCar: (id: number) => void;
   onLoggedOut: () => void;
   children: ReactNode;
 }
 
 export function UserProfile(props: UserProfileProps) {
   const { onClose } = props;
-  const content = <ProfileContent {...props} />;
+  const content = <ProfileContent key={props.user.id} {...props} />;
   if (!onClose || props.section) return content;
+  return <ProfileSheet key={props.user.id} onClose={onClose}>{content}</ProfileSheet>;
+}
+
+function ProfileSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const { register, requestClose, discardDialog } = useProfileClose(onClose, true);
   return (
     <Sheet
       open
       title={t("UserProfile.profile")}
       formLayout
       focusOnOpen
-      onClose={onClose}
-      bottomAction={<button type="button" className="sheet-primary-btn" onClick={onClose}>{t("UserProfile.done")}</button>}
+      onClose={requestClose}
+      bottomAction={<button type="button" className="sheet-primary-btn" onClick={requestClose}>{t("UserProfile.done")}</button>}
     >
-      {content}
+      <ProfileDrafts.Provider value={register}>{children}</ProfileDrafts.Provider>
+      {discardDialog}
     </Sheet>
   );
 }
@@ -134,7 +142,7 @@ function accessLabel(access: SessionAccess | undefined) {
   }
 }
 
-function ExpenseDraftPreference({ userId }: { userId: number }) {
+export function ExpenseDraftPreference({ userId }: { userId: number }) {
   const enabled = useSyncExternalStore(observeExpenseDrafts, () => draftConsent(userId));
   const [failed, setFailed] = useState(false);
   return (
@@ -165,13 +173,17 @@ function ProfileGroup({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, billingEnabled, activeCar, cars, onLoggedOut, onClose, children }:
+function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, billingEnabled, activeCar, cars, onSelectCar, onLoggedOut, onClose, children }:
   UserProfileProps) {
   const update = useUpdateNotificationsMutation(user.id);
   const logout = useLogoutMutation(onLoggedOut);
   const { hasUnsent } = useOfflineQueue();
   const [checking, setChecking] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState<"here" | "all" | null>(null);
+  const [confirmLogout, setConfirmLogout] = useState<{ scope: "here" | "all"; unsent: boolean } | null>(null);
+  const cancelLogout = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirmLogout) cancelLogout.current?.focus();
+  }, [confirmLogout]);
   const [dadgLinking, setDadgLinking] = useState(false);
   const [dadgLinkError, setDadgLinkError] = useState<string | null>(null);
   const [dadgHandoffUrl, setDadgHandoffUrl] = useState<string | null>(null);
@@ -207,18 +219,23 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
     if (checking || logout.isPending) return;
     setChecking(true);
     // Another tab may have queued writes without a BroadcastChannel notification.
-    const needsConfirmation = await hasUnsent().catch(() => true);
+    const unsent = await hasUnsent().catch(() => true);
     setChecking(false);
-    if (needsConfirmation) setConfirmLogout(scope);
-    else logout.mutate(scope === "all" ? "all" : undefined);
+    if ((unsent && !confirmLogout?.unsent) || (scope === "all" && !confirmLogout)) {
+      setConfirmLogout({ scope, unsent });
+    } else {
+      logout.mutate(scope === "all" ? "all" : undefined);
+    }
   }
   const readOnly = accountReadOnly(access);
   const canInviteFriends = invitationsEnabled && !readOnly && (access?.source === "owner" || access?.source === "channel");
   const locked = readOnly || !isOnline || update.isPending;
   const { notifications } = user;
   const cityCode = user.cityCode ?? "";
+  const needsCity = !locked && notifications?.weatherAlerts === false && !cityCode;
   const advancedPanelId = useId();
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedMounted, setAdvancedMounted] = useState(false);
   const communityUrl = useAppInfo()?.communityUrl;
   const show = (name: ProfileSection) => !section || section === name;
 
@@ -247,6 +264,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             initiallyOpen={section === "family"}
             userId={user.id}
             cars={cars}
+            onSelectCar={onSelectCar}
             activeCarId={activeCar?.id}
             invitationsEnabled={invitationsEnabled}
             canInvite={!readOnly}
@@ -256,10 +274,6 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
         </Suspense>
       </section>}
       {(show("reminders") || section === "calendar") && <ProfileGroup title={t("UserProfile.reminders")}>
-        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
-          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly}
-            topicCount={notifications && switches.filter(([key]) => key !== "aiInsights" && notifications[key]).length} />
-        </Suspense>}
         {show("reminders") && <section className="profile-notifications" aria-labelledby="notifications-heading">
           <h3 className="form-group-label" id="notifications-heading">{t("UserProfile.notificationTypes")}</h3>
           {notifications ? (
@@ -270,11 +284,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                   items={[{ value: "", label: t("UserProfile.none") },
                     ...weatherCities.map(([code]) => ({ value: code, label: t(`weatherCity.${code}`) }))]} />
               )}
+              {needsCity && <p id="weather-city-first" className="sheet-section-note">{t("UserProfile.weatherCityFirst")}</p>}
               {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
                 <ProfileSwitch key={key}
                   checked={notifications[key]}
-                  locked={locked || (key === "weatherAlerts" && !notifications.weatherAlerts && !cityCode)}
-                  describedBy={locked ? "notification-status" : undefined}
+                  locked={locked || (key === "weatherAlerts" && needsCity)}
+                  describedBy={locked ? "notification-status" : key === "weatherAlerts" && needsCity ? "weather-city-first" : undefined}
                   onChange={next => update.mutate({ [key]: next })}
                 >
                   {label}
@@ -299,12 +314,16 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           </p>
           {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
         </section>}
+        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
+          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly}
+            topicCount={notifications && switches.filter(([key]) => key !== "aiInsights" && notifications[key]).length} />
+        </Suspense>}
         {show("calendar") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
           <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} initiallyOpen={!!section} />
         </Suspense>}
       </ProfileGroup>}
-      {(show("language") || section === "region" || section === "security") && <ProfileGroup title={t("UserProfile.deviceSettings")}>
-        {section !== "security" && <div className="form-group profile-actions">
+      {(show("language") || section === "region") && <ProfileGroup title={t("UserProfile.deviceSettings")}>
+        <div className="form-group profile-actions">
           {show("language") && <LanguageSwitch className="disclosure-btn" />}
           {show("region") && <LazyPanel
             load={loadRegionalSettings}
@@ -312,8 +331,8 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
             errorMessage={t("UserProfile.couldNotLoadRegionalSettings")}
           />}
-        </div>}
-        {show("security") && <ExpenseDraftPreference userId={user.id} />}
+        </div>
+        {!section && <ExpenseDraftPreference userId={user.id} />}
       </ProfileGroup>}
       {(show("mcp") || show("shortcuts") || section === "mail") && <ProfileGroup title={t("UserProfile.integrations")}>
         <div className="profile-integrations">
@@ -323,7 +342,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               className="disclosure-btn mcp-toggle"
               aria-expanded={advancedOpen}
               aria-controls={advancedPanelId}
-              onClick={() => setAdvancedOpen(!advancedOpen)}
+              onClick={() => { setAdvancedOpen(!advancedOpen); setAdvancedMounted(true); }}
             >
               {t("UserProfile.advanced")}
               <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
@@ -332,11 +351,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           <p className="sheet-section-note">{t("UserProfile.chatAssistantsIPhoneShortcutsAppleWatchAndSmart")}</p>
           </>}
           <div id={advancedPanelId} hidden={!section && !advancedOpen} className="profile-integrations">
-            {(section || advancedOpen) && (
+            {(section || advancedMounted) && (
               <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingConnectionSettings")}</div>}>
                 {show("shortcuts") && activeCar?.accessRole === "owner" && (
                   <AutomationAccessSection
                     key={`${user.id}:${activeCar.id}`}
+                    initiallyOpen={section === "shortcuts"}
                     car={activeCar}
                     isOnline={isOnline}
                     readOnly={readOnly || !activeCar.writesAllowed}
@@ -350,16 +370,24 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                     readOnly={readOnly || !activeCar.writesAllowed}
                   />
                 )}
-                {show("mcp") && <WebhookSection key={user.id} userId={user.id} cars={cars} isOnline={isOnline} readOnly={readOnly} />}
-                {show("mcp") && <McpAccessSection readOnly={readOnly} />}
+                {show("mcp") && <McpAccessSection initiallyOpen={section === "mcp"} isOnline={isOnline} readOnly={readOnly} />}
+                {show("mcp") && <WebhookSection initiallyOpen={section === "mcp"} key={user.id} userId={user.id} cars={cars} isOnline={isOnline} readOnly={readOnly} />}
               </Suspense>
             )}
           </div>
         </div>
       </ProfileGroup>}
-      {show("security") && <ProfileGroup title={t("UserProfile.accountAndHelp")}>
-        <div className="form-group profile-actions">
-          {communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
+      {billingEnabled && show("subscription") && <ProfileGroup title={t("More.subscription")}>
+        <LazyPanel
+          load={loadBillingSection}
+          componentProps={{ isOnline }}
+          loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
+          errorMessage={t("UserProfile.couldNotLoadBilling")}
+        />
+      </ProfileGroup>}
+      {show("security") && <ProfileGroup title={section ? t("More.signInAndSessions") : t("UserProfile.accountAndHelp")}>
+        {(!section || dadgIdEnabled || onOpenAdmin) && <div className="form-group profile-actions">
+          {!section && communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
             <Icon name="journal" /> {t("UserProfile.checkInChannel")} <Icon name="next" size={12} weight="bold" />
           </TelegramLink>}
           {dadgIdEnabled && (dadgLinked ? (
@@ -387,30 +415,26 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             </a>
           )}
           {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
-          {billingEnabled && <LazyPanel
-            load={loadBillingSection}
-            componentProps={{ isOnline }}
-            loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
-            errorMessage={t("UserProfile.couldNotLoadBilling")}
-          />}
-          <SupportLink source="profile" />
+          {!section && <SupportLink source="profile" />}
           {onOpenAdmin && (
             <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>
               <Icon name="sliders" size={20} /> {t("UserProfile.betaManagement")} <Icon name="next" size={12} weight="bold" />
             </button>
           )}
-        </div>
+        </div>}
         {confirmLogout ? (
           <div className="form-group profile-actions">
             <p role="alert" className="sheet-section-note">
-              {t("UserProfile.signingOutWillDeleteUnsentEntriesOnThis")}
+              {confirmLogout.scope === "all" && t("UserProfile.allDevicesWarning")}
+              {confirmLogout.unsent && <> {t("UserProfile.signingOutWillDeleteUnsentEntriesOnThis")}</>}
             </p>
-            <button type="button" className="disclosure-btn" disabled={logout.isPending} onClick={() => setConfirmLogout(null)}>
+            <button ref={cancelLogout} type="button" className="disclosure-btn" disabled={checking || logout.isPending} onClick={() => setConfirmLogout(null)}>
               {t("UserProfile.cancelSignOut")}
             </button>
-            <button type="button" className="destructive-cell" disabled={logout.isPending}
-              onClick={() => logout.mutate(confirmLogout === "all" ? "all" : undefined)}>
-              {confirmLogout === "all" ? t("UserProfile.discardQueueAndSignOutEverywhere")
+            <button type="button" className="destructive-cell" disabled={checking || logout.isPending}
+              onClick={() => requestLogout(confirmLogout.scope)}>
+              {!confirmLogout.unsent ? t("UserProfile.endAllSessions")
+                : confirmLogout.scope === "all" ? t("UserProfile.discardQueueAndSignOutEverywhere")
                 : t("UserProfile.discardQueueAndSignOut")}
             </button>
           </div>

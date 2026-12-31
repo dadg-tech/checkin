@@ -36,7 +36,8 @@
 }
 
 .journal-transfer input[type="file"] {
-  @apply block w-full py-2;
+  @apply block w-full min-w-0 py-2 text-ellipsis;
+  font-size: max(16px, var(--text-body));
 }
 
 .journal-transfer :disabled {

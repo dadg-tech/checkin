@@ -19,6 +19,7 @@ import {
   retentionEventForGoal,
   saveActivationGoalState,
   saveChecklistDismissed,
+  saveMaintenanceSetup,
   saveTourBannerDismissed,
   selectActivationGoal,
   setActivationUnknownHistory,
@@ -26,7 +27,33 @@ import {
   shouldShowStandaloneGoalActivation,
   skipActivationGoal,
   trackOnboardingEvent,
+  type PendingServiceHistory,
 } from "./onboarding.ts";
+
+test("service setup retries only the previous service with the same request key", async () => {
+  const history: Array<PendingServiceHistory | null> = [];
+  const requests: Array<{ body: unknown; idempotencyKey: string }> = [];
+  let schedules = 0;
+  async function createLog(request: { body: unknown; idempotencyKey: string }) {
+    requests.push(request);
+    if (requests.length === 1) throw new Error("response lost");
+  }
+  const remember = (entry: PendingServiceHistory | null) => { history.push(entry); };
+
+  await assert.rejects(saveMaintenanceSetup({
+    createSchedule: async () => { schedules++; return { id: 23 }; },
+    previousService: { title: "Service", doneDate: "2026-05-02", odometerKm: 60000 },
+  }, createLog, remember), /response lost/);
+  const pending = history[0];
+  assert.ok(pending);
+  assert.equal(pending.maintenanceItemId, 23);
+  assert.ok(pending.idempotencyKey);
+
+  await saveMaintenanceSetup({ history: pending }, createLog, remember);
+  assert.equal(schedules, 1);
+  assert.deepEqual(requests[1], requests[0]);
+  assert.deepEqual(history, [pending, null]);
+});
 
 function installMockStorage(initial: Record<string, string> = {}, shouldThrow = false) {
   const store = new Map(Object.entries(initial));
@@ -324,6 +351,8 @@ test("activation goal state persists per user and vehicle, supports skip/resume 
       unknownHistory: false,
     });
 
+    assert.deepEqual(resumeActivationGoal(selected), selected);
+
     // Skip persists and clears active goal, keeping unknownHistory and standalone resume availability
     const skipped = skipActivationGoal(selected);
     saveActivationGoalState(10, 100, skipped);
@@ -437,4 +466,14 @@ test("goal selection tracks intent without crediting an action until dispatch", 
   assert.deepEqual(retentionEventForAction("service_book"), { event: "login_goal_passport" });
   assert.deepEqual(retentionEventForAction("passport"), { event: "login_goal_passport" });
   assert.equal(retentionEventForAction("expense"), null);
+});
+
+
+test("the expenses goal offers an ongoing action after the first entry", () => {
+  const context = { role: "owner", isOnline: true, currency: "RUB" } as const;
+  const first = buildActivationGoalOptions(context).find(goal => goal.id === "expenses");
+  const ongoing = buildActivationGoalOptions({ ...context, hasExpenses: true }).find(goal => goal.id === "expenses");
+  assert.equal(first?.primaryAction.action, "expense");
+  assert.equal(ongoing?.primaryAction.action, "expense");
+  assert.notEqual(first?.primaryAction.label, ongoing?.primaryAction.label);
 });

@@ -1,20 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseCategory, ExpenseTemplate, FuelCompletion } from "@shared/types";
-import type { ExpensePreset, PausedExpense } from "../../components/ExpenseSheet.tsx";
+import type { ExpensePreset, ExpenseSheetState, PausedExpense } from "./ExpenseSheet.tsx";
 import { useExpenseFeedback, type ReceiptUpload } from "../../components/ExpenseFeedback.ts";
 import { getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { t } from "../../lib/i18n.ts";
 import { todayIso } from "../../lib/date.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
-import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { useExpenseJournal } from "./useExpenseJournal.ts";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { expenseRestoreRequest } from "../../lib/expense-restore.ts";
 import { formatKopecks } from "../../lib/money.ts";
 import { useCreateExpenseMutation, useDeleteExpenseMutation } from "../../lib/queries.ts";
 import { voiceRecordsWord } from "../../lib/voice.ts";
+import type { OfflineOperation } from "../../lib/offline-queue-model.ts";
+import { canCorrectExpense, correctionDraft } from "./sheet/expenseSheetHelpers.ts";
+
+export interface ExpenseSheetControls {
+  expenseSheet: ExpenseSheetState | null;
+  setExpenseSheet: Dispatch<SetStateAction<ExpenseSheetState | null>>;
+  sheetOpenerRef: RefObject<HTMLElement | null>;
+  rememberSheetOpener: (opener?: Element | null) => void;
+  handleCloseSheets: () => void;
+  setQueueOpen: (open: boolean) => void;
+}
 
 // Closing the form can retain a receipt in memory, never in persistent storage.
 export function useSessionDrafts() {
@@ -22,14 +32,23 @@ export function useSessionDrafts() {
 }
 
 export function useExpenseForms(
-  sheets: GarageSheetsState, journal: ReturnType<typeof useExpenseJournal>,
+  sheets: ExpenseSheetControls, journal: ReturnType<typeof useExpenseJournal>,
   [drafts, setDrafts]: ReturnType<typeof useSessionDrafts>,
 ) {
-  const { readOnly, fuelOnly, canAddExpense } = useGarageAccess();
+  const { canAddExpense, canWriteNonFuel } = useGarageAccess();
   const { userId, carId, currency } = useCarScope();
-  const { expenseSheet, setExpenseSheet, sheetOpenerRef, rememberSheetOpener, handleCloseSheets } = sheets;
+  const { expenseSheet, setExpenseSheet, sheetOpenerRef, rememberSheetOpener, handleCloseSheets, setQueueOpen } = sheets;
   const { month, setMonth, openTemplates, linkedExpenseId, setLinkedExpenseId, linkedExpenseQuery } = journal;
   const receiptPicker = useRef<HTMLInputElement>(null);
+  const repairAction = useCallback((operation: OfflineOperation) => {
+    if (!canCorrectExpense(operation, { userId, carId, currency, canAddExpense, canWriteNonFuel })) return null;
+    return () => {
+      const correction = correctionDraft(operation);
+      if (!correction) return;
+      setQueueOpen(false);
+      setExpenseSheet(correction);
+    };
+  }, [userId, carId, currency, canAddExpense, canWriteNonFuel, setQueueOpen, setExpenseSheet]);
   const draftKey = `${userId}:${carId}:${currency}`;
   const pausedExpense = drafts.get(draftKey) ?? null;
   const setPausedExpense = useCallback((expense: PausedExpense) => {
@@ -42,8 +61,8 @@ export function useExpenseForms(
     });
   }, [setDrafts, draftKey]);
   const [pendingQuickTemplateId, setPendingQuickTemplateId] = useState<number | null>(null);
-  const createExpenseMutation = useCreateExpenseMutation();
-  const deleteExpenseMutation = useDeleteExpenseMutation();
+  const { mutateAsync: createExpense } = useCreateExpenseMutation();
+  const { mutateAsync: deleteExpense } = useDeleteExpenseMutation();
   const quickSaveInFlight = useRef(false);
   const quickToastSeq = useRef(0);
 
@@ -56,7 +75,7 @@ export function useExpenseForms(
       preset: ExpensePreset = "full",
       tripId?: number,
     ) => {
-      if (!canAddExpense || (fuelOnly && (template?.category ?? category) !== "fuel")) return;
+      if (!canAddExpense || (!canWriteNonFuel && (category !== "fuel" || template || initialReceiptFile))) return;
       rememberSheetOpener();
       // iOS needs the mounted input to receive focus inside the tap.
       flushSync(() => {
@@ -73,7 +92,7 @@ export function useExpenseForms(
         });
       });
     },
-    [handleCloseSheets, canAddExpense, fuelOnly, rememberSheetOpener, setExpenseSheet],
+    [handleCloseSheets, canAddExpense, canWriteNonFuel, rememberSheetOpener, setExpenseSheet],
   );
 
   const handleSelectTemplate = useCallback(
@@ -84,10 +103,11 @@ export function useExpenseForms(
   );
 
   const handleOpenTemplatesSheet = useCallback((opener?: HTMLButtonElement) => {
+    if (!canWriteNonFuel) return;
     rememberSheetOpener(opener);
     handleCloseSheets();
     openTemplates();
-  }, [handleCloseSheets, openTemplates, rememberSheetOpener]);
+  }, [canWriteNonFuel, handleCloseSheets, openTemplates, rememberSheetOpener]);
 
   const handleOpenEditExpense = useCallback((expense: Expense | FuelCompletion, fuelHeading?: HTMLElement) => {
     rememberSheetOpener(fuelHeading);
@@ -105,7 +125,7 @@ export function useExpenseForms(
 
   const handleQuickTemplateTap = useCallback(
     async (template: ExpenseTemplate) => {
-      if (readOnly || pendingQuickTemplateId !== null || quickSaveInFlight.current) return;
+      if (!canWriteNonFuel || pendingQuickTemplateId !== null || quickSaveInFlight.current) return;
       const amountKopecks = template.amountKopecks;
       if (amountKopecks == null || amountKopecks <= 0) {
         handleSelectTemplate(template);
@@ -122,7 +142,7 @@ export function useExpenseForms(
       quickSaveInFlight.current = true;
       setPendingQuickTemplateId(template.id);
       try {
-        const saved = await createExpenseMutation.mutateAsync({
+        const saved = await createExpense({
           body: {
             ledgerCurrency: currency,
             category: template.category,
@@ -144,8 +164,7 @@ export function useExpenseForms(
           actionLabel: t("useExpenseForms.undo"),
           onAction: () => {
             showToast(null);
-            void deleteExpenseMutation
-              .mutateAsync(saved.id)
+            void deleteExpense(saved.id)
               .then(() => {
                 if (quickToastSeq.current === toastSeq) {
                   showToast({ message: t("useExpenseForms.entryUndone") });
@@ -166,8 +185,8 @@ export function useExpenseForms(
       }
     },
     [
-      carId, currency, createExpenseMutation, deleteExpenseMutation, handleSelectTemplate,
-      pendingQuickTemplateId, readOnly, setMonth, showToast,
+      carId, currency, createExpense, deleteExpense, handleSelectTemplate,
+      pendingQuickTemplateId, canWriteNonFuel, setMonth, showToast,
     ],
   );
 
@@ -186,22 +205,23 @@ export function useExpenseForms(
     }
   }, [linkedExpenseId, linkedExpenseQuery.data, linkedExpenseQuery.error, linkedExpenseQuery.isError, showToast, setLinkedExpenseId, setMonth, setExpenseSheet]);
 
-  function handleExpenseSaved(saved: Expense, isNew: boolean, message?: string, receipt?: ReceiptUpload) {
+  const editedFuelMonth = expenseSheet?.mode === "edit" ? expenseSheet.fuelMonth : undefined;
+  const handleExpenseSaved = useCallback((saved: Expense, isNew: boolean, message?: string, receipt?: ReceiptUpload) => {
     setExpenseSheet(null);
-    if (expenseSheet?.mode === "edit" && expenseSheet.fuelMonth) {
+    if (editedFuelMonth) {
       sheetOpenerRef.current?.scrollIntoView({ block: "start" });
     } else {
       setMonth(saved.date.slice(0, 7));
     }
     confirm(saved, isNew, message, receipt);
-  }
+  }, [confirm, editedFuelMonth, setExpenseSheet, setMonth, sheetOpenerRef]);
 
-  function handleVoiceSaved(items: Expense[], totalKopecks: number) {
+  const handleVoiceSaved = useCallback((items: Expense[], totalKopecks: number) => {
     const first = items[0];
     if (!first) return;
     setMonth(first.date.slice(0, 7));
     confirm(first, true, `${t("useExpenseForms.saved")} ${items.length} ${voiceRecordsWord(items.length)} · ${formatKopecks(totalKopecks)}`);
-  }
+  }, [confirm, setMonth]);
 
   const handleExpenseDeleted = useCallback(
     (deleted: Expense, canUndo = true) => {
@@ -217,11 +237,10 @@ export function useExpenseForms(
           actionLabel: t("useExpenseForms.undo"),
           onAction: () => {
             showToast(null);
-            void createExpenseMutation
-              .mutateAsync({
-                body: expenseRestoreRequest(deleted, currency),
-                idempotencyKey: generateIdempotencyKey(),
-              })
+            void createExpense({
+              body: expenseRestoreRequest(deleted, currency),
+              idempotencyKey: generateIdempotencyKey(),
+            })
               .then(() => {
                 showToast({ message: t("useExpenseForms.entryRestored") });
               })
@@ -233,15 +252,20 @@ export function useExpenseForms(
         6000,
       );
     },
-    [currency, createExpenseMutation, forgetExpense, showToast, setExpenseSheet],
+    [currency, createExpense, forgetExpense, showToast, setExpenseSheet],
   );
 
-  return {
+  return useMemo(() => ({
     pausedExpense, setPausedExpense, receiptPicker, recovery, freshId, feedback, showToast,
     pendingQuickTemplateId, handleOpenAddExpense, handleOpenEditExpense, handleSelectTemplate,
     handleOpenTemplatesSheet, handleQuickTemplateTap, handleExpenseSaved, handleVoiceSaved,
-    handleExpenseDeleted,
-  };
+    handleExpenseDeleted, repairAction,
+  }), [
+    pausedExpense, setPausedExpense, recovery, freshId, feedback, showToast,
+    pendingQuickTemplateId, handleOpenAddExpense, handleOpenEditExpense, handleSelectTemplate,
+    handleOpenTemplatesSheet, handleQuickTemplateTap, handleExpenseSaved, handleVoiceSaved,
+    handleExpenseDeleted, repairAction,
+  ]);
 }
 
 export type ExpenseForms = ReturnType<typeof useExpenseForms>;

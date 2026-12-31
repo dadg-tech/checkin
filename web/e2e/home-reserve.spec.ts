@@ -1,4 +1,14 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import type { Page } from "@playwright/test";
+import { expect, getActiveCar, openSearch, test } from "./garage.ts";
+
+async function openReserve(page: Page) {
+  await page.locator("#tab-expenses").click();
+  if (page.viewportSize()!.width < 768) {
+    const button = page.locator("[data-show-reserve]");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+  }
+}
 
 test("Expenses reserve itemizes bills for the active car and reports missing data", async ({ context, page, isMobile }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -46,17 +56,18 @@ test("Expenses reserve itemizes bills for the active car and reports missing dat
   await page.goto("/");
   const region = page.getByRole("region", { name: label("Резерв на 90 дней", "Reserve for 90 days") });
   if (isMobile) {
-    await page.getByRole("button", { name: label("Поиск по приложению", "Search the app") }).click();
+    await openSearch(page);
     const search = page.getByRole("dialog", { name: label("Поиск по приложению", "Search the app") });
     await expect(search.getByRole("combobox")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(search).toBeHidden();
+    await page.getByRole("tab", { name: label("Авто", "Car"), exact: true }).click();
   }
-  const carPicker = page.getByRole("dialog", { name: label("Автомобили", "Vehicles"), exact: true });
+  const carPicker = page.getByRole("dialog", { name: label("Мои авто", "My cars"), exact: true });
   await page.getByRole("heading", { name: /City car|Family car/ }).getByRole("button").click();
   await carPicker.getByRole("button", { name: /City car/ }).click();
   await expect(region).toHaveCount(0);
-  await page.locator("#tab-expenses").click();
+  await openReserve(page);
   const rows = region.getByRole("listitem");
   await expect(rows).toHaveCount(3);
   await expect(region).toContainText(/1[\s,]250\s₽/);
@@ -77,7 +88,7 @@ test("Expenses reserve itemizes bills for the active car and reports missing dat
   await page.locator("#tab-overview").click();
   await page.getByRole("heading", { name: "City car", exact: true }).getByRole("button").click();
   await carPicker.getByRole("button", { name: "Family car" }).click();
-  await page.locator("#tab-expenses").click();
+  await openReserve(page);
   await expect(region).toContainText(label("Часть трат на ближайшие 90 дней недоступна.", "Some costs for the 90-day period are unavailable."));
   await expect(region).toContainText(label("Сумма предстоящих трат неизвестна", "Upcoming costs unknown"));
   await expect(rows).toHaveCount(0);
@@ -109,7 +120,7 @@ test("a real scheduled bill stays in Expenses while the garage shows the first-r
   for (const name of ["Камера", "Голос", "Файл"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
   await expect(reserve).toHaveCount(0);
-  await page.locator("#tab-expenses").click();
+  await openReserve(page);
   const bill = reserve.getByRole("listitem").filter({ hasText: "First scheduled bill" }).first();
   await expect(bill).toContainText(/123\s₽/);
 });
@@ -135,7 +146,7 @@ test("calendar costs survive missing mileage and summary and suspected duplicate
 
   await page.goto("/");
   const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
-  await page.locator("#tab-expenses").click();
+  await openReserve(page);
   await expect(reserve.getByRole("listitem")).toHaveCount(1);
   await expect(reserve.getByRole("button", { name: /Brake check.*цена из плана.*300\s₽/ })).toBeVisible();
   await expect(reserve.getByText("Часть трат на ближайшие 90 дней недоступна.")).toBeVisible();
@@ -172,8 +183,15 @@ test("a garage without a service plan shows one prompt until work is planned", a
   await expect(page.locator(".auto-id")).toBeVisible();
   await expect(prompt).toHaveCount(0);
   await expect(reserve).toHaveCount(0);
-  await page.locator("#tab-expenses").click();
-  await expect(reserve.getByRole("listitem").filter({ hasText: "Замена масла" })).toHaveCount(1);
+  await openReserve(page);
+  const job = reserve.getByRole("listitem").filter({ hasText: "Замена масла" });
+  await expect(job).toHaveCount(1);
+  await expect(job).toContainText(/7\s000\s₽/);
+  await expect(reserve.getByText(/Ближайшие известные траты/)).toHaveCount(0);
+  if (page.viewportSize()!.width < 768) {
+    await expect(page.locator("[data-show-reserve]")).toContainText(/7\s000\s₽/);
+    await expect(reserve.locator(".home-reserve-total")).toHaveCount(0);
+  }
 });
 
 test("pricing one job in the reserve updates the total and keeps other jobs unpriced", async ({ page }) => {
@@ -188,7 +206,7 @@ test("pricing one job in the reserve updates the total and keeps other jobs unpr
     })).toBeOK();
   }
   await page.goto("/");
-  await page.locator("#tab-expenses").click();
+  await openReserve(page);
   const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
   await expect(reserve).toContainText("Цены пока не указаны");
   await reserve.getByRole("button", { name: "Указать цену · Oil" }).click();
@@ -197,8 +215,14 @@ test("pricing one job in the reserve updates the total and keeps other jobs unpr
   await reserve.getByRole("button", { name: "Сохранить" }).click();
   await expect(reserve.getByRole("alert")).toBeVisible();
   await price.fill("123,50");
+  await page.context().setOffline(true);
+  await expect(reserve.getByRole("button", { name: "Сохранить" })).toBeDisabled();
+  await page.context().setOffline(false);
+  await expect(price).toHaveValue("123,50");
   await reserve.getByRole("button", { name: "Сохранить" }).click();
   await expect(reserve.locator(".home-reserve-total")).toHaveText(/123,50\s₽/);
+  await expect(reserve).toContainText(/Ближайшие известные траты · 20 фев · 123,50\s₽/);
+  await expect(reserve).toContainText(/В среднем 41,17\s₽ в месяц за 90 дней/);
   await expect(reserve.getByRole("listitem").filter({ hasText: "Oil" })).toContainText("цена из плана");
   await expect(reserve).toContainText("Без цены: 1");
   await expect(reserve.getByRole("button", { name: "Указать цену · Brakes" })).toBeVisible();

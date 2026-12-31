@@ -1,8 +1,13 @@
 import type { ForecastEntry, ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
 import { buildForecast, mergeEstimatedObligations, projectRecurringPayments, reviewForecastOverlap, type BudgetPaymentTemplate } from "../lib/forecast.ts";
-import { homeReserveUntil } from "./home-reserve-range.ts";
+import { addDays } from "../lib/date.ts";
 
-export { HOME_RESERVE_DAYS, homeReserveUntil } from "./home-reserve-range.ts";
+export const HOME_RESERVE_DAYS = 90;
+
+/** The horizon starts today and includes every day through the 90th day. */
+export function homeReserveUntil(today: string): string {
+  return addDays(today, HOME_RESERVE_DAYS - 1);
+}
 
 export type HomeReserveSource = "live" | "server" | "none";
 
@@ -22,6 +27,7 @@ export interface HomeReserveModel {
   until: string;
   entries: HomeReserveEntry[];
   totalKopecks: number;
+  nextPayment?: { date: string; amountKopecks: number };
   pricedCount: number;
   unknownCount: number;
   monthlyReserveKopecks: number;
@@ -87,10 +93,13 @@ export function buildHomeReserve({ serverForecast, items, readings, templates, t
     }
   }
   const entries = datedEntries.filter(entry => !countedAsMaintenance.has(entry.key));
+  let nextPayment: HomeReserveModel["nextPayment"];
   let totalKopecks = 0;
   let pricedCount = 0;
   for (const entry of entries) {
     if (entry.amountKopecks == null) continue;
+    nextPayment ??= { date: entry.date, amountKopecks: 0 };
+    if (entry.date === nextPayment.date) nextPayment.amountKopecks += entry.amountKopecks;
     pricedCount += 1;
     totalKopecks += entry.amountKopecks;
   }
@@ -106,6 +115,7 @@ export function buildHomeReserve({ serverForecast, items, readings, templates, t
     until,
     entries,
     totalKopecks,
+    nextPayment,
     pricedCount,
     unknownCount,
     monthlyReserveKopecks: totalKopecks > 0 ? Math.ceil(totalKopecks / 3) : 0,

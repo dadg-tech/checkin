@@ -1,5 +1,5 @@
 import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
-import { useEffect, useId, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type SubmitEvent } from "react";
 import type { ParkingCityCode, ParkingSession, StartParkingRequest } from "@shared/types";
 import { useMobile } from "./context.ts";
 import { CityField, GeoButton, PhotoButton, durations, type Car, type Coordinates, type ParkingMutation } from "../features/parking/ParkingControls.tsx";
@@ -39,9 +39,7 @@ export function MobileParkingClock({ session, showUnits }: { session: ParkingSes
   return <strong className="road-time" data-parking-clock="" data-urgent={urgent ? "" : undefined} aria-live="off"><AnimatedClock label={label} /></strong>;
 }
 
-function StartOptions({ duration, setDuration, setNote, disabled, point, setPoint, file, setFile, city, setCity, zone, setZone, rate, setRate, rateInvalid, rateErrorId }: {
-  duration: string;
-  setDuration: (minutes: string) => void;
+function StartOptions({ setNote, disabled, point, setPoint, file, setFile, city, setCity, zone, setZone, rate, setRate, rateError }: {
   setNote: (update: (note: string) => string) => void;
   disabled: boolean;
   point: Coordinates | null;
@@ -54,9 +52,9 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
   setZone: (zone: string) => void;
   rate: string;
   setRate: (rate: string) => void;
-  rateInvalid: boolean;
-  rateErrorId?: string;
+  rateError: string;
 }) {
+  const rateErrorId = useId();
   const [preview, setPreview] = useState("");
   useEffect(() => {
     if (!file) {
@@ -67,7 +65,8 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <details className="parking-sheet pt-3 pb-4">
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  return <details className="parking-sheet pt-3 pb-4" open={optionsOpen || !!rateError} onToggle={event => setOptionsOpen(event.currentTarget.open)}>
     <summary tabIndex={0}>{t("ParkingTools.photoCoordinatesAndRate")}</summary>
     <div className="parking-layout">
       <div className="parking-actions parking-actions-pair">
@@ -84,22 +83,22 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
       </div>}
       <div className="parking-actions" role="group" aria-label={t("ParkingSheet.parkingSpotSuggestions")}>
         {[t("ParkingSheet.level1"), t("ParkingSheet.level2"), t("ParkingSheet.byTheElevator"), t("ParkingSheet.byTheEntrance")].map(chip =>
-          <button type="button" key={chip} onClick={() => setNote(note => [note.trim(), chip].filter(Boolean).join(", ").slice(0, 120))}>{chip}</button>)}
+          <button type="button" key={chip} onClick={() => setNote(note => {
+            const parts = note.split(",").map(part => part.trim()).filter(Boolean);
+            if (parts.includes(chip)) return note;
+            return [...parts, chip].join(", ").slice(0, 120);
+          })}>{chip}</button>)}
       </div>
-      <ChoiceGroup className="parking-actions" label={t("ParkingSheet.parkingDuration")}
-        choices={durations.filter(([minutes]) => minutes > 60).map(([minutes]) => String(minutes))}
-        value={duration} onChange={setDuration}>
-        {value => durations.find(([minutes]) => String(minutes) === value)?.[1]}
-      </ChoiceGroup>
       <small>{t("ParkingSheet.timerReminder")}</small>
       <CityField city={city} onChange={setCity} />
       <div className="parking-fields-pair">
         <label>{t("ParkingSheet.zone")}<input name="zone" maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.currentTarget.value)} /></label>
         <label>{ledgerLabel(t("ParkingSheet.rateH"))}
-          <input name="rate" inputMode="decimal" value={rate} aria-invalid={rateInvalid || undefined} aria-describedby={rateErrorId}
+          <input name="rate" inputMode="decimal" value={rate} aria-invalid={!!rateError || undefined} aria-describedby={rateError ? rateErrorId : undefined}
             onChange={event => setRate(event.currentTarget.value)} />
         </label>
       </div>
+      {rateError && <div className="sheet-error-box" id={rateErrorId} role="alert">{rateError}</div>}
       <ChoiceGroup className="parking-actions" label={ledgerLabel(t("ParkingSheet.hourlyRatesInRubles"))}
         choices={[50, 60, 150, 380, 450].map(String)} value={rate} onChange={setRate}>
         {value => <>{value} {ledgerLabel(t("ParkingSheet.h"))}</>}
@@ -119,10 +118,11 @@ function ParkingEndPreview({ minutes }: { minutes: number }) {
   </p>;
 }
 
-export function MobileParkingStart({ mutation, writable, onStarted }: {
+export function MobileParkingStart({ mutation, writable, onStarted, onDirtyChange }: {
   mutation: ParkingMutation;
   writable: boolean;
   onStarted: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const { user, car, notify } = useMobile();
   const { places } = useSavedPlaces(user.id, car.id, car.name, () => notify(t("SavedPlaces.storageError")));
@@ -137,11 +137,14 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
     setDuration(next);
   }
   const minutes = Number(duration);
+  const extraDurations = durations.filter(([value]) => value > 60).map(([value]) => value);
+  const extraDurationValue = extraDurations.find(value => value === minutes) ?? null;
   const [city, setCity] = useState<ParkingCityCode>("");
   const [zone, setZone] = useState("");
   const [rate, setRate] = useState("");
   const [error, setError] = useState("");
-  const errorId = useId();
+  const dirty = Boolean(point || file || note.trim() || duration || city || zone.trim() || rate.trim());
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   const disabled = !writable || mutation.isPending;
   const updateRate = (value: string) => {
     setRate(value);
@@ -152,7 +155,7 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
     setNote(place.name);
     setCity(place.parking?.cityCode ?? "");
     setZone(place.parking?.zoneCode ?? "");
-    setRate(place.parking?.hourlyRateKopecks == null ? "" : kopecksToInputString(place.parking.hourlyRateKopecks));
+    updateRate(place.parking?.hourlyRateKopecks == null ? "" : kopecksToInputString(place.parking.hourlyRateKopecks));
   }
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -161,6 +164,11 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
     const hourlyRateKopecks = trimmedRate ? parseRublesToKopecks(trimmedRate) : null;
     if (trimmedRate && (hourlyRateKopecks === null || hourlyRateKopecks > 10_000_000)) {
       setError(ledgerLabel(t("ParkingSheet.enterAnHourlyRateFrom001To")));
+      const input = event.currentTarget.querySelector<HTMLInputElement>('input[name="rate"]');
+      requestAnimationFrame(() => {
+        input?.focus({ preventScroll: true });
+        input?.scrollIntoView({ block: "center" });
+      });
       return;
     }
     setError("");
@@ -185,22 +193,28 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
         onChange={value => chooseDuration(value ? String(value) : "")}>
         {value => value ? t("ParkingTools.valueMin", { value }) : t("ParkingTools.noTimer")}
       </ChoiceGroup>
-      {customTime && <label>{t("ParkingTools.timerMin")}
-        <input className="input" name="minutes" type="number" inputMode="numeric" min={5} max={1440} required
-          autoFocus onFocus={event => event.currentTarget.select()}
-          value={duration} onChange={event => setDuration(event.currentTarget.value)} />
-      </label>}
+      {customTime && <>
+        <ChoiceGroup<number> className="parking-actions parking-presets" label={t("ParkingTools.customDuration")}
+          choices={extraDurations} value={extraDurationValue}
+          onChange={value => setDuration(String(value))}>
+          {value => durations.find(([minutes]) => minutes === value)?.[1]}
+        </ChoiceGroup>
+        <label>{t("ParkingTools.timerMin")}
+          <input className="input" name="minutes" type="number" inputMode="numeric" min={5} max={1440} required
+            autoFocus onFocus={event => event.currentTarget.select()}
+            value={duration} onChange={event => setDuration(event.currentTarget.value)} />
+        </label>
+      </>}
       <div className="parking-timer-options flex min-h-tap flex-wrap items-center justify-between gap-2">
         {!customTime && <button type="button" className="mobile-text-button" onClick={() => setCustomTime(true)}>
           {t("ParkingTools.customDuration")}
         </button>}
         {Number.isInteger(minutes) && minutes >= 5 && minutes <= 1440 && <ParkingEndPreview minutes={minutes} />}
       </div>
-      {error && <p id={errorId} role="alert">{error}</p>}
       <button className="btn-primary" type="submit">{mutation.isPending ? t("ParkingSheet.saving") : t("ParkingTools.iParked")}</button>
-      <StartOptions duration={duration} setDuration={chooseDuration} setNote={setNote} disabled={disabled} point={point} setPoint={setPoint}
+      <StartOptions setNote={setNote} disabled={disabled} point={point} setPoint={setPoint}
         file={file} setFile={setFile} city={city} setCity={setCity} zone={zone} setZone={setZone} rate={rate} setRate={updateRate}
-        rateInvalid={!!error} rateErrorId={error ? errorId : undefined} />
+        rateError={error} />
     </fieldset>
   </form>;
 }
@@ -210,17 +224,24 @@ function ParkingSharing({ session, car, mapUrl }: { session: ParkingSession; car
   return <ParkingSmsSection active={session} car={car} mapUrl={mapUrl} timer={timer.label} />;
 }
 
-export function ActiveParkingTools({ session, car, canEdit, canSavePlace, mutation, onPhoto, onFinishLater }: {
+export function ActiveParkingTools({ session, car, canEdit, canSavePlace, mutation, onPhoto, onSpotDraft, onFinishLater }: {
   session: ParkingSession;
   car: Car;
   canEdit: boolean;
   canSavePlace: boolean;
   mutation: ParkingMutation;
   onPhoto: (url: string) => void;
+  onSpotDraft: (input: HTMLInputElement | null) => void;
   onFinishLater: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const noteField = useRef<HTMLInputElement>(null);
+  const dirty = note !== null && note !== session.spotNote;
+  useLayoutEffect(() => {
+    onSpotDraft(dirty ? noteField.current : null);
+    return () => onSpotDraft(null);
+  }, [dirty, onSpotDraft]);
   const [photoRevision, setPhotoRevision] = useState(0);
   const busy = mutation.isPending;
   const maps = session.latitude !== null && session.longitude !== null ? buildParkingMapLinks(session.latitude, session.longitude) : null;
@@ -230,13 +251,13 @@ export function ActiveParkingTools({ session, car, canEdit, canSavePlace, mutati
     <div className="parking-layout" aria-busy={busy}>
       <section className="parking-card">
         <h3>{t("ParkingSheet.parkingSpot")}</h3>
-        {note !== null && canEdit ? <form className="parking-layout" onSubmit={event => {
+        {note !== null ? <form className="parking-layout" onSubmit={event => {
           event.preventDefault();
-          if (!busy) mutation.mutate({ kind: "update", id: session.id, body: { spotNote: note } }, { onSuccess: () => setNote(null) });
+          if (canEdit && !busy) mutation.mutate({ kind: "update", id: session.id, body: { spotNote: note } }, { onSuccess: () => setNote(null) });
         }}>
-          <label>{t("ParkingSheet.note")}<input value={note} maxLength={120} disabled={busy} onChange={event => setNote(event.currentTarget.value)} /></label>
+          <label>{t("ParkingSheet.note")}<input ref={noteField} value={note} maxLength={120} disabled={busy} readOnly={!canEdit} onChange={event => setNote(event.currentTarget.value)} /></label>
           <div className="parking-actions">
-            <button type="submit" disabled={busy}>{t("ParkingSheet.saveSpot")}</button>
+            <button type="submit" disabled={busy || !canEdit}>{t("ParkingSheet.saveSpot")}</button>
             <button type="button" disabled={busy} onClick={() => setNote(null)}>{t("ParkingSheet.cancel")}</button>
           </div>
         </form> : <div className="parking-inline">

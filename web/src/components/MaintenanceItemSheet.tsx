@@ -21,6 +21,7 @@ import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput
 import { MaintenanceForecastDate, MaintenanceStatusPill } from "./MaintenanceRows.tsx";
 import { MaintenanceAssigneeField } from "./MaintenanceAssigneeField.tsx";
 import { OptionalZones } from "./bmw/ZoneSheets.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 
 type ItemForm = z.input<typeof maintenanceItemSchema>;
 type ItemValues = z.output<typeof maintenanceItemSchema>;
@@ -60,7 +61,7 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
     item && (item.intervalKm !== null || item.dueOdometerKm !== null
       || item.lastDoneOdometerKm !== null || item.remindKmBefore > 0),
   ));
-  const { control, register, handleSubmit, formState: { errors, isSubmitting } } =
+  const { control, register, handleSubmit, formState: { errors, isSubmitting, isDirty } } =
     useForm<ItemForm, unknown, ItemValues>({
       resolver: zodResolver(maintenanceItemSchema),
       defaultValues: {
@@ -81,6 +82,9 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
   const [kind, title] = useWatch({ control, name: ["kind", "title"] });
   const showMileage = kind === "service" || showDocumentMileage;
   const busy = isSubmitting || update.isPending || remove.isPending;
+  const { requestClose, requestLeave, discardDialog } = useDiscardChanges({
+    dirty: isDirty || assignmentChanged || zones.length > 0, busy, onClose,
+  });
 
   const save = handleSubmit(async ({ expectedAmountKopecks, ...fields }) => {
     if (busy || !canChange) {
@@ -144,7 +148,8 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
   );
 
   return (
-    <MaintenanceFormSheet title={item ? t("MaintenanceItemSheet.task") : t("MaintenanceItemSheet.newTask")} busy={busy} saveDisabled={!canChange || !title.trim()} error={error} onClose={onClose} onSubmit={save}>
+    <MaintenanceFormSheet title={item ? t("MaintenanceItemSheet.task") : t("MaintenanceItemSheet.newTask")} busy={busy} saveDisabled={!canChange || !title.trim()} error={error} onClose={requestClose} onSubmit={save}>
+      {discardDialog}
       {item ? (
         <div className="form-group maintenance-sheet-summary">
           <div className="maintenance-detail">
@@ -157,15 +162,15 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
           </span>
           <MaintenanceForecastDate date={item.estimatedDueDate} />
           {item.kind === "service" && props.onOrganize ? (
-            <button type="button" className="sheet-primary-btn" disabled={busy || !canChange} onClick={() => props.onOrganize?.(item.id)}>
+            <button type="button" className="sheet-primary-btn" disabled={busy || !canChange} onClick={() => requestLeave(() => props.onOrganize?.(item.id))}>
               {t("MaintenanceItemSheet.planMaintenance")}
             </button>
           ) : null}
           <div className="maintenance-actions">
-            <button type="button" className="maintenance-action primary" disabled={busy || !canCompleteMaintenance(item)} onClick={() => onComplete(item)}>
+            <button type="button" className="maintenance-action primary" disabled={busy || !canCompleteMaintenance(item)} onClick={() => requestLeave(() => onComplete(item))}>
               {t("MaintenanceItemSheet.markComplete")}
             </button>
-            <button type="button" className="maintenance-action" disabled={busy || !canChange} onClick={() => onPostpone(item)}>
+            <button type="button" className="maintenance-action" disabled={busy || !canChange} onClick={() => requestLeave(() => onPostpone(item))}>
               {t("MaintenanceItemSheet.postpone")}
             </button>
           </div>

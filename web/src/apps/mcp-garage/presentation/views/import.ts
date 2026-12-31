@@ -1,5 +1,6 @@
 import {
   expenseDate,
+  fmt,
   refundLabel,
   km,
   date,
@@ -14,6 +15,7 @@ import {
   matchReasonLabels,
   categoryLabel,
 } from "../../domain/labels";
+import { t } from "../../domain/locale";
 import type { ImportPayload, ToolPayload } from "../../domain/types";
 import type { ViewContext } from "../../domain/ports";
 import {
@@ -42,22 +44,30 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     const carId = ctx.carId;
     const isPreview = status === "preview";
     if (isPreview) {
-      el("h1", "Импорт расходов");
+      el("h1", t("Импорт расходов", "Import expenses"));
       el(
         "p",
         join(
-          "Предпросмотр" + (importId ? " #" + importId : ""),
-          "строк: " + summaryValue(d, "total"),
-          d.expiresAt && "действует до " + date(d.expiresAt),
+          t("Предпросмотр", "Preview") + (importId ? " #" + importId : ""),
+          t("строк: ", "rows: ") + fmt(summaryValue(d, "total")),
+          d.expiresAt && t("действует до ", "valid until ") + date(d.expiresAt),
         ),
       );
       renderImportTotals(d, root, "preview");
       if (!importId)
-        el("p", "Не удалось определить importId предпросмотра.", root, "error");
+        el(
+          "p",
+          t("Не удалось определить importId предпросмотра.", "The preview is missing its import ID."),
+          root,
+          "error",
+        );
       if (!carId)
         el(
           "p",
-          "Подтверждение недоступно: в аргументах инструмента не передан carId.",
+          t(
+            "Для подтверждения импорта в запросе нужен идентификатор машины (carId).",
+            "To confirm the import, include the vehicle ID (carId) in the request.",
+          ),
           root,
           "muted",
         );
@@ -92,9 +102,12 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
           checkbox = document.createElement("input");
           checkbox.type = "checkbox";
           checkbox.checked = skip.has(rowNumber);
-          checkbox.setAttribute("aria-label", "Пропустить строку " + rowNumber);
+          checkbox.setAttribute(
+            "aria-label",
+            t("Пропустить строку ", "Skip row ") + fmt(rowNumber),
+          );
           checkLabel.append(checkbox);
-          el("span", "Пропустить", checkLabel);
+          el("span", t("Пропустить", "Skip"), checkLabel);
           checkbox.addEventListener("change", () => {
             if (checkbox?.checked) skip.add(rowNumber);
             else skip.delete(rowNumber);
@@ -109,13 +122,16 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
           disabled.disabled = true;
           disabled.setAttribute(
             "aria-label",
-            "Строка " + rowNumber + " не будет импортирована",
+            t(
+              "Строка " + fmt(rowNumber) + " не будет импортирована",
+              "Row " + fmt(rowNumber) + " will not be imported",
+            ),
           );
           skipLabel.append(disabled);
-          el("span", "Ошибка", skipLabel);
+          el("span", t("Ошибка", "Error"), skipLabel);
         }
-        el("span", "Строка " + rowNumber, head, "muted");
-        badge(rowStatusLabels[raw] || raw || "Строка", head, kind);
+        el("span", t("Строка ", "Row ") + fmt(rowNumber), head, "muted");
+        badge(rowStatusLabels()[raw] || raw || t("Строка", "Row"), head, kind);
         const summary = el("div", "", li, "row-meta");
         const amount =
           rowData?.amountKopecks != null ? money(rowData.amountKopecks) : "";
@@ -126,33 +142,42 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
           amount,
           rowData?.odometerKm != null && km(rowData.odometerKm),
           rowData?.litersMl != null &&
-            (Number(rowData.litersMl) / 1000).toLocaleString("ru-RU") + " л",
+            fmt(Number(rowData.litersMl) / 1000) + t(" л", " L"),
         );
         if (rowData?.comment) el("div", rowData.comment, li, "muted");
         if (kind === "possible" || kind === "duplicate") {
           const parts = [];
           if (rowData?.matchReason)
             parts.push(
-              matchReasonLabels[rowData.matchReason] ||
+              matchReasonLabels()[rowData.matchReason] ||
                 String(rowData.matchReason),
             );
-          if (rowData?.matchRow) parts.push("строка " + rowData.matchRow);
+          if (rowData?.matchRow)
+            parts.push(t("строка ", "row ") + fmt(rowData.matchRow));
           if (rowData?.matchExpenseId)
-            parts.push("расход #" + rowData.matchExpenseId);
+            parts.push(t("расход #", "expense #") + rowData.matchExpenseId);
           if (parts.length)
-            el("div", "Совпадение: " + parts.join(", "), li, "row-meta");
+            el("div", t("Совпадение: ", "Match: ") + parts.join(", "), li, "row-meta");
           if (kind === "duplicate" && rowData?.matchRow)
-            el("p", "Можно выбрать эту строку вместо совпавшей.", li, "muted");
+            el(
+              "p",
+              t(
+                "Можно выбрать эту строку вместо совпавшей.",
+                "You can select this row instead of the matching one.",
+              ),
+              li,
+              "muted",
+            );
         }
         if (rowData?.externalTransactionId)
           el(
             "div",
-            "ID операции: " + rowData.externalTransactionId,
+            t("ID операции: ", "Transaction ID: ") + rowData.externalTransactionId,
             li,
             "row-meta",
           );
         if (rowData?.error) {
-          const message = rowData.error.message || "Ошибка строки";
+          const message = rowData.error.message || t("Ошибка строки", "Row error");
           const fieldName = rowData.error.field
             ? rowData.error.field + ": "
             : "";
@@ -160,11 +185,12 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
         }
         rowRefs.push({ rowNumber, kind, checkbox });
       }
-      if (!rows.length) el("p", "В предпросмотре нет строк.", root, "muted");
+      if (!rows.length)
+        el("p", t("В предпросмотре нет строк.", "No rows in the preview."), root, "muted");
       const review = el("div", "", root);
       const actions = el("div", "", root, "actions");
       const commitButton = button(
-        "Подтвердить импорт…",
+        t("Подтвердить импорт…", "Confirm import…"),
         actions,
         () => {
           clear(review);
@@ -177,7 +203,7 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
           if (!selected) {
             el(
               "p",
-              "Выберите хотя бы одну строку для импорта.",
+              t("Выберите хотя бы одну строку для импорта.", "Select at least one row to import."),
               feedback,
               "error",
             );
@@ -185,29 +211,32 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
           }
           const args = { carId, importId, skipRows };
           const summary = [
-            { label: "Машина", value: "#" + carId },
-            { label: "Импорт", value: "#" + importId },
-            { label: "К записи", value: String(selected) },
+            { label: t("Машина", "Vehicle"), value: "#" + carId },
+            { label: t("Импорт", "Import"), value: "#" + importId },
+            { label: t("К записи", "To import"), value: fmt(selected) },
             {
-              label: "Пропустить",
+              label: t("Пропустить", "Skip"),
               value:
-                String(skipRows.length) +
+                fmt(skipRows.length) +
                 (skipRows.length
-                  ? " (строки " + skipRows.join(", ") + ")"
+                  ? (skipRows.length === 1 ? t(" (строка ", " (row ") : t(" (строки ", " (rows ")) +
+                    skipRows.map(row => fmt(row)).join(", ") + ")"
                   : ""),
             },
           ];
           commitButton.disabled = true;
           confirmWrite(ctx.write, review, {
             tool: "commit_import_expenses",
-            title: "Импортировать расходы?",
-            intro:
+            title: t("Импортировать расходы?", "Import expenses?"),
+            intro: t(
               "Перед записью проверим совпадения ещё раз. Если расход уже есть в журнале, пропустим его.",
+              "We’ll check for duplicates again and skip expenses already in the logbook.",
+            ),
             summary,
             args,
             keyPart: args,
-            confirmLabel: "Да, импортировать " + selected,
-            successTitle: "Импорт выполнен",
+            confirmLabel: t("Да, импортировать ", "Yes, import ") + fmt(selected),
+            successTitle: t("Импорт выполнен", "Import complete"),
             successText: (data) => importResultText(data),
             onCancel: () => {
               commitButton.disabled = !importId || !carId;
@@ -221,15 +250,6 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
         "primary",
       );
       commitButton.disabled = !importId || !carId;
-      button(
-        "Отмена",
-        actions,
-        () => {
-          clear(review);
-          commitButton.disabled = !importId || !carId;
-        },
-        "ghost",
-      );
       const feedback = el("div", "", root);
       feedback.setAttribute("role", "status");
       function disableImportControls() {
@@ -242,22 +262,22 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     el(
       "h1",
       status === "rolled_back"
-        ? "Импорт отменён"
+        ? t("Импорт отменён", "Import undone")
         : status === "committed"
-          ? "Импорт выполнен"
-          : "Статус импорта",
+          ? t("Импорт выполнен", "Import complete")
+          : t("Статус импорта", "Import status"),
     );
     el(
       "p",
       join(
-        importId ? "Импорт #" + importId : "",
-        importStatusLabels[status] || status,
-        d.expiresAt && status === "preview" ? "до " + date(d.expiresAt) : "",
+        importId ? t("Импорт #", "Import #") + importId : "",
+        importStatusLabels()[status] || status,
+        d.expiresAt && status === "preview" ? t("до ", "until ") + date(d.expiresAt) : "",
       ),
     );
     renderImportTotals(d, root, status);
     if (rows.length) {
-      el("h2", "Строки импорта", root);
+      el("h2", t("Строки импорта", "Import rows"), root);
       const list = el("ul", "", root, "rows");
       for (const rowData of rows) {
         const raw = rawStatus(rowData);
@@ -275,9 +295,14 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
           : "";
         const li = el("li", "", list, "row-item");
         const head = el("div", "", li, "row-head");
-        el("span", "Строка " + (rowData?.row ?? "?"), head, "muted");
+        el(
+          "span",
+          t("Строка ", "Row ") + (rowData?.row != null ? fmt(rowData.row) : "?"),
+          head,
+          "muted",
+        );
         badge(
-          rowStatusLabels[raw] || raw || "Строка",
+          rowStatusLabels()[raw] || raw || t("Строка", "Row"),
           head,
           kind === "created" ? "created" : kind === "ok" ? "created" : kind,
         );
@@ -290,14 +315,14 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
         if (meta) el("div", meta, li, "row-meta");
         if (rowData?.comment) el("div", rowData.comment, li, "muted");
         if (rowData?.expenseId != null)
-          el("div", "Расход #" + rowData.expenseId, li, "row-meta");
+          el("div", t("Расход #", "Expense #") + rowData.expenseId, li, "row-meta");
         if (rowData?.error) {
           const fieldName = rowData.error.field
             ? rowData.error.field + ": "
             : "";
           el(
             "div",
-            fieldName + (rowData.error.message || "Ошибка строки"),
+            fieldName + (rowData.error.message || t("Ошибка строки", "Row error")),
             li,
             "error",
           );
@@ -306,13 +331,16 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     } else if (status === "expired") {
       el(
         "p",
-        "Предпросмотр истёк. Запустите preview_import_expenses заново.",
+        t(
+          "Предпросмотр истёк. Запустите preview_import_expenses заново.",
+          "This preview has expired. Run preview_import_expenses again.",
+        ),
         root,
         "muted",
       );
     }
     if (!importId) {
-      el("p", "Не удалось определить importId.", root, "error");
+      el("p", t("Не удалось определить importId.", "The import ID is missing."), root, "error");
       return;
     }
     const actionHost = el("div", "", root);
@@ -321,25 +349,27 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     if (carId && status === "committed") {
       const actions = el("div", "", actionHost, "actions");
       button(
-        "Откатить импорт…",
+        t("Откатить импорт…", "Undo import…"),
         actions,
         () => {
           clear(feedback);
           const args = { carId, importId };
           confirmWrite(ctx.write, actionHost, {
             tool: "rollback_import",
-            title: "Откатить импорт #" + importId + "?",
-            intro:
+            title: t("Откатить импорт #", "Undo import #") + importId + "?",
+            intro: t(
               "Будут удалены только неизменённые и несвязанные расходы, созданные этим импортом. Импорт с правками или вложениями откатить нельзя.",
+              "This removes only unedited, unlinked expenses created by this import. You can’t undo an import with edits or attachments.",
+            ),
             summary: [
-              { label: "Машина", value: "#" + carId },
-              { label: "Импорт", value: "#" + importId },
+              { label: t("Машина", "Vehicle"), value: "#" + carId },
+              { label: t("Импорт", "Import"), value: "#" + importId },
             ],
             args,
             keyPart: args,
-            confirmLabel: "Да, откатить",
+            confirmLabel: t("Да, откатить", "Yes, undo"),
             danger: true,
-            successTitle: "Импорт отменён",
+            successTitle: t("Импорт отменён", "Import undone"),
             successText: (data) => importResultText(data),
             onDone: (data, card) => renderImportResultExtras(card, data, carId),
           });
@@ -347,7 +377,7 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
         "danger",
       );
       button(
-        "Проверить статус",
+        t("Проверить статус", "Check status"),
         actions,
         (trigger) => {
           ctx.openTool(
@@ -361,7 +391,10 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     } else if (!carId) {
       el(
         "p",
-        "Действия с импортом недоступны: в аргументах инструмента не передан carId.",
+        t(
+          "Для действий с импортом в запросе нужен идентификатор машины (carId).",
+          "Import actions require a vehicle ID (carId) in the request.",
+        ),
         actionHost,
         "muted",
       );
@@ -377,48 +410,48 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     const box = el("div", "", parent, "card");
     if (isPreview) {
       summaryRows(box, [
-        { label: "Всего строк", value: String(summaryValue(d, "total")) },
+        { label: t("Всего строк", "Total rows"), value: fmt(summaryValue(d, "total")) },
         {
-          label: "Готово к записи",
+          label: t("Готово к записи", "Ready to import"),
           value:
-            summaryValue(d, "ready") +
+            fmt(summaryValue(d, "ready")) +
             (d.readyKopecks != null ? " · " + money(d.readyKopecks) : ""),
         },
         {
-          label: "Возможные дубли",
+          label: t("Возможные дубли", "Possible duplicates"),
           value:
-            summaryValue(d, "possible") +
+            fmt(summaryValue(d, "possible")) +
             (d.possibleKopecks != null ? " · " + money(d.possibleKopecks) : ""),
         },
-        { label: "Дубли", value: String(summaryValue(d, "duplicates")) },
-        { label: "Ошибки", value: String(summaryValue(d, "invalid")) },
-        { label: "Сумма строк", value: money(d.totalKopecks) || "—" },
+        { label: t("Дубли", "Duplicates"), value: fmt(summaryValue(d, "duplicates")) },
+        { label: t("Ошибки", "Errors"), value: fmt(summaryValue(d, "invalid")) },
+        { label: t("Сумма строк", "Total amount"), value: money(d.totalKopecks) || "—" },
       ]);
     } else {
       summaryRows(box, [
         {
-          label: "Создано",
+          label: t("Создано", "Created"),
           value:
-            summaryValue(d, "created") +
+            fmt(summaryValue(d, "created")) +
             (d.createdKopecks != null ? " · " + money(d.createdKopecks) : ""),
         },
-        { label: "Пропущено", value: String(summaryValue(d, "skipped")) },
-        { label: "Дубли", value: String(summaryValue(d, "duplicate")) },
-        { label: "Ошибки", value: String(summaryValue(d, "error")) },
-        { label: "Откачено", value: String(summaryValue(d, "rolledBack")) },
-        { label: "Всего строк", value: String(summaryValue(d, "total")) },
+        { label: t("Пропущено", "Skipped"), value: fmt(summaryValue(d, "skipped")) },
+        { label: t("Дубли", "Duplicates"), value: fmt(summaryValue(d, "duplicate")) },
+        { label: t("Ошибки", "Errors"), value: fmt(summaryValue(d, "error")) },
+        { label: t("Отменено", "Undone"), value: fmt(summaryValue(d, "rolledBack")) },
+        { label: t("Всего строк", "Total rows"), value: fmt(summaryValue(d, "total")) },
       ]);
     }
   }
 
   function importResultText(data: ToolPayload) {
     return join(
-      "Создано: " + summaryValue(data, "created"),
-      "пропущено: " + summaryValue(data, "skipped"),
-      "дублей: " + summaryValue(data, "duplicate"),
-      "ошибок: " + summaryValue(data, "error"),
+      t("Создано: ", "Created: ") + fmt(summaryValue(data, "created")),
+      t("пропущено: ", "skipped: ") + fmt(summaryValue(data, "skipped")),
+      t("дублей: ", "duplicates: ") + fmt(summaryValue(data, "duplicate")),
+      t("ошибок: ", "errors: ") + fmt(summaryValue(data, "error")),
       summaryValue(data, "rolledBack")
-        ? "отменено: " + summaryValue(data, "rolledBack")
+        ? t("отменено: ", "undone: ") + fmt(summaryValue(data, "rolledBack"))
         : "",
     );
   }
@@ -434,7 +467,7 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     if (carId) {
       const buttonId = importId;
       button(
-        "Статус импорта",
+        t("Статус импорта", "Import status"),
         actions,
         (trigger) => {
           ctx.openTool(
@@ -448,24 +481,26 @@ export function createImportViews(ctx: ViewContext<HTMLElement>) {
     }
     if (carId && String(data.status) === "committed") {
       button(
-        "Откатить импорт…",
+        t("Откатить импорт…", "Undo import…"),
         actions,
         () => {
           const args = { carId, importId };
           confirmWrite(ctx.write, card, {
             tool: "rollback_import",
-            title: "Откатить импорт #" + importId + "?",
-            intro:
+            title: t("Откатить импорт #", "Undo import #") + importId + "?",
+            intro: t(
               "Будут удалены только неизменённые и несвязанные расходы, созданные этим импортом.",
+              "This removes only unedited, unlinked expenses created by this import.",
+            ),
             summary: [
-              { label: "Машина", value: "#" + carId },
-              { label: "Импорт", value: "#" + importId },
+              { label: t("Машина", "Vehicle"), value: "#" + carId },
+              { label: t("Импорт", "Import"), value: "#" + importId },
             ],
             args,
             keyPart: args,
-            confirmLabel: "Да, откатить",
+            confirmLabel: t("Да, откатить", "Yes, undo"),
             danger: true,
-            successTitle: "Импорт отменён",
+            successTitle: t("Импорт отменён", "Import undone"),
             successText: (result) => importResultText(result),
             onDone: (result, resultCard) =>
               renderImportResultExtras(resultCard, result, carId),

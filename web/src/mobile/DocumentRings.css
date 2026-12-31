@@ -1,0 +1,100 @@
+[data-platform] .mobile-documents.auto-section {
+  background: transparent;
+  min-width: 0;
+  border-top: 0;
+  padding-block: 0;
+}
+.deadline-rings {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y pinch-zoom;
+  padding-block: 4px;
+}
+[data-platform] :is(.home-quick-carousel, .deadline-rings):has(> button:focus-visible) {
+  scroll-snap-type: x mandatory;
+  & > button { scroll-snap-align: none; }
+  & > button:focus-visible { scroll-snap-align: center; }
+}
+[data-layout="compact"] .deadline-rings::-webkit-scrollbar { display: none; }
+[data-layout="wide"] .deadline-rings { scrollbar-width: thin; }
+[data-layout="wide"] .deadline-ring {
+  flex: 1 0 min(95%, 8rem);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+}
+@media (hover: hover) {
+  [data-layout="wide"] .deadline-ring:hover { background: var(--surface-2); }
+}
+.deadline-ring {
+  --dial-color: var(--brand);
+  --dial-size: min(100%, 5.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 min(94%, max(43%, 8rem));
+  scroll-snap-align: start;
+  background: var(--grouped-row);
+  border-radius: var(--r-card);
+  padding: 12px 8px;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--text-label);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.deadline-ring[data-kind="osago"] { --dial-color: var(--document-shield); }
+.deadline-ring[data-kind="license"] { --dial-color: var(--document-license); }
+.deadline-ring[data-status="soon"] { --dial-color: var(--warning); }
+.deadline-ring:is([data-status="expired"], [data-status="today"], [data-status="gap"]) { --dial-color: var(--danger); }
+.deadline-ring:active { opacity: .7; }
+.deadline-dial {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  container-type: inline-size;
+  width: var(--dial-size);
+  aspect-ratio: 1;
+  margin-bottom: 4px;
+  color: var(--dial-color);
+}
+.deadline-dial[data-empty] { color: var(--ink-3); }
+.deadline-dial > * { grid-area: 1 / 1; }
+.deadline-dial > svg { width: 100%; height: auto; }
+.deadline-dial > .ic { width: 36%; height: 36%; color: inherit; }
+.deadline-count {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.deadline-count b { font-size: min(var(--text-heading), 30cqi); font-weight: var(--weight-bold); }
+.deadline-count[data-digits="4"] b { font-size: 23cqi; }
+.deadline-count[data-digits="5"] b { font-size: 19cqi; }
+.deadline-count span { font-size: min(var(--text-meta), 15cqi); color: var(--ink-2); }
+.deadline-alert { font-size: 44cqi; line-height: 1; }
+.deadline-status, .deadline-ring[data-status="gap"] .mobile-doc-card-date { color: var(--dial-color); font-size: var(--text-caption); }
+@media (prefers-reduced-motion: no-preference) {
+  .deadline-arc[data-fill="pending"] { opacity: 0; }
+  .deadline-arc[data-fill="visible"] { animation: deadline-fill var(--duration-enter) var(--ease-out); }
+  @keyframes deadline-fill { from { stroke-dashoffset: 100; } }
+}
+
+.deadline-action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--dial-size);
+  aspect-ratio: 1;
+  margin-bottom: 4px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--brand);
+  border-radius: 50%;
+}
+.deadline-action > .ic { width: 36px; height: 36px; }
+.deadline-ring:focus-visible { outline-offset: -3px; }

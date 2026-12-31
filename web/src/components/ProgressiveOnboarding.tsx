@@ -6,7 +6,6 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { CarResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { formatDateRu, isValidIsoDate, todayIso } from "../lib/date.ts";
-import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
@@ -14,12 +13,15 @@ import { useModuleFeatures } from "../lib/module-features.ts";
 import { buildBotDeepLink } from "../lib/garage-link.ts";
 import { nextMaintenanceDate } from "../lib/maintenance-format.ts";
 import { formatOdometerKm, parseOdometerKm } from "../lib/money.ts";
-import type {
-  ActivationChecklistModel,
-  ActivationGoal,
-  ActivationGoalOption,
-  ActivationGoalState,
-  ChecklistAction,
+import {
+  saveMaintenanceSetup,
+  type ActivationChecklistModel,
+  type ActivationGoal,
+  type ActivationGoalOption,
+  type ActivationGoalState,
+  type ChecklistAction,
+  type MaintenanceSetupSubmission,
+  type PendingServiceHistory,
 } from "../lib/onboarding.ts";
 import { useCreateMaintenanceItemMutation, useCreateRepairMutation } from "../lib/queries.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
@@ -33,6 +35,7 @@ export interface GoalActivationProps {
   selected: ActivationGoalOption | null;
   isOnline: boolean;
   compact?: boolean;
+  offlineHintShown?: boolean;
   onSelectGoal: (goal: ActivationGoal) => void;
   onSkipGoal: () => void;
   onResumeGoal: () => void;
@@ -43,15 +46,18 @@ export interface GoalActivationProps {
 export function ActivationGoalPanel({
   options,
   state,
-  selected,
+  selected: savedGoal,
   isOnline,
   compact = false,
+  offlineHintShown = false,
   onSelectGoal,
   onSkipGoal,
   onResumeGoal,
   onToggleUnknownHistory,
   onAction,
 }: GoalActivationProps) {
+  const [choosing, setChoosing] = useState(false);
+  const selected = choosing ? undefined : savedGoal;
   const headingId = useId();
   const unknownId = useId();
   if (options.length === 0) return null;
@@ -67,9 +73,9 @@ export function ActivationGoalPanel({
     );
   }
 
-  const anyOfflineDisabled = selected
+  const showOfflineHint = !offlineHintShown && (selected
     ? selected.primaryAction.offlineDisabled || selected.secondaryActions.some((item) => item.offlineDisabled)
-    : !isOnline;
+    : !isOnline);
 
   return (
     <section
@@ -87,7 +93,7 @@ export function ActivationGoalPanel({
               <h3 id={headingId}>{selected.title}</h3>
             </div>
             <div className="goal-activation-head-actions flex items-center gap-1">
-              <button type="button" className="onboarding-dismiss-btn" onClick={onResumeGoal}>
+              <button type="button" className="onboarding-dismiss-btn" onClick={() => setChoosing(true)}>
                 {t("onboarding.goalChange")}
               </button>
               <button type="button" className="onboarding-dismiss-btn" onClick={onSkipGoal}>
@@ -96,7 +102,7 @@ export function ActivationGoalPanel({
             </div>
           </div>
           <p className="onboarding-card-sub">{selected.unknownHistoryHint ?? selected.description}</p>
-          <label className="goal-unknown-toggle flex items-center gap-2 min-h-tap" htmlFor={unknownId}>
+          {selected.id === "service" && <label className="goal-unknown-toggle flex items-center gap-2 min-h-tap" htmlFor={unknownId}>
             <input
               id={unknownId}
               type="checkbox"
@@ -104,7 +110,7 @@ export function ActivationGoalPanel({
               onChange={(event) => onToggleUnknownHistory(event.target.checked)}
             />
             <span>{t("onboarding.goalUnknownHistory")}</span>
-          </label>
+          </label>}
           <div className="onboarding-card-actions flex flex-wrap gap-2">
             <button
               type="button"
@@ -126,7 +132,7 @@ export function ActivationGoalPanel({
               </button>
             ))}
           </div>
-          {anyOfflineDisabled && (
+          {showOfflineHint && (
             <p className="onboarding-card-sub" role="status">
               {t("onboarding.goalOfflineHint")}
             </p>
@@ -136,9 +142,15 @@ export function ActivationGoalPanel({
         <>
           <div className="goal-activation-head flex flex-wrap items-center justify-between gap-2">
             <h3 id={headingId}>{t("onboarding.goalPromptTitle")}</h3>
-            <button type="button" className="onboarding-dismiss-btn" onClick={onSkipGoal}>
-              {t("onboarding.goalSkip")}
-            </button>
+            {choosing ? (
+              <button type="button" className="onboarding-dismiss-btn" onClick={() => setChoosing(false)}>
+                {t("R5Account.cancelGoalChange")}
+              </button>
+            ) : (
+              <button type="button" className="onboarding-dismiss-btn" onClick={onSkipGoal}>
+                {t("onboarding.goalSkip")}
+              </button>
+            )}
           </div>
           <p className="onboarding-card-sub">{t("onboarding.goalPromptSub")}</p>
           <div className="goal-activation-grid grid gap-2" role="group" aria-label={t("onboarding.goalPromptTitle")}>
@@ -148,7 +160,10 @@ export function ActivationGoalPanel({
                 type="button"
                 className="goal-activation-choice flex items-center gap-2 min-h-tap wrap-anywhere"
                 data-activation-goal={option.id}
-                onClick={() => onSelectGoal(option.id)}
+                onClick={() => {
+                  onSelectGoal(option.id);
+                  setChoosing(false);
+                }}
               >
                 <span className="goal-activation-icon flex-none grid place-items-center" aria-hidden="true">
                   <Icon name={option.icon} size={18} />
@@ -161,16 +176,7 @@ export function ActivationGoalPanel({
               </button>
             ))}
           </div>
-          <label className="goal-unknown-toggle flex items-center gap-2 min-h-tap" htmlFor={unknownId}>
-            <input
-              id={unknownId}
-              type="checkbox"
-              checked={state.unknownHistory}
-              onChange={(event) => onToggleUnknownHistory(event.target.checked)}
-            />
-            <span>{t("onboarding.goalUnknownHistory")}</span>
-          </label>
-          {anyOfflineDisabled && (
+          {showOfflineHint && (
             <p className="onboarding-card-sub" role="status">
               {t("onboarding.goalOfflineHint")}
             </p>
@@ -260,6 +266,8 @@ export function ActivationChecklist({
         const nextIndex = checklist.items.findIndex((item) => !item.done);
         const nextItem = nextIndex >= 0 ? checklist.items[nextIndex] : null;
         const firstExpense = nextItem?.id === "first_expense";
+        const nextAction = firstExpense ? "expense" : nextItem?.action;
+        const nextOffline = !isOnline && (nextAction === "setup" || nextAction === "receipt" || nextAction === "maintenance_plan");
         const stepIcon = nextItem?.action === "setup" ? "car" : nextItem?.action === "maintenance_plan" ? "calendar" : "edit";
         return (
           <section className="onboarding-card onboarding-checklist onboarding-setup-card" aria-labelledby={checklistHeadingId}>
@@ -276,11 +284,12 @@ export function ActivationChecklist({
                 {t("ProgressiveOnboarding.hide")}
               </button>
             </div>
-            {nextItem && (
+            {nextItem && nextAction && (
               <button
                 type="button"
                 className="onboarding-next-step flex items-center justify-between gap-2 min-h-tap wrap-anywhere"
-                onClick={() => onAction(firstExpense ? "expense" : nextItem.action)}
+                disabled={nextOffline}
+                onClick={() => onAction(nextAction)}
               >
                 <span className="onboarding-next-step-main flex items-start gap-3 min-w-0">
                   <span className="onboarding-next-step-icon flex-none grid place-items-center min-h-tap" aria-hidden="true">
@@ -294,6 +303,7 @@ export function ActivationChecklist({
                 <span className="onboarding-next-step-arrow"><Icon name="next" size={18} /></span>
               </button>
             )}
+            {nextOffline && <p className="onboarding-card-sub" role="status">{t("onboarding.goalOfflineHint")}</p>}
             <ul className="onboarding-step-summary grid gap-1.5">
               {checklist.items.map((item, index) => (
                 <li
@@ -309,7 +319,7 @@ export function ActivationChecklist({
               ))}
             </ul>
             {goalActivation && (
-              <ActivationGoalPanel {...goalActivation} onAction={onAction} />
+              <ActivationGoalPanel {...goalActivation} onAction={onAction} offlineHintShown={nextOffline} />
             )}
             {botReceiptUrl && (
               <TelegramLink href={botReceiptUrl} className="onboarding-bot-link inline-flex items-center gap-2 min-h-tap">
@@ -387,6 +397,7 @@ export function ActivationChecklist({
 
 interface MaintenanceQuickSetupCardProps {
   car: CarResponse;
+  allowSetup: boolean;
   autoOpen?: boolean;
   defaultUnknownHistory?: boolean;
   onOpenLastOrder?: () => void;
@@ -395,15 +406,32 @@ interface MaintenanceQuickSetupCardProps {
 
 type PlanErrorField = "lastDate" | "mileage" | "nextDue" | "months" | "distance";
 
+function loadPendingServiceHistory(key: string): PendingServiceHistory | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<PendingServiceHistory> | null;
+    if (value && typeof value.maintenanceItemId === "number" && value.maintenanceItemId > 0 &&
+      typeof value.title === "string" && typeof value.idempotencyKey === "string" &&
+      typeof value.doneDate === "string" && isValidIsoDate(value.doneDate) &&
+      (value.odometerKm === null || typeof value.odometerKm === "number")) return value as PendingServiceHistory;
+  } catch {
+    // Setup can still be used when local storage is blocked.
+  }
+  return null;
+}
+
 export function MaintenanceQuickSetupCard({
   car,
+  allowSetup,
   autoOpen = false,
   defaultUnknownHistory = false,
   onOpenLastOrder,
   onSaved,
 }: MaintenanceQuickSetupCardProps) {
   const { manageCar } = useGarageAccess();
+  const { userId } = useCarScope();
   const { isOnline } = useOfflineQueue();
+  const historyKey = `checkin:service-setup-history:${userId}:${car.id}`;
+  const [pendingHistory, setPendingHistory] = useState(() => loadPendingServiceHistory(historyKey));
   const [expanded, setExpanded] = useState(autoOpen);
   const [unknownLast, setUnknownLast] = useState(defaultUnknownHistory);
   const [lastDate, setLastDate] = useState("");
@@ -418,7 +446,8 @@ export function MaintenanceQuickSetupCard({
 
   const createMaintenance = useCreateMaintenanceItemMutation();
   const createRepair = useCreateRepairMutation();
-  const busy = createMaintenance.isPending || createRepair.isPending;
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
 
   useEffect(() => {
     if (defaultUnknownHistory) setUnknownLast(true);
@@ -447,9 +476,35 @@ export function MaintenanceQuickSetupCard({
   const overdue = Boolean((dueDate && dueDate < today) || (dueKm !== null && car.odometerKm > 0 && dueKm < car.odometerKm));
   const canImportOrder = isOnline && manageCar && !car.archivedAt && Boolean(onOpenLastOrder);
 
+  function rememberHistory(entry: PendingServiceHistory | null) {
+    setPendingHistory(entry);
+    try {
+      if (entry) localStorage.setItem(historyKey, JSON.stringify(entry));
+      else localStorage.removeItem(historyKey);
+    } catch {
+      // Keep the in-memory retry available.
+    }
+  }
+
+  async function submit(submission: MaintenanceSetupSubmission) {
+    if (submitting.current || !isOnline) return;
+    submitting.current = true;
+    setBusy(true);
+    setSubmitError(null);
+    try {
+      await saveMaintenanceSetup(submission, createRepair.mutateAsync, rememberHistory);
+      onSaved(t("ProgressiveOnboarding.serviceCalendarReady"));
+    } catch (err) {
+      setSubmitError(getErrorMessage(err));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !isOnline) return;
+    if (submitting.current || !isOnline || pendingHistory || !allowSetup) return;
     setError(undefined);
     setSubmitError(null);
 
@@ -491,40 +546,35 @@ export function MaintenanceQuickSetupCard({
       return;
     }
 
-    try {
-      const created = await createMaintenance.mutateAsync({
+    const title = t("ProgressiveOnboarding.scheduledService");
+    await submit({
+      createSchedule: () => createMaintenance.mutateAsync({
         kind: "service",
-        title: t("ProgressiveOnboarding.scheduledService"),
+        title,
         intervalMonths,
         intervalKm: intervalKm ?? null,
         lastDoneDate: !unknownLast ? lastDate : null,
         lastDoneOdometerKm: !unknownLast ? (lastKm ?? null) : null,
         dueDate,
         dueOdometerKm: dueKm,
-      });
-
-      if (!unknownLast && lastDate) {
-        try {
-          await createRepair.mutateAsync({
-            body: {
-              kind: "service",
-              title: t("ProgressiveOnboarding.scheduledService"),
-              maintenanceItemId: created.id,
-              doneDate: lastDate,
-              odometerKm: lastKm ?? null,
-            },
-            idempotencyKey: generateIdempotencyKey(),
-          });
-        } catch {
-          // Maintenance item is already created; keep going without blocking the user.
-        }
-      }
-
-      onSaved(t("ProgressiveOnboarding.serviceCalendarReady"));
-    } catch (err) {
-      setSubmitError(getErrorMessage(err));
-    }
+      }),
+      previousService: unknownLast ? null : { title, doneDate: lastDate, odometerKm: lastKm ?? null },
+    });
   }
+
+  if (pendingHistory) return (
+    <div className="maintenance-quick-setup grid gap-2">
+      <p className="onboarding-card-sub" role="status">{t("ProgressiveOnboarding.serviceScheduleSavedHistoryPending")}</p>
+      {submitError && <p className="sheet-error-box" role="alert">{submitError}</p>}
+      {!isOnline && <p className="onboarding-card-sub">{t("onboarding.goalOfflineHint")}</p>}
+      <button type="button" className="onboarding-primary-btn" disabled={busy || !isOnline}
+        onClick={() => void submit({ history: pendingHistory })}>
+        {busy ? t("ProgressiveOnboarding.saving") : t("ProgressiveOnboarding.retryServiceHistory")}
+      </button>
+    </div>
+  );
+
+  if (!allowSetup && !busy) return null;
 
   return (
     <div ref={cardRef} className="maintenance-quick-setup">

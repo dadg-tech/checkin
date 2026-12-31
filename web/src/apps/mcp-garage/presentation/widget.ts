@@ -1,4 +1,5 @@
 import { ViewRegistry, view } from "../application/view-registry";
+import { t } from "../domain/locale";
 import type {
   ViewActions,
   ViewContext,
@@ -20,12 +21,17 @@ export function createWidgetSurface(
   carChip: HTMLElement,
 ): WidgetSurface {
   return {
+    isEditing: () => Boolean(root.querySelector("form, .confirm, input:checked")),
+    setLanguage(language) {
+      document.documentElement.lang = language;
+      if (!root.childElementCount) root.textContent = t("Загружаем данные…", "Loading…");
+    },
     setTheme(mode) {
       document.documentElement.style.colorScheme = mode;
     },
     setCar(carId) {
       carChip.hidden = !carId;
-      carChip.textContent = carId ? "Машина #" + carId : "";
+      carChip.textContent = carId ? t("Машина #", "Car #") + carId : "";
     },
     setToast(text, kind) {
       clear(toast);
@@ -34,9 +40,23 @@ export function createWidgetSurface(
     clearView() {
       clear(root);
     },
+    focusHeading() {
+      const heading = root.querySelector<HTMLElement>("h1, h2") ?? root;
+      heading.tabIndex = -1;
+      heading.focus();
+    },
+    rememberView() {
+      const language = document.documentElement.lang;
+      const content = Array.from(root.childNodes);
+      return () => {
+        if (language !== document.documentElement.lang) return false;
+        root.replaceChildren(...content);
+        return true;
+      };
+    },
     showBack(onBack) {
       const bar = el("div", "", root, "back");
-      button("← Назад", bar, onBack, "ghost");
+      button(t("← Назад", "← Back"), bar, onBack, "ghost");
     },
   };
 }

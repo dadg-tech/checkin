@@ -1,25 +1,20 @@
 @reference "../../styles/utilities.css";
 
-[data-platform] .service-tabs { @apply mb-4; }
-[data-layout="compact"] .service-tabs {
-  container: service-tabs / inline-size;
-  @apply flex-wrap;
-}
-@container service-tabs (width < 16rem) {
-  [data-layout="compact"] .service-tabs button { flex: 1 0 auto; padding-inline: 4px; }
-}
+[data-layout="wide"] .service-tabs { @apply mb-4; }
 [data-platform] .service-panel > .auto-section:first-child { @apply frame-none pt-0; }
 [data-platform] .service-panel .r-row { @apply min-h-[44px]; }
 [data-platform] .service-panel .mobile-metrics { @apply mt-[4px]; }
 
-@media (max-width: 360px) {
-  [data-platform] .service-tabs button { padding-inline: 2px; @apply text-caption; }
-}
-[data-platform] .service-rows .r-meta { font-variant-numeric: tabular-nums; }
+[data-platform] .service-panel .service-rows .r-title { @apply text-ui-body wrap-anywhere; }
+[data-platform] .service-panel .service-rows .r-meta { @apply text-ui-meta; font-variant-numeric: tabular-nums; }
+[data-platform] .service-rows .r-val { @apply text-ui-label; }
 [data-platform] .mobile-flat-list.service-rows .r-val.warn { @apply text-warning; }
 [data-layout="compact"] .service-rows { container: service-entries / inline-size; }
 [data-layout="compact"] .service-rows .r-val {
   @apply max-w-[40%] whitespace-normal wrap-anywhere;
+}
+[data-layout="compact"] .service-rows .mobile-service-money {
+  @apply whitespace-normal wrap-anywhere;
 }
 @container service-entries (width < 19rem) {
   [data-layout="compact"] .service-rows .r-row {
@@ -31,9 +26,6 @@
     grid-area: 2 / 2 / 3 / -1;
     @apply text-start max-w-none;
   }
-  [data-layout="compact"] .service-rows .mobile-service-money {
-    @apply whitespace-normal wrap-anywhere;
-  }
 }
 
 .app-viewport[data-platform] .mobile-service-sheet { max-height: calc(var(--app-height, 100dvh) - 40px); }
@@ -43,7 +35,7 @@
 [data-platform] .mobile-service-sheet .panel-foot { padding: 8px 18px max(12px, var(--safe-bottom)); @apply surface-none; }
 [data-platform] .mobile-service-sheet .panel-foot .btn-primary { @apply w-full min-h-[46px]; }
 [data-platform] .mobile-service-form [hidden] { @apply hidden; }
-[data-platform] .mobile-service-field .input { @apply w-full min-w-0 min-h-[44px] text-content text-label-copy; font-variant-numeric: tabular-nums; }
+[data-platform] .mobile-service-field .input { @apply w-full min-w-0 min-h-[44px] text-content; font-size: max(16px, var(--text-body)); font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-service-field select { padding-inline-end: 24px; @apply text-ellipsis; }
 [data-platform] .mobile-service-hint.mobile-service-error { @apply text-danger weight-semibold; }
 [data-platform] .mobile-service-field .mobile-service-error { @apply text-danger text-caption weight-semibold; line-height: 1.4; }
@@ -54,7 +46,8 @@
   @apply elevation-focus;
 }
 .app-viewport[data-platform] .mobile-service-form .input:is(:disabled, [readonly]) {
-  @apply text-secondary;
+  @apply text-secondary surface-group;
+  border-style: dashed;
   opacity: 1;
 }
 [data-layout="compact"] .mobile-service-form > :is(.mobile-service-hint, .service-task-tools) {

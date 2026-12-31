@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
 import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 import type { CarsResponse, CreateServiceLogResponse, HistoryTransferPreview, ServiceBookResponse, SessionResponse } from "../../shared/types.ts";
 
@@ -7,28 +8,89 @@ const price = /12\s?345,67\s?₽/;
 const reportTitle = "Сервисная книжка";
 const shareTitle = "Поделиться ссылкой на досье";
 
+async function confirmRevoke(page: Page, name: string) {
+  const trigger = page.getByRole("button", { name, exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("alertdialog");
+  const cancel = dialog.getByRole("button", { name: "Отмена", exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await dialog.getByRole("button", { name, exact: true }).click();
+}
+
+async function openBookFromCard(page: Page, telegramId: number) {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  await page.goto("/");
+  const opener = page.locator(".auto-head").getByRole("button", { name: reportTitle, exact: true });
+  await opener.click();
+  return opener;
+}
+
+test("the service book returns focus to the car card and the picker only manages cars", async ({ page }) => {
+  const opener = await openBookFromCard(page, 749183025);
+  await expect(page.getByRole("heading", { name: reportTitle, exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Назад к Авто", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#tab-overview")).toHaveAttribute("aria-selected", "true");
+  await expect(opener).toBeFocused();
+  const switcher = page.locator(".auto-id :is(h1, h2) button");
+  await switcher.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("button", { name: /^(Сервисная книжка|Паспорт машины|Масла, лампы и шины)/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(switcher).toBeFocused();
+});
+
+test("Escape returns to the active garage while the service book is loading", async ({ page }) => {
+  let resume!: () => void;
+  const pending = new Promise<void>(resolve => { resume = resolve; });
+  const chunk = "**/assets/ServiceBook-*.js";
+  await page.route(chunk, async route => {
+    await pending;
+    await route.continue();
+  }, { times: 1 });
+  let loaded: ReturnType<Page["waitForResponse"]>;
+  try {
+    const opener = await openBookFromCard(page, 749183026);
+    const loading = page.getByRole("main").and(page.locator('[aria-busy="true"]'));
+    await expect(loading.getByRole("button", { name: "Назад к Авто", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(loading).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    loaded = page.waitForResponse(chunk);
+  } finally {
+    resume();
+  }
+  await loaded;
+  await expect(page.locator("#tab-overview")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: reportTitle, exact: true })).toHaveCount(0);
+});
+
 test("garage opens the service book and work counts appear after the first entry", async ({ page }) => {
-  test.skip(page.viewportSize()!.width >= 768, "Compact garage menu");
   await page.route("https://telegram.org/**", route => route.abort());
   const telegramId = 783973000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   const openBook = async () => {
     await page.goto("/");
-    await expect(page.locator(".auto-mileage")).toBeVisible();
-    await page.locator("#tab-more").click();
-    await page.locator(".more-grid [data-action=garage-list]").click();
-    await page.getByRole("button", { name: "Сервисная книжка и QR", exact: true }).click();
+    await page.locator(".auto-head").getByRole("button", { name: reportTitle, exact: true }).click();
     await expect(page.locator(".service-book-readiness-list")).toBeVisible();
   };
   await openBook();
-  const works = page.locator(".service-book-readiness-list li").filter({ hasText: "Подтверждённые работы" });
+  const works = page.locator(".service-book-readiness-list li").filter({ hasText: "Работы с чеком или файлом" });
   await expect(works).toHaveCount(0);
   await expect(await page.request.post(path + "/service-logs", {
     data: { kind: "service", title: "Замена масла", doneDate: "2026-02-15" },
   })).toBeOK();
   await openBook();
   await expect(works).toContainText("из 1");
+  await expect(page.getByText(/Чек-ин не проверяет выполнение работ/)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Что передать" })).toHaveCount(0);
 });
 
 test("сервисная книжка показывает подтверждения и публикует только техническую историю", async ({ page, browserName, request }) => {
@@ -95,6 +157,10 @@ test("сервисная книжка показывает подтвержде�
   await expect(vin).toBeInViewport({ ratio: 1 });
   await vin.fill("WVGZZZ5NZKW123456");
   await addVin.click();
+  await expect(vin).toHaveValue("WVGZZZ5NZKW123456");
+  expect((await vin.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Продолжить ввод" }).click();
   await expect(vin).toHaveValue("WVGZZZ5NZKW123456");
   await report.locator(".passport-form").getByRole("button", { name: "Отмена", exact: true }).click();
   if (page.viewportSize()!.width < 768) {
@@ -172,7 +238,8 @@ test("сервисная книжка показывает подтвержде�
   await opener.click();
   await expect(link).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Заменить ссылку на досье" })).toBeVisible();
-  await page.getByRole("button", { name: "Отозвать ссылку", exact: true }).click();
+  await confirmRevoke(page, "Отозвать ссылку");
+  await expect(page.getByRole("button", { name: shareTitle })).toBeFocused();
   await expect(link).toHaveCount(0);
   expect((await request.get("/api/v1/dossier", { headers })).status()).toBe(404);
 
@@ -217,7 +284,7 @@ test("Mini App повторяет загрузку после ошибки и д
   await share.click();
   const url = await page.getByRole("textbox", { name: "Ссылка на досье" }).inputValue();
   await expect(page.locator("html")).toHaveAttribute("data-shared-dossier", `https://t.me/share/url?url=${encodeURIComponent(url)}`);
-  await page.getByRole("button", { name: "Отозвать ссылку", exact: true }).click();
+  await confirmRevoke(page, "Отозвать ссылку");
 });
 
 test("выборочная передача доступна только выбранному покупателю и требует подтверждения", async ({ page, browser, baseURL, request }) => {
@@ -258,12 +325,23 @@ test("выборочная передача доступна только выб
     const singleUse = page.getByRole("textbox", { name: "Одноразовая ссылка для покупателя" });
 
     async function prepareOffer() {
-      await page.getByRole("textbox", { name: "Номер аккаунта Чек-ин покупателя" }).fill(String(buyerSession.user!.id));
-      await page.getByRole("checkbox", { name: /Ремонт/ }).check();
+      const recipient = page.getByRole("textbox", { name: "Номер аккаунта Чек-ин покупателя" });
+      await expect(recipient).toHaveAccessibleDescription(/Вход и сессии.*Номер аккаунта Чек-ин.*Telegram ID/);
+      await recipient.fill("12ab");
+      await expect(recipient).toHaveAttribute("aria-invalid", "true");
+      await recipient.fill(String(buyerSession.user!.id));
+      const work = page.getByRole("checkbox", { name: /Приватное название.*Ремонт/ });
+      await work.check();
+      await transfer.click();
+      await transfer.click();
+      await expect(recipient).toHaveValue(String(buyerSession.user!.id));
+      await expect(work).toBeChecked();
       await page.getByRole("checkbox", { name: /Из расхода/ }).check();
       await page.getByRole("checkbox", { name: /Home Assistant/ }).check();
       await page.getByRole("button", { name: "Проверить выбранные записи" }).click();
+      await expect(page.getByRole("heading", { name: /Номер аккаунта Чек-ин покупателя.*Выбрано записей/ })).toBeFocused();
       await expect(page.getByRole("list").filter({ hasText: "Home Assistant" })).toContainText("Из расхода");
+      await expect(page.getByRole("list").filter({ hasText: "Home Assistant" })).toContainText("Приватное название");
       await expect(singleUse).toHaveCount(0);
       await create.click();
       await expect(singleUse).toHaveValue(/\/#transfer=[a-zA-Z0-9_-]+$/);
@@ -272,15 +350,16 @@ test("выборочная передача доступна только выб
 
     await page.getByRole("button", { name: "Передача истории ожидает подтверждения" }).click();
     await expect(page.getByText(/Первый, кто примет её.*перейдёт в архив/)).toBeVisible();
-    await page.getByRole("button", { name: "Отменить передачу" }).click();
+    await confirmRevoke(page, "Отменить передачу");
     await expect(transfer).toBeVisible();
     await expect(page.getByText(/есть 7 дней/)).toBeVisible();
     const revoked = await prepareOffer();
     const payload = (url: string) => ({ token: new URLSearchParams(new URL(url).hash.slice(1)).get("transfer") });
     const previewPath = "/api/v1/history-transfers/preview";
-    await page.getByRole("button", { name: "Отменить передачу" }).click();
-    expect((await buyer.request.post(previewPath, { data: payload(revoked) })).status()).toBe(404);
+    await confirmRevoke(page, "Отменить передачу");
     await expect(transfer).toBeVisible();
+    await expect(singleUse).toHaveCount(0);
+    expect((await buyer.request.post(previewPath, { data: payload(revoked) })).status()).toBe(404);
     const link = await prepareOffer();
     await expect(page.getByRole("textbox", { name: "Ссылка на досье" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -315,7 +394,7 @@ test("выборочная передача доступна только выб
     const sellerBook: ServiceBookResponse = await (await page.request.get(`${path}/service-book`)).json();
     expect(sellerBook.works).toMatchObject([{ title: "Приватное название", amountKopecks: 8712357, comment: "Личная заметка" }]);
     expect((await buyer.request.post(previewPath, { data: payload(link) })).status()).toBe(404);
-    await page.getByRole("button", { name: "Отменить передачу" }).click();
+    await confirmRevoke(page, "Отменить передачу");
     await expect(page.getByRole("alert").filter({ hasText: "Предложение уже недоступно" })).toBeVisible();
     await expect(page.getByText("Передача отменена. История остаётся у вас.")).toHaveCount(0);
   } finally {
@@ -373,7 +452,8 @@ test("отдельная ссылка для СТО собирает выбра�
   await page.getByRole("button", { name: "Собрать ссылку", exact: true }).click();
   const builder = page.locator(".sto-link-builder");
   await expect(builder).toBeVisible();
-  await builder.getByRole("checkbox", { name: /Стук на холодную/ }).check();
+  await expect(builder).toContainText("К симптомам прилагаются их фото, видео и аудио");
+  await builder.getByRole("checkbox", { name: /Стук на холодную.*фото/ }).check();
   await builder.getByRole("checkbox", { name: /Замена опоры/ }).check();
   await builder.getByRole("checkbox", { name: /Подвеска/ }).check();
   await builder.getByRole("checkbox", { name: /Колодки/ }).check();
@@ -388,16 +468,18 @@ test("отдельная ссылка для СТО собирает выбра�
 
   const publicPage = await page.context().newPage();
   try {
+    await publicPage.setExtraHTTPHeaders({ "Accept-Language": "en-GB,en;q=0.9" });
     await publicPage.goto(url);
+    await expect(publicPage.locator("html")).toHaveAttribute("lang", "en");
     await expect(publicPage.getByRole("heading", { name: "BMW 330i" })).toBeVisible();
-    await expect(publicPage.getByRole("heading", { name: "Симптомы" })).toBeVisible();
+    await expect(publicPage.getByRole("heading", { name: "Symptoms" })).toBeVisible();
     await expect(publicPage.getByText("Стук на холодную")).toBeVisible();
     await expect(publicPage.locator("img[src^='/api/v1/sto-share/media/']")).toBeVisible();
     await expect(publicPage.getByText("Замена опоры")).toBeVisible();
     await expect(publicPage.getByText("Подвеска")).toBeVisible();
     await expect(publicPage.getByText("Амортизатор")).toBeVisible();
     await expect(publicPage.getByRole("heading", { name: "Колодки" })).toBeVisible();
-    await expect(publicPage.getByText("ATE · арт. P-1")).toBeVisible();
+    await expect(publicPage.getByText("ATE · part no. P-1")).toBeVisible();
     for (const privateText of ["Личный симптом", "секретный комментарий", "личная заметка", "991234", "777777"]) {
       await expect(publicPage.getByText(privateText, { exact: false })).toHaveCount(0);
     }
@@ -406,7 +488,12 @@ test("отдельная ссылка для СТО собирает выбра�
     await publicPage.close();
   }
 
-  await page.getByRole("button", { name: "Отозвать доступ" }).click();
+  await page.getByRole("button", { name: "Собрать новую подборку" }).click();
+  await expect(builder.getByLabel("Срок действия")).toHaveValue("7");
+  await expect(builder.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await builder.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(field).toHaveValue(url);
+  await confirmRevoke(page, "Отозвать доступ");
   await expect(page.getByText("Доступ для СТО отозван")).toBeVisible();
   const revoked = await page.request.get("/api/v1/sto-share", { headers: { "X-Sto-Token": token } });
   expect(revoked.status()).toBe(404);

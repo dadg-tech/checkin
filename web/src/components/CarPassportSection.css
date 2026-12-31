@@ -1,0 +1,120 @@
+@reference "../styles/utilities.css";
+
+.car-passport h3,
+.car-passport p,
+.passport-values,
+.passport-row dd {
+  @apply m-0;
+}
+
+.passport-row {
+  @apply content-center gap-[2px] min-h-[58px];
+  padding: 8px 60px 8px 14px;
+  @apply whitespace-pre-wrap;
+}
+
+.passport-row + .passport-row,
+.passport-edit-row + .passport-edit-row {
+  border-top: 0.5px solid var(--line-strong);
+}
+
+.passport-row dt,
+.passport-note {
+  @apply text-secondary text-ui-meta;
+}
+
+.passport-row dd span {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.passport-copy {
+  @apply inset-y-0 right-[8px] my-auto size-[44px] frame-reset rounded-ui-xs surface-clear text-content cursor-pointer;
+}
+
+.passport-copy:active {
+  @apply surface-raised;
+}
+
+.passport-empty,
+.passport-form {
+  padding: 10px 14px;
+}
+
+.passport-empty,
+.passport-form,
+.passport-field {
+  @apply grid gap-[6px];
+}
+
+.passport-form {
+  @apply gap-[10px];
+}
+
+.passport-field {
+  @apply text-ui-label;
+}
+
+.passport-field :is(input, select) {
+  @apply w-full min-w-0 min-h-tap;
+  padding: 8px 10px;
+  font-size: max(16px, var(--text-body));
+  @apply frame-strong rounded-ui-xs surface-group;
+}
+
+.passport-field input[aria-invalid="true"] {
+  @apply border-danger;
+}
+
+.passport-error {
+  @apply text-ui-meta text-danger wrap-anywhere;
+}
+
+.passport-edit-row {
+  @apply pt-[8px];
+}
+
+.passport-edit-row button {
+  justify-self: end;
+}
+
+.passport-action,
+.passport-edit-row button {
+  @apply min-h-tap;
+}
+
+.passport-action:disabled,
+.passport-form .sheet-primary-btn[aria-disabled="true"] {
+  @apply opacity-45 cursor-not-allowed;
+}
+
+.passport-form .passport-action {
+  @apply w-auto;
+  padding-inline: 8px;
+}
+
+.passport-form .sheet-primary-btn {
+  @apply w-auto flex-1 min-h-tap;
+  transition: none;
+}
+
+.passport-form .sheet-primary-btn:active {
+  @apply scale-none;
+}
+
+.passport-policy-edit {
+  @apply mt-2 w-auto;
+}
+
+.car-passport :is(.passport-form, .passport-field, .passport-edit-row) {
+  grid-template-columns: minmax(0, 1fr);
+  @apply min-w-0;
+}
+
+.car-passport .passport-form {
+  @apply gap-3;
+}
+
+.car-passport .passport-form-actions button {
+  flex: 1 1 9rem;
+}

@@ -3,7 +3,6 @@ import test from "node:test";
 import type { CarNote, Expense, InstalledPart, MaintenanceItem, ServiceLog } from "@shared/types";
 import {
   buildCommandSearchModel,
-  moveSearchIndex,
   shouldLoadSearchCollections,
   shouldRunServerSearch,
   type ActionSearchItem,
@@ -204,15 +203,4 @@ test("server-matched expenses and service logs are preserved verbatim", () => {
     query: "масляный фильтр",
   });
   assert.deepEqual(offlineModel.flat.map((item) => item.id), ["service-log:13"]);
-});
-
-test("keyboard index mapping wraps through the flat result list", () => {
-  const model = buildCommandSearchModel({ ...input, query: "oil" });
-  assert.equal(model.flat.length, 6);
-  assert.equal(moveSearchIndex(0, 1, model.flat.length), 1);
-  assert.equal(moveSearchIndex(5, 1, model.flat.length), 0);
-  assert.equal(moveSearchIndex(0, -1, model.flat.length), 5);
-  assert.equal(moveSearchIndex(0, 1, 0), 0);
-  assert.equal(moveSearchIndex(9, 1, 3), 0);
-  assert.equal(model.flat[moveSearchIndex(1, 1, model.flat.length)]?.id, "service-log:3");
 });

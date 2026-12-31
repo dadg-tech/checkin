@@ -2,6 +2,7 @@ import { displayCarName } from "./car-name.ts";
 import { createContext, useCallback, useContext, type ReactNode } from "react";
 import type { CarOption, ExpenseCategory, MaintenanceItem, RecordAuthor, SessionAccess } from "@shared/types";
 import { canCompleteTask } from "./maintenance-permissions.ts";
+import { mayEditExpense } from "./expense-permissions.ts";
 
 export function accountReadOnly(access?: SessionAccess) {
   return access?.read_only ?? (access?.status === "read_only");
@@ -42,8 +43,9 @@ export function GarageAccessProvider({ value, children }: { value: GarageAccessV
 
 export function useGarageAccess() {
   const value = useContext(GarageAccessContext);
-  const canAssignMaintenance = !value.readOnly && (value.manageCar || value.editor);
-  const { readOnly, fuelOnly, editor, userId } = value;
+  const canWriteNonFuel = !value.readOnly && (value.manageCar || value.editor);
+  const canAssignMaintenance = canWriteNonFuel;
+  const { readOnly, fuelOnly, manageCar, editor, userId } = value;
   const canCompleteMaintenance = useCallback(
     (item: MaintenanceItem) => canCompleteTask({ canAssignMaintenance, editor, userId }, item),
     [canAssignMaintenance, editor, userId],
@@ -51,21 +53,21 @@ export function useGarageAccess() {
   const canChangeRecord = useCallback(
     (author?: RecordAuthor | null) => {
       if (readOnly) return false;
-      if (!editor) return true;
+      if (manageCar) return true;
       return author?.id === userId;
     },
-    [readOnly, editor, userId],
+    [readOnly, manageCar, userId],
   );
   const canChangeExpense = useCallback(
     (expense: { category: ExpenseCategory; createdBy?: RecordAuthor | null }) =>
-      canChangeRecord(expense.createdBy) ||
-      (fuelOnly && expense.category === "fuel" && expense.createdBy?.id === userId),
+      mayEditExpense(expense, canChangeRecord, fuelOnly, userId),
     [canChangeRecord, fuelOnly, userId],
   );
   return {
     ...value,
     canAddExpense: !readOnly || fuelOnly,
     canChangeExpense,
+    canWriteNonFuel,
     canAssignMaintenance,
     canCompleteMaintenance,
     canChangeRecord,

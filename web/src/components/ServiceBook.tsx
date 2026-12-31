@@ -24,6 +24,8 @@ import { CopyableAIDraft } from "./CopyableAIDraft.tsx";
 import { CarCover } from "./CarCover.tsx";
 import { CarPassportSection } from "./CarPassportSection.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
+import { usePageEscape } from "../ui/usePageEscape.ts";
 import { ServiceBookLinks } from "./ServiceBookLinks.tsx";
 import { OwnershipTransferOffers } from "./OwnershipTransferOffers.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
@@ -78,10 +80,20 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
   const [hidePrices, setHidePrices] = useState(true);
   const [vinTarget, setVinTarget] = useState<HTMLInputElement | HTMLButtonElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const passportField = useRef<HTMLElement | null>(null);
+  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const shareHeading = useRef<HTMLHeadingElement>(null);
   const serviceBookQuery = useServiceBookQuery();
   const report = serviceBookQuery.data;
   const passportQuery = useCarPassportQuery(Boolean(report));
   const savePassport = useSaveCarPassportMutation();
+  const [passportDirty, setPassportDirty] = useState(false);
+  const [passportBusy, setPassportBusy] = useState(false);
+  const { requestClose, discardDialog } = useDiscardChanges({
+    dirty: passportDirty, busy: passportBusy, onClose: onBack, telegram: true,
+    onKeepEditing: () => passportField.current?.focus({ preventScroll: true }),
+  });
+  usePageEscape(requestClose);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -106,6 +118,11 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
     : null;
   const readOnly = isOffline || archived || !manageCar;
 
+  function goToSection(heading: HTMLHeadingElement | null) {
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+  }
+
   function editVin() {
     if (vinTarget instanceof HTMLButtonElement) vinTarget.click();
     else if (vinTarget) {
@@ -125,7 +142,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
     {
       key: "works",
       icon: "receipt" as const,
-      label: t("ServiceBook.verifiedWork"),
+      label: t("R5Book.evidenceLabel"),
       value: t("ServiceBook.verifiedworksOfTotalWorks", { verifiedWorks: readiness.verifiedWorks, totalWorks: readiness.totalWorks }),
       ready: readiness.verifiedWorks > 0,
     },
@@ -141,13 +158,17 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
   return (
     <main className="service-book-page w-full min-h-dvh flex flex-col items-center gap-[14px] bg-canvas text-content" data-layout={compact ? "compact" : undefined} aria-busy={isLoading}>
       <div className="service-book-sheet w-full min-w-0 wrap-anywhere">
+        <div className="service-book-private-print hidden">
+          <strong>{t("R5Book.ownerPrint")}</strong>
+          <p>{t("R5Book.ownerPrintWarning")}</p>
+        </div>
         <header className="service-book-masthead min-w-0">
           <div className="service-book-toolbar-row flex flex-wrap items-center justify-between gap-2.5 min-w-0">
             <h1 ref={headingRef} tabIndex={-1} className="service-book-title text-content wrap-anywhere">
               {t("ServiceBook.serviceBook")}
             </h1>
-            <button type="button" className="service-book-btn service-book-back" onClick={onBack}>
-              <Icon name="back" size={16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
+            <button type="button" className="service-book-btn service-book-back" onClick={requestClose} disabled={passportBusy}>
+              <Icon name={compact ? "chevron-left" : "back"} size={compact ? 22 : 16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
             </button>
           </div>
           <p className="service-book-subtitle text-secondary wrap-anywhere">{t("ServiceBook.digitalVehiclePassport")}</p>
@@ -212,6 +233,17 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
             </dl>
           ) : null}
 
+          {report && !hasError && (
+            <div className="flex flex-wrap gap-2 mt-4 print:hidden">
+              <button type="button" className="service-book-btn grow" onClick={() => goToSection(historyHeading.current)}>
+                {t("ServiceBook.workAndMileage")}
+              </button>
+              {!editor && !archived && <button type="button" className="service-book-btn grow" onClick={() => goToSection(shareHeading.current)}>
+                {t("ServiceBook.share")}
+              </button>}
+            </div>
+          )}
+
           {report ? (
             <section className="service-book-readiness grid gap-3 mt-4 p-4 bg-group min-w-0" aria-label={t("ServiceBook.digitalPassportReadiness")}>
               <div className="service-book-readiness-head flex flex-wrap items-baseline justify-between min-w-0">
@@ -245,6 +277,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
                   </li>;
                 })}
               </ul>
+              {readiness.totalWorks > 0 && <p className="service-book-screen-note">{t("R5Book.evidenceHint")}</p>}
             </section>
           ) : null}
 
@@ -282,11 +315,10 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
             {!editor && (
               <section className="service-book-section mt-6 min-w-0 service-book-share-section" aria-labelledby="service-book-share-heading">
                 <div className="service-book-section-head flex flex-wrap items-baseline justify-between mb-[10px]">
-                  <h2 id="service-book-share-heading" className="service-book-section-title leading-[1.25] text-content">
+                  <h2 ref={shareHeading} tabIndex={-1} id="service-book-share-heading" className="service-book-section-title scroll-mt-4 leading-[1.25] text-content">
                     {t(archived ? "OwnershipTransfer.title" : "ServiceBook.publicVehicleDossierAndBuyerTransfer")}
                   </h2>
                 </div>
-                <OwnershipTransferOffers archived={archived} isOffline={isOffline} />
                 {!archived && <ServiceBookLinks
                   isOffline={isOffline}
                   inMiniApp={inMiniApp}
@@ -294,12 +326,17 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
                   maskedVin={readModel.maskedVin}
                   report={report}
                 />}
+                <OwnershipTransferOffers archived={archived} isOffline={isOffline} />
+                {!archived && <StoLinkSection isOffline={isOffline} inMiniApp={inMiniApp} />}
               </section>
             )}
 
             {editor && !archived && <StoLinkSection isOffline={isOffline} inMiniApp={inMiniApp} />}
 
-            <section className="service-book-section mt-6 min-w-0 service-book-passport-section" aria-labelledby="service-book-passport-heading">
+            <section className="service-book-section mt-6 min-w-0 service-book-passport-section" aria-labelledby="service-book-passport-heading"
+              onFocusCapture={event => {
+                if (event.target.matches("input, select, textarea")) passportField.current = event.target;
+              }}>
               <div className="service-book-section-head flex flex-wrap items-baseline justify-between mb-[10px]">
                 <h2 id="service-book-passport-heading" className="service-book-section-title leading-[1.25] text-content">
                   {t("ServiceBook.vehiclePassport")}
@@ -308,6 +345,8 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
               <CarPassportSection
                 open
                 vinTarget={setVinTarget}
+                onDirtyChange={setPassportDirty}
+                onBusyChange={setPassportBusy}
                 save={savePassport}
                 profileBusy={false}
                 readOnly={readOnly}
@@ -316,7 +355,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
 
             <section className="service-book-section mt-6 min-w-0 service-book-history-section" aria-labelledby="service-book-history-heading">
               <div className="service-book-section-head flex flex-wrap items-baseline justify-between mb-[10px]">
-                <h2 id="service-book-history-heading" className="service-book-section-title leading-[1.25] text-content">
+                <h2 ref={historyHeading} tabIndex={-1} id="service-book-history-heading" className="service-book-section-title scroll-mt-4 leading-[1.25] text-content">
                   {t("ServiceBook.workAndOdometerTimeline")}
                 </h2>
               </div>
@@ -438,6 +477,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
           </>
         ) : null}
       </div>
+      {discardDialog}
     </main>
   );
 }

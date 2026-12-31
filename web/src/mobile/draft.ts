@@ -1,9 +1,35 @@
+import type { ExpenseCategory } from "@shared/types";
 import { isValidIsoDate } from "../lib/date.ts";
+import type { ExpenseDraft } from "../lib/draft.ts";
 import { computeFuelAmountKopecks } from "../lib/money.ts";
-import { toMetric } from "../lib/regional.ts";
+import { regional, toMetric } from "../lib/regional.ts";
 
 export type ComposeKind = "fuel" | "wash" | "parking" | "insurance" | "service" | "expense" |
   "note" | "odometer" | "issue" | "work" | "reminder" | "park" | "trip";
+
+export const expenseKinds: Partial<Record<ComposeKind, ExpenseCategory>> = {
+  fuel: "fuel", wash: "wash", parking: "parking", insurance: "insurance", service: "service", expense: "other",
+};
+
+export type ExpenseDictationTarget =
+  | { kind: "expense"; carOdometerKm: number; fuelOnly: boolean }
+  | { kind: "comment" };
+
+export function applyExpenseDictation(draft: ExpenseDraft, text: string, target: ExpenseDictationTarget): ExpenseDraft {
+  if (!text.trim()) return draft;
+  const comment = [draft.comment.trim(), text.trim()].filter(Boolean).join(" ");
+  if (target.kind === "comment" || !isValidIsoDate(draft.date)) return { ...draft, comment };
+  const parsed = parseComposeDraft(text, draft.date, target.carOdometerKm, regional.distance);
+  const category = parsed.kind === "work" ? "service" : expenseKinds[parsed.kind];
+  if (!category || (target.fuelOnly && category !== "fuel")) return { ...draft, comment };
+  return {
+    ...draft, category, comment, source: "voice",
+    date: parsed.date ?? draft.date,
+    amountInput: parsed.amount == null ? draft.amountInput : String(parsed.amount),
+    litersInput: parsed.liters == null ? draft.litersInput : String(parsed.liters),
+    odometerInput: parsed.odometerKm == null ? draft.odometerInput : String(parsed.odometerKm),
+  };
+}
 
 interface ComposeDraft {
   kind: ComposeKind;
@@ -16,6 +42,15 @@ interface ComposeDraft {
   name?: string;
   fuel?: string;
   station?: string;
+}
+
+export function composeReview(draft: ComposeDraft, manual: ComposeKind | null, hasText: boolean, canWriteNonFuel: boolean) {
+  if (canWriteNonFuel) return { draft, kind: manual ?? (hasText ? draft.kind : "expense" as const) };
+  if (manual && manual !== "fuel") return null;
+  if (draft.kind === "fuel") return { draft, kind: "fuel" as const };
+  // Do not reinterpret a parsed wash, service or other amount as a fuel payment.
+  if (hasText && !manual) return null;
+  return { draft: { kind: "fuel" as const }, kind: "fuel" as const };
 }
 
 type Measure = "liters" | "km" | "mi" | "hours" | "minutes" | "money" | "other";

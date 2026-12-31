@@ -11,14 +11,17 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
     await page.goto("/");
     await page.locator(".tabs [data-route=assistant]").click();
-    await expect(page.locator("[data-chat-history]")).toBeVisible();
+    await expect(page.locator("#chat-input")).toBeVisible();
+    await expect(page.locator("[data-chat-history], [data-action=garage-list]")).toHaveCount(0);
     await expect(page.locator("[data-chat-new]")).toHaveCount(0);
     await page.locator(".tabs [data-route=service]").click();
     await expect(page.locator(".plan-empty")).toBeVisible();
     await expect(page.locator("[data-plan-add], [data-service-pencil]")).toHaveCount(1);
     await page.locator(".tabs [data-route=trips]").click();
     await expect(page.locator(".more-road")).toBeVisible();
-    await expect(page.locator(".m-head .avatar, .more-grid [data-route=profile]")).toHaveCount(1);
+    await expect(page.locator(".more-grid [data-route=profile]")).toHaveCount(1);
+    await expect(page.locator(".m-head, .mobile-scroll .avatar")).toHaveCount(0);
+    expect((await page.locator(".more-road").boundingBox())!.height).toBeLessThan(80);
     await expect(page.locator(".more-road > .ic").first()).toHaveCSS("animation-name",
       reducedMotion === "reduce" ? "none" : "ci-confirm");
     await page.locator(".more-grid [data-route=profile]").click();

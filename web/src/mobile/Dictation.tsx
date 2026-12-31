@@ -1,7 +1,9 @@
 import "./styles/dictation.css";
 import { useEffect, useId, useRef, useState } from "react";
+import { useEventCallback } from "usehooks-ts";
 import { ApiError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
+import type { ExpenseDraft } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { language, t } from "../lib/i18n.ts";
 import { useVoiceStatusQuery } from "../lib/queries.ts";
@@ -13,6 +15,7 @@ import {
 import { useVoiceRecorder } from "../features/expenses/voice/useVoiceRecorder.ts";
 import { isPermissionDenied, voiceErrorMessage } from "../features/expenses/voice/voiceHelpers.ts";
 import { ComposerDecision, useComposerDialog } from "./ComposerDialog.tsx";
+import { applyExpenseDictation, type ExpenseDictationTarget } from "./draft.ts";
 import { Glyph } from "./ui.tsx";
 
 interface LocalSpeech extends EventTarget {
@@ -57,6 +60,17 @@ interface Props {
   onText: (text: string) => void;
   onCancel: () => void;
   onError: (message: string, partial: string) => void;
+}
+
+export function ExpenseDictation({ draft, target, onResult, onCancel }: {
+  draft: ExpenseDraft;
+  target: ExpenseDictationTarget;
+  onResult: (next: ExpenseDraft, error?: string) => void;
+  onCancel: () => void;
+}) {
+  return <Dictation onCancel={onCancel}
+    onText={text => onResult(applyExpenseDictation(draft, text, target))}
+    onError={(error, partial) => onResult(applyExpenseDictation(draft, partial, { kind: "comment" }), error)} />;
 }
 
 export function Dictation(props: Props) {
@@ -181,20 +195,14 @@ export function Dictation(props: Props) {
     }
   }
 
-  useEffect(() => {
-    finished.current = false;
-    function abandon() { cancel(); }
-    function visibility() { if (document.hidden) abandon(); }
-    window.addEventListener("pagehide", abandon);
-    document.addEventListener("visibilitychange", visibility);
-    return () => {
-      finished.current = true;
-      window.removeEventListener("pagehide", abandon);
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, []);
+  const interrupt = useEventCallback(() => {
+    if (recordingPhase === "transcribing") return;
+    if (recognized()) complete();
+    else cancel();
+  });
 
   useEffect(() => {
+    finished.current = false;
     let cancelled = false;
     let clock: number | undefined;
     let limit: number | undefined;
@@ -262,7 +270,7 @@ export function Dictation(props: Props) {
       }
     }
     const frame = requestAnimationFrame(() => void connect());
-    return () => {
+    function disconnect() {
       cancelled = true;
       cancelAnimationFrame(frame);
       stopTimer();
@@ -271,8 +279,21 @@ export function Dictation(props: Props) {
       engine.current = null;
       local.onstart = local.onend = local.onspeechstart = local.onspeechend = local.onresult = local.onerror = null;
       try { local.abort(); } catch { /* The browser already stopped recognition. */ }
+    }
+    function pause() {
+      disconnect();
+      interrupt();
+    }
+    function visibility() { if (document.hidden) pause(); }
+    window.addEventListener("pagehide", pause);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      finished.current = true;
+      window.removeEventListener("pagehide", pause);
+      document.removeEventListener("visibilitychange", visibility);
+      disconnect();
     };
-  }, [readOnly]);
+  }, [readOnly, interrupt]);
 
   const startedServer = useRef(false);
   useEffect(() => {

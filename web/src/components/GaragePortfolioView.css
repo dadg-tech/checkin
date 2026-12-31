@@ -8,11 +8,28 @@
 }
 
 .gp-header {
+  container: portfolio / inline-size;
   @apply mb-5;
 }
 
+.gp-title-row > div,
+.gp-header .gp-month-nav {
+  @apply min-w-0 max-w-full wrap-anywhere;
+}
+
+.gp-header .gp-role-seg { @apply flex-wrap; }
+.gp-role-seg button { flex: 1 0 auto; @apply max-w-full wrap-anywhere; }
+
+@container portfolio (width < 34rem) {
+  .gp-header .gp-role-seg { @apply w-full rounded-input; }
+  .gp-role-seg button { @apply rounded-field; }
+  .gp-header .gp-month-nav { @apply w-full justify-between; }
+  .gp-header .gp-month-label { @apply min-w-0; }
+  .gp-header .gp-month-btn { @apply shrink-0; }
+}
+
 .gp-back-btn {
-  @apply min-h-[36px];
+  @apply min-h-tap;
   padding: 6px 14px;
   @apply rounded-control frame-outline surface-base text-content text-ui-label weight-medium cursor-pointer;
 }
@@ -53,7 +70,7 @@
 
 .gp-card,
 .gp-status-card {
-  @apply surface-base frame-outline rounded-panel elevation-low p-5;
+  @apply surface-base frame-outline rounded-panel elevation-low p-5 min-w-0 wrap-anywhere;
 }
 
 .gp-status-card {
@@ -62,6 +79,28 @@
 
 .gp-card-head {
   @apply mb-4;
+  container: portfolio-header / inline-size;
+}
+
+.gp-card-head .mini-seg {
+  @apply min-w-0 max-w-full;
+}
+
+@container portfolio-header (width < 31rem) {
+  .gp-card-head .mini-seg:has(> button:nth-child(4)) {
+    @apply grid grid-cols-2 w-full;
+  }
+  .gp-card-head .mini-seg button {
+    @apply min-w-0 px-1;
+  }
+}
+
+@container portfolio-header (width < 12rem) {
+  .gp-card-head .mini-seg {
+    @apply grid grid-cols-1 w-full rounded-input;
+  }
+  .gp-card-head .mini-seg:has(> button:nth-child(4)) { @apply grid-cols-1; }
+  .gp-card-head .mini-seg button { @apply rounded-field; }
 }
 
 .gp-card-title {
@@ -145,9 +184,17 @@
   @apply m-0 p-0 flex flex-col gap-[8px];
 }
 
+.gp-car-rollup-list { container: rollup / inline-size; }
+
 .gp-car-rollup-row {
   padding: 10px 12px;
   @apply rounded-field frame-outline;
+}
+
+@container rollup (width < 26rem) {
+  .gp-car-rollup-list .gp-car-rollup-row { @apply items-start flex-col; }
+  .gp-car-rollup-row .gp-car-link { @apply max-w-full flex-wrap; }
+  .gp-car-rollup-row .gp-car-rollup-nums { @apply items-start max-w-full; }
 }
 
 .gp-car-link {
@@ -176,9 +223,21 @@
   @apply m-0 text-secondary text-ui-label;
 }
 
+.gp-calendar-list { container: calendar / inline-size; }
+
 .gp-cal-row {
   padding: 12px 14px;
-  @apply rounded-field frame-outline surface-raised;
+  @apply rounded-field frame-outline surface-raised wrap-anywhere;
+}
+
+.gp-cal-badges > * { @apply max-w-full; }
+
+@container calendar (width < 28rem) {
+  .gp-calendar-list .gp-cal-row { @apply flex-col; }
+  .gp-cal-row .gp-cal-main { @apply w-full; }
+  .gp-cal-row .gp-cal-side {
+    @apply w-full flex-row items-baseline justify-between flex-wrap gap-2 text-left;
+  }
 }
 
 .gp-cal-row[data-trigger="overdue"] {
@@ -275,6 +334,11 @@
   @apply surface-tinted border-content text-content;
 }
 
+.gp-car-chip:disabled {
+  cursor: default;
+  opacity: .7;
+}
+
 .gp-chip-tag {
   @apply text-size-11 opacity-85;
 }
@@ -333,7 +397,13 @@
 }
 
 .gp-spark-svg {
-  @apply block overflow-visible;
+  --month-target: 24px;
+  @apply block overflow-visible max-w-none;
+}
+
+@media (any-pointer: coarse) {
+  .gp-spark-svg { --month-target: 44px; }
+  .gp-month-btn { @apply size-[44px]; }
 }
 
 .gp-spark-axis {
@@ -360,7 +430,12 @@
   outline: none;
 }
 
-.gp-spark-bar-group:focus-visible .gp-spark-bar {
+.gp-spark-bar-group[aria-pressed="true"] .gp-spark-hit,
+.gp-spark-bar[data-hovered] + .gp-spark-hit {
+  fill: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+
+.gp-spark-bar-group:focus-visible .gp-spark-hit {
   stroke: var(--brand);
   stroke-width: 2;
 }

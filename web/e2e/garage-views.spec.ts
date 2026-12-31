@@ -337,7 +337,7 @@ for (const width of [768, 1024, 1280]) {
     await expect(card.getByRole("button", { name: "Открыть карту узлов BMW" })).toBeVisible();
     await expect(page.locator('[data-section="tires-heading"]')).toBeVisible();
 
-    const layout = () => page.locator(".overview-grid").evaluate(async grid => {
+    const layout = () => page.locator(".vehicle-details").evaluate(async grid => {
       await document.fonts.ready;
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
@@ -347,11 +347,12 @@ for (const width of [768, 1024, 1280]) {
       const top = grid.getBoundingClientRect().top;
       function box(selector: string) {
         const { x, y, width } = grid.querySelector(selector)!.getBoundingClientRect();
-        return { x, y: y - top, width };
+        // Keep Chromium's 1/64 px layout precision when subtracting scrolled viewport coordinates.
+        return { x, y: Math.round((y - top) * 64) / 64, width };
       }
       return {
-        car: box(".vehicle-panel"), detail: box(".garage-panel"),
-        content: box(":scope > .overview-col"), tires: box("[data-section='tires-heading']"),
+        car: box(".car-hero"), detail: box(".garage-panel"),
+        content: box("#car-info-heading"), tires: box("[data-section='tires-heading']"),
       };
     });
     const settled = () => expect(page.locator("html")).not.toHaveAttribute("data-garage-vt", /.+/);

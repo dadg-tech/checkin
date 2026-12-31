@@ -166,9 +166,20 @@ func (s *ExpenseRepo) summaryInTx(ctx context.Context, tx *sql.Tx, month string,
 	if err != nil {
 		return summary, err
 	}
-	summary.DistanceKm, err = queryDistance(ctx, tx, s.scope.CarID, dates, baseline)
+	summary.DistanceKm, summary.DistanceCoverage, err = queryDistanceCoverage(ctx, tx, s.scope.CarID, dates, baseline)
 	if err != nil {
 		return summary, err
+	}
+	// For closed periods, prefer the same bracketing pair as the completed
+	// report when the ordinary in-period readings cover only part of it.
+	if period != domain.SummaryAll && dates.last < today && !summary.DistanceCoverage.Complete {
+		distance, coverage, err := queryMonthlyDistanceCoverage(ctx, tx, s.scope.CarID, dates)
+		if err != nil {
+			return summary, err
+		}
+		if coverage.Complete {
+			summary.DistanceKm, summary.DistanceCoverage = distance, coverage
+		}
 	}
 	if summary.DistanceKm != nil {
 		summary.CostPerKmKopecks = domain.CostPerUnit(summary.TotalKopecks, *summary.DistanceKm)
@@ -311,7 +322,10 @@ func queryDistanceCoverage(ctx context.Context, tx *sql.Tx, carID domain.CarID, 
 	if !startOK || endKm <= startKm {
 		return nil, coverage, nil
 	}
-	coverage.Complete = true
+	// Report coverage for the actual pair that produced DistanceKm, including
+	// the prior-month baseline. A larger gap cannot stand in for the boundary.
+	coverage.Complete = dates.first != "" && startDate >= domain.AddCalendarDays(dates.first, -7) &&
+		startDate <= dates.first && endDate >= dates.last && endDate <= domain.AddCalendarDays(dates.last, 7)
 	delta := endKm - startKm
 	return &delta, coverage, nil
 }

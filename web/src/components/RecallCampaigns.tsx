@@ -1,4 +1,4 @@
-import { t } from "../lib/i18n.ts";
+import { language, t } from "../lib/i18n.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CarIssue, CarPassport, CarRecallCheck, CarResponse, RecallCheckListResponse, RecallCheckStatus } from "@shared/types";
 import type { CampaignKind, CampaignMarket, RecallCampaign } from "../../../shared/recalls/schema.ts";
@@ -48,9 +48,9 @@ export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: 
   const decodeVin = catalog === "bmw" && !!vin && !!bmwTypeCode(vin);
   const bmwCatalog = useBmwCatalogQuery(decodeVin);
   const reference = useQuery({
-    queryKey: ["recall-catalog", catalog],
+    queryKey: ["recall-catalog", catalog, language],
     enabled: catalog !== undefined,
-    queryFn: () => catalog ? loadRecallCatalog(catalog) : Promise.resolve([]),
+    queryFn: () => catalog ? loadRecallCatalog(catalog, language) : Promise.resolve([]),
     staleTime: Infinity,
   });
   const decoded = decodeVin ? bmwCatalog.data?.lookupBMW(vin) : undefined;
@@ -90,7 +90,7 @@ export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: 
     const status = checksById.get(recallCheckId(campaign))?.status;
     (status === "completed" || status === "not_affected" ? reviewed : open).push(campaign);
   }
-  const readOnly = isOffline || access.readOnly || Boolean(car.archivedAt);
+  const readOnly = isOffline || !access.canWriteNonFuel || Boolean(car.archivedAt);
 
   async function addQuestion(campaign: RecallCampaign) {
     const question = radarQuestion({

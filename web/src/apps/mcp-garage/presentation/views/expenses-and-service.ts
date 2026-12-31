@@ -1,3 +1,4 @@
+import { t } from "../../domain/locale";
 import {
   expenseDate,
   refundLabel,
@@ -53,30 +54,30 @@ export function createExpenseAndServiceViews(
   const { el, row } = viewElements(root);
 
   function renderServiceVisit(d: ServiceVisit) {
-    el("h1", "Перед визитом в сервис");
+    el("h1", t("Перед визитом в сервис", "Before your service visit"));
     el("p", join(d.name, d.odometerUpdatedAt && km(d.odometerKm)));
     const tasks = d.maintenance?.items || [],
       issues = d.openIssues?.items || [];
     if (!tasks.length && !issues.length)
-      el("p", "В плане нет работ и открытых проблем.");
+      el("p", t("В плане нет работ и открытых проблем.", "No planned work or open issues."));
     for (const x of tasks)
       row(
         x.title,
-        join(statusLabel[x.status ?? ""], date(x.dueDate), km(x.dueOdometerKm)),
+        join(statusLabel()[x.status ?? ""], date(x.dueDate), km(x.dueOdometerKm)),
         x.status === "overdue"
-          ? "Согласуйте ближайшую дату с сервисом."
+          ? t("Согласуйте ближайшую дату с сервисом.", "Arrange the next available date with the workshop.")
           : x.status === "due_soon"
-            ? "Запланируйте визит до наступления срока."
-            : "Сверьте интервал с сервисной книжкой.",
+            ? t("Запланируйте визит до наступления срока.", "Book a visit before the due date.")
+            : t("Сверьте интервал с сервисной книжкой.", "Check the interval in the service book."),
       );
     for (const x of issues)
       row(
         x.title,
-        "Открытая проблема",
-        "Опишите мастеру условия появления проблемы и уточните план диагностики.",
+        t("Открытая проблема", "Open issue"),
+        t("Опишите мастеру условия появления проблемы и уточните план диагностики.", "Tell the mechanic when the issue occurs and ask how they plan to diagnose it."),
       );
     if (d.maintenance?.hasMore || d.openIssues?.hasMore)
-      el("p", "Показана часть плана. Запросите больше записей.");
+      el("p", t("Показана часть плана. Запросите больше записей.", "Only part of the plan is shown. Request more entries."));
   }
 
   function renderItems(d: ItemsPayload) {
@@ -89,43 +90,46 @@ export function createExpenseAndServiceViews(
     const first = d.items[0];
     if (!d.items.length) {
       if (ctx.toolName === "get_expenses") {
-        el("h1", "Расходы");
-        el("p", "Расходов нет.");
+        el("h1", t("Расходы", "Expenses"));
+        el("p", t("Расходов нет.", "No expenses."));
       } else if (ctx.toolName === "get_attachments") {
         renderAttachments(d);
       } else if (ctx.toolName === "get_odometer_history") {
         renderOdometerHistory(d);
+      } else if (ctx.toolName === "get_maintenance" || plan) {
+        el("h1", t("Предстоящих ТО пока нет", "No upcoming maintenance"));
+        el("p", t("Добавьте работу в разделе «Сервис» в гараже.", "Add a task in the Service section of your garage."));
       } else {
-        el("h1", "Нет совпадений");
-        el("p", "Попробуйте изменить запрос или период.");
+        el("h1", t("Нет совпадений", "No matches"));
+        el("p", t("Попробуйте изменить запрос или период.", "Try a different search or date range."));
       }
       return;
     }
     if (plan) {
-      el("h1", "Предстоящие ТО");
+      el("h1", t("Предстоящие ТО", "Upcoming maintenance"));
       for (const x of d.items)
         row(
           x.title,
           join(
-            statusLabel[x.status ?? ""],
+            statusLabel()[x.status ?? ""],
             date(x.dueDate),
             km(x.dueOdometerKm),
           ),
           join(
-            x.kmRemaining != null && "Остаток " + km(x.kmRemaining),
-            x.estimatedDueDate && "Прогноз " + date(x.estimatedDueDate),
+            x.kmRemaining != null && t("Остаток ", "Remaining ") + km(x.kmRemaining),
+            x.estimatedDueDate && t("Прогноз ", "Estimated date ") + date(x.estimatedDueDate),
             money(x.expectedAmountKopecks, d.currency),
             x.notes,
           ),
         );
-      if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+      if (d.hasMore) el("p", t("Показана часть результатов. Уточните запрос.", "Only some results are shown. Narrow your search."));
       return;
     }
     if (reference) {
-      el("h1", "Справочник BMW");
+      el("h1", t("Справочник BMW", "BMW guide"));
       el(
         "p",
-        "Примеры комплектаций. Уточните вариант по документам автомобиля.",
+        t("Примеры комплектаций. Уточните вариант по документам автомобиля.", "These are example trim levels. Check your vehicle documents for the exact version."),
       );
       for (const x of d.items)
         row(
@@ -133,7 +137,7 @@ export function createExpenseAndServiceViews(
           join(x.engine, x.market),
           join(x.drive, x.gearbox),
         );
-      if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+      if (d.hasMore) el("p", t("Показана часть результатов. Уточните запрос.", "Only some results are shown. Narrow your search."));
       return;
     }
     if (
@@ -161,7 +165,7 @@ export function createExpenseAndServiceViews(
       return;
     }
     if (first && "reportedDate" in first && "severity" in first) {
-      el("h1", "Неисправности");
+      el("h1", t("Неисправности", "Vehicle issues"));
       for (const x of d.items)
         row(
           x.title,
@@ -173,44 +177,46 @@ export function createExpenseAndServiceViews(
           ),
           x.description,
         );
-      if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+      if (d.hasMore) el("p", t("Показана часть результатов. Уточните запрос.", "Only some results are shown. Narrow your search."));
       return;
     }
-    el("h1", "История обслуживания");
-    if (!d.items.length) el("p", "Попробуйте изменить запрос или период.");
+    el("h1", t("История обслуживания", "Service history"));
+    if (!d.items.length) el("p", t("Попробуйте изменить запрос или период.", "Try a different search or date range."));
     for (const x of d.items)
       row(
         x.title,
         join(date(x.doneDate), km(x.odometerKm), money(x.amountKopecks)),
         x.comment,
       );
-    if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+    if (d.hasMore) el("p", t("Показана часть результатов. Уточните запрос.", "Only some results are shown. Narrow your search."));
   }
 
   function renderServiceHistory(
     d: Page<ServiceRecord> & { items: ServiceRecord[] },
   ) {
-    el("h1", "История обслуживания");
+    el("h1", t("История обслуживания", "Service history"));
     for (const x of d.items) {
       const item = row(
         x.title,
         join(date(x.doneDate), km(x.odometerKm), money(x.amountKopecks)),
-        x.comment || "Дополнительных сведений нет",
+        x.comment || t("Дополнительных сведений нет", "No additional details"),
       );
       if (ctx.carId && Number.isInteger(Number(x.id)) && Number(x.id) > 0) {
         const actions = el("div", "", item.bodyHost, "actions");
         const panel = el("div", "", item.bodyHost);
         button(
-          "Исправить",
+          t("Исправить", "Edit"),
           actions,
-          () => {
+          (trigger) => {
             item.box.open = true;
-            renderServiceEditForm(panel, x, ctx.carId);
+            const heading = panel.querySelector("form h3");
+            if (heading instanceof HTMLElement) heading.focus();
+            else renderServiceEditForm(panel, x, ctx.carId, trigger);
           },
           "ghost",
         );
         button(
-          "Вложения",
+          t("Вложения", "Attachments"),
           actions,
           (trigger) => {
             ctx.openTool(
@@ -222,7 +228,7 @@ export function createExpenseAndServiceViews(
           "ghost",
         );
         button(
-          "История",
+          t("История", "History"),
           actions,
           (trigger) => {
             ctx.openTool(
@@ -235,19 +241,19 @@ export function createExpenseAndServiceViews(
         );
       }
     }
-    if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+    if (d.hasMore) el("p", t("Показана часть результатов. Уточните запрос.", "Only some results are shown. Narrow your search."));
   }
 
   function renderExpenses(d: Page<ExpenseRecord> & { items: ExpenseRecord[] }) {
-    el("h1", "Расходы");
+    el("h1", t("Расходы", "Expenses"));
     el(
       "p",
-      "Записей: " + d.items.length + (d.hasMore ? " · показана часть" : ""),
+      t("Записей: ", "Entries: ") + fmt(d.items.length) + (d.hasMore ? t(" · показана часть", " · partial list") : ""),
     );
     if (!ctx.carId)
       el(
         "p",
-        "Изменение записей недоступно: в аргументах инструмента не передан carId.",
+        t("Изменение записей недоступно: в аргументах инструмента не передан carId.", "Select a car before editing entries."),
         root,
         "muted",
       );
@@ -262,20 +268,20 @@ export function createExpenseAndServiceViews(
         join(
           x.odometerKm != null && km(x.odometerKm),
           x.litersMl != null &&
-            (x.litersMl / 1000).toLocaleString("ru-RU") + " л",
+            fmt(x.litersMl / 1000) + t(" л", " L"),
           x.tankStatus === "unknown"
-            ? "неизвестно, полный ли бак"
-            : x.isFullTank === false && "частичная заправка",
-          x.attachmentCount ? "вложений: " + x.attachmentCount : "",
+            ? t("неизвестно, полный ли бак", "tank status unknown")
+            : x.isFullTank === false && t("частичная заправка", "partial refill"),
+          x.attachmentCount ? t("вложений: ", "attachments: ") + fmt(x.attachmentCount) : "",
         ),
-        join(x.refundReason, x.comment) || "Без комментария",
+        join(x.refundReason, x.comment) || t("Без комментария", "No comment"),
       );
       for (const part of x.lineItems || []) {
         el(
           "p",
           join(
             part.name,
-            part.quantity + (part.unit ? " " + part.unit : ""),
+            (Number.isFinite(Number(part.quantity)) ? fmt(part.quantity) : part.quantity) + (part.unit ? " " + part.unit : ""),
             money(part.amountKopecks),
           ),
           item.bodyHost,
@@ -286,16 +292,18 @@ export function createExpenseAndServiceViews(
       const id = Number(x.id);
       if (ctx.carId && Number.isInteger(id) && id > 0) {
         button(
-          "Исправить",
+          t("Исправить", "Edit"),
           actions,
-          () => {
+          (trigger) => {
             item.box.open = true;
-            renderExpenseEditForm(panel, x, ctx.carId);
+            const heading = panel.querySelector("form h3");
+            if (heading instanceof HTMLElement) heading.focus();
+            else renderExpenseEditForm(panel, x, ctx.carId, trigger);
           },
           "ghost",
         );
         button(
-          "Вложения",
+          t("Вложения", "Attachments"),
           actions,
           (trigger) => {
             ctx.openTool(
@@ -307,7 +315,7 @@ export function createExpenseAndServiceViews(
           "ghost",
         );
         button(
-          "История",
+          t("История", "History"),
           actions,
           (trigger) => {
             ctx.openTool(
@@ -320,18 +328,19 @@ export function createExpenseAndServiceViews(
         );
       }
     }
-    if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+    if (d.hasMore) el("p", t("Показана часть результатов. Уточните запрос.", "Only some results are shown. Narrow your search."));
   }
 
   function renderExpenseEditForm(
     panel: HTMLElement,
     expense: ExpenseRecord,
     carId: number | null,
+    opener: HTMLButtonElement,
   ) {
     clear(panel);
     const expenseId = Number(expense.id);
     if (!Number.isInteger(expenseId) || expenseId <= 0) {
-      el("p", "Не удалось определить ID расхода.", panel, "error");
+      el("p", t("Не удалось определить ID расхода.", "Could not identify the expense."), panel, "error");
       return;
     }
     const origAmountRaw = expense.amountKopecks ?? expense.amount;
@@ -353,24 +362,24 @@ export function createExpenseAndServiceViews(
     };
     const form = el("form", "", panel, "card form");
     form.noValidate = true;
-    form.setAttribute("aria-label", "Исправление расхода");
-    el("h3", "Исправить расход", form);
+    form.setAttribute("aria-label", t("Исправление расхода", "Edit expense"));
+    el("h3", t("Исправить расход", "Edit expense"), form);
     const grid = el("div", "", form, "grid");
     const monthOnly = expense.datePrecision === "month";
     const dateInput = textInput(orig.date, {
       type: monthOnly ? "text" : "date",
     });
-    field(grid, monthOnly ? "Месяц или точная дата" : "Дата", dateInput);
-    const catInput = selectInput(categoryOptions, orig.category);
-    field(grid, "Категория", catInput);
+    field(grid, monthOnly ? t("Месяц или точная дата", "Month or exact date") : t("Дата", "Date"), dateInput);
+    const catInput = selectInput(categoryOptions(), orig.category);
+    field(grid, t("Категория", "Category"), catInput);
     const amountInput = textInput(orig.amountRubles, { inputmode: "decimal" });
-    field(grid, "Сумма, ₽", amountInput, "Например, 1250.50");
+    field(grid, t("Сумма, ₽", "Amount, ₽"), amountInput, t("Например, 1250.50", "For example, 1250.50"));
     const commentInput = textArea(orig.comment);
     field(
       grid,
-      "Комментарий",
+      t("Комментарий", "Comment"),
       commentInput,
-      "Пустой комментарий очистит поле.",
+      t("Пустой комментарий очистит поле.", "Leave this blank to remove the comment."),
       true,
     );
     const odoInput = textInput(orig.odometerKm, {
@@ -380,20 +389,20 @@ export function createExpenseAndServiceViews(
       max: 9999999,
       step: 1,
     });
-    field(grid, "Пробег, км", odoInput, "Оставьте пустым, чтобы не менять.");
+    field(grid, t("Пробег, км", "Odometer, km"), odoInput, t("Оставьте пустым, чтобы не менять.", "Leave blank to keep the current value."));
     const litersInput = textInput(orig.litersMl, {
       type: "number",
       inputmode: "numeric",
       min: 1,
       step: 1,
     });
-    field(grid, "Топливо, мл", litersInput, "Только для категории «Топливо».");
+    field(grid, t("Топливо, мл", "Fuel, mL"), litersInput, t("Только для категории «Топливо».", "Only for the Fuel category."));
     const tankInput = selectInput(
-      [["", "Не менять"], ...Object.entries(tankLabels)],
+      [["", t("Не менять", "Keep current value")], ...Object.entries(tankLabels())],
       orig.tankStatus,
     );
-    field(grid, "Заправка", tankInput);
-    setupReview(form, panel, "Проверить изменения", (review, feedback) => {
+    field(grid, t("Заправка", "Refill"), tankInput);
+    setupReview(form, panel, t("Проверить изменения", "Review changes"), (review, feedback) => {
       const next = {
         date: dateInput.value.trim(),
         category: catInput.value,
@@ -410,7 +419,7 @@ export function createExpenseAndServiceViews(
         if (!month && !dateValid(next.date)) {
           el(
             "p",
-            "Укажите месяц ГГГГ-ММ или дату ГГГГ-ММ-ДД.",
+            t("Укажите месяц ГГГГ-ММ или дату ГГГГ-ММ-ДД.", "Enter a month as YYYY-MM or a date as YYYY-MM-DD."),
             feedback,
             "error",
           );
@@ -419,14 +428,14 @@ export function createExpenseAndServiceViews(
         changes.date = next.date;
         if (monthOnly || month) changes.datePrecision = month ? "month" : "day";
         summary.push({
-          label: "Дата",
+          label: t("Дата", "Date"),
           value: date(orig.date) + " → " + date(next.date),
         });
       }
       if (next.category !== orig.category) {
         changes.category = next.category;
         summary.push({
-          label: "Категория",
+          label: t("Категория", "Category"),
           value:
             categoryLabel(orig.category) + " → " + categoryLabel(next.category),
         });
@@ -435,7 +444,7 @@ export function createExpenseAndServiceViews(
       if (nextKopecks == null) {
         el(
           "p",
-          "Укажите сумму положительным числом с точностью до копеек.",
+          t("Укажите сумму положительным числом с точностью до копеек.", "Enter a positive amount with up to two decimal places."),
           feedback,
           "error",
         );
@@ -444,17 +453,17 @@ export function createExpenseAndServiceViews(
       if (origKopecks && nextKopecks !== BigInt(origKopecks)) {
         changes.amountRubles = kopecksToRubles(nextKopecks.toString());
         summary.push({
-          label: "Сумма",
+          label: t("Сумма", "Amount"),
           value: money(origKopecks) + " → " + money(nextKopecks.toString()),
         });
       } else if (!origKopecks && nextKopecks > 0n) {
         changes.amountRubles = kopecksToRubles(nextKopecks.toString());
-        summary.push({ label: "Сумма", value: money(nextKopecks.toString()) });
+        summary.push({ label: t("Сумма", "Amount"), value: money(nextKopecks.toString()) });
       }
       if (next.comment !== orig.comment) {
         changes.comment = next.comment;
         summary.push({
-          label: "Комментарий",
+          label: t("Комментарий", "Comment"),
           value: (orig.comment || "—") + " → " + (next.comment || "—"),
         });
       }
@@ -463,7 +472,7 @@ export function createExpenseAndServiceViews(
         if (value == null) {
           el(
             "p",
-            "Пробег должен быть целым числом от 1 до 9 999 999.",
+            t("Пробег должен быть целым числом от 1 до 9 999 999.", "Enter a whole number from 1 to 9,999,999."),
             feedback,
             "error",
           );
@@ -471,7 +480,7 @@ export function createExpenseAndServiceViews(
         }
         changes.odometerKm = value;
         summary.push({
-          label: "Пробег",
+          label: t("Пробег", "Odometer"),
           value:
             (orig.odometerKm ? km(orig.odometerKm) : "—") + " → " + km(value),
         });
@@ -486,7 +495,7 @@ export function createExpenseAndServiceViews(
         if (value == null) {
           el(
             "p",
-            "Объём топлива укажите в миллилитрах целым числом.",
+            t("Объём топлива укажите в миллилитрах целым числом.", "Enter the fuel volume in whole milliliters."),
             feedback,
             "error",
           );
@@ -494,7 +503,7 @@ export function createExpenseAndServiceViews(
         }
         changes.litersMl = value;
         summary.push({
-          label: "Топливо, мл",
+          label: t("Топливо, мл", "Fuel, mL"),
           value:
             (orig.litersMl ? fmt(orig.litersMl) : "—") + " → " + fmt(value),
         });
@@ -506,48 +515,49 @@ export function createExpenseAndServiceViews(
       ) {
         changes.tankStatus = next.tankStatus;
         summary.push({
-          label: "Заправка",
+          label: t("Заправка", "Refill"),
           value:
-            (tankLabels[orig.tankStatus] || "—") +
+            (tankLabels()[orig.tankStatus] || "—") +
             " → " +
-            tankLabels[next.tankStatus],
+            tankLabels()[next.tankStatus],
         });
       }
       if (!Object.keys(changes).length) {
-        el("p", "Изменений нет. Поправьте нужные поля.", feedback, "muted");
+        el("p", t("Изменений нет. Поправьте нужные поля.", "No changes yet. Edit a field to continue."), feedback, "muted");
         return;
       }
       const args = { carId, expenseId, ...changes };
       confirmWrite(ctx.write, review, {
         tool: "update_expense",
-        title: "Подтвердить изменение расхода",
+        title: t("Подтвердить изменение расхода", "Confirm expense changes"),
         intro:
-          "Будут изменены только отмеченные поля расхода #" + expenseId + ".",
+          t("Будут изменены только отмеченные поля расхода #", "Only the listed fields will change for expense #") + expenseId + ".",
         summary,
         args,
         keyPart: args,
-        confirmLabel: "Сохранить изменения",
-        successTitle: "Расход обновлён",
-        successText: () => "Изменения расхода сохранены.",
+        confirmLabel: t("Сохранить изменения", "Save changes"),
+        successTitle: t("Расход обновлён", "Expense updated"),
+        successText: () => t("Изменения расхода сохранены.", "Your changes to the expense have been saved."),
       });
-    });
+    }, opener);
   }
 
   function renderServiceEditForm(
     panel: HTMLElement,
     log: ServiceRecord,
     carId: number | null,
+    opener: HTMLButtonElement,
   ) {
     clear(panel);
     const serviceLogId = Number(log.id);
     if (!Number.isInteger(serviceLogId) || serviceLogId <= 0) {
-      el("p", "Не удалось определить ID записи обслуживания.", panel, "error");
+      el("p", t("Не удалось определить ID записи обслуживания.", "Could not identify the service entry."), panel, "error");
       return;
     }
     const kindOptions: [string, string][] = [
-      ["service", "ТО"],
-      ["repair", "Ремонт"],
-      ["document", "Документ"],
+      ["service", t("ТО", "Maintenance")],
+      ["repair", t("Ремонт", "Repair")],
+      ["document", t("Документ", "Document")],
     ];
     const orig = {
       kind: String(log.kind || "service"),
@@ -558,24 +568,24 @@ export function createExpenseAndServiceViews(
     };
     const form = el("form", "", panel, "card form");
     form.noValidate = true;
-    form.setAttribute("aria-label", "Исправление записи обслуживания");
-    el("h3", "Исправить запись обслуживания", form);
+    form.setAttribute("aria-label", t("Исправление записи обслуживания", "Edit service entry"));
+    el("h3", t("Исправить запись обслуживания", "Edit service entry"), form);
     if (log.amountKopecks != null)
       el(
         "p",
-        "Стоимость: " +
+        t("Стоимость: ", "Cost: ") +
           money(log.amountKopecks) +
-          ". Связанные платежи меняются в приложении.",
+          t(". Связанные платежи меняются в приложении.", ". Edit linked payments in the app."),
         form,
         "muted",
       );
     const grid = el("div", "", form, "grid");
     const kindInput = selectInput(kindOptions, orig.kind);
-    field(grid, "Тип работы", kindInput);
+    field(grid, t("Тип работы", "Type of work"), kindInput);
     const titleInput = textInput(orig.title);
-    field(grid, "Название", titleInput, "", true);
+    field(grid, t("Название", "Title"), titleInput, "", true);
     const dateInput = textInput(orig.doneDate, { type: "date" });
-    field(grid, "Дата выполнения", dateInput);
+    field(grid, t("Дата выполнения", "Completion date"), dateInput);
     const odoInput = textInput(orig.odometerKm, {
       type: "number",
       inputmode: "numeric",
@@ -583,16 +593,16 @@ export function createExpenseAndServiceViews(
       max: 9999999,
       step: 1,
     });
-    field(grid, "Пробег, км", odoInput, "Оставьте пустым, чтобы не менять.");
+    field(grid, t("Пробег, км", "Odometer, km"), odoInput, t("Оставьте пустым, чтобы не менять.", "Leave blank to keep the current value."));
     const commentInput = textArea(orig.comment);
     field(
       grid,
-      "Комментарий",
+      t("Комментарий", "Comment"),
       commentInput,
-      "Пустой комментарий очистит поле.",
+      t("Пустой комментарий очистит поле.", "Leave this blank to remove the comment."),
       true,
     );
-    setupReview(form, panel, "Проверить изменения", (review, feedback) => {
+    setupReview(form, panel, t("Проверить изменения", "Review changes"), (review, feedback) => {
       const next = {
         kind: kindInput.value,
         title: titleInput.value.trim(),
@@ -607,29 +617,29 @@ export function createExpenseAndServiceViews(
         const label = (v: string) =>
           (kindOptions.find(([k]) => k === v) || [v, v])[1];
         summary.push({
-          label: "Тип",
+          label: t("Тип", "Type"),
           value: label(orig.kind) + " → " + label(next.kind),
         });
       }
       if (next.title !== orig.title) {
         if (!next.title) {
-          el("p", "Название не может быть пустым.", feedback, "error");
+          el("p", t("Название не может быть пустым.", "Enter a title."), feedback, "error");
           return;
         }
         changes.title = next.title;
         summary.push({
-          label: "Название",
+          label: t("Название", "Title"),
           value: orig.title + " → " + next.title,
         });
       }
       if (next.doneDate !== orig.doneDate) {
         if (!dateValid(next.doneDate)) {
-          el("p", "Укажите дату в формате ГГГГ-ММ-ДД.", feedback, "error");
+          el("p", t("Укажите дату в формате ГГГГ-ММ-ДД.", "Enter a date as YYYY-MM-DD."), feedback, "error");
           return;
         }
         changes.doneDate = next.doneDate;
         summary.push({
-          label: "Дата",
+          label: t("Дата", "Date"),
           value: date(orig.doneDate) + " → " + date(next.doneDate),
         });
       }
@@ -638,7 +648,7 @@ export function createExpenseAndServiceViews(
         if (value == null) {
           el(
             "p",
-            "Пробег должен быть целым числом от 1 до 9 999 999.",
+            t("Пробег должен быть целым числом от 1 до 9 999 999.", "Enter a whole number from 1 to 9,999,999."),
             feedback,
             "error",
           );
@@ -646,7 +656,7 @@ export function createExpenseAndServiceViews(
         }
         changes.odometerKm = value;
         summary.push({
-          label: "Пробег",
+          label: t("Пробег", "Odometer"),
           value:
             (orig.odometerKm ? km(orig.odometerKm) : "—") + " → " + km(value),
         });
@@ -654,28 +664,28 @@ export function createExpenseAndServiceViews(
       if (next.comment !== orig.comment) {
         changes.comment = next.comment;
         summary.push({
-          label: "Комментарий",
+          label: t("Комментарий", "Comment"),
           value: (orig.comment || "—") + " → " + (next.comment || "—"),
         });
       }
       if (!Object.keys(changes).length) {
-        el("p", "Изменений нет. Поправьте нужные поля.", feedback, "muted");
+        el("p", t("Изменений нет. Поправьте нужные поля.", "No changes yet. Edit a field to continue."), feedback, "muted");
         return;
       }
       const args = { carId, serviceLogId, ...changes };
       confirmWrite(ctx.write, review, {
         tool: "update_service_log",
-        title: "Подтвердить изменение записи",
+        title: t("Подтвердить изменение записи", "Confirm entry changes"),
         intro:
-          "Будут изменены только отмеченные поля записи #" + serviceLogId + ".",
+          t("Будут изменены только отмеченные поля записи #", "Only the listed fields will change for entry #") + serviceLogId + ".",
         summary,
         args,
         keyPart: args,
-        confirmLabel: "Сохранить изменения",
-        successTitle: "Запись обновлена",
-        successText: () => "Изменения записи обслуживания сохранены.",
+        confirmLabel: t("Сохранить изменения", "Save changes"),
+        successTitle: t("Запись обновлена", "Entry updated"),
+        successText: () => t("Изменения записи обслуживания сохранены.", "Your changes to the service entry have been saved."),
       });
-    });
+    }, opener);
   }
 
   return { renderServiceVisit, renderItems };

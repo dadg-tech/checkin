@@ -24,6 +24,7 @@ import { useMarkInterfaceTourMutation, useOnboardingMutation } from "../lib/quer
 import { isTelegramMiniApp, syncTelegramBackButton } from "../lib/telegram.ts";
 import { normalizeVin } from "../lib/vin.ts";
 import { Sheet } from "../ui/Sheet.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { Icon, TelegramIcon } from "../ui/Icon.tsx";
 import { StsScan } from "./StsScan.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
@@ -62,8 +63,13 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
   const { manageCar, readOnly } = useGarageAccess();
   const { isOnline } = useOfflineQueue();
   const [step, setStep] = useState<Step>(initialStep);
-  const [draft, setDraft] = useState<CreateCarRequest>({ name: car.name === defaultCarName ? "" : car.name });
-  const [current, setCurrent] = useState(car.odometerKm ? String(car.odometerKm) : "");
+  const [initial] = useState(() => ({
+    name: car.name === defaultCarName ? "" : car.name,
+    current: car.odometerKm ? String(car.odometerKm) : "",
+    currency: car.currency,
+  }));
+  const [draft, setDraft] = useState<CreateCarRequest>({ name: initial.name });
+  const [current, setCurrent] = useState(initial.current);
   const [error, setError] = useState<{ field: SetupField; message: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -119,7 +125,14 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
     onClose();
   }, [busy, step, markTourSeen, onClose]);
 
-  useEffect(() => syncTelegramBackButton(true, handleDismiss), [handleDismiss, tgReadyTick]);
+  const { requestClose, discardDialog } = useDiscardChanges({
+    dirty: step === "setup" && (draft.name !== initial.name || current !== initial.current ||
+      (draft.currency ?? initial.currency) !== initial.currency || Boolean(draft.plate || draft.vin)),
+    onClose: handleDismiss,
+    busy,
+  });
+
+  useEffect(() => syncTelegramBackButton(true, requestClose), [requestClose, tgReadyTick]);
 
   function handleSetupSubmit() {
     if (busy || !canManageActive || !isOnline) return;
@@ -224,10 +237,10 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
       formLayout
       focusOnOpen
       dismissDisabled={busy}
-      onClose={handleDismiss}
+      onClose={requestClose}
       title={title}
       rightAction={
-        <button type="button" className="sheet-nav-btn" disabled={busy} onClick={handleDismiss}>
+        <button type="button" className="sheet-nav-btn" disabled={busy} onClick={requestClose}>
           {t("OnboardingSheet.close")}
         </button>
       }
@@ -447,8 +460,8 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
                       <Icon name={tourHighlightIcon(item.id)} size={20} />
                     </span>
                     <div className="setup-tour-text grid gap-1 min-w-0">
-                      <strong>{item.title}</strong>
-                      <p>{item.description}</p>
+                      <strong>{mapped === "bank" && tourBotUrl ? t("onboarding.botMiniAppAndWebLinks") : item.title}</strong>
+                      <p>{mapped === "bank" && tourBotUrl ? t("onboarding.sendReceiptsAndStatementsToTheTelegramBot") : item.description}</p>
                     </div>
                   </div>
                   {mapped && allowed && (
@@ -457,7 +470,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
                       className="setup-tour-try inline-flex items-center gap-1 min-h-tap"
                       onClick={() => handleTourAction(mapped)}
                     >
-                      {t("OnboardingSheet.tryIt")}
+                      {item.actionLabel}
                       <Icon name="next" size={14} />
                     </button>
                   )}
@@ -491,6 +504,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, go
           )}
         </div>
       )}
+      {discardDialog}
     </Sheet>
   );
 }

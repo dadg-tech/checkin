@@ -1,5 +1,5 @@
 import { useDrag } from "@use-gesture/react";
-import { tabbable } from "tabbable";
+import { cycleDialogFocus } from "./cycleDialogFocus.ts";
 import { t } from "../lib/i18n.ts";
 import {
   cloneElement,
@@ -16,8 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Drawer } from "vaul";
-import { GlassSurface } from "./GlassSurface.tsx";
-import { SheetHost, SheetPresence } from "../components/SheetHost.ts";
+import { SheetHost, SheetPresence } from "./SheetHost.ts";
 import { Icon } from "./Icon.tsx";
 import { selectionHaptic } from "../lib/telegram.ts";
 import { resistance, shouldCommit } from "../lib/gesture.ts";
@@ -28,12 +27,14 @@ export const SheetNotice = createContext<string | undefined>(undefined);
 
 interface SheetProps {
   open: boolean;
+  instantOpen?: boolean;
   loadingFallback?: boolean;
   mobilePanel?: {
     className: string;
     sub?: string;
     footerClassName: string;
     registered?: boolean;
+    medium?: boolean;
     sharedHeaderKey?: string;
   };
   title: string;
@@ -58,21 +59,8 @@ function isDesktopModal(): boolean {
   );
 }
 
-function cycleDialogFocus(event: KeyboardEvent, dialog: HTMLElement) {
-  const controls = tabbable(dialog);
-  event.preventDefault();
-  if (!controls.length) {
-    dialog.focus({ preventScroll: true });
-    return;
-  }
-  const index = controls.findIndex(control => control === document.activeElement);
-  const next = event.shiftKey
-    ? index <= 0 ? controls.length - 1 : index - 1
-    : index < 0 || index === controls.length - 1 ? 0 : index + 1;
-  controls[next]?.focus({ preventScroll: true });
-}
-
 interface SheetActionProps {
+  type?: string;
   children?: ReactNode;
   className?: string;
   "aria-label"?: string;
@@ -96,7 +84,8 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right", compact: 
     } else if (label === t("DraggableSheet.back")) {
       glyph = "back";
     }
-  } else if (side === "right" && (label === t("DraggableSheet.save") || label === t("DraggableSheet.done"))) {
+  } else if (side === "right" && (label === t("DraggableSheet.save") || label === t("DraggableSheet.done") ||
+      (compact && action.props.type === "submit"))) {
     glyph = "check";
     primary = true;
   }
@@ -117,8 +106,16 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right", compact: 
   });
 }
 
+// Close belongs on the left of every phone sheet, whichever slot the caller used.
+function isDismiss(action: ReactNode) {
+  if (!isValidElement<SheetActionProps>(action)) return false;
+  const label = action.props.children;
+  return label === t("DraggableSheet.close") || label === t("DraggableSheet.cancel");
+}
+
 export function Sheet({
   open: requestedOpen,
+  instantOpen = false,
   loadingFallback = false,
   mobilePanel,
   title,
@@ -155,18 +152,22 @@ export function Sheet({
   }, [open, viewport, registerOpenSheet]);
 
   const titleId = useId();
+  const bodyId = useId();
   const notice = useContext(SheetNotice);
   const [rendered, setRendered] = useState(open);
   const [bodyScrolled, setBodyScrolled] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   if (!open && bodyScrolled) {
     setBodyScrolled(false);
   }
+  if (!rendered && expanded) setExpanded(false);
   const animation = useRef<Animation | null>(null);
   const morphAnimation = useRef<SharedElementHandle | null>(null);
   const wasOpen = useRef(false);
   const releasing = useRef(false);
   const handleStart = useRef<number | null>(null);
+  const handleMoved = useRef(false);
   const vaulReadyAt = useRef(Infinity);
   const drag = useRef<{
     offset: number;
@@ -176,11 +177,13 @@ export function Sheet({
   } | null>(null);
   const wide = viewport?.dataset.layout === "wide";
   const compact = viewport?.dataset.layout === "compact";
+  const swapActions = compact && !leftAction && isDismiss(rightAction);
   const swipe = open && swipeToDismiss && !dismissDisabled && !wide;
   const mobile = Boolean(mobilePanel);
   // The registered form already has a modal host, focus restoration and a
   // gesture handler. Reuse them on compact screens during synchronous focus.
   const hostedForm = compact && mobilePanel?.registered;
+  const expandable = hostedForm && mobilePanel?.medium;
   const headerKey = mobilePanel?.sharedHeaderKey;
   const fromTop = mobilePanel?.className.includes("events-panel") ?? false;
 
@@ -194,7 +197,7 @@ export function Sheet({
     const originKey = headerKey ?? sharedOriginKey;
     const morphAnchor = opening && originKey ? consumeAnchor(originKey) : null;
     drag.current = null;
-    if (open) el.removeAttribute("data-medium");
+    if (open && !hostedForm) el.removeAttribute("data-medium");
     const scrim = scrimRef.current;
     if (scrim) {
       scrim.style.transition = "";
@@ -217,7 +220,7 @@ export function Sheet({
     } else {
       handoff.current = null;
     }
-    if (morphAnchor) {
+    if (morphAnchor && !instantOpen) {
       animation.current?.cancel();
       animation.current = null;
       el.style.transform = "";
@@ -229,7 +232,7 @@ export function Sheet({
       });
       return stop;
     }
-    if ((handoff.current && open) || prefersReducedMotion() || !el.animate ||
+    if ((open && (instantOpen || handoff.current)) || prefersReducedMotion() || !el.animate ||
         (!desktop && formLayout && (open || !hasPresence))) {
       el.style.transform = "";
       setRendered(open);
@@ -262,7 +265,7 @@ export function Sheet({
       }
     });
     return stop;
-  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey, headerKey]);
+  }, [open, instantOpen, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey, headerKey, hostedForm]);
 
   function dismissFromDrag(el: HTMLElement) {
     releasing.current = true;
@@ -276,21 +279,29 @@ export function Sheet({
   }
 
   // A translated snap point would put the footer and focus targets below the
-  // viewport. Resize long lists at rest and animate the change in top position.
-  function resizeList(el: HTMLElement, distance: number, velocity: number) {
-    const medium = el.hasAttribute("data-medium");
+  // viewport. Resize at rest and animate the change in top position.
+  function toggleSize(el: HTMLElement) {
+    const height = el.offsetHeight;
+    const transform = getComputedStyle(el).transform;
+    animation.current?.cancel();
+    morphAnimation.current?.cancel();
+    const medium = el.toggleAttribute("data-medium");
+    if (expandable) setExpanded(!medium);
+    if (!prefersReducedMotion()) {
+      const previous = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      el.style.transform = `translateY(${previous + el.offsetHeight - height}px)`;
+    }
+    selectionHaptic();
+  }
+
+  function resizeFromDrag(el: HTMLElement, distance: number, velocity: number) {
     const height = el.offsetHeight;
     const available = el.parentElement?.clientHeight ?? 0;
-    const change = medium ? shouldCommit(-distance, -velocity, 36)
+    const change = el.hasAttribute("data-medium") ? shouldCommit(-distance, -velocity, 36)
       : available >= 480 && height > available * .68 && distance < height * .43 &&
         shouldCommit(distance, velocity, 48);
     if (!change) return false;
-    el.toggleAttribute("data-medium", !medium);
-    if (!prefersReducedMotion()) {
-      const offset = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 + el.offsetHeight - height;
-      el.style.transform = `translateY(${offset}px)`;
-    }
-    selectionHaptic();
+    toggleSize(el);
     return true;
   }
 
@@ -300,8 +311,10 @@ export function Sheet({
     const gesture = drag.current;
     const el = sheetRef.current;
     if (!gesture || !el) return;
+    if (gesture.region === "grip" && Math.hypot(x, y) >= 8) handleMoved.current = true;
     const horizontal = gesture.region === "body" && Math.abs(x) > Math.max(8, Math.abs(y));
     if (!swipe || horizontal || touches > 1 || canceled || (last && event.type !== "pointerup")) {
+      handleMoved.current = true;
       drag.current = null;
       returnToRest(el);
       return;
@@ -310,8 +323,8 @@ export function Sheet({
       drag.current = null;
       const speed = velocity[1] * direction[1];
       const sign = fromTop ? -1 : 1;
-      const resize = gesture.region === "grip" && compact && !fromTop && !el.querySelector("form")
-        && resizeList(el, y, speed);
+      const resize = gesture.region === "grip" && compact && !fromTop && (expandable || !el.querySelector("form"))
+        && resizeFromDrag(el, y, speed);
       const vertical = gesture.region !== "body" || y >= Math.abs(x) * 1.25;
       const threshold = mobile ? 64 : Math.min(96, gesture.height * .3);
       if (!resize && vertical && shouldCommit(sign * y, sign * speed, threshold)) dismissFromDrag(el);
@@ -334,11 +347,12 @@ export function Sheet({
     scrim.style.opacity = String(Math.max(0, 1 - progress));
   }
 
-  function startDrag(event: PointerEvent<HTMLDivElement>, region: "body" | "header" | "grip") {
+  function startDrag(event: PointerEvent<HTMLElement>, region: "body" | "header" | "grip") {
     const el = sheetRef.current;
     if (!el || !swipe || !event.isPrimary || event.button !== 0 || (!mobile && isDesktopModal()) ||
-      (event.target as Element).closest("button, a, input, select, textarea")) return;
+      (region !== "grip" && (event.target as Element).closest("button, a, input, select, textarea"))) return;
     event.preventDefault();
+    handleMoved.current = false;
     handleStart.current = null;
     const transform = getComputedStyle(el).transform;
     const height = Math.max(el.offsetHeight, 1);
@@ -453,14 +467,24 @@ export function Sheet({
     }
   }
 
-  const scrim = <div ref={scrimRef} className={mobile ? "overlay-backdrop" : "sheet-scrim"}
+  const scrim = <div ref={scrimRef} className={(mobile ? "overlay-backdrop" : "sheet-scrim") + (instantOpen && open ? " transition-none!" : "")}
     data-open={open} aria-hidden="true" onClick={dismissDisabled ? undefined : onClose} />;
   const surface = (
-    <GlassSurface variant="sheet" ref={sheetRef} role="dialog" tabIndex={-1} inert={!open} data-open={open}
+    <div ref={sheetRef} role="dialog" tabIndex={-1} inert={!open} data-open={open}
       className={mobilePanel ? "overlay-panel panel-sheet " + mobilePanel.className : "ios-sheet"}
+      data-medium={expandable && !expanded ? "" : undefined}
       data-form={formLayout ? "" : undefined} aria-hidden={!open} aria-modal="true" aria-labelledby={titleId}>
       {mobilePanel ? <>
-        {hostedForm ? <div className="panel-grab" aria-hidden="true" onPointerDown={event => startDrag(event, "grip")} /> :
+        {expandable ? <button type="button" className="panel-grab" disabled={!swipe}
+          aria-label={expanded ? t("ui.collapseSheet") : t("ui.expandSheet")} aria-expanded={expanded} aria-controls={bodyId}
+          onPointerDown={event => startDrag(event, "grip")}
+          onClick={event => {
+            const el = sheetRef.current;
+            if (!el || (event.detail && handleMoved.current)) return;
+            toggleSize(el);
+            returnToRest(el);
+          }} /> :
+        hostedForm ? <div className="panel-grab" aria-hidden="true" onPointerDown={event => startDrag(event, "grip")} /> :
         <Drawer.Handle preventCycle className="panel-grab" onPointerDownCapture={pressHandle}
           onPointerCancel={() => {
             handleStart.current = null;
@@ -475,15 +499,15 @@ export function Sheet({
         <div className="sheet-header relative shrink-0" data-swipe={swipe || undefined} data-scrolled={bodyScrolled || undefined}
           onPointerDown={event => startDrag(event, "header")}>
           <div className="sheet-nav grid gap-x-2 items-center">
-            <div>{enhanceSheetAction(leftAction, "left", compact)}</div>
+            <div>{enhanceSheetAction(swapActions ? rightAction : leftAction, "left", compact)}</div>
             <Drawer.Title id={titleId} className="sheet-nav-title">{title}</Drawer.Title>
-            <div>{enhanceSheetAction(rightAction, "right", compact)}</div>
+            <div>{enhanceSheetAction(swapActions ? null : rightAction, "right", compact)}</div>
           </div>
         </div>
       )}
       {notice && open && <div className="sheet-notice flex-none wrap-anywhere" role="status">{notice}</div>}
       {mobilePanel ? (
-        <div className="panel-body" onPointerDown={event => {
+        <div className="panel-body" id={expandable ? bodyId : undefined} onPointerDown={event => {
           if (!event.isPrimary && drag.current) {
             drag.current = null;
             if (sheetRef.current) returnToRest(sheetRef.current);
@@ -498,7 +522,7 @@ export function Sheet({
           onScroll={event => setBodyScrolled(event.currentTarget.scrollTop > 8)}>{children}</div>
       )}
       {bottomAction && <div className={mobilePanel ? "panel-foot " + mobilePanel.footerClassName : "sheet-footer"}>{bottomAction}</div>}
-    </GlassSurface>
+    </div>
   );
   const panel = hostedForm ? surface : <Drawer.Content asChild forceMount data-vaul-animate="false" data-vaul-custom-container="true"
     onCloseAutoFocus={event => event.preventDefault()} onEscapeKeyDown={handleEscape}>

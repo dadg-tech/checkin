@@ -29,10 +29,24 @@ test("история загружается по запросу и объеди�
   const history = page.getByRole("region", { name: "История автомобиля" });
   const year = history.getByLabel("Год истории");
   await expect(year).toHaveValue("2026");
+  if (page.viewportSize()?.width === 320) {
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    expect(await history.locator(".history-heading").evaluate(header => {
+      const heading = header.querySelector("#history-heading")!;
+      const select = header.querySelector("select")!;
+      return select.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom &&
+        heading.scrollWidth <= heading.clientWidth + 1;
+    })).toBe(true);
+    await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  }
   await expect(history).toContainText(/48\s000\sкм/);
   await year.selectOption("2025");
   const total = history.getByRole("status");
   await expect(total).toContainText(/9\s000,50\s₽/);
+  const months = history.locator(".history-months button");
+  await expect(months).toHaveCount(12);
+  expect(await months.evaluateAll(buttons => buttons.every(button => button.clientWidth >= 44 &&
+    button.clientHeight >= 44 && (button as HTMLElement).innerText.trim().length >= 3))).toBe(true);
   await expect(history.getByRole("listitem")).toHaveCount(2);
   await history.getByRole("button", { name: /Февраль 2025, 1 запись/ }).press("Enter");
   await expect(history.getByText("Мойка кузова")).toHaveCount(0);
@@ -56,8 +70,10 @@ test("история загружается по запросу и объеди�
   await expenseAmount(page).fill("8300");
   await expenseSave(page).click();
   await expect(total).toContainText(/8\s300\s₽/);
-  await history.getByRole("button", { name: "К операциям" }).click();
-  await expect(page.getByRole("searchbox", { name: "Поиск по операциям" })).toBeVisible();
+  await expect(history.getByRole("button", { name: "К инструментам авто" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport();
 });
 
 test("после ошибки можно повторить загрузку и вернуться в журнал кнопкой Telegram", async ({ page }) => {
@@ -70,14 +86,17 @@ test("после ошибки можно повторить загрузку и 
   await page.route(route, req => req.fulfill({ status: 503 }));
   await page.goto("/?tab=journal");
   await openJournal(page);
-  await page.locator(".journal-controls").getByRole("button", { name: "История автомобиля" }).click();
+  await page.getByRole("button", { name: "Инструменты журнала" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "История автомобиля" }).click();
   const history = page.getByRole("region", { name: "История автомобиля" });
   await expect(history.getByRole("alert")).toContainText("Не удалось загрузить историю");
   await page.unroute(route);
   await history.getByRole("button", { name: "Повторить" }).click();
   await expect(history.getByText("История пока пуста")).toBeVisible();
+  await expect(history.getByRole("button", { name: "К операциям" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
   await expect(page.getByRole("searchbox", { name: "Поиск по операциям" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Инструменты журнала" })).toBeFocused();
 });
 
 test("фильтры и итог учитывают всю ленту, при возврате из чата появляется новый год", async ({ page }) => {
@@ -99,7 +118,8 @@ test("фильтры и итог учитывают всю ленту, при в
   }
   await page.goto("/?tab=journal");
   await openJournal(page);
-  await page.locator(".journal-controls").getByRole("button", { name: "История автомобиля" }).click();
+  await page.getByRole("button", { name: "Инструменты журнала" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "История автомобиля" }).click();
   const history = page.getByRole("region", { name: "История автомобиля" });
   await expect(history.getByRole("status")).toContainText(/4\s100\s₽/);
   const items = history.getByRole("listitem");

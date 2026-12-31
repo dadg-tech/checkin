@@ -5,17 +5,21 @@ import { healthIndex, issuePoints, servicePoints } from "../lib/health-index.ts"
 import { healthTone } from "../lib/vehicle-hub.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
+import type { MaintenanceKind } from "@shared/types";
+import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
 import "./HealthIndex.css";
 
-type Props = Pick<MaintenanceTabProps, "maintenance" | "issues" | "isOffline" | "onOpenIssue" |
-  "onOpenItem" | "onAddItem" | "onOpenOdometer" | "onOpenInspections">;
+type Props = Pick<ServiceMapProps, "maintenance" | "issues" | "isOffline" | "onOpenIssue" | "onOpenItem"> & {
+  onAddItem: (kind: MaintenanceKind) => void;
+  onOpenOdometer: () => void;
+  onOpenInspections: () => void;
+};
 
 export function HealthIndex({
   maintenance, issues, isOffline, onOpenIssue, onOpenItem, onAddItem, onOpenOdometer, onOpenInspections,
 }: Props) {
-  const { readOnly } = useGarageAccess();
+  const { canWriteNonFuel } = useGarageAccess();
   const [expanded, setExpanded] = useState(false);
   if (!maintenance.data || !issues.data) return null;
   const index = healthIndex(maintenance.data, issues.data.items, todayIso());
@@ -30,7 +34,7 @@ export function HealthIndex({
         <span>{plan
           ? t("HealthIndex.setUpAServicePlanToSeeYour")
           : t("HealthIndex.addAnOdometerReadingFromTheLast30")}</span>
-        {!readOnly && (
+        {canWriteNonFuel && (
           <button type="button" className="section-action" onClick={plan ? () => onAddItem("service") : onOpenOdometer}>
             {plan ? t("HealthIndex.addTask") : t("HealthIndex.addReading")}
           </button>

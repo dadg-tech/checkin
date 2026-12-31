@@ -174,6 +174,9 @@ test("PDF-выписка в поле чека остаётся на устрой
   await expect(page.getByText(/Это банковская выписка/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Убрать файл" })).toHaveCount(0);
   await page.getByRole("button", { name: "Закрыть", exact: true }).click();
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await discard.getByRole("button", { name: "Не сохранять" }).click();
+  await expect(discard).toBeHidden();
   await (await receiptInput(page)).setInputFiles(statement);
   const form = page.getByRole("dialog", { name: "Новый расход" });
   await expect(form.getByText(/Это банковская выписка/)).toBeVisible();

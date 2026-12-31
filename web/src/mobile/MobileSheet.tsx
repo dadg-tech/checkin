@@ -1,0 +1,62 @@
+import "./overlay-sheet.css";
+import { cloneElement, useContext, useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { t } from "../lib/i18n.ts";
+import { syncTelegramBackButton } from "../lib/telegram.ts";
+import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
+import { Glyph } from "../ui/Icon.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { SheetPresence } from "../ui/SheetHost.ts";
+
+export function MobileSheet({ title, sub, onClose, onBack = onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, medium, cancelLabel, busy = false, instantOpen, sharedOriginKey, sharedHeaderKey }: {
+  title: string;
+  sub?: string;
+  onClose: () => void;
+  onBack?: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  submitAction?: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>> | false;
+  headerAction?: ReactNode;
+  className?: string;
+  footerClassName?: string;
+  registered?: boolean;
+  medium?: boolean;
+  cancelLabel?: string;
+  busy?: boolean;
+  instantOpen?: boolean;
+  sharedOriginKey?: string;
+  sharedHeaderKey?: string;
+}) {
+  const compact = useOptionalWorkspaceSession()?.platform === "mobile";
+  const save = compact && submitAction && cloneElement(submitAction, {
+    className: "panel-save",
+    children: <><Glyph name="check" /><span className="sr-only">{submitAction.props.children}</span></>,
+  });
+  const dismiss = <button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={cancelLabel ?? t("ui.close")}>
+    <Glyph name="xmark" className="sm" />
+  </button>;
+  const visible = useContext(SheetPresence)?.open ?? true;
+  const close = useRef(onBack);
+  useLayoutEffect(() => { close.current = onBack; }, [onBack]);
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const trigger = document.activeElement;
+    return () => queueMicrotask(() => {
+      if (trigger instanceof HTMLElement && trigger.isConnected && document.activeElement === document.body) {
+        trigger.focus({ preventScroll: true });
+      }
+    });
+  }, [visible]);
+  useEffect(() => {
+    if (visible) return syncTelegramBackButton(true, () => { if (!busy) close.current(); }, 1);
+  }, [visible, busy]);
+
+  return (
+    <Sheet open instantOpen={instantOpen} title={title} mobilePanel={{ className, sub, footerClassName, registered, medium, sharedHeaderKey }}
+      dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onBack}
+      leftAction={compact ? headerAction || dismiss : headerAction}
+      bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
+      rightAction={compact && !headerAction ? save : dismiss}>
+      {children}
+    </Sheet>
+  );
+}

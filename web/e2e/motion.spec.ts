@@ -1,5 +1,5 @@
 import type { CDPSession, Locator } from "@playwright/test";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { expect, getActiveCar, test } from "./garage.ts";
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`garage controls, theme changes and sheet gestures with ${reducedMotion}`, async ({ page }) => {
@@ -156,27 +156,22 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   for (const [date, amountKopecks] of [["2026-11-10", 37000], ["2026-12-11", 52000]] as const) {
     await expect(await page.request.post(path + "/expenses", { data: { date, category: "wash", amountKopecks } })).toBeOK();
   }
+  await expect(await page.request.post(path + "/mobile-records/notes", {
+    headers: { "Idempotency-Key": "motion-garage-note" }, data: { kind: "note", text: "Test note" },
+  })).toBeOK();
   await page.goto("/");
   const photo = page.locator(".auto-photo");
-  await expect(photo).toBeVisible();
-  const cdp = await page.context().newCDPSession(page);
-  const car = (await photo.boundingBox())!;
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
-    touchPoints: [{ x: car.x + car.width / 2, y: car.y + car.height / 2 }] });
-  await page.waitForFunction(() => {
-    const photo = document.querySelector(".auto-photo")!;
-    return Number(getComputedStyle(photo).scale) < 1 && getComputedStyle(photo, "::after").content !== "none";
-  });
-  const actions = page.getByRole("dialog", { name: "Быстрые действия" });
-  await expect(actions).toBeVisible();
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(page.locator("body")).toHaveAttribute("data-pulse", "12");
-  await actions.getByRole("button", { name: "Полисы и сроки" }).tap();
-  await expect(page.locator(".mobile-documents-sheet")).toBeVisible();
+  await photo.tap();
+  await expect(page.locator(".bmw-diagram-stage")).toBeInViewport();
+  await page.locator("#tab-overview").tap();
+  const arrange = page.getByRole("button", { name: "Порядок блоков", exact: true });
+  await arrange.tap();
+  await expect(page.getByRole("dialog", { name: "Порядок блоков" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-
+  const cdp = await page.context().newCDPSession(page);
   async function hold(selector: string, name: string) {
+    await page.locator(selector).scrollIntoViewIfNeeded();
     const box = (await page.locator(selector).boundingBox())!;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
       touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
@@ -186,11 +181,12 @@ test("touch gestures keep car and month actions separate from tab navigation", a
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     return menu;
   }
-  const order = await hold(".auto-highlights", "Порядок блоков");
-  await order.getByRole("button", { name: "Полисы и сроки · Выше" }).tap();
+  const order = await hold(".home-notes .auto-section-title", "Порядок блоков");
+  await expect(page.locator("body")).toHaveAttribute("data-pulse", "12");
+  await order.getByRole("button", { name: "Заметки · Выше" }).tap();
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect(page.locator(".garage-block:has(.mobile-documents) + .garage-block .auto-highlights")).toBeVisible();
+  await expect(page.locator(".garage-block:has(.home-notes) + .garage-block .mobile-documents")).toBeVisible();
 
   const quick = await hold("#tab-maintenance", "Сервис");
   await quick.getByRole("button", { name: "Карта" }).tap();
@@ -218,7 +214,7 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   await swipe(cdp, 220, 165, -120);
   await expect(active).toHaveAccessibleName("Сервис");
   // The tab changes before the lazy page mounts and starts its entrance.
-  await expect(panel.locator(".m-title").first()).toContainText("Сервис");
+  await expect(panel.locator("h1")).toHaveText("Сервис");
   await settle(panel);
   // Linux Chromium suppresses the click of a tap immediately following a CDP fling.
   // Separate the two gestures even if the lazy panel has already finished animating.
@@ -232,35 +228,53 @@ test("touch gestures keep car and month actions separate from tab navigation", a
 
   const month = page.locator(".expense-month");
   await expect(month).toHaveValue("2026-12");
-  const header = page.locator(".m-head-main");
   const total = page.locator(".mobile-month-total");
   async function swipeMonth(direction: number, period: string, amount: string) {
-    // Swipe the heading, clear of the native month picker and screen edges.
-    const title = (await header.locator(".m-title").boundingBox())!;
-    const distance = direction * Math.min(110, title.width * .6);
-    await swipe(cdp, title.x + (title.width - distance) / 2, title.y + title.height / 2, distance);
+    await total.scrollIntoViewIfNeeded();
+    const box = (await total.boundingBox())!;
+    const distance = direction * Math.min(110, box.width * .6);
+    await swipe(cdp, box.x + (box.width - distance) / 2, box.y + box.height / 2, distance);
     await expect(month).toHaveValue(period);
     await expect(total).toContainText(amount);
-    await Promise.all([settle(header), settle(total)]);
+    await settle(total);
   }
   await settle(page.locator("#mobile-view"));
   await expect(total).toContainText("520");
   await swipeMonth(1, "2026-11", "370");
   await swipeMonth(-1, "2026-12", "520");
-  const summary = (await total.boundingBox())!;
-  await swipe(cdp, 95, summary.y + summary.height / 2, 115);
-  await expect(month).toHaveValue("2026-11");
-  await expect(total).toContainText("370");
   const plot = page.locator(".chart-plot");
   await plot.scrollIntoViewIfNeeded();
+  const months = plot.locator(".chart-col");
+  expect(await months.evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().width >= 44))).toBe(true);
+  for (const [key, target] of [["Home", months.first()], ["End", months.last()]] as const) {
+    await plot.locator('[tabindex="0"]').press(key);
+    await expect(target).toBeFocused();
+    await expect.poll(() => target.evaluate(node => {
+      const bar = node.getBoundingClientRect();
+      const viewport = node.parentElement!.getBoundingClientRect();
+      return bar.left >= viewport.left - 1 && bar.right <= viewport.right + 1;
+    })).toBe(true);
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect.poll(() => plot.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  await plot.scrollIntoViewIfNeeded();
   const chart = (await plot.boundingBox())!;
-  await swipe(cdp, chart.x + chart.width * .8, chart.y + chart.height / 2, -110);
+  const initial = await plot.evaluate(el => el.scrollLeft);
+  await swipe(cdp, chart.x + chart.width * .2, chart.y + chart.height / 2, 110);
+  await expect.poll(() => plot.evaluate(el => el.scrollLeft)).toBeLessThan(initial);
+  await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
   await expect(month).toHaveValue("2026-12");
   await expect(total).toContainText("520");
   await expect(active).toHaveAccessibleName("Расходы");
   await page.getByRole("button", { name: "Журнал операций" }).click();
   await expect(page.locator(".app-viewport")).toHaveAttribute("data-route", "journal");
   await expect(page.locator(".op-row[data-op]")).toContainText("520");
+  await page.locator("#tab-more").tap();
+  await page.locator('.more-grid [data-route="profile"]').tap();
+  await expect(page.locator(".mobile-profile-id")).toBeVisible();
+  await settle(page.locator("#mobile-view"));
+  await swipe(cdp, 5, 260, 175);
+  await expect(page.locator(".more-road")).toBeVisible();
 });
 
 test("touch gestures open the journal and reveal actions without changing tabs", async ({ page }, info) => {
@@ -314,6 +328,12 @@ test("touch gestures open the journal and reveal actions without changing tabs",
     await expect(page.getByRole("button", { name: "Изменить", exact: true })).toBeInViewport({ ratio: 1 });
   }
   await revealActions();
+  await page.locator(".journal-actions button").first().focus();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  await expect(page.locator(".journal-item[data-revealed]")).toHaveCount(0);
+  await settle(row);
+  await revealActions();
   await expect(row).toContainText("520");
   for (const action of await page.locator(".journal-actions button").all()) {
     await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -344,6 +364,7 @@ test("pulling at the top refreshes the current car on Home, Service and Journal"
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749923320 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { name: "City car", odometerKm: 42000 } })).toBeOK();
+  await expect(await page.request.post(path + "/expenses", { data: { category: "wash", amountKopecks: 52000 } })).toBeOK();
   await page.goto("/");
   const cdp = await page.context().newCDPSession(page);
   await expect(page.locator(".auto-id")).toContainText("City car");
@@ -352,9 +373,16 @@ test("pulling at the top refreshes the current car on Home, Service and Journal"
   await expect(page.locator(".auto-id")).toContainText("City car");
   async function refresh(endpoint: string) {
     await settle(page.locator("#mobile-view"));
+    const heading = page.locator("#mobile-view").getByRole("heading", { level: 1 });
+    const srOnly = await heading.evaluate(el => el.classList.contains("sr-only"));
+    let startY = 110;
+    if (!srOnly) {
+      await expect(heading).toBeInViewport();
+      const title = (await heading.boundingBox())!;
+      startY = title.y + title.height / 2;
+    }
     const response = page.waitForResponse(r => new URL(r.url()).pathname === path + endpoint && r.request().method() === "GET");
-    const title = (await page.locator(".m-title").first().boundingBox())!;
-    await swipe(cdp, 130, title.y + title.height / 2, 0, 110);
+    await swipe(cdp, 130, startY, 0, 110);
     expect((await response).ok()).toBe(true);
     await expect(page.locator(".pull-refresh")).toHaveCSS("opacity", "0");
   }
@@ -367,10 +395,10 @@ test("pulling at the top refreshes the current car on Home, Service and Journal"
   await expect(page.locator(".auto-id")).toContainText("New name");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.locator("#tab-maintenance").tap();
-  await expect(page.locator(".m-title").first()).toContainText("Сервис");
+  await expect(page.locator("#mobile-view h1")).toHaveText("Сервис");
   await refresh("/maintenance");
   await page.locator("#tab-expenses").tap();
-  await page.getByRole("button", { name: "Журнал операций", exact: true }).tap();
+  await page.getByRole("button", { name: /Журнал операций$/ }).tap();
   await expect(page.locator(".money-journal")).toBeVisible();
   await refresh("/expenses");
 });
@@ -399,24 +427,36 @@ test("mobile sheets and the vehicle stage expand from their openers", async ({ p
   }
   await morph(".auto-photo", ".map-stage-viewport", true);
   await morph(".hero-back", ".auto-photo", false);
-  await morph(".last-refuel", ".panel-sheet", true);
+  await morph(".home-month-latest:not(.home-month-empty)", ".panel-sheet", true);
   await page.keyboard.press("Escape");
   await morph(".tab-plus", ".compose-sheet", true);
   await page.keyboard.press("Escape");
   await page.locator("#tab-expenses").tap();
   await morph(".tab-plus", ".mobile-record-sheet", true);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Журнал операций", exact: true }).tap();
+  await page.getByRole("button", { name: /Журнал операций$/ }).tap();
   await morph(".op-row[data-op]", ".panel-sheet", true);
 });
 
-test("long mobile sheets stop midway, expand and dismiss", async ({ page }) => {
+test("long mobile sheets stop midway, expand and dismiss", async ({ page }, info) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact sheets only");
   await page.setViewportSize({ width: 320, height: 600 });
   await page.route("https://telegram.org/**", route => route.abort());
-  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749921420 } })).toBeOK();
+  const telegramId = info.project.name === "webkit-390" ? 749921421 : 749921420;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(`${path}/expenses`, {
+    data: {
+      category: "service",
+      amountKopecks: 1850000,
+      comment: "Замена моторного масла, фильтров и диагностика подвески. ".repeat(8),
+      odometerKm: 84312,
+    },
+  })).toBeOK();
   await page.goto("/");
-  const panel = await openProfile(page, "security");
+  await page.locator(".home-month-latest:not(.home-month-empty)").click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toBeVisible();
   const grip = panel.locator(".panel-grab");
   async function drag(distance: number) {
     await expect(panel).toHaveCSS("transform", "none");
@@ -457,11 +497,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.mouse.move(0, 0);
     await page.mouse.up();
 
-    const settings = await openProfile(page, "region");
-    const details = settings.locator("details").filter({ has: page.getByRole("combobox", { includeHidden: true }) });
-    await expect(details.getByRole("combobox").first()).toBeVisible();
-    await details.locator("summary").click();
-    await expect(details.getByRole("combobox").first()).toBeHidden();
+    await page.getByRole("tab", { name: "Ещё" }).click();
+    await page.locator(".more-road").click();
+    await page.getByRole("button", { name: "Добавить место" }).click();
+    const editor = page.getByRole("dialog", { name: "Новое место" });
+    const details = editor.locator(".saved-place-location");
+    const latitude = details.getByLabel("Широта");
+    await expect(latitude).toBeHidden();
     if (!reduced) await expect.poll(() => details.evaluate(el => getComputedStyle(el, "::details-content").opacity)).toBe("0");
     const opacity = await details.evaluate(details => {
       const read = () => Number(getComputedStyle(details, "::details-content").opacity);
@@ -475,6 +517,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       expect(opacity.opening).toBeLessThan(1);
     }
     await expect.poll(() => details.evaluate(el => getComputedStyle(el, "::details-content").opacity)).toBe("1");
-    await expect(details.getByRole("combobox").first()).toBeVisible();
+    await expect(latitude).toBeVisible();
+    await details.locator("summary").click();
+    await expect(latitude).toBeHidden();
   });
 }

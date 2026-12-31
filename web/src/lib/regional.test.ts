@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { consumptionValue, fromMetric, readingFormat, readRegional, regionalLocale, toMetric } from "./regional.ts";
 import { computeFuelAmountKopecks, computePricePerLiterKopecks } from "./money.ts";
-import { tripBudget } from "./trip-budget.ts";
 
 test("regional defaults survive blocked storage, malformed data and unknown options", () => {
   const defaults = { region: "auto", distance: "km", volume: "l", economy: "l100" };
@@ -44,18 +43,6 @@ test("pump prices use original gallons and ignore stale quantities", () => {
     assert.equal(computePricePerLiterKopecks(126000, liters, { unit, quantity: 10.5 }), 12000);
     assert.equal(computeFuelAmountKopecks("3.50", liters, { unit, quantity: 42 }), 3675);
   }
-});
-
-test("trip budget accepts mixed regional units and rounds the final price only", () => {
-  const input = { distance: "300", consumption: "30", price: "3.99", people: "2", extras: "" };
-  for (const unit of ["us", "uk"] as const) {
-    const result = tripBudget(input, { distance: "mi", volume: unit, economy: unit === "us" ? "mpg-us" : "mpg-uk" });
-    assert.equal(result?.totalKopecks, 3990);
-    assert.equal(result?.shareKopecks, 1995);
-    assert.equal(result?.liters?.toFixed(3), unit === "us" ? "37.854" : "45.461");
-  }
-  assert.equal(tripBudget(input, { distance: "mi", volume: "l", economy: "km-l" })?.totalKopecks, 6421);
-  assert.equal(tripBudget(input, { distance: "km", volume: "us", economy: "l100" })?.totalKopecks, 9486);
 });
 
 test("distance and volume use the selected region's decimal and grouping rules at input only", () => {

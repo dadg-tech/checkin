@@ -30,7 +30,15 @@ test("смена машины убирает результаты каталог
   page.on("pageerror", error => observed.push(error.message));
   page.on("request", request => observed.push(request.url(), request.postData() ?? ""));
   const origin = "https://fitment.test/";
-  await page.route(origin, route => route.fulfill({ contentType: "text/html", body: "<main></main>" }));
+  // Resolve the locale imports relative to the emitted entry, including its assets directory.
+  await page.route(origin, route => route.fulfill({
+    contentType: "text/html", body: `<main></main><script type="module" src="/${script.fileName}"></script>`,
+  }));
+  for (const chunk of output.output) {
+    if (chunk.type === "chunk") {
+      await page.route(origin + chunk.fileName, route => route.fulfill({ contentType: "text/javascript", body: chunk.code }));
+    }
+  }
   let release!: () => void;
   const delayed = new Promise<void>(resolve => { release = resolve; });
   let calls = 0;
@@ -43,7 +51,6 @@ test("смена машины убирает результаты каталог
     return route.fulfill({ status: 503, json: { message: "Internal failure " + vin } });
   });
   await page.goto(origin);
-  await page.addScriptTag({ type: "module", content: script.code });
   const main = page.getByRole("main");
   const change = page.getByRole("button", { name: "Сменить машину" });
   const card = (brand: string) => main.getByRole("article").filter({ hasText: brand + " · OEM-001" });

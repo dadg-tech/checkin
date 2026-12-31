@@ -80,3 +80,22 @@ export function placeMapLocation(frame: PlaceMapFrame, left: number, top: number
     longitude: roundSavedPlaceCoordinate(longitude),
   };
 }
+
+export type PlaceMapDirection = "up" | "down" | "left" | "right";
+
+export function movePlaceMapPoint(
+  frame: PlaceMapFrame,
+  point: PlacePoint | null,
+  direction: PlaceMapDirection,
+  step = 16,
+): PlacePoint {
+  const origin = point ?? placeMapLocation(frame, frame.width / 2, frame.height / 2);
+  const pixel = placeMapPixel(frame, origin);
+  const delta = {
+    up: { left: 0, top: -step },
+    down: { left: 0, top: step },
+    left: { left: -step, top: 0 },
+    right: { left: step, top: 0 },
+  }[direction];
+  return placeMapLocation(frame, pixel.left + delta.left, pixel.top + delta.top);
+}

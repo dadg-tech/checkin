@@ -6,6 +6,7 @@ import {
   calculateTransportTax,
   findTransportTaxRegion,
   parseHorsepower,
+  parseManualHorsepower,
   TRANSPORT_TAX_MAX_HP,
   TRANSPORT_TAX_MIN_HP,
   transportTaxRegions,
@@ -28,10 +29,7 @@ function readStoredHp(carId?: number): number | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_PREFIX + carId);
     if (!raw) return null;
-    const value = Number(raw);
-    return Number.isFinite(value) && value >= TRANSPORT_TAX_MIN_HP && value <= TRANSPORT_TAX_MAX_HP
-      ? Math.round(value)
-      : null;
+    return parseManualHorsepower(raw);
   } catch {
     return null;
   }
@@ -60,6 +58,7 @@ export function TransportTaxCard({
 }: TransportTaxCardProps) {
   const headingId = useId();
   const hintId = useId();
+  const statusId = useId();
   const parsedHp = useMemo(
     () => parseHorsepower(engineSpec) ?? parseHorsepower(carSpec),
     [engineSpec, carSpec],
@@ -75,11 +74,8 @@ export function TransportTaxCard({
     setHpInput(String(readStoredHp(carId) ?? parsedHp ?? ""));
   }, [carId, parsedHp]);
 
-  const numericHp = hpInput === "" ? null : Number(hpInput);
-  const validHp = numericHp != null && Number.isFinite(numericHp) &&
-      numericHp >= TRANSPORT_TAX_MIN_HP && numericHp <= TRANSPORT_TAX_MAX_HP
-    ? Math.round(numericHp)
-    : null;
+  const validHp = parseManualHorsepower(hpInput);
+  const invalid = hpInput !== "" && validHp === null;
   const tax = useMemo(
     () => validHp == null ? null : calculateTransportTax({ horsepower: validHp, cityCode: regionCode }),
     [validHp, regionCode],
@@ -90,17 +86,9 @@ export function TransportTaxCard({
   const isOverride = parsedHp != null && validHp != null && validHp !== parsedHp;
 
   function handleHpChange(raw: string) {
-    const cleaned = raw.replace(/[^\d]/g, "").slice(0, 4);
-    setHpInput(cleaned);
-    const next = cleaned === "" ? null : Number(cleaned);
-    const isValid = next != null && Number.isFinite(next) &&
-      next >= TRANSPORT_TAX_MIN_HP && next <= TRANSPORT_TAX_MAX_HP;
-    if (!isValid) {
-      if (cleaned === "") writeStoredHp(carId, null);
-      return;
-    }
-    const rounded = Math.round(next);
-    writeStoredHp(carId, parsedHp != null && rounded === parsedHp ? null : rounded);
+    setHpInput(raw);
+    const next = parseManualHorsepower(raw);
+    if (raw === "" || next !== null) writeStoredHp(carId, next === parsedHp ? null : next);
   }
 
   const hint = parsedHp != null
@@ -137,7 +125,8 @@ export function TransportTaxCard({
             autoComplete="off"
             value={hpInput}
             placeholder={t("TransportTaxCard.eG184")}
-            aria-describedby={hint ? hintId : undefined}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? statusId : hint ? hintId : undefined}
             onChange={event => handleHpChange(event.target.value)}
           />
         </label>
@@ -172,7 +161,7 @@ export function TransportTaxCard({
           </p>
         </>
       ) : (
-        <p role="status" className="expenses-meta transport-tax-status">{statusText}</p>
+        <p id={statusId} role="status" className={invalid ? "transport-tax-status text-danger" : "expenses-meta transport-tax-status"}>{statusText}</p>
       )}
     </section>
   );

@@ -1,4 +1,4 @@
-import { expect, openCarSettings, openTools, test } from "./garage.ts";
+import { closeProfile, expect, openCarSettings, openTools, test } from "./garage.ts";
 import { loginWithCar } from "./fixtures/seed-car.ts";
 
 for (const theme of ["light", "dark"] as const) {
@@ -33,12 +33,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(dialog).toHaveCSS("color", accent);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Мои авто", exact: true })).toBeVisible();
+    await closeProfile(page);
     for (const tab of ["overview", "maintenance", "expenses", "journal"] as const) {
       await openTools(page, tab);
-      const panel = page.locator(".mobile-tools .tab-panel");
-      await expect(panel.locator(".tab-panel-body > :not(.loading-shell)").first()).toBeVisible();
+      const panel = page.locator("#mobile-view");
+      await expect(panel.locator(":scope > :not(.loading-shell, .garage-notice, .m-head)").first()).toBeVisible();
       await expect(panel).toHaveCSS("color", accent);
-      expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await expect.poll(() => panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     }
   });
 }

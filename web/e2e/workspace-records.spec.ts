@@ -34,10 +34,8 @@ test("первая запись: заметка с файлом, права и �
   const events = page.locator(".events-trigger");
   await expect(events).toHaveAccessibleName(/Водительские права.*Непрочитанных/);
   if (page.viewportSize()!.width < 768) {
-    const search = page.getByRole("button", { name: "Поиск по приложению" });
-    expect((await events.boundingBox())!.y).toBeCloseTo((await search.boundingBox())!.y, 0);
-    await expect(page.locator(".event-banner")).toContainText("Водительские права");
-    await expect(page.locator(".event-banner")).toBeHidden({ timeout: 6000 });
+    await expect(events.locator(".events-trigger-label")).toContainText("Водительские права");
+    await expect(page.locator(".auto-head")).toBeVisible();
   }
   await events.click();
   const markAll = page.getByRole("button", { name: "Отметить все как прочитанные" });
@@ -62,32 +60,45 @@ test("первая запись: заметка с файлом, права и �
   expect(records.readEvents).toContain("expiry:license:2026-12-18");
 });
 
-test("garage event swipe keeps the badge, reload stays quiet and tapping a new date opens the document", async ({ page }) => {
+test("events report a partial check and retry failed sources without reloading the garage", async ({ page }) => {
+  const path = await start(page, 749558000);
+  let available = false;
+  await page.route("**" + path + "/warranties", route => available ? route.continue()
+    : route.fulfill({ status: 400, json: { error: { code: "validation_error", message: "Unavailable" } } }));
+  await page.reload();
+  const trigger = page.locator(".events-trigger");
+  await expect(trigger).toHaveAccessibleName(/Не удалось проверить все события/);
+  await trigger.click();
+  const panel = page.locator(".events-panel");
+  await expect(panel).toContainText("Не удалось проверить все события");
+  await expect(panel).not.toContainText(/Нет новых событий|Все события прочитаны/);
+  available = true;
+  await panel.getByRole("button", { name: "Повторить" }).click();
+  await expect(panel).toContainText("Нет новых событий");
+});
+
+test("garage event drawer opens from a downward gesture and links to the edited expiry", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768);
   await start(page, 749501000);
-  const banner = page.locator(".event-banner");
-  const bell = page.locator(".events-trigger");
+  const drawer = page.locator(".event-drawer");
+  const bell = drawer.getByRole("button");
   const editor = page.getByRole("dialog", { name: "Водительские права" });
-  async function changeExpiry(date: string) {
-    await page.locator('[data-document-expiry="license"]').click();
-    await editor.getByLabel("Дата окончания").fill(date);
-    await editor.getByRole("button", { name: "Сохранить" }).click();
-    await expect(editor).toBeHidden();
-    await expect(banner).toBeVisible();
-  }
-  await changeExpiry("2026-12-18");
-  const box = (await banner.boundingBox())!;
-  await page.mouse.move(box.x + 30, box.y + 40);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 30, box.y + 5, { steps: 4 });
-  await page.mouse.up();
-  await expect(banner).toBeHidden();
+  await expect(drawer).toHaveAttribute("data-empty", "true");
+  await page.locator('[data-document-expiry="license"]').click();
+  await editor.getByLabel("Дата окончания").fill("2026-12-19");
+  await editor.getByRole("button", { name: "Сохранить" }).click();
   await expect(editor).toBeHidden();
   await page.reload();
   await expect(bell).toHaveAccessibleName(/Водительские права.*Непрочитанных/);
-  await expect(banner).toHaveCount(0);
-  await changeExpiry("2026-12-19");
-  await banner.click();
+  await expect(drawer).not.toHaveAttribute("data-preview");
+  const box = (await bell.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 108, { steps: 8 });
+  await page.mouse.up();
+  const item = page.locator(".events-panel .notif-item").filter({ hasText: "Водительские права" });
+  await expect(item).toBeVisible();
+  await item.click();
   await expect(editor.getByLabel("Дата окончания")).toHaveValue("2026-12-19");
   await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", true);
   await editor.getByRole("button", { name: "Закрыть" }).click();
@@ -117,7 +128,8 @@ test("карта узлов без OBD, разовая задача и выпо�
   await expect(page.getByRole("button", { name: "Рентген", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Сервис", exact: true }).click();
   await page.getByRole("tab", { name: "Диагностика" }).click();
-  await expect(page.getByText(/Для замера подключите OBD-адаптер/)).toBeVisible();
+  await expect(page.getByText(/подключить адаптер в приложении для диагностики/)).toContainText("Телеметрия OBD");
+  await expect(page.getByRole("button", { name: "Добавить замечание", exact: true })).toBeEnabled();
   await page.locator("[data-service-pencil]").click();
   await page.getByRole("button", { name: "Добавить задачу", exact: true }).click();
   await page.locator('[name="taskName"]').fill("Проверить отопитель");
@@ -231,15 +243,22 @@ test("последний замер показывает только присл
   await page.reload();
   await expect(sample).toContainText(/АКБ\s*12,6\s*В.*OBD2/);
   await expect(sample).not.toContainText("Топливо");
+  await page.route("**" + path + "/telemetry/latest", route => route.fulfill({
+    status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
+  }), { times: 1 });
   await sample.click();
   const viewer = page.getByRole("dialog", { name: "BMW 530i" });
+  await expect(viewer).toContainText("Показан сохранённый замер");
+  await expect(viewer.locator("[data-viewer-info]")).toContainText(/12,6\s*В/);
+  await viewer.getByRole("button", { name: "Повторить" }).click();
+  await expect(viewer).not.toContainText("Показан сохранённый замер");
   await expect(viewer.locator("[data-viewer-info]")).toContainText(/12,6\s*В/);
   await viewer.getByRole("button", { name: "Закрыть" }).click();
   await expect(await page.request.post(path + "/telemetry", {
     data: { source: "wican", fuelPct: 0, dtcCodes: ["P0171"], observedAt: "2026-12-12T10:20:00Z" },
   })).toBeOK();
   await page.reload();
-  await expect(sample).toContainText(/Топливо\s*0%.*P0171.*WiCAN/);
+  await expect(sample).toContainText(/Топливо\s*0%.*Коды ошибок\s*P0171.*WiCAN/);
   await expect(sample).not.toContainText("АКБ");
   await page.getByRole("tab", { name: "Сервис", exact: true }).click();
   await page.getByRole("tab", { name: "Диагностика" }).click();
@@ -261,6 +280,13 @@ test("одновременные парковка и поездка: включ�
   await parking.locator('[name="place"]').fill("У вокзала");
   const preview = parking.locator(".parking-preview time");
   await expect(preview).toHaveCount(0);
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  const halfHour = parking.getByRole("button", { name: "30 мин", exact: true });
+  await halfHour.click();
+  await page.keyboard.press("Escape");
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(parking.locator('[name="place"]')).toHaveValue("У вокзала");
+  await expect(halfHour).toHaveAttribute("aria-pressed", "true");
   for (const minutes of [15, 30, 60]) {
     await parking.getByRole("button", { name: `${minutes} мин`, exact: true }).click();
     await expect(parking.locator('[name="minutes"]')).toHaveCount(0);
@@ -288,6 +314,9 @@ test("одновременные парковка и поездка: включ�
   await expect(page.getByRole("region", { name: "Расходы в поездке" })).toContainText(/275\s*₽/);
   await page.locator('[data-action="end-trip"]').click();
   await page.locator('[name="km"]').fill("84600");
+  await page.keyboard.press("Escape");
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(page.locator('[name="km"]')).toHaveValue(/84\s?600/);
   await page.getByRole("dialog").getByRole("button", { name: "Завершить поездку" }).click();
   const history = page.getByRole("region", { name: "Прошлые поездки" });
   const route = history.getByText("Казань — Самара", { exact: true });
@@ -329,20 +358,22 @@ test("расход можно отнести к прошлой поездке, �
   expect(await totals()).toEqual([0, 51500]);
   await page.getByRole("button", { name: "Журнал операций" }).click();
   const row = page.getByRole("region", { name: "Список операций" }).getByRole("button", { name: /Мойка/ });
+  const detail = page.getByRole("dialog").or(page.getByRole("complementary", { name: "Детали операции" }));
+  const edit = page.getByRole("dialog", { name: "Изменить расход" });
   for (const [before, after, label, expected] of [[past, current, "Калуга", [51500, 0]], [current, 0, "Тверь", [0, 0]]] as const) {
     await row.click();
-    const detail = page.getByRole("dialog");
     await expect(detail.getByRole("button", { name: "Поездка · " + label })).toBeVisible();
     await detail.getByRole("button", { name: "Изменить расход" }).click();
+    await expect(edit).toBeVisible();
     await expect(trip).toHaveValue(String(before));
     await trip.selectOption(String(after));
     await expenseSave(page).click();
-    await expect(detail).toBeHidden();
+    await expect(edit).toBeHidden();
     expect(await totals()).toEqual(expected);
   }
   await row.click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Изменить расход" })).toBeVisible();
-  await expect(page.getByRole("dialog").getByRole("button", { name: /^Поездка ·/ })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Изменить расход" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: /^Поездка ·/ })).toHaveCount(0);
 });
 
 test.describe("mobile parking payment date", () => {
@@ -357,7 +388,7 @@ test.describe("mobile parking payment date", () => {
     await expect(sessionResponse).toBeOK();
     const { id } = await sessionResponse.json();
     await page.reload();
-    await page.locator(".road-parking").filter({ hasText: "У вокзала" }).click();
+    await page.locator(".road-parking").getByRole("button", { name: "У вокзала" }).click();
     const parking = page.getByRole("dialog", { name: "Парковка", exact: true });
     await parking.locator('[name="cost"]').fill("275");
     const attempts: { date: string; key: string | undefined }[] = [];
@@ -386,13 +417,32 @@ test.describe("mobile parking payment date", () => {
   });
 });
 
+test("quick parking finish can defer an unpaid session and recover it after reload", async ({ page }) => {
+  const path = await start(page, 749543000);
+  await expect(await page.request.post(path + "/parking", { data: { spotNote: "Станция", durationMinutes: 60 } })).toBeOK();
+  await page.reload();
+  const actions = page.locator(".road-parking-actions");
+  await actions.getByRole("button", { name: "Завершить", exact: true }).click();
+  await expect(actions.getByRole("button", { name: "Записать расход", exact: true })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Завершить без расхода" })).toBeVisible();
+  await actions.getByRole("button", { name: "Записать позже" }).click();
+  await expect(page.locator(".road-parking")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("tab", { name: "Ещё" }).click();
+  await page.locator(".more-road").click();
+  await page.locator('[data-action="parking"]').click();
+  const parking = page.getByRole("dialog", { name: "Парковка", exact: true });
+  await parking.getByRole("button", { name: /^Расход за парковку/ }).click();
+  await expect(parking.getByRole("button", { name: "Сохранить расход", exact: true })).toBeVisible();
+});
+
 test("после перезагрузки оплата прошлой парковки не завершает новую", async ({ page }) => {
   const path = await start(page, 749540000);
   const begin = async (spotNote: string) => {
     const response = await page.request.post(path + "/parking", { data: { spotNote, durationMinutes: 60 } });
     await expect(response).toBeOK();
     await page.reload();
-    await page.locator(".road-parking").filter({ hasText: spotNote }).click();
+    await page.locator(".road-parking").getByRole("button", { name: spotNote }).click();
     return response.json();
   };
   const parking = page.getByRole("dialog", { name: "Парковка", exact: true });
@@ -412,7 +462,7 @@ test("после перезагрузки оплата прошлой парко
   expect(session).toMatchObject({ id: previous.id, expenseId: expense.id });
   await expect(parking).toBeHidden();
   await page.reload();
-  await page.locator(".road-parking").filter({ hasText: "Новый адрес" }).click();
+  await page.locator(".road-parking").getByRole("button", { name: "Новый адрес" }).click();
   await expect(parking.locator('[name="cost"]')).toBeVisible();
   await expect(postponed).toHaveCount(0);
 });
@@ -433,7 +483,7 @@ test("Mini App: системные отступы, тема, ввод и воз�
   await expect(page.locator("html")).toHaveAttribute("data-telegram-bottom", "#000000");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-header", "#000000");
   await expect(page.locator("html")).toHaveAttribute("data-telegram-background", "#000000");
-  expect((await page.locator(".events-trigger").boundingBox())!.y).toBeGreaterThanOrEqual(42);
+  expect((await page.locator(".auto-head").boundingBox())!.y).toBeGreaterThanOrEqual(42);
   const dock = (await page.locator(".tabbar").boundingBox())!;
   expect(dock.y + dock.height).toBeLessThanOrEqual(page.viewportSize()!.height - 30);
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
@@ -505,4 +555,28 @@ test("More keeps the route visible when parking expires and resets after both se
   })).toBeOK();
   await openMore();
   await expect(card).toContainText("Парковка и поездки");
+});
+
+test("document expiry reports an unavailable read and opens a distinct clear confirmation", async ({ page }) => {
+  const path = await start(page, 749572000);
+  let unavailable = true;
+  await page.route("**" + path + "/mobile-records", async route => {
+    if (unavailable) return route.fulfill({ status: 400, json: { error: { code: "validation_error", message: "Fixture unavailable" } } });
+    const response = await route.fetch();
+    const records = await response.json();
+    return route.fulfill({ response, json: { ...records, licenseExpiry: "2028-12-18" } });
+  });
+  await page.reload();
+  await page.locator('[data-document-expiry="license"]').click();
+  const expiry = page.getByRole("dialog", { name: "Водительские права" });
+  await expect(expiry.getByRole("alert")).toContainText("Не удалось загрузить сроки действия.");
+  await expect(expiry).not.toContainText("Срок не указан");
+  unavailable = false;
+  await expiry.getByRole("button", { name: "Повторить" }).click();
+  await expect(expiry.getByLabel("Дата окончания")).toHaveValue("2028-12-18");
+  await expiry.getByRole("button", { name: "Очистить срок" }).click();
+  const confirmation = page.getByRole("alertdialog", { name: /Удалить срок действия документа.*Водительские права/ });
+  await expect(confirmation.getByRole("button", { name: "Оставить срок" })).toBeFocused();
+  await confirmation.getByRole("button", { name: "Оставить срок" }).click();
+  await expect(expiry.getByLabel("Дата окончания")).toHaveValue("2028-12-18");
 });

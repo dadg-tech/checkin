@@ -115,28 +115,37 @@ export function buildKolesaDaromServiceUrl(cpaTemplate?: string): string {
 export type PartsTab = "parts" | "tires";
 
 export function parsePartsStartParam(start: string | null) {
-  const match = /^c([1-9]\d*)-(parts|tires)(?:-([a-z]+))?$/.exec(start ?? "");
+  const match = /^c([1-9]\d*)-(parts|tires)(?:-([a-z]+)|-s([1-9]\d*))?$/.exec(start ?? "");
   if (!match) return undefined;
   const carId = Number(match[1]);
   const zone = zoneIds.find(value => value === match[3]);
+  const supplyId = Number(match[4]);
   if (!Number.isSafeInteger(carId) || (match[3] && !zone)) return undefined;
-  return { carId, tab: match[2] as PartsTab, zone };
+  if (match[4] && (match[2] !== "parts" || !Number.isSafeInteger(supplyId))) return undefined;
+  return { carId, tab: match[2] as PartsTab, zone, ...(match[4] && { supplyId }) };
 }
 
-export function buildPartsAppHref({ carId, tab, zone }: {
-  carId?: number; tab?: PartsTab; zone?: ServiceZone;
+export function buildPartsAppHref({ carId, tab, zone, supplyId }: {
+  carId?: number; tab?: PartsTab; zone?: ServiceZone; supplyId?: number;
 }, partsAppUrl?: string): string {
   const local = new URL("https://checkin.invalid/parts/");
   const configured = partsAppUrl ? parseShopUrl(partsAppUrl) : undefined;
   const url = configured ?? local;
   const validCar = carId !== undefined && Number.isSafeInteger(carId) && carId > 0;
+  const restock = validCar && !zone && tab !== "tires" && supplyId !== undefined && Number.isSafeInteger(supplyId) && supplyId > 0;
+  url.searchParams.delete("supply");
   if (configured?.hostname === "t.me") {
     for (const key of ["car", "tab", "zone"]) url.searchParams.delete(key);
-    if (validCar) url.searchParams.set("startapp", `c${carId}-${tab ?? "parts"}${zone ? `-${zone}` : ""}`);
+    const focus = zone ? `-${zone}` : restock ? `-s${supplyId}` : "";
+    if (validCar) url.searchParams.set("startapp", `c${carId}-${tab ?? "parts"}${focus}`);
     return url.href;
   }
   if (validCar) url.searchParams.set("car", String(carId));
   if (tab) url.searchParams.set("tab", tab);
   if (zone) url.searchParams.set("zone", zone);
+  if (restock) {
+    url.searchParams.delete("zone");
+    url.searchParams.set("supply", String(supplyId));
+  }
   return configured ? url.href : url.pathname + url.search;
 }

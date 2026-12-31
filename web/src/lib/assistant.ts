@@ -4,7 +4,7 @@ import type { createCarApi } from "./api.ts";
 import { getCategoryMeta } from "./categories.ts";
 import { formatDateRu, formatMonthRu, shiftMonth } from "./date.ts";
 import { buildForecast } from "./forecast.ts";
-import { formatConsumption, formatOdometerKm, formatWrappableKopecks as money } from "./money.ts";
+import { currentCurrency, formatConsumption, formatOdometerKm, formatWrappableKopecks } from "./money.ts";
 
 // Explicit allowlist of reads. No mutation, attachment or passport API is exposed.
 export type AssistantReads = Pick<ReturnType<typeof createCarApi>,
@@ -21,7 +21,7 @@ export interface GarageAnswer {
 const date = (value: string) => formatDateRu(value, 0);
 const lower = (value: string) => value.toLowerCase().replaceAll("ё", "е");
 const km = (value: number | null) => value == null ? "" : " · " + formatOdometerKm(value);
-const amount = (value: number | null) => value == null ? "" : " · " + money(value);
+const amount = (value: number | null, currency: string) => value == null ? "" : " · " + formatWrappableKopecks(value, { currency });
 const housingCard = /корпус\p{L}*\s+(?:маслян\p{L}*\s+)?фильтр\p{L}*|\b(?:oil )?filter housing\b/u;
 const nonEngineFilter = /(?:акпп|мкпп|кпп|трансмис|салон|воздуш|топлив)|\b(?:transmission|cabin|air|fuel)\b/u;
 const isHousingCard = (i: { title: string; symptoms: string; description: string }) =>
@@ -84,8 +84,8 @@ function list(rows: string[], empty: string) {
   return rows.slice(0, 5).join("\n") + (rows.length > 5 ? t("assistant.moreRecordsValue", { value: rows.length - 5 }) : "");
 }
 
-function workLine(item: ServiceBookResponse["works"][number], title = item.title) {
-  return title + " · " + date(item.doneDate) + km(item.odometerKm) + amount(item.amountKopecks);
+function workLine(item: ServiceBookResponse["works"][number], currency: string, title = item.title) {
+  return title + " · " + date(item.doneDate) + km(item.odometerKm) + amount(item.amountKopecks, currency);
 }
 
 function dueLine(item: MaintenanceItem) {
@@ -118,7 +118,7 @@ function expensePeriod(q: string, today: string): { month: string; period: Expen
   return { month, period: "month", label: formatMonthRu(month) };
 }
 
-async function guideAnswer(q: string, filterLeak: boolean, api: AssistantReads, signal: AbortSignal): Promise<GarageAnswer | null> {
+async function guideAnswer(q: string, filterLeak: boolean, api: AssistantReads, signal: AbortSignal, currency: string): Promise<GarageAnswer | null> {
   const [{ car, works }, { applies, issues, suggestBMW }] = await Promise.all([
     api.getServiceBook(signal), import("./bmw-guide.ts"),
   ]);
@@ -153,7 +153,7 @@ async function guideAnswer(q: string, filterLeak: boolean, api: AssistantReads, 
   if (official.length) sections.push([t("assistant.officialCampaignsAndBulletins"), ...official.map(cardText)].join("\n"));
   if (!overview && found.some(isHousingCard)) {
     const rows = works.filter(item => isHousingWork(item.title))
-      .map(item => workLine(item, redactIdentifiers(item.title, [car.vin, car.plate])));
+      .map(item => workLine(item, currency, redactIdentifiers(item.title, [car.vin, car.plate])));
     if (rows.length) sections.push(t("assistant.serviceHistory") + list(rows, ""));
   }
   if (official.length) sections.push(t("assistant.theseArePossibleIssuesAskBMWToCheck"));
@@ -168,7 +168,9 @@ async function guideAnswer(q: string, filterLeak: boolean, api: AssistantReads, 
 // into the optional provider request. For example, VIN only selects a local variant.
 export async function garageAnswer(
   question: string, api: AssistantReads, today: string, signal: AbortSignal, estimate?: string, bmw = true,
+  currency = currentCurrency(),
 ): Promise<GarageAnswer> {
+  const money = (value: number) => formatWrappableKopecks(value, { currency });
   const q = lower(question);
   const matches = findTerms(q);
   const estimateIntent = /смет|заказ.наряд|\b(?:estimate|quote|work order)\b/;
@@ -195,14 +197,14 @@ export async function garageAnswer(
   const filterLeak = /(?:у|около|возле|под|на)\s+(?:масляно\p{L}*\s+)?фильтр/u.test(q) && /мокр|теч/.test(q)
     || /\b(?:wet|leak\w*)\b.*\bfilter\b|\bfilter\b.*\b(?:wet|leak\w*)\b/.test(q);
   if (bmw && (filterLeak || /слаб|боляч|неисправ|симптом|антифриз.*уход|уходит (?:масл|антифриз)|свист|теч[ьи]|стук|вибраци|перегрев|\b(?:common (?:bmw )?(?:issues|problems)|weak spots?|symptoms?|leak\w*|knock\w*|vibrat\w*|overheat\w*|whistl\w*|jerk\w*|nois\w*|(?:losing|loss of) (?:oil|coolant|antifreeze))\b/.test(q))) {
-    const guided = await guideAnswer(q, filterLeak, api, signal);
+    const guided = await guideAnswer(q, filterLeak, api, signal, currency);
     if (guided) return guided;
   }
   if (/артикул|запчаст|детал|ставил|\b(?:parts? (?:history|numbers?)|sku|replacement parts?|(?:what|which) parts? (?:did|have|were|was))\b/.test(q)) {
     const { items } = await api.getParts(signal);
     const sku = q.match(/\b(?:sku|part number)(?:\s*[:#]\s*|\s+)([a-z0-9-]*\d[a-z0-9-]*)\b/)?.[1];
     const rows = items.filter(i => matches(i.name) && (!sku || lower(i.sku) === sku)).sort((a, b) => b.doneDate.localeCompare(a.doneDate))
-      .map(i => i.name + " · " + i.sku + " · " + date(i.doneDate) + km(i.odometerKm) + amount(i.amountKopecks));
+      .map(i => i.name + " · " + i.sku + " · " + date(i.doneDate) + km(i.odometerKm) + amount(i.amountKopecks, currency));
     return { source: t("assistant.partsHistory"), text: list(rows, t("assistant.noRecordsForThoseParts")) };
   }
   if (/отлож|отклады|резерв|прогноз|бюджет|предстоящ.*расход|понадобится|сколько.*(?:готовить|нужно|заложить)|\b(?:forecast|budget|reserve|set aside|upcoming expenses)\b/.test(q)) {
@@ -215,7 +217,7 @@ export async function garageAnswer(
     const total = entries.reduce((sum,e) => sum + (e.amountKopecks ?? 0), 0);
     const source = summer ? t("assistant.forecastThroughJune1Value", { value: target.slice(0, 4) })
       : t("assistant.monthsMonthForecast", { months: months });
-    const lines = entries.map(e => date(e.date) + " · " + e.title + (e.amountKopecks == null ? t("assistant.priceUnknown") : amount(e.amountKopecks)));
+    const lines = entries.map(e => date(e.date) + " · " + e.title + (e.amountKopecks == null ? t("assistant.priceUnknown") : amount(e.amountKopecks, currency)));
     const note = forecast.missingTarget.length || forecast.unscheduled.length || forecast.calendarOnly.length || entries.some(e => e.amountKopecks == null) ? t("assistant.somePricesOrDueDatesAreUnknownThe") : "";
     const sum = entries.some(e => e.amountKopecks != null)
       ? t("assistant.maintenanceAndDocumentsWithKnownPrices") + money(total) + (summer ? "." : t("assistant.monthlyReserve") + money(forecast.monthlyReserveKopecks) + ".") + "\n"
@@ -258,7 +260,7 @@ export async function garageAnswer(
   }
   if (/менял|замен|делал|работ|ремонт|истори|последн|\b(?:replac\w*|repair\w*|history|last (?:service|oil change|changed)|service book|did .{0,35} change)\b/.test(q) || !matches("")) {
     const { works } = await api.getServiceBook(signal);
-    const rows = works.filter(i => matches(i.title)).map(i => workLine(i));
+    const rows = works.filter(i => matches(i.title)).map(i => workLine(i, currency));
     return { source: t("assistant.serviceHistory2"), text: list(rows, t("assistant.noMatchingWorkInTheServiceHistory")) };
   }
   return { source: t("assistant.assistant"), text: t("assistant.tryAskingAboutMaintenanceDeadlinesExpensesMileageWarranties") };

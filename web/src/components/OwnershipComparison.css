@@ -2,6 +2,7 @@
 
 .ownership-comparison {
   @apply min-w-0 wrap-anywhere;
+  container: ownership-comparison / inline-size;
   border-block: 1px solid var(--line-strong);
   @apply py-2;
 }
@@ -52,6 +53,44 @@
 
 .ownership-comparison th:first-child {
   @apply text-left w-[38%];
+}
+
+.ownership-comparison td > span {
+  @apply hidden;
+}
+
+@container ownership-comparison (max-width: 24rem) {
+  .ownership-comparison table,
+  .ownership-comparison caption,
+  .ownership-comparison tbody {
+    @apply block;
+  }
+
+  .ownership-comparison thead {
+    @apply sr-only;
+  }
+
+  .ownership-comparison tbody tr {
+    @apply grid gap-x-2 py-2;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    border-bottom: 1px solid var(--line-strong);
+  }
+
+  .ownership-comparison tbody th:first-child {
+    @apply col-span-full w-full;
+  }
+
+  .ownership-comparison tbody :is(th, td) {
+    @apply py-1 border-0;
+  }
+
+  .ownership-comparison td {
+    @apply flex flex-wrap justify-end items-baseline gap-x-2;
+  }
+
+  .ownership-comparison td > span {
+    @apply block mr-auto text-left text-secondary;
+  }
 }
 
 .ownership-comparison .ownership-total {

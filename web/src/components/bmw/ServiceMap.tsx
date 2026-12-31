@@ -6,7 +6,8 @@ import {
   Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition,
   type CSSProperties, type Dispatch, type ReactNode, type SetStateAction,
 } from "react";
-import type { CarResponse, ServiceZone, StoredTelemetryEvent } from "@shared/types";
+import type { UseQueryResult } from "@tanstack/react-query";
+import type { CarIssue, CarResponse, IssueListResponse, MaintenanceItem, MaintenanceOverviewResponse, ServiceLog, ServiceZone, StoredTelemetryEvent } from "@shared/types";
 import { getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { formatDateRu } from "../../lib/date.ts";
@@ -17,10 +18,9 @@ import { formatKopecks, formatOdometerKm } from "../../lib/money.ts";
 import { useLatestTelemetryQuery, useServiceMapQuery, useSetZonesMutation, useSymptomsQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import {
   buildServiceMap, distanceSince, recordCount, zoneIds, zoneNames, zoneStatus, zoneSummary, zoneTotal,
-  type FollowUp, type ZoneEntry, type ZoneViewProps,
+  type FollowUp, type ZoneEntry, type ZoneSheetState, type ZoneViewProps,
 } from "../../lib/service-map.ts";
 import { Icon } from "../../ui/Icon.tsx";
-import type { MaintenanceTabProps } from "../MaintenanceTab.tsx";
 import { Recording } from "../SymptomsSheet.tsx";
 import {
   isBmwXrayReady, loadBmwXray, prewarmBmwXray,
@@ -60,8 +60,18 @@ function TelemetryState({ message }: { message: string }) {
   return <div className="map-telemetry map-telemetry-state" role="status">{message}</div>;
 }
 
-export type ServiceMapProps = Pick<MaintenanceTabProps, "maintenance" | "issues" | "onOpenServiceLog" | "onZoneSheet"
-  | "onParts" | "onGuide" | "onOpenReceipt" | "onOpenIssue" | "onOpenItem" | "onOpenSymptoms" | "isOffline"> & {
+export interface ServiceMapProps {
+  maintenance: UseQueryResult<MaintenanceOverviewResponse>;
+  issues: UseQueryResult<IssueListResponse>;
+  onOpenServiceLog: (log: ServiceLog) => void;
+  onZoneSheet: (sheet: ZoneSheetState) => void;
+  onParts: (zone: ServiceZone) => void;
+  onGuide: (section?: "engine" | "transmission") => void;
+  onOpenReceipt: (id: number) => void;
+  onOpenIssue: (issue: CarIssue) => void;
+  onOpenItem: (item: MaintenanceItem) => void;
+  onOpenSymptoms: (zone?: ServiceZone, startAdding?: boolean) => void;
+  isOffline: boolean;
   car: CarResponse;
   /** BMW identity unlocks the diagram and 3D X-ray; other cars get adaptive List-Detail. */
   isBmw?: boolean;
@@ -70,10 +80,11 @@ export type ServiceMapProps = Pick<MaintenanceTabProps, "maintenance" | "issues"
     onView: (view: MapView) => void;
     selected: ServiceZone | null;
     onSelect: (zone: ServiceZone) => void;
+    onSystemReady?: (target: HTMLElement) => boolean;
     fromView?: StageEntrySource;
     transitionSeq?: number;
   };
-};
+}
 type MapData = ReturnType<typeof buildServiceMap>;
 type Selection = ServiceZone | "unassigned" | "visit";
 function reveal(element: HTMLElement | null | undefined, block: ScrollLogicalPosition) {
@@ -81,6 +92,21 @@ function reveal(element: HTMLElement | null | undefined, block: ScrollLogicalPos
     block,
     behavior: prefersReducedMotion() ? "instant" : "smooth",
   });
+}
+
+function revealSystem(control: HTMLElement | null | undefined) {
+  if (!control) return;
+  const pane = control.closest<HTMLElement>('[data-layout="compact"] .mobile-scroll');
+  const header = pane?.querySelector<HTMLElement>(".m-head, [data-vehicle-header]");
+  if (!pane || !header || getComputedStyle(header).position !== "sticky") {
+    control.scrollIntoView({ block: "nearest", behavior: "instant" });
+    return;
+  }
+  const inset = Math.max(
+    pane.getBoundingClientRect().top + (parseFloat(getComputedStyle(pane).scrollPaddingTop) || 0),
+    header.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(header).paddingTop) || 0),
+  );
+  pane.scrollBy({ top: control.getBoundingClientRect().top - inset, behavior: "instant" });
 }
 
 function followUpStatus(entry: ZoneEntry & FollowUp) {
@@ -142,7 +168,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
   setLocalMotion: Dispatch<SetStateAction<LocalMotion>>;
 }) {
   const { car, isOffline, onZoneSheet, garage } = controls;
-  const { readOnly: accessReadOnly, manageCar } = useGarageAccess();
+  const { canWriteNonFuel, manageCar } = useGarageAccess();
   const setZones = useSetZonesMutation();
   const telemetry = useLatestTelemetryQuery();
   const [localZone, setLocalZone] = useState<ServiceZone | null>(null);
@@ -171,15 +197,23 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
 
   useLayoutEffect(() => {
     if (bmw && view === "xray") setXrayMounted(true);
-    if (view !== focusZoneOnView.current) return;
+    const onSystemReady = view === "diagram" ? garage?.onSystemReady : undefined;
+    if (!onSystemReady && view !== focusZoneOnView.current) return;
     focusZoneOnView.current = null;
     const current = controlsRef.current?.querySelector<HTMLElement>(
       '[data-layer-state="active"] :is(.map-list button, .bmw-callout)[aria-pressed="true"]',
     );
+    if (onSystemReady && current) {
+      setFilter(null);
+      setSearch("");
+      setLimit(12);
+      if (onSystemReady(current)) revealSystem(current);
+      return;
+    }
     current?.focus({ preventScroll: true });
     // On narrow screens the switch and the selected zone may be far apart.
-    if (!matchMedia("(min-width: 768px)").matches) reveal(current, "nearest");
-  }, [bmw, view]);
+    if (!matchMedia("(min-width: 768px)").matches) revealSystem(current);
+  }, [bmw, view, garage?.onSystemReady]);
 
   useEffect(() => () => { localSwitchToken.current += 1; }, []);
 
@@ -209,7 +243,7 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
     apply();
   }
 
-  const readOnly = isOffline || car.archivedAt !== null || accessReadOnly;
+  const readOnly = isOffline || car.archivedAt !== null || !canWriteNonFuel;
   const zone = filter ? null : lastZone;
   const rows = filter ? data[filter] : data.byZone[lastZone];
   const title = filter === "visit" ? t("ServiceMap.beforeAShopVisit") : filter === "unassigned" ? t("ServiceMap.unassigned") : zoneNames[lastZone];
@@ -225,11 +259,19 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
 
   function select(next: Selection) {
     const special = next === "visit" || next === "unassigned";
+    const focused = document.activeElement;
+    const keyboardZone = !special && focused instanceof HTMLElement && controlsRef.current?.contains(focused)
+      && focused.matches("button[aria-pressed]:focus-visible") ? focused : null;
     setFilter(special ? next : null);
     if (!special) setChosen(next);
     setLimit(12);
     setSearch("");
     requestAnimationFrame(() => {
+      // Keyboard users can tab through the systems. Keep the selected one above its details.
+      if (keyboardZone?.getAttribute("aria-pressed") === "true" && document.activeElement === keyboardZone) {
+        revealSystem(keyboardZone);
+        return;
+      }
       const panel = detail.current;
       const scroll = panel?.closest<HTMLElement>('[data-layout="compact"] .mobile-scroll');
       if (!special && garage && panel && scroll) {
@@ -251,9 +293,10 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
     setFilter(null);
     setLimit(12);
     setSearch("");
-    reveal(controlsRef.current, "start");
-    const selector = garage ? '[data-layer-state="active"] button[aria-pressed="true"]' : '.map-views [aria-pressed="true"]';
-    controlsRef.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    const target = controlsRef.current?.querySelector<HTMLElement>('[data-layer-state="active"] button[aria-pressed="true"]')
+      ?? controlsRef.current?.querySelector<HTMLElement>('.map-views [aria-pressed="true"]');
+    target?.focus({ preventScroll: true });
+    revealSystem(target ?? controlsRef.current);
   }
 
   const visual = { selected: lastZone, onSelect: select, stats: data.stats };
@@ -431,16 +474,18 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
                   ) : t("ServiceMap.noOpenTasks")}
                 </dd>
               </div>
-              <div>
-                <dt>{t("ServiceMap.systemExpenses")}</dt>
-                <dd className="tnum">
-                  {zoneSummaryInfo.spendKopecks !== null ? formatKopecks(zoneSummaryInfo.spendKopecks) : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>{t("ServiceMap.records")}</dt>
-                <dd className="tnum">{zoneSummaryInfo.recordCount}</dd>
-              </div>
+              {(!garage || zoneSummaryInfo.nextAction) && <>
+                <div>
+                  <dt>{t("ServiceMap.systemExpenses")}</dt>
+                  <dd className="tnum">
+                    {zoneSummaryInfo.spendKopecks !== null ? formatKopecks(zoneSummaryInfo.spendKopecks) : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("ServiceMap.records")}</dt>
+                  <dd className="tnum">{zoneSummaryInfo.recordCount}</dd>
+                </div>
+              </>}
             </dl>}
             {zoneSummaryInfo.recordCount === 0 && !garage && (
               <p className="map-no-data" data-status="no_data">

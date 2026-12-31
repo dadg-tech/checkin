@@ -12,6 +12,7 @@ import { formatWrappableKopecks, kopecksToInputString, parseRublesToKopecks } fr
 import { groupPartCandidates, PART_TIER_LABELS, partPositionLabel, planBudgetSummary } from "../../lib/parts.ts";
 import { queryKeys, useAssistantStatusQuery } from "../../lib/queries.ts";
 import { zoneNames } from "../../lib/service-map.ts";
+import { parseShopUrl } from "../../lib/shop-links.ts";
 import { PartsCartImport } from "./PartsCartImport.tsx";
 import { AutodocLink, PartsAppLink, ShopLink } from "../ShopLinks.tsx";
 import { CopySku } from "./PartSummary.tsx";
@@ -74,13 +75,14 @@ function VariantFields({ position, item, busy, error, onSave, onCancel }: {
   </form>;
 }
 
-export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalone = false }: {
+export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, onNew, standalone = false }: {
   items: PartCandidate[];
   busy: boolean;
   standalone?: boolean;
   onRemove?: (id: string) => void;
   onInstall: (item: PartCandidate) => void;
   onSelect: (item: PartCandidate) => void;
+  onNew: () => void;
 }) {
   const [confirm, setConfirm] = useState<string>();
   const [editing, setEditing] = useState<{ groupKey: string; item?: PartCandidate }>();
@@ -115,6 +117,8 @@ export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalo
     <p className="own-note">{items.length
       ? t("PartsPlan.onlyYouCanSeeThisListAfterInstallation")
       : t("PartsPlan.yourPlanIsEmptyFindPartsForThe")}</p>
+    {manageCar && !items.length && <button type="button" className="own-primary" disabled={working}
+      data-parts-origin="new" onClick={onNew}>{t("Parts.planAPurchase")}</button>}
     {budget.pricedPositions > 0 && (
       <section className="own-ai-reply" aria-label={t("PartsPlan.purchaseBudget")}>
         <p className="own-note">{t(
@@ -144,17 +148,24 @@ export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalo
           </div>
           <div className="own-actions">
             {onRemove && <button type="button" className="own-primary" disabled={working}
-              onClick={() => onInstall(item)}>{t("PartsPlan.linkToJob")}</button>}
-            <CopySku sku={item.sku} />
-            <AutodocLink sku={item.sku} brand={item.manufacturer} />
-            <ShopLink href={item.purchaseUrl}>{t("PartsPlan.viewProduct")}</ShopLink>
-            <button type="button" disabled={working} onClick={() => onSelect(item)}>{t("PartsPlan.backToPartsSearch")}</button>
-            {manageCar && <button type="button" disabled={working} onClick={() => openEditor(group.key, item)}>{t("PartsPlan.editOption")}</button>}
-            {onRemove && (confirm === item.id ? <>
-              <button type="button" className="own-danger" disabled={working} onClick={() => onRemove(item.id)}>{t("PartsPlan.yesRemove")}</button>
-              <button type="button" disabled={working} onClick={() => setConfirm(undefined)}>{t("PartsPlan.cancel")}</button>
-            </> : <button type="button" disabled={working} onClick={() => setConfirm(item.id)}>{t("PartsPlan.removeFromPlan")}</button>)}
+              data-parts-origin={`install-${item.id}`} onClick={() => onInstall(item)}>{t("PartsPlan.linkToJob")}</button>}
+            {item.purchaseUrl && parseShopUrl(item.purchaseUrl)
+              ? <ShopLink href={item.purchaseUrl}>{t("PartsPlan.viewProduct")}</ShopLink>
+              : <AutodocLink sku={item.sku} brand={item.manufacturer} />}
           </div>
+          <details onToggle={event => { if (!event.currentTarget.open && confirm === item.id) setConfirm(undefined); }}>
+            <summary className="min-h-tap py-3" aria-label={t("R5Parts.actionsFor", { sku: item.sku })}>{t("R5Parts.variantActions")}</summary>
+            <div className="own-actions">
+              <CopySku sku={item.sku} />
+              {item.purchaseUrl && parseShopUrl(item.purchaseUrl) && <AutodocLink sku={item.sku} brand={item.manufacturer} />}
+              <button type="button" data-parts-origin={`select-${item.id}`} disabled={working} onClick={() => onSelect(item)}>{t("PartsPlan.backToPartsSearch")}</button>
+              {manageCar && <button type="button" disabled={working} onClick={() => openEditor(group.key, item)}>{t("PartsPlan.editOption")}</button>}
+              {onRemove && (confirm === item.id ? <>
+                <button type="button" className="own-danger" disabled={working} onClick={() => onRemove(item.id)}>{t("PartsPlan.yesRemove")}</button>
+                <button type="button" disabled={working} onClick={() => setConfirm(undefined)}>{t("PartsPlan.cancel")}</button>
+              </> : <button type="button" disabled={working} onClick={() => setConfirm(item.id)}>{t("PartsPlan.removeFromPlan")}</button>)}
+            </div>
+          </details>
         </div>)}
         {compareAvailable && group.variants.length >= 2 && <PartsComparison
           key={JSON.stringify(group.variants.map(({ id, amountKopecks, tier }) => [id, amountKopecks, tier]))}

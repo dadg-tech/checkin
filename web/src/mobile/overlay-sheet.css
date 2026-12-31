@@ -1,0 +1,126 @@
+@reference "../styles/utilities.css";
+
+@layer components {
+  [data-platform] .overlay-panel:focus { @apply elevation-flat; }
+  .app-viewport[data-platform] .overlay { @apply p-0; }
+  .app-viewport[data-platform] .panel-head h2 { font-size: min(var(--text-title), 8.5vw); }
+  [data-platform] .panel-sheet .panel-grab { @apply relative cursor-grab touch-none; }
+  [data-platform] .panel-sheet .panel-grab::before { content: ''; @apply absolute; inset: -12px -44px; }
+  [data-platform] .panel-sheet .panel-head { @apply items-center; }
+  [data-platform] .panel-sheet .panel-head > div { @apply min-w-0 wrap-anywhere; }
+  [data-platform] .panel-sheet .panel-head .sub { @apply text-caption; line-height: 1.4; }
+  [data-platform] .panel-sheet .panel-foot :is(.btn-primary, .btn-ghost) { @apply min-h-[46px] text-label-copy; }
+  [data-platform] .panel-sheet .panel-body { @apply overscroll-contain; }
+  .app-viewport[data-platform] .panel-body { @apply pb-[14px]; }
+  .app-viewport[data-platform] :where(.panel-body):last-child { padding-bottom: max(14px, var(--safe-bottom)); }
+  .app-viewport[data-platform] .panel-foot { padding-bottom: max(18px, var(--safe-bottom)); }
+  .app-viewport[data-platform] .overlay .overlay-backdrop { border-radius: inherit; }
+  .app-viewport[data-platform] .panel-foot.stack { @apply flex-col items-stretch gap-0; border-top: 0; @apply pt-[8px]; }
+  [data-layout="compact"] .panel-body .auto-row + .auto-row {
+    @apply relative;
+    border-top: 0;
+  }
+  [data-layout="compact"] .panel-body .auto-row + .auto-row::before {
+    content: "";
+    @apply absolute;
+    inset: 0 0 auto var(--space-8);
+    @apply h-px;
+    background: var(--line);
+    transform: scaleY(.5);
+  }
+  [data-layout="compact"] .panel-body .auto-row > span {
+    font-size: clamp(var(--fs-15), 4.55vw, var(--fs-17));
+    @apply system-weight-regular;
+  }
+  [data-platform] .panel-foot [data-delete-expense] { @apply text-danger; }
+  .app-viewport[data-platform] .overlay :is(button,a,input,select,textarea,[tabindex]):not(.ios-sheet,.overlay-panel,.m-view,.mobile-scroll,.view-scroll):focus-visible {
+    outline: 2px solid transparent;
+    @apply elevation-focus;
+  }
+  .app-viewport[data-platform] .overlay .input:focus-visible {
+    @apply border-action;
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
+  [data-layout="compact"] .panel-sheet .ic { stroke-width: 1.75; }
+  [data-platform] .overlay { @apply fixed inset-0; z-index: 120; @apply grid place-items-center p-[24px]; }
+  [data-platform] .overlay-backdrop { @apply absolute inset-0; background: var(--backdrop); }
+  [data-platform] .overlay-panel {
+    @apply relative;
+    width: min(520px, 100%);
+    max-height: min(86vh, 760px);
+    @apply flex flex-col;
+    border-radius: var(--r-sheet);
+    @apply surface-panel frame-glass;
+    box-shadow: var(--elev-2), inset 0 1px 0 var(--glass-hi);
+    @apply text-content overflow-hidden;
+  }
+  [data-platform] .panel-grab { @apply hidden w-[38px] h-[5px] rounded-control; background: var(--line-strong); margin: 9px auto 0; @apply flex-none; }
+  [data-platform] .panel-head { @apply flex-none flex items-start justify-between gap-[12px]; padding: 22px 24px 12px; }
+  [data-platform] .panel-head h2 { @apply text-title weight-bold; letter-spacing: -.03em; }
+  [data-platform] .panel-head .sub { @apply mt-[4px] text-size-11 weight-medium text-secondary; }
+  [data-platform] .panel-close { @apply size-[32px] flex-none rounded-circle grid place-items-center surface-base frame-outline text-secondary; }
+  @media (hover: hover) { [data-platform] .panel-close:hover { @apply surface-raised text-content; } }
+  [data-platform] .panel-body { padding: 4px 24px 18px; @apply overflow-y-auto flex-1 min-h-0; }
+  [data-platform] .panel-foot { @apply flex-none flex items-center justify-end gap-[8px]; padding: 14px 24px 20px; border-top: 1px solid var(--line); @apply surface-panel; }
+  [data-platform] .panel-sheet .panel-grab { @apply block; }
+  [data-platform] .panel-sheet .panel-head { padding: 14px 20px 10px; }
+  [data-platform] .panel-sheet .panel-body { padding: 4px 20px 16px; }
+  [data-platform] .panel-sheet .panel-foot { padding: 12px 20px 18px; }
+  [data-platform] :where(.composer-overlay, .overlay, .ci-dictation) {
+    line-height: normal;
+    font-family: var(--font);
+    @apply text-content;
+  }
+  :where([data-platform] :is(.composer-overlay, .overlay, .ci-dictation)) :is(h1,h2,h3,h4,p) { @apply m-0 text-wrap; }
+  :where([data-platform] :is(.composer-overlay, .overlay, .ci-dictation)) button {
+    font: inherit;
+    @apply text-inherit frame-reset surface-none p-0 cursor-pointer;
+    text-align: inherit;
+  }
+  :where([data-platform] :is(.composer-overlay, .overlay, .ci-dictation)) :is(input, textarea, select) { font: inherit; @apply text-inherit; }
+  :where([data-platform] :is(.composer-overlay, .overlay, .ci-dictation)) :is(img,svg) { @apply block; }
+  :where([data-platform] :is(.composer-overlay, .overlay)) a { text-decoration: none; @apply text-inherit; }
+  [data-platform] .overlay {
+    @apply absolute inset-0;
+    z-index: var(--layer-sheet);
+    @apply block size-full p-0 m-0 max-h-none max-w-none overflow-hidden surface-none frame-reset;
+  }
+  [data-platform] dialog.overlay:not([open]) { @apply hidden; }
+  [data-platform] dialog.overlay::backdrop { @apply surface-clear; }
+  [data-platform] dialog.composer-overlay:modal, [data-platform] dialog.overlay:modal, [data-platform] .ci-dictation:modal {
+    @apply fixed;
+    top: var(--mobile-vv-top);
+    @apply left-0 w-full;
+    height: var(--mobile-vv-height);
+    @apply rounded-none;
+  }
+  [data-platform] .panel-sheet {
+    @apply absolute left-0 w-full bottom-0;
+    max-height: calc(100% - max(12px, var(--safe-top)));
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    box-shadow: var(--elev-3);
+  }
+  [data-platform] .overlay[data-open="false"] { @apply pointer-events-none; }
+  [data-platform] .overlay[data-open="false"] .overlay-backdrop { opacity: 0; }
+  [data-platform] .overlay .overlay-backdrop { transition: opacity .24s var(--ease); }
+  [data-platform] .overlay:has(~ .overlay[data-open="true"], ~ .sheet-layer [data-open="true"]) { @apply pointer-events-none; }
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      [data-platform] .overlay .overlay-backdrop { opacity: 0; }
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .app-viewport[data-platform] :is(.panel-sheet,.service-menu) {
+      background: var(--surface-sheet);
+      background-image: none;
+      @apply border-divider-strong;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .app-viewport[data-platform] .overlay-backdrop {
+      background: var(--backdrop);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+}

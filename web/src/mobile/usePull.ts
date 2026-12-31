@@ -9,7 +9,9 @@ export function usePull(ref: RefObject<HTMLElement | null>, enabled: boolean, on
   const { scrollRef, sheets, platform } = useMobile();
   const suppressClick = useRef(false);
   const available = enabled && platform === "mobile" && !sheets.anySheetOpen;
-  const surface = kind === "events" ? ref : scrollRef;
+  // The empty drawer occupies only the safe area. The row directly below it
+  // shares its pull gesture, while the rest of the page still refreshes.
+  const surface = scrollRef;
   const phase = useRef<"idle" | "pending" | "pulling">("idle");
 
   function reset(indicator: HTMLElement | null) {
@@ -37,11 +39,13 @@ export function usePull(ref: RefObject<HTMLElement | null>, enabled: boolean, on
     const scroller = scrollRef.current;
     const touch = "touches" in event;
     if (!available || !indicator || !scroller || (!touch && (!event.isPrimary || event.pointerType === "touch"))) return;
-    const canPull = scroller.scrollTop <= 1 && !scroller.closest("[inert]") && (window.visualViewport?.scale ?? 1) <= 1;
+    const preview = kind === "events" && indicator.closest("[data-preview]");
+    const canPull = (scroller.scrollTop <= 1 || preview) && !scroller.closest("[inert]") && (window.visualViewport?.scale ?? 1) <= 1;
     if (first) {
       suppressClick.current = false;
       const target = event.target;
-      if (!canPull || !(target instanceof Element) || (kind === "refresh" && target.closest("[data-events-trigger]")) ||
+      if (!canPull || !(target instanceof Element) ||
+          Boolean(target.closest("[data-events-trigger]")) !== (kind === "events") ||
           target.closest("input, textarea, select, [contenteditable], [role=slider]") ||
           (touch && (event.touches.length !== 1 || x < 24 || x > window.innerWidth - 24))) return reset(indicator);
       phase.current = "pending";

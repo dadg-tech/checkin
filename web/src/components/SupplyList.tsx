@@ -15,7 +15,7 @@ interface SupplyListProps {
 }
 
 export function SupplyList({ isOffline, onAddSupply, embedded = false }: SupplyListProps) {
-  const { readOnly } = useGarageAccess();
+  const { readOnly, editor } = useGarageAccess();
   const supplies = useSuppliesQuery();
   const { carId } = useCarScope();
   const items = supplies.data?.items ?? [];
@@ -41,8 +41,10 @@ export function SupplyList({ isOffline, onAddSupply, embedded = false }: SupplyL
                   {supply.expenseId !== null ? t("MaintenanceTab.expensed") : ""}
                 </span>
               </span>
-              <strong className="tnum">{formatSupplyQuantity(supply)}</strong>
-              {supply.quantity <= 0 && <PartsAppLink carId={carId} tab="parts">{t("MaintenanceTab.buyMore")}</PartsAppLink>}
+              <span className="grid shrink-0 justify-items-end">
+                <strong className="tnum">{formatSupplyQuantity(supply)}</strong>
+                {!editor && <PartsAppLink carId={carId} tab="parts" supplyId={supply.id}>{t("MaintenanceTab.buyMore")}</PartsAppLink>}
+              </span>
             </div>
           )) : (
             <p className="maintenance-empty">{readOnly ? t("MaintenanceTab.noSuppliesYet") : t("MaintenanceTab.addOilFiltersOrOtherSuppliesToUse")}</p>

@@ -27,7 +27,7 @@ export default function WorkspaceSidebar({ children, onOpenPortfolio }: { childr
         aria-label={t("WorkspaceChrome.garageSummary")} title={t("WorkspaceChrome.garageSummary")}>
         <Glyph name="chart" /><span>{t("WorkspaceChrome.garageSummary")}</span>
       </button>}
-      <button type="button" className="rail-profile" ref={profileRef} onClick={openProfile}
+      <button type="button" className="rail-profile" data-route-opener="profile" ref={profileRef} onClick={openProfile}
         title={user.displayName || t("WorkspaceChrome.profileAndSettings")} aria-label={t("WorkspaceChrome.profileAndSettings")}>
         <span className="avatar" aria-hidden="true"><AvatarImage /></span>
         <span><b>{t("WorkspaceChrome.profileAndSettings")}</b></span>

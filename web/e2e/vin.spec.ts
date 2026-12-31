@@ -15,7 +15,7 @@ test("при прогрессивной настройке BMW поиск по V
   await page.goto("/");
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.getByRole("button", { name: /^Мои авто/ }).click();
-  await page.getByRole("dialog", { name: "Автомобили", exact: true })
+  await page.getByRole("dialog", { name: "Мои авто", exact: true })
     .getByRole("button", { name: "Завершить настройку", exact: true }).click();
   const setup = page.getByRole("dialog");
   await setup.getByRole("button", { name: "Пропустить настройку" }).click();

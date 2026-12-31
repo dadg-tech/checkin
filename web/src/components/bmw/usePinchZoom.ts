@@ -13,10 +13,26 @@ function measure(touches: TouchList, frame: DOMRect) {
 export function usePinchZoom(ref: RefObject<HTMLDivElement | null>) {
   const pose = useRef({ scale: 1, x: 0, y: 0 });
   const [zoomed, setZoomed] = useState(false);
+  const [scale, setScale] = useState(1);
   function resetZoom() {
     pose.current = { scale: 1, x: 0, y: 0 };
     ref.current?.style.removeProperty("transform");
     setZoomed(false);
+    setScale(1);
+  }
+
+  function stepZoom(delta: number) {
+    const from = pose.current;
+    const next = Math.max(1, Math.min(3, from.scale + delta));
+    if (next === from.scale || !ref.current) return;
+    if (next === 1) return resetZoom();
+    const factor = from.scale === 1 ? 0 : (next - 1) / (from.scale - 1);
+    const x = from.x * factor;
+    const y = from.y * factor;
+    pose.current = { scale: next, x, y };
+    ref.current.style.transform = `translate(${x}px,${y}px) scale(${next})`;
+    setScale(next);
+    setZoomed(true);
   }
 
   useEffect(() => {
@@ -25,6 +41,7 @@ export function usePinchZoom(ref: RefObject<HTMLDivElement | null>) {
     if (!el || !frame) return;
     let pinch: { bounds: DOMRect; start: ReturnType<typeof measure>; from: typeof pose.current } | null = null;
     function end() {
+      if (pinch) setScale(pose.current.scale);
       pinch = null;
     }
     function start(event: TouchEvent) {
@@ -68,5 +85,5 @@ export function usePinchZoom(ref: RefObject<HTMLDivElement | null>) {
       el.removeEventListener("touchcancel", end);
     };
   }, [ref]);
-  return { zoomed, resetZoom };
+  return { zoomed, resetZoom, stepZoom, scale };
 }

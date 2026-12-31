@@ -1,32 +1,31 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
 import { GlassButton } from "../ui/GlassSurface.tsx";
-import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { VirtualRows } from "../ui/VirtualRows.tsx";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatedMoney } from "../ui/Number.tsx";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Expense, ExpenseCategory, ExpenseListResponse, ServiceLog } from "@shared/types";
-import { RecordByline } from "../components/RecordByline.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
-import { exchangeLabel } from "../lib/exchange.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { LOG_LABELS } from "../lib/maintenance-format.ts";
-import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
+import { formatKopecks } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { expensesOptions, useDeleteExpenseMutation, useExpenseQuery, useSavedPlacesQuery, useSummaryQuery, useUpdateExpenseMutation } from "../lib/queries.ts";
 import { loadSavedPlaces } from "../lib/saved-places.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
-import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
+import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { useMobile } from "./context.ts";
-import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
-import { moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount, isMoneyRefund } from "./MoneyData.ts";
+import { moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount } from "./MoneyData.ts";
 import {
   batchNeedsDeleteConfirmation, batchRecategorizeBody, canInstantUndoDelete, isBatchSelectable,
-  pruneBatchSelection, selectedBatchExpenses,
+  pruneBatchSelection, selectedBatchExpenses, volumeLossCount,
 } from "./journal-batch-model.ts";
+import { JournalBatchBar } from "./JournalBatchBar.tsx";
+import { JournalOperation, JournalServiceLog, operationMeta, type Operation, type QueuedExpense } from "./JournalRow.tsx";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadTripDetails } from "./RoadTripDetails.tsx";
 import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
@@ -38,34 +37,6 @@ const allCategories: ExpenseCategory[] = ["fuel", "service", "wash", "parking", 
 const searchLabel = t("Journal.searchOperations");
 const allPeriods = "all";
 
-interface QueuedExpense {
-  id: number;
-  date: string;
-  datePrecision?: Expense["datePrecision"];
-  createdAt: string;
-  category: ExpenseCategory;
-  amountKopecks: number;
-  liters: number | null;
-  odometerKm: number | null;
-  comment: string;
-  ledgerCurrency?: string;
-  exchange?: Expense["exchange"];
-  queuedStatus: "failed" | "pending";
-}
-
-type Operation = Expense | QueuedExpense;
-
-function operationStatus(entry: Operation) {
-  if ("queuedStatus" in entry) return entry.queuedStatus === "failed" ? t("JournalTab.failedToSend") : t("JournalTab.pending");
-  return isMoneyRefund(entry) ? t("ExpenseRow.refund") : null;
-}
-
-function operationMeta(entry: Operation, today: string | null, currency: string) {
-  return [today && moneyDay(entry.date, today, entry.datePrecision), operationStatus(entry), entry.liters != null && formatLiters(entry.liters),
-    entry.odometerKm != null && formatOdometerKm(entry.odometerKm),
-    entry.exchange && exchangeLabel(entry.exchange, entry.ledgerCurrency ?? currency)].filter(Boolean).join(" · ");
-}
-
 function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
   return {
     results,
@@ -73,101 +44,6 @@ function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
     queryError: results.find(result => !result.data && (result.isError || result.isPaused)),
     items: results.flatMap(result => result.data?.items ?? []),
   };
-}
-
-function JournalOperation({ measurement, entry, today, currency, work, fresh, revealed, selectionMode, selected, active, onReveal, onSelect, onToggleSelect }: {
-  measurement?: RowMeasurement;
-  entry: Operation; today: string; currency: string; work?: string; fresh: boolean; revealed: boolean;
-  selectionMode: boolean; selected: boolean; active: boolean;
-  onReveal: (id: number | null) => void;
-  onSelect: (opener: HTMLButtonElement, action?: "edit" | "delete") => void;
-  onToggleSelect: () => void;
-}) {
-  const category = moneyCategories[entry.category];
-  const recorded = "attachmentCount" in entry ? entry : null;
-  const { platform, isArchived } = useMobile();
-  const { canChangeExpense } = useGarageAccess();
-  const selectable = Boolean(recorded && canChangeExpense(recorded));
-  const canSwipe = platform === "mobile" && !isArchived && !selectionMode && !!recorded && selectable;
-  const swipe = useHorizontalSwipe(canSwipe, step => onReveal(step > 0 ? entry.id : null), true, "row");
-  const row = useRef<HTMLButtonElement>(null);
-  const morph = useRef<SharedElementHandle | null>(null);
-  const cancelMorph = () => {
-    morph.current?.cancel();
-    morph.current = null;
-  };
-  useLayoutEffect(() => {
-    if (!fresh) return;
-    const el = row.current;
-    if (!el) return;
-    const anchor = consumeAnchor("saved-entry");
-    if (!anchor) return;
-    cancelMorph();
-    morph.current = morphFromRect(el, anchor, { durationMs: 300 });
-    return cancelMorph;
-  }, [fresh]);
-  const open = canSwipe && revealed;
-  const meta = operationMeta(entry, platform === "mobile" ? null : today, currency);
-  const attachments = recorded?.attachmentCount ?? 0;
-  return <div {...measurement} className="journal-item" data-fresh={fresh || undefined} data-revealed={open || undefined}
-    data-selection-mode={selectionMode || undefined}
-    data-selectable={selectionMode ? (selectable ? "true" : "false") : undefined}
-    data-selected={selectionMode && selected || undefined}
-    {...swipe} onPointerDown={event => { cancelMorph(); swipe.onPointerDown(event); }}>
-    <button ref={row} type="button" className={`op-row${active ? " is-selected" : ""}`} data-op={entry.id}
-      aria-current={active ? "true" : undefined}
-      aria-haspopup={selectionMode ? undefined : "dialog"}
-      aria-pressed={selectionMode && selectable ? selected : undefined}
-      disabled={selectionMode && !selectable}
-      onClick={event => {
-        cancelMorph();
-        if (selectionMode) {
-          if (selectable) onToggleSelect();
-          return;
-        }
-        if (open) onReveal(null);
-        else onSelect(event.currentTarget);
-      }}>
-      {selectionMode && selectable && <span className="journal-check grid place-items-center flex-none size-[22px] rounded-full" data-checked={selected || undefined} aria-hidden="true"><Glyph name="check" className="sm" /></span>}
-      <span className={`op-ico tint-${category.key}`} style={platform === "mobile" ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
-      <div className="op-main">
-        <div className="op-title">{work || category.label}</div>
-        {(meta || attachments > 0) && <div className="op-meta">{meta}
-          {attachments > 0 && <>{meta && " · "}<Glyph name="clip" className="sm" /> <span className="sr-only">{t("Journal.attachments")}</span>{attachments}</>}
-        </div>}
-        {entry.comment.trim() && <div className="op-meta op-comment">{entry.comment.trim()}</div>}
-        <RecordByline author={recorded?.createdBy} />
-      </div>
-      <span className="op-amt">{formatKopecks(signedMoneyAmount(entry), { currency: entry.ledgerCurrency ?? currency })}</span>
-    </button>
-    {canSwipe && <div className="journal-actions" inert={!open} aria-hidden={!open}>
-      <button type="button" aria-label={t("ExpenseSheet.change")} title={t("ExpenseSheet.change")}
-        onClick={() => row.current && onSelect(row.current, "edit")}><Glyph name="edit" /></button>
-      <button type="button" aria-label={t("MoneyExpenseDetails.delete")} title={t("MoneyExpenseDetails.delete")}
-        onClick={() => row.current && onSelect(row.current, "delete")}><Glyph name="trash" /></button>
-    </div>}
-  </div>;
-}
-
-function JournalServiceLog({ measurement, log, workshops, compact, selectionMode, onOpen }: {
-  measurement?: RowMeasurement;
-  log: ServiceLog; workshops: string[] | undefined; compact: boolean; selectionMode: boolean; onOpen: (opener: HTMLButtonElement) => void;
-}) {
-  const category = moneyCategories.service;
-  const meta = [LOG_LABELS[log.kind], ...(workshops ?? [])].filter(Boolean).join(" · ");
-  return <div {...measurement} className="journal-item" data-selection-mode={selectionMode || undefined} data-selectable={selectionMode ? "false" : undefined}>
-    <button type="button" className="op-row" aria-haspopup={selectionMode ? undefined : "dialog"} disabled={selectionMode}
-      onClick={event => onOpen(event.currentTarget)}>
-      <span className={`op-ico tint-${category.key}`} style={compact ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
-      <div className="op-main">
-        <div className="op-title">{log.title}</div>
-        <div className="op-meta">{meta}</div>
-        {log.comment && <div className="op-meta op-comment">{log.comment}</div>}
-        <RecordByline author={log.createdBy} />
-      </div>
-      <Glyph name="chevron-right" className="sm" />
-    </button>
-  </div>;
 }
 
 function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category" | "search"; readOnly: boolean }) {
@@ -181,12 +57,13 @@ function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category
 }
 
 export default function Journal() {
-  const { journal, journalOrigin, journalMemory, back, openHistory, openBank, openCsvImport, forms, sheets, expenses, maintenance, readOnly, isOnline, isArchived, scrollRef, platform } = useMobile();
+  const { journal, journalOrigin, journalMemory, back, openHistory, openBank, openCsvImport, forms, sheets, expenses, maintenance, canAddExpense, isOnline, isArchived, scrollRef, platform } = useMobile();
   const compact = platform === "mobile";
+  const DayHeading = compact ? "h2" : "h3";
   const masterDetail = useWideMasterDetail(platform);
   const scope = useCarScope();
   const { carId, currency, userId } = scope;
-  const { canChangeRecord } = useGarageAccess();
+  const { canChangeExpense: canEdit, canWriteNonFuel } = useGarageAccess();
   const deleteExpenseMutation = useDeleteExpenseMutation();
   const updateExpenseMutation = useUpdateExpenseMutation();
   const currentMonth = journal.overviewMonth;
@@ -194,6 +71,11 @@ export default function Journal() {
   const [period, setPeriod] = useState(() => journalMemory.period ?? (journalOrigin === "expenses" || journalOrigin === undefined ? journal.month : allPeriods));
   const { journalCategory: category, setJournalCategory: setCategory } = journal;
   const [query, setQuery] = useState(journalMemory.query ?? "");
+  const [jobsOnly, setJobsOnly] = useState(journalMemory.jobsOnly ?? false);
+  function filterCategory(value: ExpenseCategory | "jobs" | undefined) {
+    setJobsOnly(value === "jobs");
+    setCategory(value === "jobs" ? undefined : value);
+  }
   const [selected, setSelected] = useState<Expense | null>(null);
   const [revealed, setRevealed] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -201,29 +83,47 @@ export default function Journal() {
   const selectionToggle = useRef<HTMLButtonElement>(null);
   const focusSelectionToggle = useRef(false);
   useLayoutEffect(() => {
-    if (focusSelectionToggle.current) selectionToggle.current?.focus({ preventScroll: true });
+    if (focusSelectionToggle.current) selectionToggle.current?.focus();
     focusSelectionToggle.current = false;
   }, [selectionMode]);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
+  const [destructiveCategory, setDestructiveCategory] = useState<ExpenseCategory | null>(null);
   const [batchCategoryOpen, setBatchCategoryOpen] = useState(false);
   const [batchConfirmDelete, setBatchConfirmDelete] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
   const deleteInFlight = useRef(false);
+  const unlockSelection = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setBatchCategoryOpen(false);
+    setBatchConfirmDelete(false);
+    setRevealed(null);
+  }, []);
   useEffect(() => {
-    if (revealed == null) return;
+    if (revealed == null && !selectionMode) return;
     function dismiss(event: PointerEvent) {
       if (!(event.target instanceof Element) || !event.target.closest(".journal-item[data-revealed]")) setRevealed(null);
     }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setRevealed(null);
+      if (event.key !== "Escape" || event.defaultPrevented || event.repeat || event.isComposing || hasOpenDialog(document)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (batchBusy) return;
+      if (revealed != null) {
+        scrollRef.current?.querySelector<HTMLElement>(".journal-item[data-revealed] .op-row")?.focus();
+        setRevealed(null);
+      } else {
+        focusSelectionToggle.current = true;
+        unlockSelection();
+      }
     }
-    document.addEventListener("pointerdown", dismiss, true);
+    if (revealed != null) document.addEventListener("pointerdown", dismiss, true);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [revealed]);
+  }, [revealed, selectionMode, batchBusy, scrollRef, unlockSelection]);
   const [linkedTrip, setLinkedTrip] = useState<number | null>(null);
   const periodRef = useRef<HTMLSelectElement>(null);
   const operationOpener = useRef<HTMLButtonElement | null>(null);
@@ -234,7 +134,8 @@ export default function Journal() {
   useLayoutEffect(() => {
     journalMemory.period = period;
     journalMemory.query = query;
-  }, [journalMemory, period, query]);
+    journalMemory.jobsOnly = jobsOnly;
+  }, [journalMemory, period, query, jobsOnly]);
 
   useEffect(() => {
     const fresh = expenses.freshId;
@@ -290,9 +191,9 @@ export default function Journal() {
   }, [availableMonths, queued, period]);
   // The unspecific /expenses endpoint returns only the latest 100 rows. Every
   // populated month is indexed by the summary and has an untruncated list.
-  const monthQueries = useMemo(() => (period === allPeriods ? availableMonths ?? [] : [period]).map(month => ({
+  const monthQueries = useMemo(() => (jobsOnly ? [] : period === allPeriods ? availableMonths ?? [] : [period]).map(month => ({
     ...expensesOptions(scope, month), placeholderData: undefined,
-  })), [scope, period, availableMonths]);
+  })), [scope, period, availableMonths, jobsOnly]);
   const { results: queries, incomplete: queriesIncomplete, queryError: monthQueryError, items: expenseItems } = useQueries({
     queries: monthQueries,
     combine: combineMonthQueries,
@@ -306,7 +207,7 @@ export default function Journal() {
     return names;
   }, [logQuery.data]);
   const search = normalizeMoneySearch(query);
-  const searchLogs = search !== "" && (category === undefined || category === "service");
+  const searchLogs = jobsOnly || search !== "" && (category === undefined || category === "service");
   const savedPlaces = useSavedPlacesQuery(searchLogs && !!logQuery.data?.items.length);
   const workshopNames = useMemo(() => {
     const namesByLog = new Map<number, string[]>();
@@ -322,18 +223,19 @@ export default function Journal() {
     }
     return namesByLog;
   }, [searchLogs, logQuery.data, savedPlaces.data, userId, carId]);
-  const filtered = category !== undefined || search !== "" || (period !== allPeriods && (!compact || period !== journal.month));
-  const incomplete = (period === allPeriods && !index.data) || queriesIncomplete || (searchLogs && !logQuery.data);
-  const queryError = period === allPeriods && !index.data && (index.isError || index.isPaused)
+  const filtered = jobsOnly || category !== undefined || search !== "" || (period !== allPeriods && (!compact || period !== journal.month));
+  const incomplete = (!jobsOnly && period === allPeriods && !index.data) || queriesIncomplete || (searchLogs && !logQuery.data);
+  const queryError = !jobsOnly && period === allPeriods && !index.data && (index.isError || index.isPaused)
     ? index : monthQueryError ??
       (searchLogs && !logQuery.data && (logQuery.isError || logQuery.isPaused) ? logQuery : undefined);
   const selectedLinkedExpense = useMemo(
     () => selected ? (expenseItems.find(entry => entry.id === selected.id) ?? selected) : null,
     [selected, expenseItems],
   );
-  const { count, hasPeriodOps, hasCategoryOps, hasTires, totals, sortedDays } = useMemo(() => {
+  const { count, hasPeriodOps, hasCategoryOps, hasTires, totals, queuedCounts, sortedDays } = useMemo(() => {
     const terms = search.split(" ");
     let matchCount = 0;
+    const queuedCounts = { failed: 0, pending: 0 };
     let periodOps = false;
     let categoryOps = false;
     let tires = category === "tires";
@@ -364,7 +266,8 @@ export default function Journal() {
           abs, abs.toFixed(2), amount / 100, formatKopecks(amount, { currency: ledger })].filter(Boolean).join(" "));
         if (!terms.every(term => haystack.includes(term))) return;
       }
-      ledgerTotals.set(ledger, (ledgerTotals.get(ledger) ?? 0) + amount);
+      if ("queuedStatus" in entry) queuedCounts[entry.queuedStatus]++;
+      else ledgerTotals.set(ledger, (ledgerTotals.get(ledger) ?? 0) + amount);
       const group = entry.datePrecision === "month" ? entry.date.slice(0, 7) : entry.date;
       addResult(group, entry);
     };
@@ -377,9 +280,9 @@ export default function Journal() {
       }
       consider(entry);
     }
-    for (const item of queued) consider(item);
+    if (!jobsOnly) for (const item of queued) consider(item);
     if (searchLogs) for (const log of logQuery.data?.items ?? []) {
-      if (linkedLogIds.has(log.id) || (log.expenseId != null && expenseIds.has(log.expenseId))) continue;
+      if (!jobsOnly && (linkedLogIds.has(log.id) || (log.expenseId != null && expenseIds.has(log.expenseId)))) continue;
       if (period !== allPeriods && !log.doneDate.startsWith(period)) continue;
       periodOps = categoryOps = true;
       const haystack = normalizeMoneySearch([log.title, log.comment, log.kind, LOG_LABELS[log.kind],
@@ -398,9 +301,10 @@ export default function Journal() {
       hasCategoryOps: categoryOps,
       hasTires: tires,
       totals: ledgerTotals,
+      queuedCounts,
       sortedDays: orderedDays,
     };
-  }, [expenseItems, queued, logQuery.data, searchLogs, period, category, search, currency, works, workshopNames, today]);
+  }, [expenseItems, queued, logQuery.data, searchLogs, jobsOnly, period, category, search, currency, works, workshopNames, today]);
   const hasRecords = Boolean(availableMonths?.length || queued.length || hasPeriodOps || (searchLogs && logQuery.data?.items.length));
   const total = totals.size === 1 ? [...totals].map(([ledger, amount]) =>
     <AnimatedMoney key={ledger} kopecks={amount} currency={ledger} />) : totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
@@ -416,9 +320,8 @@ export default function Journal() {
       if (!shouldCloseDetailOnEscape(event.key, false)) return;
       event.preventDefault();
       event.stopPropagation();
-      setSelected(null);
       setConfirmDelete(false);
-      setLinkedTrip(null);
+      closeDetails(true);
     }
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
@@ -429,18 +332,18 @@ export default function Journal() {
     const list: Expense[] = [];
     for (const [, entries] of sortedDays) {
       for (const entry of entries) {
-        if (!isBatchSelectable(entry, canChangeRecord) || seen.has(entry.id)) continue;
+        if (!isBatchSelectable(entry, canEdit) || seen.has(entry.id)) continue;
         seen.add(entry.id);
         list.push(entry);
       }
     }
     return list;
-  }, [sortedDays, canChangeRecord]);
+  }, [sortedDays, canEdit]);
   const editableCount = batchCandidates.length;
   const selectableIds = useMemo(() => new Set(batchCandidates.map(entry => entry.id)), [batchCandidates]);
   const selectedEntries = useMemo(
-    () => selectedBatchExpenses(batchCandidates, selectedIds, canChangeRecord),
-    [batchCandidates, selectedIds, canChangeRecord],
+    () => selectedBatchExpenses(batchCandidates, selectedIds, canEdit),
+    [batchCandidates, selectedIds, canEdit],
   );
   const selectedTotal = useMemo(() => {
     const amounts = new Map<string, number>();
@@ -453,13 +356,13 @@ export default function Journal() {
 
   useEffect(() => {
     if (!selectionMode) return;
-    if (readOnly || isArchived || editableCount === 0) {
+    if (!canAddExpense || isArchived || editableCount === 0) {
       setSelectionMode(false);
       setSelectedIds(new Set());
       setBatchCategoryOpen(false);
       setBatchConfirmDelete(false);
     }
-  }, [selectionMode, readOnly, isArchived, editableCount]);
+  }, [selectionMode, canAddExpense, isArchived, editableCount]);
 
   useEffect(() => {
     if (!selectionMode) return;
@@ -468,14 +371,6 @@ export default function Journal() {
       return next.size === current.size && [...next].every(id => current.has(id)) ? current : next;
     });
   }, [selectionMode, selectableIds]);
-
-  function unlockSelection() {
-    setSelectionMode(false);
-    setSelectedIds(new Set());
-    setBatchCategoryOpen(false);
-    setBatchConfirmDelete(false);
-    setRevealed(null);
-  }
 
   function toggleBatchSelection(id: number) {
     setSelectedIds(current => {
@@ -500,14 +395,19 @@ export default function Journal() {
   }
 
   async function applyBatchCategory(category: ExpenseCategory) {
-    if (batchBusy) return;
-    const targets = selectedEntries.filter(entry => canChangeRecord(entry.createdBy));
+    if (batchBusy || !isOnline || !canWriteNonFuel) return;
+    const targets = selectedEntries.filter(entry => entry.category !== category && canEdit(entry));
+    if (volumeLossCount(targets, category) > 0 && category !== destructiveCategory) {
+      setDestructiveCategory(category);
+      return;
+    }
     if (!targets.length) return;
     setBatchBusy(true);
     let updated = 0;
     let failed = 0;
+    const failedIds = new Set<number>();
     for (const entry of targets) {
-      if (!canChangeRecord(entry.createdBy)) continue;
+      if (!canEdit(entry)) continue;
       try {
         await updateExpenseMutation.mutateAsync({
           id: entry.id,
@@ -515,6 +415,7 @@ export default function Journal() {
         });
         updated++;
       } catch {
+        failedIds.add(entry.id);
         failed++;
       }
     }
@@ -525,7 +426,8 @@ export default function Journal() {
         ? t("Journal.batchCategoryUpdated", { count: updated })
         : t("Journal.batchCategoryPartial", { updated, failed }),
     }, failed === 0 ? 3200 : 4000);
-    unlockSelection();
+    if (failed > 0) setSelectedIds(failedIds);
+    else unlockSelection();
   }
 
   async function deleteBatch(targets: Expense[]) {
@@ -533,12 +435,14 @@ export default function Journal() {
     setBatchBusy(true);
     let deleted = 0;
     let failed = 0;
+    const failedIds = new Set<number>();
     for (const entry of targets) {
-      if (!canChangeRecord(entry.createdBy)) continue;
+      if (!canEdit(entry)) continue;
       try {
         await deleteExpenseMutation.mutateAsync(entry);
         deleted++;
       } catch {
+        failedIds.add(entry.id);
         failed++;
       }
     }
@@ -549,12 +453,13 @@ export default function Journal() {
         ? t("Journal.batchDeleted", { count: deleted })
         : t("Journal.batchDeletePartial", { deleted, failed }),
     }, 4000);
-    unlockSelection();
+    if (failed > 0) setSelectedIds(failedIds);
+    else unlockSelection();
   }
 
   function requestBatchDelete() {
     if (batchBusy || !selectedEntries.length) return;
-    const targets = selectedEntries.filter(entry => canChangeRecord(entry.createdBy));
+    const targets = selectedEntries.filter(entry => canEdit(entry));
     if (!targets.length) return;
     if (!isOnline || batchNeedsDeleteConfirmation(targets)) {
       setBatchConfirmDelete(true);
@@ -571,8 +476,11 @@ export default function Journal() {
     unlockSelection();
   }}>{t("Journal.done")}</button>;
   return <>
-    <MobileHead title={t("Journal.operations")} onBack={back} action={compact && <div className="m-actions">
-      {selectionMode ? done : <GlassButton className="m-icon" type="button" aria-label={t("Journal.journalTools")} title={t("Journal.journalTools")} aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>
+    <MobileHead title={t("Journal.operations")} onBack={back} action={<div className="m-actions">
+      {selectionMode ? compact && done : <GlassButton className="m-icon" data-history-opener="" type="button" aria-label={t("Journal.journalTools")} title={t("Journal.journalTools")} aria-haspopup="dialog" onClick={event => {
+        sheets.rememberSheetOpener(event.currentTarget);
+        setToolsVisible(true);
+      }}>
         <Glyph name="ellipsis" />
       </GlassButton>}
     </div>} />
@@ -598,8 +506,9 @@ export default function Journal() {
     <div className={`money-journal${masterDetail ? " money-journal-split" : ""}`}>
       <div className="money-journal-master">
       <div className="money-journal-facets">
-        <label className="mobile-journal-search"><Glyph name="search" className="md" />
+        <label className="mobile-journal-search" data-has-query={query ? "" : undefined}><Glyph name="search" className="md" />
           <input type="search" data-journal-search="" value={query} onChange={event => setQuery(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} autoComplete="off" />
+          {query && <button type="button" className="grid size-tap flex-none place-items-center rounded-circle bg-transparent border-0 text-secondary cursor-pointer" aria-label={t("JournalTab.clearSearch")} onClick={() => setQuery("")}><Glyph name="xmark" className="sm" /></button>}
         </label>
         <div className="mobile-journal-controls">
           <label className="mobile-journal-period">
@@ -610,49 +519,50 @@ export default function Journal() {
             </select>
           </label>
           {compact && <label className="journal-category">
-            <span aria-hidden="true">{category ? moneyCategories[category].label : t("Journal.allCategories")}</span><Glyph name="chevron-down" />
-            <select aria-label={t("Journal.operationCategory")} value={category ?? ""}
-              onChange={event => setCategory(categories.find(key => key === event.target.value))}>
+            <span aria-hidden="true">{jobsOnly ? t("JournalTab.repairsAndService") : category ? moneyCategories[category].label : t("Journal.allCategories")}</span><Glyph name="chevron-down" />
+            <select aria-label={t("Journal.operationCategory")} value={jobsOnly ? "jobs" : category ?? ""}
+              onChange={event => filterCategory(event.target.value === "jobs" ? "jobs" : categories.find(key => key === event.target.value))}>
               <option value="">{t("Journal.allCategories")}</option>
+              <option value="jobs">{t("JournalTab.repairsAndService")}</option>
               {categories.map(key => <option key={key} value={key}>{moneyCategories[key].label}</option>)}
             </select>
           </label>}
-          <button type="button" data-journal-reset="" hidden={!filtered} aria-label={t("Journal.resetSearchAndFilters")} title={t("Journal.resetSearchAndFilters")} onClick={() => {
-            setQuery(""); setPeriod(allPeriods); setCategory(undefined); periodRef.current?.focus({ preventScroll: true });
-          }}>{compact ? <Glyph name="xmark" className="sm" /> : t("Journal.reset")}</button>
-          {!selectionMode && !readOnly && !isArchived && editableCount > 0 && <button ref={selectionToggle} type="button" className="journal-select-toggle min-h-tap min-w-tap whitespace-nowrap" data-journal-select=""
+          <button type="button" data-journal-reset="" hidden={!filtered} aria-label={t("Journal.resetSearchAndFilters")} title={t("CarHistory.resetFilters")} onClick={() => {
+            setQuery(""); setPeriod(allPeriods); filterCategory(undefined); periodRef.current?.focus({ preventScroll: true });
+          }}>{compact ? <Glyph name="xmark" className="sm" /> : t("CarHistory.resetFilters")}</button>
+          {!selectionMode && canAddExpense && !isArchived && editableCount > 0 && <button ref={selectionToggle} type="button" className="journal-select-toggle min-h-tap min-w-tap whitespace-nowrap" data-journal-select=""
             onClick={() => {
               focusSelectionToggle.current = true;
               setRevealed(null);
+              setSelected(null);
+              setLinkedTrip(null);
               setSelectionMode(true);
             }}>{t("Journal.select")}</button>}
         </div>
         {!compact && <div className="mobile-journal-filters" data-journal-filters="" role="group" aria-label={t("Journal.operationCategory")}>
-          <button type="button" data-filter="all" aria-pressed={category === undefined} onClick={() => setCategory(undefined)}>{t("Journal.allCategories")}</button>
-          {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => setCategory(key)}>{moneyCategories[key].label}</button>)}
+          <button type="button" data-filter="all" aria-pressed={!jobsOnly && category === undefined} onClick={() => filterCategory(undefined)}>{t("Journal.allCategories")}</button>
+          <button type="button" data-filter="jobs" aria-pressed={jobsOnly} onClick={() => filterCategory("jobs")}>{t("JournalTab.repairsAndService")}</button>
+          {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => filterCategory(key)}>{moneyCategories[key].label}</button>)}
         </div>}
       </div>
-      {selectionMode && <div className="journal-batch-bar sticky top-0 z-[3] flex flex-wrap items-center justify-between gap-2 my-2 px-3 py-2" role="toolbar" aria-label={t("Journal.batchActions")}>
-        <div className="journal-batch-summary flex-auto flex flex-wrap items-center gap-2">
-          <strong role="status" aria-atomic="true">
-            {t("Journal.selectedCount", { count: selectedEntries.length })}
-            {selectedTotal && <span data-journal-selected-total="">{selectedTotal}</span>}
-          </strong>
-          <button type="button" disabled={batchBusy || selectedEntries.length === editableCount} onClick={() => setSelectedIds(new Set(selectableIds))}>{t("Journal.selectAll")}</button>
-          {selectedEntries.length > 0 && <button type="button" disabled={batchBusy} onClick={() => {
-            setSelectedIds(new Set());
-            selectionToggle.current?.focus({ preventScroll: true });
-          }}>{t("Journal.clearSelection")}</button>}
-          {!compact && done}
-        </div>
-        {selectedEntries.length > 0 && <div className="journal-batch-actions flex flex-wrap items-center gap-2">
-          <button type="button" disabled={batchBusy} onClick={() => setBatchCategoryOpen(true)}>{t("Journal.changeCategory")}</button>
-          <button type="button" className="danger" disabled={batchBusy || !isOnline} onClick={requestBatchDelete}><Glyph name="trash" className="sm" /> {t("Journal.delete")}</button>
-        </div>}
-      </div>}
+      {selectionMode && <JournalBatchBar selectedCount={selectedEntries.length} selectedTotal={selectedTotal}
+        editableCount={editableCount} busy={batchBusy} online={isOnline} done={compact ? undefined : done}
+        onSelectAll={() => setSelectedIds(new Set(selectableIds))}
+        onClear={() => {
+          setSelectedIds(new Set());
+          selectionToggle.current?.focus({ preventScroll: true });
+        }}
+        onChangeCategory={canWriteNonFuel ? () => {
+          setDestructiveCategory(null);
+          setBatchCategoryOpen(true);
+        } : undefined}
+        onDelete={requestBatchDelete} />}
       <section className="auto-section mobile-journal-results" aria-label={t("Journal.listOfOperations")} aria-busy={incomplete && !queryError}>
         <div className="mobile-journal-summary" role="status" aria-atomic="true">
-          <span data-journal-count="">{incomplete ? (queryError ? "—" : t("Journal.loadingOperations")) : moneyOperationCount(count)}</span>
+          <span data-journal-count="">{incomplete ? (queryError ? "—" : t("Journal.loadingOperations")) : moneyOperationCount(count)}
+            {queuedCounts.pending > 0 && <small className="block">{t("JournalTab.pending")} · {queuedCounts.pending}</small>}
+            {queuedCounts.failed > 0 && <small className="block text-danger">{t("JournalTab.failedToSend")} · {queuedCounts.failed}</small>}
+          </span>
           <span><span className={compact && !selectionMode ? "sr-only" : undefined}>{t("Journal.total")}</span> <b data-journal-total="">{incomplete ? "—" : total}</b></span>
         </div>
         <div className="op-list mobile-flat-list" data-journal-list="">
@@ -664,14 +574,14 @@ export default function Journal() {
               for (const result of queries) if (!result.data && (result.isError || result.isPaused)) void result.refetch();
             }}>{t("Journal.retry")}</button>
           </div>}
-          {!count && !incomplete && <JournalEmpty type={!hasRecords ? "first" : !hasPeriodOps ? "period" : !hasCategoryOps ? "category" : "search"} readOnly={readOnly} />}
+          {!count && !incomplete && <JournalEmpty type={!hasRecords ? "first" : !hasPeriodOps ? "period" : !hasCategoryOps ? "category" : "search"} readOnly={!canAddExpense} />}
           <VirtualRows items={sortedDays} threshold={12} itemKey={([day]) => day} estimate={([, entries]) => 42 + entries.length * (compact ? 68 : 52)}>
             {([day, entries], group) => <section {...group} className="money-day-group" aria-labelledby={`money-day-${day}`}>
-            <h2 className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></h2>
+            <DayHeading className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></DayHeading>
             <div className="money-day-operations">
               <VirtualRows items={entries} itemKey={entry => "doneDate" in entry ? `service:${entry.id}` : entry.id} estimate={() => compact ? 68 : 52}>
               {(entry, row) =>
-              "doneDate" in entry ? <JournalServiceLog measurement={row} log={entry} workshops={workshopNames.get(entry.id)} compact={compact}
+              "doneDate" in entry ? <JournalServiceLog measurement={row} log={entry} workshops={workshopNames.get(entry.id)}
                 selectionMode={selectionMode}
                 onOpen={opener => {
                   setRevealed(null);
@@ -679,7 +589,8 @@ export default function Journal() {
                   sheets.rememberSheetOpener(opener);
                 }} /> : <JournalOperation measurement={row} entry={entry} today={today} currency={currency} work={works.get(entry.id)}
                 fresh={expenses.freshId === entry.id} revealed={revealed === entry.id} selectionMode={selectionMode}
-                selected={selectedIds.has(entry.id)} active={masterDetail && selected?.id === entry.id} onReveal={setRevealed}
+                inline={masterDetail && !("queuedStatus" in entry)}
+                selected={selectedIds.has(entry.id)} active={masterDetail && linkedTrip == null && selected?.id === entry.id} onReveal={setRevealed}
                 onToggleSelect={() => toggleBatchSelection(entry.id)}
                 onSelect={(opener, action) => {
                   setRevealed(null);
@@ -702,7 +613,6 @@ export default function Journal() {
           </VirtualRows>
         </div>
       </section>
-      {!compact && <button type="button" className="mobile-text-button money-tools" aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>{t("Journal.journalTools")}</button>}
       </div>
       {masterDetail && (selectedLinkedExpense
         ? linkedTrip != null
@@ -718,13 +628,20 @@ export default function Journal() {
           </div>
         </aside>)}
     </div>
-    {batchCategoryOpen && <MobileSheet title={t("Journal.chooseCategory")} sub={t("Journal.selectedCount", { count: selectedEntries.length })} onClose={() => { if (!batchBusy) setBatchCategoryOpen(false); }} busy={batchBusy}>
-      <div className="car-actions batch-category-list">
-        {allCategories.map(key => <button key={key} type="button" className="auto-row" disabled={batchBusy} onClick={() => void applyBatchCategory(key)}>
-          <span className={`op-ico tint-${moneyCategories[key].key}`}><Glyph name={moneyCategories[key].glyph} /></span>
+    {batchCategoryOpen && canWriteNonFuel && <MobileSheet title={t("Journal.chooseCategory")} sub={t("Journal.selectedCount", { count: selectedEntries.length })} onClose={() => { if (!batchBusy) setBatchCategoryOpen(false); }} busy={batchBusy}>
+      {destructiveCategory ? <div className="grid gap-3">
+        <p role="alert">{t("R5Journal.clearVolume", { category: moneyCategories[destructiveCategory].label,
+          count: volumeLossCount(selectedEntries, destructiveCategory) })}</p>
+        <div className="batch-confirm-actions flex gap-2">
+          <button type="button" className="btn-ghost" disabled={batchBusy} onClick={() => setDestructiveCategory(null)}>{t("Journal.keep")}</button>
+          <button type="button" className="btn-ghost danger" disabled={batchBusy || !isOnline} onClick={() => void applyBatchCategory(destructiveCategory)}>{t("Journal.changeCategory")}</button>
+        </div>
+      </div> : <div className="car-actions batch-category-list">
+        {allCategories.filter(key => selectedEntries.some(entry => entry.category !== key)).map(key => <button key={key} type="button" className="auto-row" disabled={batchBusy} onClick={() => void applyBatchCategory(key)}>
+          <span className={`op-ico tint-${moneyCategories[key].key}`} style={{ color: moneyCategories[key].color }}><Glyph name={moneyCategories[key].glyph} /></span>
           <span>{moneyCategories[key].label}</span>
         </button>)}
-      </div>
+      </div>}
     </MobileSheet>}
     {batchConfirmDelete && <MobileSheet title={t("Journal.deleteSelectedTitle")} onClose={() => { if (!batchBusy) setBatchConfirmDelete(false); }} busy={batchBusy}
       footer={<div className="batch-confirm-actions flex gap-2">

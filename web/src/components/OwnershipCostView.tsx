@@ -1,8 +1,9 @@
 import { t } from "../lib/i18n.ts";
 import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
-import { lazy, Suspense, useId, useCallback, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useId, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
+  CarResponse,
   ForecastEntry,
   ForecastResult,
   FuelStats,
@@ -28,14 +29,19 @@ import { Icon } from "../ui/Icon.tsx";
 import type { TcoSimulatorPanelProps } from "./TcoSimulatorPanel.tsx";
 import { currentCurrency } from "../lib/money.ts";
 import { TransportTaxCard } from "./TransportTaxCard.tsx";
+import "./ExpenseAnalytics.css";
 import "./OwnershipCostView.css";
 import "./TcoSimulatorPanel.css";
 
 const RESERVE_MONTHS = [3, 6, 12] as const;
+const MarketEditor = lazy(() => import("./MarketPrices.tsx").then(module => ({ default: module.MarketEditor })));
 
 export interface OwnershipCostViewProps {
   cost?: OwnershipCost;
   watch?: MarketWatch | null;
+  marketCar?: CarResponse;
+  onRetryMarket?: () => void;
+  monthly?: boolean;
   serverForecast?: ForecastResult;
   onOpenMaintenanceItem?: (item: MaintenanceItem) => void;
   carId?: number;
@@ -54,11 +60,13 @@ interface UnifiedCostScreenProps extends OwnershipCostViewProps {
 
 function RealizedSurface({
   realized,
-  watch,
+  monthly,
+  onSetUpMarket,
   onIncludeMarketChange,
 }: {
   realized: RealizedCost;
-  watch?: MarketWatch | null;
+  monthly: boolean;
+  onSetUpMarket?: () => void;
   onIncludeMarketChange: (checked: boolean) => void;
 }) {
   const total = money(realized.totalKopecks);
@@ -71,16 +79,11 @@ function RealizedSurface({
 
   return (
     <section className="cost-surface cost-surface-realized" aria-labelledby="cost-realized-heading">
-      <header className="cost-surface-head flex flex-wrap items-start justify-between gap-2 min-w-0">
-        <div className="cost-surface-title-group min-w-0">
-          <p className="cost-surface-kicker">{t("OwnershipCostView.tcoActualCosts")}</p>
-          <h4 id="cost-realized-heading" className="cost-surface-title">{t("OwnershipCostView.actualCostOfOwnership")}</h4>
-        </div>
-        <span className="cost-surface-tag">{t("OwnershipCostView.actual")}</span>
-      </header>
+      <h4 id="cost-realized-heading" className="cost-surface-title">{monthly ? t("OwnershipCostView.monthlyCost") : t("ExpensesTab.ownershipCost")}</h4>
       <div className="cost-realized-layout grid grid-cols-1 gap-4 min-w-0">
         <div className="cost-realized-summary">
           <p className="expenses-metric-total" aria-live="polite" data-long={total.length > 13 || undefined}>{total}</p>
+          <p className="expenses-meta expenses-tracking-note">{t("OwnershipCostView.allocatedCosts")}</p>
           <p className="expenses-meta expenses-tracking-note">
             {formatDateRu(realized.from, year)} — {formatDateRu(realized.through, 0)} · {realized.days} {t("OwnershipCostView.days")}
             {realized.distanceKm != null && <> · {formatOdometerKm(realized.distanceKm)}</>}
@@ -134,9 +137,11 @@ function RealizedSurface({
                     ? <>{t("OwnershipCostView.basedOnTheAverageDailyChangeInListing")}{formatMonthRu(depreciation.fromMonth!)} — {formatMonthRu(depreciation.toMonth!)}{t("OwnershipCostView.anIncreaseReducesCosts")}</>
                     : t("OwnershipCostView.basedOnTheAverageDailyChangeInListing2")
                 )
-                : watch
-                  ? t("OwnershipCostView.thereAreTooFewRecentPricesForThis")
-                  : t("OwnershipCostView.setUpMonitoringUnderListingPricesBelow")}
+                : onSetUpMarket
+                  ? <button type="button" className="min-h-tap text-action text-start" aria-haspopup="dialog" onClick={onSetUpMarket}>
+                      {t("OwnershipCostView.setUpMonitoring")}
+                    </button>
+                  : t("OwnershipCostView.thereAreTooFewRecentPricesForThis")}
             </div>
           </div>}
           <details className="expenses-meta">
@@ -151,6 +156,10 @@ function RealizedSurface({
   );
 }
 
+function validThreshold(value: string) {
+  return /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= Number.MAX_SAFE_INTEGER / 100;
+}
+
 function CostChanges({ today, readings, preferenceKey }: {
   today: string; readings: readonly OdometerReading[]; preferenceKey: string;
 }) {
@@ -158,23 +167,32 @@ function CostChanges({ today, readings, preferenceKey }: {
   const previousMonth = shiftMonth(currentMonth, -1);
   const current = useSummaryQuery(currentMonth);
   const previous = useSummaryQuery(previousMonth);
-  const [threshold, setThreshold] = useState(() => {
-    try { return localStorage.getItem(preferenceKey) ?? "15"; } catch { return "15"; }
+  const errorId = useId();
+  const [saved, setSaved] = useState(() => {
+    try {
+      const value = localStorage.getItem(preferenceKey);
+      return value && validThreshold(value) ? value : "15";
+    } catch { return "15"; }
   });
+  const [threshold, setThreshold] = useState(saved);
+  const invalid = !validThreshold(threshold);
   function changeThreshold(value: string) {
     setThreshold(value);
-    if (!value || !Number.isFinite(Number(value)) || Number(value) < 0) return;
-    try { localStorage.setItem(preferenceKey, value); } catch { /* Device storage is optional. */ }
+    if (!validThreshold(value)) return;
+    try {
+      localStorage.setItem(preferenceKey, value);
+      setSaved(value);
+    } catch { /* Device storage is optional. */ }
   }
   const display = (value: number | null) => formatSignedPercent(value == null ? null : Math.round(value * 100) / 100);
   const ready = current.data?.month === currentMonth && previous.data?.month === previousMonth &&
     !current.isPlaceholderData && !previous.isPlaceholderData;
   const comparison = ready ? compareCostMonths(current.data!, previous.data!, readings) : null;
-  const limit = Number(threshold);
+  const limit = Number(invalid ? saved : threshold);
   const enabled = Number.isFinite(limit) && limit > 0;
   const alerts = comparison?.categories.filter(group => group.reaches(limit)) ?? [];
   const distance = distanceFactor === 1 ? t("CostChanges.perKm") : t("CostChanges.perMile");
-  return <section className="cost-surface" aria-labelledby="cost-changes-title">
+  return <section className="cost-surface grid-cols-1" aria-labelledby="cost-changes-title">
     <h4 id="cost-changes-title" className="cost-surface-title">{t("CostChanges.title")}</h4>
     <p className="expenses-meta">{formatMonthRu(previousMonth)} → {formatMonthRu(currentMonth)}</p>
     {comparison ? <>
@@ -190,10 +208,14 @@ function CostChanges({ today, readings, preferenceKey }: {
         <span>{t("CostChanges.oneOff")}</span><strong>{money(comparison.previousOneOff)} → {money(comparison.oneOff)}</strong>
       </div>}
       <p className="expenses-meta">{t("CostChanges.method")}</p>
-      <label>
+      <label className="grid grid-cols-1 min-w-0 gap-1">
         {t("CostChanges.threshold")}
-        <input type="number" min="0" step="0.01" value={threshold} onChange={event => changeThreshold(event.target.value)} />
+        <input type="number" min="0" step="0.01" inputMode="decimal" className="input box-border min-h-tap w-full min-w-0 max-w-full"
+          aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined}
+          value={threshold} onChange={event => changeThreshold(event.target.value)} />
       </label>
+      {invalid && <p id={errorId} role="alert" className="text-danger">{t("CostChanges.invalidThreshold", { percent: saved })}</p>}
+      {!invalid && saved !== threshold && <p role="status">{t("CostChanges.sessionOnly")}</p>}
       {enabled && (alerts.length > 0 || comparison.perKmReaches(limit) || comparison.fuelPerKmReaches(limit)) &&
         <p role="status">{t("CostChanges.alert", { percent: limit })} {[
           ...(comparison.perKmReaches(limit) ? [distance] : []),
@@ -250,8 +272,7 @@ function ReserveSurface({
   today,
   items,
   onOpenMaintenanceItem,
-  loading,
-  failed,
+  status,
 }: {
   reserve: ReserveCost;
   months: ForecastMonths;
@@ -259,8 +280,7 @@ function ReserveSurface({
   today: string;
   items: MaintenanceItem[] | undefined;
   onOpenMaintenanceItem?: (item: MaintenanceItem) => void;
-  loading: boolean;
-  failed: boolean;
+  status: ReactNode;
 }) {
   const year = Number(today.slice(0, 4));
   const maxGroupTotal = Math.max(0, ...reserve.groups.map(group => group.totalKopecks));
@@ -271,13 +291,11 @@ function ReserveSurface({
   return (
     <section className="cost-surface cost-surface-reserve" aria-labelledby="cost-reserve-heading" id="cost-reserve">
       <header className="cost-surface-head flex flex-wrap items-start justify-between gap-2 min-w-0">
-        <div className="cost-surface-title-group min-w-0">
-          <p className="cost-surface-kicker">{t("OwnershipCostView.lcca3612Months")}</p>
-          <h4 id="cost-reserve-heading" className="cost-surface-title">{t("OwnershipCostView.plannedServiceReserve")}</h4>
-        </div>
+        <h4 id="cost-reserve-heading" className="cost-surface-title">{t("OwnershipCostView.plannedServiceReserve")}</h4>
         <span className="cost-surface-tag">{t("OwnershipCostView.forecast")}</span>
       </header>
       <p className="cost-reserve-badge">{t("OwnershipCostView.forecastReserveExcludedFromActualTCO")}</p>
+      {status}
       <div className="cost-reserve-controls flex flex-wrap items-center gap-2 min-w-0">
         <div role="group" aria-label={t("OwnershipCostView.serviceReservePeriod")} className="cost-reserve-switch inline-flex min-w-0">
           {RESERVE_MONTHS.map(option => (
@@ -361,9 +379,9 @@ function ReserveSurface({
             </div>
           )}
         </>
-      ) : (
+      ) : !status && (
         <p role="status" className="expenses-status cost-reserve-status">
-          {loading ? t("OwnershipCostView.loadingServiceSchedule") : failed ? t("OwnershipCostView.couldNotLoadTheServiceScheduleForThis") : t("OwnershipCostView.noDataToCalculateTheReserve")}
+          {t("OwnershipCostView.noDataToCalculateTheReserve")}
         </p>
       )}
       <details className="expenses-meta cost-reserve-more">
@@ -377,6 +395,9 @@ function ReserveSurface({
 function UnifiedCostScreen({
   cost,
   watch,
+  marketCar,
+  onRetryMarket,
+  monthly = true,
   serverForecast,
   onOpenMaintenanceItem,
   includeMarket,
@@ -389,6 +410,8 @@ function UnifiedCostScreen({
   isOffline = false,
 }: UnifiedCostScreenProps) {
   const { manageCar } = useGarageAccess();
+  const [editingMarket, setEditingMarket] = useState(false);
+  const canSetUpMarket = currentCurrency() === "RUB" && watch !== undefined && manageCar && marketCar && !marketCar.archivedAt && !isOffline;
   const scope = useCarScope();
   const costAlertKey = `checkin.cost-alert.v1:${scope.userId}:${scope.carId}`;
   const rubLedger = currentCurrency() === "RUB";
@@ -434,20 +457,29 @@ function UnifiedCostScreen({
   const tax = currentCurrency() !== "RUB" ? null : cardTax?.key === taxInputKey ? cardTax.tax : fallbackTax;
   const realized = model.realized;
   if (!realized) return null;
-  const reserveLoading = !model.reserve.hasData && (maintenance.isLoading || odometer.isLoading);
-  const reserveFailed = !model.reserve.hasData && (maintenance.isError || odometer.isError);
-  const reserve12Loading = twelveMonthReserve === undefined &&
-    (maintenance.isLoading || odometer.isLoading);
-  const reserve12Failed = twelveMonthReserve === undefined &&
-    (maintenance.isError || odometer.isError);
+  const paused = isOffline || maintenance.isPaused || odometer.isPaused;
+  const failed = [maintenance, odometer].filter(query => query.isError);
+  const loading = !paused && (maintenance.isLoading || odometer.isLoading);
+  const reserveStatus = paused || failed.length > 0 || (!model.reserve.hasData && loading)
+    ? <p role="status" className="expenses-status cost-reserve-status">
+      {paused ? t("OwnershipSheet.forecastOffline") : failed.length > 0 ? <>
+        {t("OwnershipCostView.couldNotLoadTheServiceScheduleForThis")}{" "}
+        <button type="button" className="expenses-control" disabled={failed.some(query => query.isFetching)}
+          onClick={() => failed.forEach(query => void query.refetch())}>{t("OwnershipSheet.retry")}</button>
+      </> : t("OwnershipCostView.loadingServiceSchedule")}
+    </p> : null;
 
   return (
     <div className="cost-screen tnum">
       <RealizedSurface
         realized={realized}
-        watch={watch}
+        monthly={monthly}
+        onSetUpMarket={canSetUpMarket && watch === null ? () => setEditingMarket(true) : undefined}
         onIncludeMarketChange={onIncludeMarketChange}
       />
+      {editingMarket && canSetUpMarket && <Suspense fallback={<p role="status">{t("MarketPrices.loadingPrices")}</p>}>
+        <MarketEditor car={marketCar} watch={watch} onClose={() => setEditingMarket(false)} />
+      </Suspense>}
       <CostChanges key={costAlertKey} today={today} readings={readings ?? []} preferenceKey={costAlertKey} />
       <ReserveSurface
         reserve={model.reserve}
@@ -456,8 +488,7 @@ function UnifiedCostScreen({
         today={today}
         items={items}
         onOpenMaintenanceItem={onOpenMaintenanceItem}
-        loading={reserveLoading}
-        failed={reserveFailed}
+        status={reserveStatus}
       />
       {currentCurrency() === "RUB" && <TransportTaxCard
         carId={carId}
@@ -469,9 +500,12 @@ function UnifiedCostScreen({
       {rubLedger && <RepairVsSellCard
         cost={cost}
         watch={watch}
+        isOffline={isOffline}
+        onSetUpMarket={canSetUpMarket ? () => setEditingMarket(true) : undefined}
+        onRetryMarket={onRetryMarket}
         upcomingReserveKopecks={twelveMonthReserve?.totalKopecks}
-        reserveLoading={reserve12Loading}
-        reserveFailed={reserve12Failed}
+        reserveLoading={!twelveMonthReserve && loading}
+        reserveFailed={!twelveMonthReserve && (paused || failed.length > 0)}
         forecastIncomplete={twelveMonthReserve?.incomplete ?? false}
         marketStale={Boolean(watch?.stale)}
         advisoryAvailable={advisoryEnabled && aiStatus.data?.ownerDraftsAvailable === true}
@@ -511,13 +545,12 @@ function SimulatorDisclosure(props: TcoSimulatorPanelProps) {
       <details className="tco-simulator-details grid gap-0 min-w-0" onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
         <summary className="tco-simulator-summary flex items-center justify-between gap-3 min-w-0">
           <span className="tco-simulator-summary-text grid min-w-0">
-            <span className="cost-surface-kicker">{t("TcoSimulatorPanel.whatIfOwnershipScenario")}</span>
             <span id={headingId} className="cost-surface-title">{t("TcoSimulatorPanel.ownershipCostSimulator")}</span>
             <span className="expenses-meta">
               {t("TcoSimulatorPanel.adjustMileageFuelPricesAndDurationWithoutChanging")}
             </span>
           </span>
-          <span className="tco-simulator-chevron" aria-hidden="true"><Icon name="next" size={15} /></span>
+          <Icon className="tco-simulator-chevron" name="next" size={15} />
         </summary>
         {opened && <Suspense fallback={<div aria-busy="true" className="min-h-tap" />}>
           <TcoSimulator {...props} />

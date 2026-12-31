@@ -137,11 +137,12 @@ export async function applyAccessRefresh(qc: QueryClient, userId: number, sessio
 
 export const odometerQueries = [queryKeys.history, queryKeys.car, queryKeys.odometer, queryKeys.warranties, queryKeys.maintenance, ["summary"]];
 
-export const expenseQueries = [
-  ...odometerQueries, queryKeys.serviceMap, queryKeys.retrofitProjects, queryKeys.expenses(), queryKeys.trips, ["search"], queryKeys.analytics,
+const expenseSnapshotQueries = [
+  ...odometerQueries, queryKeys.retrofitProjects, queryKeys.expenses(), queryKeys.trips, ["search"], queryKeys.analytics,
   ["monthlyReport"], queryKeys.recommendations, queryKeys.savedPlaceHistory,
 ];
-export const deleteExpenseQueries = [...expenseQueries, queryKeys.serviceLogs, queryKeys.supplies, queryKeys.tires, queryKeys.serviceBook, ["estimates"], queryKeys.parts, ["workOrders"]];
+export const expenseQueries = [...expenseSnapshotQueries, queryKeys.serviceMap];
+export const deleteExpenseQueries = [...expenseSnapshotQueries, queryKeys.serviceLogs, queryKeys.supplies, queryKeys.tires, queryKeys.serviceBook, ["estimates"], queryKeys.parts, ["workOrders"]];
 
 export const workQueries = [
   queryKeys.history,
@@ -177,7 +178,7 @@ export function refreshJournal(qc: QueryClient, key: (suffix: QueryKey) => Query
 }
 
 export function invalidateCarQueries(qc: QueryClient, key: (suffix: QueryKey) => QueryKey, queries: readonly QueryKey[]) {
-  return Promise.all(queries.map((suffix) => qc.invalidateQueries({ queryKey: key(suffix) })));
+  return Promise.all(queries.map((suffix) => qc.invalidateQueries({ queryKey: key(suffix), refetchType: "active" })));
 }
 
 export function useGarageMutation<Result, Variables>(

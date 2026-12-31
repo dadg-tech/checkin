@@ -8,7 +8,7 @@ test("прогноз и помощник показывают один план,
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
   const maintenance = await page.request.post(path + "/maintenance", { data: {
-    title: "Замена масла", kind: "service", intervalMonths: 4, dueDate: todayIso(), expectedAmountKopecks: 900000,
+    title: "Замена масла", kind: "service", intervalMonths: 4, dueDate: todayIso(new Date(Date.now() + 86_400_000)), expectedAmountKopecks: 900000,
   } });
   await expect(maintenance).toBeOK();
   const { id: maintenanceItemId } = await maintenance.json();
@@ -18,12 +18,21 @@ test("прогноз и помощник показывают один план,
     sent.push(route.request().postDataJSON());
     return route.fulfill({ json: { answer: "Уточните стоимость фильтра." } });
   });
+  await page.addInitScript(() => {
+    localStorage.setItem("checkin.quick-controls.v1", JSON.stringify(["camera", "wash", "parking", "fuel", "receipt"]));
+  });
   await page.goto("/");
   const forecast = page.getByRole("button", { name: /Прогноз расходов/ });
   await expect(forecast).toHaveCount(0);
   await openAnalytics(page);
-  await expect(page.getByRole("region", { name: "Копилка авто" })).toContainText(/3\s000\s₽/);
-  await forecast.click();
+  const opener = page.getByRole("button", { name: /^(Аналитика и выписки|Analytics & statements)$/ });
+  const showReport = page.locator("[data-show-report]");
+  await expect(opener.or(showReport).first()).toBeVisible();
+  if (!await opener.isVisible() && await showReport.isVisible()) {
+    await showReport.click();
+  }
+  await opener.click();
+  await page.getByRole("button", { name: /Прогноз (расходов|обслуживания)/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(/Средний резерв в месяц — 3\s000\s₽/);
   await dialog.getByText("Бюджет расходов").click();

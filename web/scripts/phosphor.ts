@@ -17,7 +17,8 @@ export function trimPhosphorWeights(code: string, id: string) {
   if (entries?.type !== "ArrayExpression" || entries.elements.length !== known.size) return;
 
   const keep = name === "Play" || name === "Stop" ? ["fill"]
-    : name === "CaretRight" ? ["regular", "bold"] : ["regular"];
+    : name === "CaretRight" ? ["regular", "bold"]
+    : name === "Wrench" || name === "SquaresFour" ? ["regular", "fill"] : ["regular"];
   const remaining = new Set(known);
   const selected: string[] = [];
   for (const pair of entries.elements) {

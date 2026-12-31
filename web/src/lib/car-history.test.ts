@@ -19,6 +19,21 @@ const job: ServiceLog = {
   comment: "", attachmentCount: 0, createdAt: "", updatedAt: "",
 };
 
+test("refund rows reduce spending and are searchable by their label and signed amount", () => {
+  for (const refund of [{ isRefund: true }, { refundOfExpenseId: payment.id }]) {
+    const entries = buildHistory({ ...empty, expenses: [
+      { ...payment, amountKopecks: 100000 },
+      { ...payment, id: 2, amountKopecks: 10000, ...refund },
+    ] });
+    assert.equal(filterHistory(entries, all).totalKopecks, 90000);
+    for (const search of ["возврат", "−100"]) {
+      const result = filterHistory(entries, { ...all, search });
+      assert.deepEqual(result.items.map(item => item.key), ["expense-2"]);
+      assert.equal(result.totalKopecks, -10000);
+    }
+  }
+});
+
 test("общий заказ-наряд даёт один платёж и одну запись со всеми работами", () => {
   const second = { ...job, id: 3, title: "Диагностика", amountKopecks: 3456 };
   const entries = buildHistory({ ...empty, expenses: [payment], serviceLogs: [job, second] });

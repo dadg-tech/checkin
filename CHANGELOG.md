@@ -4,6 +4,11 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Show the most urgent event above pinned garage search, display document coverage with calendar-based rings, and open vehicle references from the car card.
+- Keep the add action above the mobile tabs, expand quick expenses on demand, and use consistent expense colors, keyboard navigation and accessible page headings.
+- Keep Parts and Settings inside More. Open reminders and integrations directly, group export and import under Data transfer, and hide unavailable connections.
+- Preserve fuel-only corrections and trip refueling, keep mileage separate from the first expense, and restore browser Back after switching cars.
+
 - Default Compose to `TZ=Europe/Moscow` and align server calendar calculations with the configured timezone.
 - Pass signing and encryption keys and media quotas explicitly to the components that use them.
 - Centralize SSRF protection for outbound HTTP requests and encryption of stored secrets in the shared outbound and secretbox packages.

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 
+test.use({ locale: "ru-RU" });
+
 const previewOrigin = "https://garage.example";
 const appHTML = readFileSync(
   fileURLToPath(new URL("../../server/internal/garagemcp/garage.html", import.meta.url)),
@@ -16,6 +18,7 @@ type HostReply =
   | null;
 
 type MountOptions = {
+  locale?: string;
   toolInput?: Record<string, unknown>;
   toolOutput?: unknown;
   toolMetadata?: Record<string, unknown>;
@@ -39,7 +42,7 @@ async function mountMcpApp(page: Page, options: MountOptions) {
     '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1" /></head><body style="margin:0"><iframe id="app" sandbox="allow-scripts" style="width:100%;height:700px;border:0"></iframe></body></html>',
   );
   await page.evaluate(
-    ({ html, toolInput, toolOutput, toolMetadata, toolName, isError }) => {
+    ({ html, locale, toolInput, toolOutput, toolMetadata, toolName, isError }) => {
       const frame = document.getElementById("app") as HTMLIFrameElement;
       window.addEventListener("message", async (event: MessageEvent) => {
         const msg = event.data;
@@ -57,7 +60,7 @@ async function mountMcpApp(page: Page, options: MountOptions) {
               id: msg.id,
               result: {
                 protocolVersion: msg.params?.protocolVersion,
-                hostContext: { theme: "dark" },
+                hostContext: { theme: "dark", locale },
               },
             },
             "*",
@@ -113,6 +116,7 @@ async function mountMcpApp(page: Page, options: MountOptions) {
     },
     {
       html: appHTML,
+      locale: options.locale,
       toolInput: options.toolInput,
       toolOutput: options.toolOutput,
       toolMetadata: options.toolMetadata,
@@ -215,6 +219,17 @@ function committedImport() {
   };
 }
 
+test("empty maintenance plan explains how to add the first job", async ({ page }) => {
+  await mountMcpApp(page, {
+    toolName: "get_maintenance",
+    toolInput: { carId: 5 },
+    toolOutput: { odometerKm: 45000, items: [], hasMore: false },
+  });
+  const app = appFrame(page);
+  await expect(app.getByRole("heading", { name: "Предстоящих ТО пока нет" })).toBeVisible();
+  await expect(app.getByText(/Добавьте работу в разделе «Сервис»/)).toBeVisible();
+});
+
 test("MCP Apps: предпросмотр импорта, подтверждение, идемпотентный повтор и откат", async ({ page }) => {
   let commitAttempts = 0;
   const { calls } = await mountMcpApp(page, {
@@ -266,6 +281,7 @@ test("MCP Apps: предпросмотр импорта, подтвержден�
   await expect(skipPossible).toBeChecked();
   await expect(blockedRow).toBeChecked();
   await expect(blockedRow).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Отмена", exact: true })).toHaveCount(0);
 
   await app.getByRole("button", { name: "Подтвердить импорт…" }).click();
   await expect(app.getByRole("heading", { name: "Импортировать расходы?" })).toBeVisible();
@@ -385,6 +401,119 @@ test("MCP Apps: у выписки без точной даты и состоян
   expect(calls[0]!.arguments).toMatchObject({ date: "2026-01-11", datePrecision: "day", tankStatus: "partial" });
 });
 
+test("MCP Apps: a late attachments response cannot replace History or add a Back step", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await mountMcpApp(page, {
+    locale: "en-GB", toolInput: { carId: 5 }, toolName: "get_expenses",
+    toolOutput: { items: [{ id: 10, date: "2026-12-03", category: "fuel", amountKopecks: "125050", source: "manual" }] },
+    onCall: async call => {
+      if (call.name === "get_attachments") {
+        await pending;
+        return { structuredContent: { items: [], lateAttachments: true } };
+      }
+      return { structuredContent: { recordType: "expense", recordId: 10, items: [] } };
+    },
+  });
+  const app = appFrame(page);
+  await openFirstDetails(app);
+  const attachments = app.getByRole("button", { name: "Attachments" });
+  const history = app.getByRole("button", { name: "History", exact: true });
+  await attachments.click();
+  await expect(attachments).toBeDisabled();
+  await history.click();
+  const heading = app.getByRole("heading", { name: "Change history" });
+  await expect(heading).toBeFocused();
+  await app.locator("html").evaluate(element => {
+    window.addEventListener("message", event => {
+      if (event.data?.result?.structuredContent?.lateAttachments) element.setAttribute("data-replied", "");
+    });
+  });
+  release();
+  await expect(app.locator("html")).toHaveAttribute("data-replied");
+  await expect(heading).toBeFocused();
+  await app.getByRole("button", { name: "← Back" }).click();
+  await expect(history).toBeFocused();
+  await expect(attachments).toBeEnabled();
+  await expect(app.getByRole("button", { name: "← Back" })).toHaveCount(0);
+});
+
+test("MCP Apps: Back restores the open record and its attachments action", async ({ page }) => {
+  const { calls } = await mountMcpApp(page, {
+    locale: "en-GB", toolInput: { carId: 5 }, toolName: "get_expenses",
+    toolOutput: { items: [10, 11].map(id => ({
+      id, date: "2026-12-03", category: "fuel", amountKopecks: "125050", source: "manual",
+    })) },
+    onCall: () => ({ structuredContent: { items: [] } }),
+  });
+  const app = appFrame(page);
+  const row = app.locator("details").nth(1);
+  await row.locator("summary").press("Enter");
+  const attachments = row.getByRole("button", { name: "Attachments" });
+  await attachments.press("Enter");
+  await expect(app.getByRole("heading", { name: "Attachments and receipts" })).toBeFocused();
+  await app.getByRole("button", { name: "← Back" }).press("Enter");
+  await expect(row).toHaveAttribute("open");
+  await expect(attachments).toBeFocused();
+  expect(calls).toEqual([{ name: "get_attachments", arguments: { carId: 5, expenseId: 11 } }]);
+});
+
+test("MCP Apps: host locale and a reversible expense preview preserve the original user text", async ({ page }) => {
+  const { calls } = await mountMcpApp(page, {
+    locale: "en-GB", toolInput: { carId: 5 }, toolName: "get_expenses",
+    toolOutput: { items: [{
+      id: 12, date: "2026-12-03", category: "fuel", amountKopecks: "125050",
+      comment: "Мой комментарий", source: "manual",
+    }] },
+  });
+  const app = appFrame(page);
+  await expect(app.locator("html")).toHaveAttribute("lang", "en");
+  await expect(app.locator("#car-chip")).toHaveText("Car #5");
+  await expect(app.locator("summary").first()).toContainText("1,250.50 ₽");
+  await expect(app.locator("summary").first()).toContainText("03 Dec 2026");
+  await openFirstDetails(app);
+  const edit = app.getByRole("button", { name: "Edit", exact: true });
+  await edit.press("Enter");
+  await expect(app.getByRole("heading", { name: "Edit expense" })).toBeFocused();
+  await app.getByRole("button", { name: "Discard changes" }).press("Enter");
+  await expect(edit).toBeFocused();
+  await edit.press("Enter");
+  const comment = field(app, "Comment");
+  await expect(comment).toHaveValue("Мой комментарий");
+  await comment.fill("АИ-95");
+  await app.getByRole("button", { name: "Review changes" }).click();
+  await expect(app.getByRole("button", { name: "Save changes" })).toBeFocused();
+  await page.evaluate(() => {
+    const frame = document.querySelector("iframe")!;
+    frame.contentWindow!.postMessage({
+      jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { locale: "ru-RU" },
+    }, "*");
+  });
+  await app.getByRole("button", { name: "Back to editing" }).click();
+  await expect(comment).toHaveValue("АИ-95");
+  await app.getByRole("button", { name: "Discard changes" }).click();
+  await expect(comment).toHaveCount(0);
+  expect(calls).toHaveLength(0);
+});
+
+test.describe("MCP Apps browser language", () => {
+  test.use({ locale: "en-US" });
+  test("falls back to the browser when the host does not provide a supported locale", async ({ page }) => {
+    await mountMcpApp(page, {
+      locale: "es", toolInput: { carId: 7 },
+      toolOutput: { totalKopecks: "345678", month: "2026-04", byCategory: [
+        { category: "tires", totalKopecks: "345678" },
+      ] },
+    });
+    const app = appFrame(page);
+    await expect(app.locator("html")).toHaveAttribute("lang", "en");
+    await expect(app.locator(".bar-row")).toContainText("Tires");
+    await expect(app.getByRole("heading")).toHaveText("3,456.78 ₽");
+    await expect(app.locator("#view")).toContainText("April 2026");
+    await expect(app.locator("body")).not.toContainText(/[а-яё]/i);
+  });
+});
+
 test("MCP Apps: формы исправления расхода, обслуживания и пробега подтверждают изменения", async ({
   page,
 }) => {
@@ -432,6 +561,7 @@ test("MCP Apps: формы исправления расхода, обслужи
   expect(calls).toHaveLength(0);
   await app.getByRole("button", { name: "Сохранить изменения" }).click();
   await expect(app.getByRole("alert")).toHaveText("Попробуйте ещё раз");
+  await expect(app.getByRole("button", { name: "Повторить" })).toBeFocused();
   expect(calls).toHaveLength(1);
   expect(calls[0]!.arguments).toMatchObject({
     carId: 5,
@@ -499,6 +629,8 @@ test("MCP Apps: update_service_log и add_odometer_reading отправляют 
   expect(selected.calls[0]!.arguments).not.toHaveProperty("doneDate");
 
   const odometerPage = await context.newPage();
+  let releaseReading!: () => void;
+  const waitingForHost = new Promise<void>(resolve => { releaseReading = resolve; });
   const odometer = await mountMcpApp(odometerPage, {
     toolInput: { carId: 5 },
     toolName: "get_car",
@@ -510,9 +642,11 @@ test("MCP Apps: update_service_log и add_odometer_reading отправляют 
       odometerUpdatedAt: "2026-01-01T10:00:00Z",
       archivedAt: null,
     },
-    onCall(call) {
-      if (call.name === "add_odometer_reading")
+    async onCall(call) {
+      if (call.name === "add_odometer_reading") {
+        await waitingForHost;
         return { structuredContent: { id: 77, created: true } };
+      }
       return { error: "unexpected " + call.name };
     },
   });
@@ -525,7 +659,13 @@ test("MCP Apps: update_service_log и add_odometer_reading отправляют 
   await expect(car.getByRole("heading", { name: "Подтвердить показание пробега" })).toBeVisible();
   expect(odometer.calls).toHaveLength(0);
   await car.getByRole("button", { name: "Записать пробег" }).click();
+  await expect(car.getByText("Отправляем…")).toBeVisible();
+  await expect(field(car, "Пробег, км")).toBeDisabled();
+  await expect(car.getByRole("button", { name: "Проверить", exact: true })).toBeDisabled();
+  await expect(car.getByRole("button", { name: "Добавить пробег" })).toBeDisabled();
+  releaseReading();
   await expect(car.getByRole("heading", { name: "Пробег записан" })).toBeVisible();
+  await expect(field(car, "Пробег, км")).toBeEnabled();
   expect(odometer.calls).toHaveLength(1);
   expect(odometer.calls[0]!.arguments).toMatchObject({
     carId: 5,
@@ -533,6 +673,27 @@ test("MCP Apps: update_service_log и add_odometer_reading отправляют 
   });
   expect(odometer.calls[0]!.arguments.recordedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   await odometerPage.close();
+});
+
+test("MCP Apps: отказ в записи возвращает к заполненной форме без повтора", async ({ page }) => {
+  const { calls } = await mountMcpApp(page, {
+    toolName: "get_car",
+    toolInput: { carId: 5 },
+    toolOutput: { id: 5, name: "Test car", odometerKm: 85000 },
+    onCall: () => ({ isError: true, content: [{ type: "text", text: "READ_ONLY" }] }),
+  });
+  const app = appFrame(page);
+  await app.getByRole("button", { name: "Добавить пробег" }).click();
+  await field(app, "Пробег, км").fill("85123");
+  await app.getByRole("button", { name: "Проверить", exact: true }).click();
+  await app.getByRole("button", { name: "Записать пробег" }).press("Enter");
+  await expect(app.getByRole("alert")).toContainText("Нет прав на запись");
+  await expect(app.getByRole("button", { name: "Повторить" })).toHaveCount(0);
+  const back = app.getByRole("button", { name: "Вернуться", exact: true });
+  await expect(back).toBeFocused();
+  await back.press("Enter");
+  await expect(field(app, "Пробег, км")).toHaveValue("85123");
+  expect(calls).toHaveLength(1);
 });
 
 test("MCP Apps: паспорт, вложения и история изменений безопасно экранируют данные", async ({
@@ -784,7 +945,7 @@ test("MCP Apps: стоимость владения, таймлайн и отч�
               limit: 2,
               offset: 0,
               hasMore: false,
-              items: [{ type: "reading", id: 1, date: "2025-05-01", odometerKm: 40000, source: "manual" }],
+              items: [{ type: "reading", id: 1, date: "2025-05-01", odometerKm: 40123, source: "manual" }],
             },
           };
         }
@@ -843,8 +1004,9 @@ test("MCP Apps: стоимость владения, таймлайн и отч�
     name: "get_car_timeline",
     arguments: expect.objectContaining({ carId: 8, year: "2026", limit: 2, offset: 2 }),
   });
-  await tl.locator(".card").filter({ hasText: "Топливо" }).getByRole("button", { name: "Вложения" }).click();
-  await expect(tl.getByRole("heading", { name: "Вложения и чеки" })).toBeVisible();
+  const attachmentsButton = tl.locator(".card").filter({ hasText: "Топливо" }).getByRole("button", { name: "Вложения" });
+  await attachmentsButton.press("Enter");
+  await expect(tl.getByRole("heading", { name: "Вложения и чеки" })).toBeFocused();
   await expect(tl.getByText("чек-ноябрь.pdf")).toBeVisible();
   expect(timeline.calls[1]).toEqual({
     name: "get_attachments",
@@ -852,9 +1014,11 @@ test("MCP Apps: стоимость владения, таймлайн и отч�
   });
   await tl.getByRole("button", { name: "← Назад" }).click();
   await expect(tl.getByRole("heading", { name: "Хронология событий" })).toBeVisible();
+  await expect(attachmentsButton).toBeFocused();
   await tl.getByRole("button", { name: "2025" }).click();
-  await expect(tl.getByText(/40[\s\u00a0\u202f]*000[\s\u00a0\u202f]*км/)).toBeVisible();
-  expect(timeline.calls[2]!.arguments).toMatchObject({ carId: 8, year: "2025", offset: 0 });
+  await expect(tl.getByRole("button", { name: "2025" })).toHaveAttribute("aria-pressed", "true");
+  await expect(tl.getByText(/40[\s\u00a0\u202f]*123[\s\u00a0\u202f]*км/)).toBeVisible();
+  expect(timeline.calls[2]).toMatchObject({ name: "get_car_timeline", arguments: { carId: 8, year: "2025", offset: 0 } });
   await timelinePage.close();
 
   const reportPage = await context.newPage();
@@ -1189,6 +1353,9 @@ test("MCP Apps: существующие представления гаража
   const summary = appFrame(summaryPage);
   await expect(summary.getByRole("heading", { name: /50[\s\u00a0\u202f]*000[\s\u00a0\u202f]*₽/ })).toBeVisible();
   await expect(summary.getByText("Топливо", { exact: true })).toBeVisible();
+  await expect(summary.locator(".bar-row")).toHaveCount(1);
+  await expect(summary.locator(".bar-fill")).toHaveAttribute("style", /width: 60%/);
+  await expect(summary.locator("meter")).toHaveCount(0);
   await summary.getByRole("button", { name: "Показатели" }).click();
   await expect(summary.getByText(/1[\s\u00a0\u202f]*000[\s\u00a0\u202f]*км/)).toBeVisible();
   await summaryPage.close();
@@ -1211,8 +1378,10 @@ test("MCP Apps: существующие представления гаража
   });
   const analytics = appFrame(analyticsPage);
   await expect(analytics.getByRole("heading", { name: /20[\s\u00a0\u202f]*000[\s\u00a0\u202f]*₽/ })).toBeVisible();
+  await expect(analytics.locator(".bar-row")).toContainText(/60%.*ранее.*10\s*000/);
+  await expect(analytics.locator(".bar-fill")).toHaveAttribute("style", /width: 60%/);
   await analytics.getByRole("button", { name: "12 месяцев" }).click();
-  await expect(analytics.getByText(/2026-11/)).toBeVisible();
+  await expect(analytics.getByText(/ноябрь 2026/i)).toBeVisible();
   await analytics.getByRole("button", { name: "Сравнение" }).click();
   await expect(analytics.getByText("Текущий период")).toBeVisible();
   await analyticsPage.close();

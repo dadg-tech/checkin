@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isValidIsoDate, todayIso } from "./date.ts";
 import { parseRublesToKopecks } from "./money.ts";
 import { parseSupplyQuantity } from "./supplies.ts";
+import { supplyNameWithSku } from "./supply-match.ts";
 
 export {
   formatMaintenanceRemaining,
@@ -85,12 +86,18 @@ const costRubles = optionalCostRubles.transform((value) => value === 0 ? null : 
 
 export const supplySchema = z.object({
   name: titleSchema,
+  sku: z.string().trim().max(80, t("maintenance.partNumberTooLong")).optional(),
   unit: z.enum(["pcs", "ml"]),
   location: z.enum(["garage", "trunk"]),
   quantity: z.string(),
   purchaseDate: dateSchema.refine((date) => date <= todayIso(), t("maintenance.purchaseDateCannotBeInTheFuture")),
   costRubles,
-}).transform(({ quantity, costRubles: amountKopecks, ...lot }, ctx) => {
+}).transform(({ quantity, costRubles: amountKopecks, name, sku, ...lot }, ctx) => {
+  const supplyName = supplyNameWithSku(name, sku);
+  if (supplyName === null) {
+    ctx.addIssue({ code: "custom", path: ["sku"], message: t("maintenance.supplyNameTooLong") });
+    return z.NEVER;
+  }
   const count = parseSupplyQuantity(quantity, lot.unit);
   if (count === null) {
     ctx.addIssue({
@@ -99,7 +106,7 @@ export const supplySchema = z.object({
     });
     return z.NEVER;
   }
-  return { ...lot, quantity: count, amountKopecks };
+  return { ...lot, name: supplyName, quantity: count, amountKopecks };
 });
 
 export const completeWorkSchema = z.object({

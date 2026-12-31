@@ -89,7 +89,7 @@ export function GarageOrder({ blocks, editing, onEdit }: {
   }
 
   return <>
-    {visible.map(id => <div key={id} className="garage-block flow-root select-none" {...hold}>{blocks[id]}</div>)}
+    {visible.map(id => <div key={id} className="garage-block flow-root select-none" {...(visible.length > 1 ? hold : {})}>{blocks[id]}</div>)}
     {editing && <MobileSheet title={t("Home.arrange")} onClose={() => { finishDrag(); onEdit(false); }}>
       <div ref={listRef} className="garage-order" role="list">
         {visible.map((id, index) => <div key={id} className="flex min-h-[52px] items-center gap-1 px-2 py-1" data-block={id} data-dragging={dragging === id ? "" : undefined} role="listitem">

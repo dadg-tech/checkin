@@ -3,8 +3,6 @@ import { useOfflineQueue } from "../../lib/offline-queue-context.tsx";
 import { useCreateExpenseMutation, useUpdateExpenseMutation } from "../../lib/queries.ts";
 import { executeSaveExpense, type SaveExpenseCommand, type SaveResult } from "./saveExpense.ts";
 
-export { expenseAnomalySignature, type SaveExpenseCommand, type SaveResult } from "./saveExpense.ts";
-
 export function useSaveExpense() {
   const queue = useOfflineQueue();
   const createExpense = useCreateExpenseMutation();

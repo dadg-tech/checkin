@@ -40,7 +40,7 @@ function MonthCalendar({
         `${origin.x + origin.width / 2 - bounds.x}px ${origin.y + origin.height / 2 - bounds.y}px`;
     }
     selected.current?.focus({ preventScroll: true });
-    return syncTelegramBackButton(true, () => calendar.close());
+    return syncTelegramBackButton(true, () => calendar.close(), 2);
   }, []);
 
   function choose(value: string) {

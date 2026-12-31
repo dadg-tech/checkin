@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type SubmitEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type SubmitEvent } from "react";
 import type { Expense, ParkingSession, ServiceLog } from "@shared/types";
 import { GeoButton } from "../features/parking/ParkingControls.tsx";
 import { usePlaceHistory } from "../features/places/usePlaceHistory.ts";
@@ -11,7 +11,7 @@ import { formatKopecks as money, volumeUnit } from "../lib/money.ts";
 import { volumeFactor } from "../lib/regional.ts";
 import {
   defaultPlaceMapCenter, mapHeight, mapWidth, maxPlaceMapZoom, minPlaceMapZoom,
-  placeMapFrame, placeMapLocation, placeMapPixel, savedPlacesMap, type PlacePoint,
+  movePlaceMapPoint, placeMapFrame, placeMapLocation, placeMapPixel, savedPlacesMap, type PlacePoint,
 } from "../lib/saved-place-map.ts";
 import {
   SAVED_PLACE_CATEGORIES, SAVED_PLACE_FILTERS, buildSavedPlaceHistory,
@@ -25,9 +25,11 @@ import {
 } from "../lib/saved-places.ts";
 import { useMobile } from "./context.ts";
 import { moneyCategories } from "./MoneyData.ts";
-import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
+import { SelectionPill } from "../ui/SelectionPill.tsx";
 import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
-import { Glyph, MobileSheet } from "./ui.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
+import { MobileSheet } from "./MobileSheet.tsx";
+import { Glyph } from "./ui.tsx";
 import "./SavedPlaces.css";
 
 const placePrivacy = "saved-place-privacy flex items-start gap-1.5 text-[length:var(--fs-11)] leading-[1.4] text-secondary";
@@ -148,15 +150,28 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
   const [zoom, setZoom] = useState(14);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const dirty = name !== (place?.name ?? "") || category !== (place?.category ?? "fuel") ||
+    favorite !== (place?.favorite ?? false) || address !== (place?.address ?? "") || note !== (place?.note ?? "") ||
+    latitudeText !== String(place?.latitude ?? "") || longitudeText !== String(place?.longitude ?? "");
+  const { requestClose, discardDialog } = useDiscardChanges({ dirty, busy: saving, onClose: onCancel });
   const [tilesFailed, setTilesFailed] = useState(false);
   const [tilesAllowed, setTilesAllowed] = useState(false);
+  const [mapAnnouncement, setMapAnnouncement] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
+  const locationRef = useRef<HTMLDetailsElement>(null);
+  const latitudeRef = useRef<HTMLInputElement>(null);
+  const longitudeRef = useRef<HTMLInputElement>(null);
+  const coordinateErrorId = useId();
   const addressHintId = useId();
+  const mapHintId = useId();
   const addressError = error === "address";
   const frame = useMemo(() => placeMapFrame(center, zoom), [center, zoom]);
   const latitude = parseCoordinateText(latitudeText);
   const longitude = parseCoordinateText(longitudeText);
+  const coordinateError = error === "coordinates";
+  const invalidLatitude = latitude === null || Math.abs(latitude) > 90;
+  const invalidLongitude = longitude === null || Math.abs(longitude) > 180;
   const point: PlacePoint | null = latitude !== null && longitude !== null &&
     latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
     ? { latitude, longitude } : null;
@@ -171,6 +186,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
     setLatitudeText(String(rounded.latitude));
     setLongitudeText(String(rounded.longitude));
     setCenter(rounded);
+    setMapAnnouncement(t("SavedPlaces.mapPointSelected", { latitude: rounded.latitude, longitude: rounded.longitude }));
     setError("");
   }
 
@@ -181,6 +197,23 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
     const x = (event.clientX - rect.left) * frame.width / rect.width;
     const y = (event.clientY - rect.top) * frame.height / rect.height;
     applyPoint(placeMapLocation(frame, x, y));
+  }
+
+  function handleMapKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    const direction = event.key === "ArrowUp" ? "up"
+      : event.key === "ArrowDown" ? "down"
+        : event.key === "ArrowLeft" ? "left"
+          : event.key === "ArrowRight" ? "right"
+            : null;
+    if (direction) {
+      event.preventDefault();
+      applyPoint(movePlaceMapPoint(frame, point, direction));
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      applyPoint(point ?? center);
+    }
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -199,7 +232,13 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
       return;
     }
     if (hasInput && !point) {
-      setError(t("SavedPlaces.coordinatesInvalid"));
+      setError("coordinates");
+      if (locationRef.current) locationRef.current.open = true;
+      const target = invalidLatitude ? latitudeRef : longitudeRef;
+      requestAnimationFrame(() => {
+        target.current?.focus({ preventScroll: true });
+        target.current?.scrollIntoView({ block: "center" });
+      });
       return;
     }
     setSaving(true);
@@ -218,7 +257,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
   }
 
   return <MobileSheet className="saved-places-sheet saved-place-editor-sheet"
-    title={place ? t("SavedPlaces.editTitle") : t("SavedPlaces.newTitle")} onClose={onCancel}>
+    title={place ? t("SavedPlaces.editTitle") : t("SavedPlaces.newTitle")} onClose={requestClose} busy={saving}>
     <form className="home-form saved-place-form" onSubmit={submit} noValidate>
       <label>{t("SavedPlaces.name")}
         <input ref={nameRef} className="input" value={name} maxLength={120} required autoComplete="off"
@@ -254,7 +293,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
           placeholder={t("SavedPlaces.notePlaceholder")}
           onChange={event => setNote(event.currentTarget.value)} />
       </label>
-      <details className="saved-place-location">
+      <details ref={locationRef} className="saved-place-location">
         <summary><Glyph name="map" />{t("SavedPlaces.chooseOnMap")}<Glyph name="chevron-down" className="sm" /></summary>
         <fieldset className="saved-place-coordinates m-0 grid min-w-0 gap-2.5 border-none p-0">
           <legend className="sr-only">{t("SavedPlaces.coordinates")}</legend>
@@ -263,7 +302,8 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
             <button type="button" className="btn-ghost" onClick={() => setTilesAllowed(true)}>{t("SavedPlaces.showMap")}</button>
           </div> : <div className="saved-place-picker relative">
             <div className="saved-map-frame relative isolate w-full overflow-hidden rounded-(--r-card)">
-              <button type="button" className="saved-map-pick" aria-label={t("SavedPlaces.mapPickerLabel")} onClick={pick}>
+              <button type="button" className="saved-map-pick" aria-label={t("SavedPlaces.mapPickerLabel")}
+                aria-describedby={mapHintId} onClick={pick} onKeyDown={handleMapKeyDown}>
                 {!tilesFailed && frame.tiles.map(tile => <img key={tile.url} src={tile.url} alt="" draggable={false}
                   referrerPolicy="origin" onError={() => setTilesFailed(true)}
                   style={{ left: `${100 * tile.left / frame.width}%`, top: `${100 * tile.top / frame.height}%` }} />)}
@@ -280,7 +320,8 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
                 {t("SavedPlaces.centerOnPin")}
               </button>
             </div>
-            <small>{t("SavedPlaces.pickOnMap")}</small>
+            <small id={mapHintId}>{t("SavedPlaces.pickOnMap")}</small>
+            <span className="sr-only" role="status" aria-live="polite">{mapAnnouncement}</span>
             {tilesFailed && <small role="status">{t("SavedPlaces.mapUnavailable")}</small>}
             <div className={mapAttribution}>
               <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
@@ -290,16 +331,23 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
           </div>}
           <div className="saved-place-coordinate-fields grid grid-cols-2 gap-2">
             <label>{t("SavedPlaces.latitude")}
-              <input className="input" inputMode="decimal" value={latitudeText}
+              <input className="input" ref={latitudeRef} inputMode="decimal" value={latitudeText}
+                aria-invalid={coordinateError && invalidLatitude || undefined}
+                aria-describedby={coordinateError && invalidLatitude ? coordinateErrorId : undefined}
                 onChange={event => { setLatitudeText(event.currentTarget.value); setError(""); }} />
             </label>
             <label>{t("SavedPlaces.longitude")}
-              <input className="input" inputMode="decimal" value={longitudeText}
+              <input className="input" ref={longitudeRef} inputMode="decimal" value={longitudeText}
+                aria-invalid={coordinateError && invalidLongitude || undefined}
+                aria-describedby={coordinateError && invalidLongitude ? coordinateErrorId : undefined}
                 onChange={event => { setLongitudeText(event.currentTarget.value); setError(""); }} />
             </label>
           </div>
+          {coordinateError && <div id={coordinateErrorId} role="alert" className="sheet-error-box">
+            {t("SavedPlaces.coordinatesInvalid")}
+          </div>}
           <div className="saved-place-picker-actions flex flex-wrap items-center gap-2">
-            <GeoButton disabled={false} onSave={applyPoint} />
+            <GeoButton disabled={saving} onSave={applyPoint} />
             {parkingPoint && <button type="button" onClick={() => applyPoint(parkingPoint)}>
               {t("SavedPlaces.useParkingCoordinates")}
             </button>}
@@ -307,11 +355,12 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
         </fieldset>
       </details>
       <p className={placePrivacy}><Glyph name="lock" className="sm" />{t("SavedPlaces.privateNote")}</p>
-      {error && !addressError && <p role="alert" className="sheet-error-box">{error}</p>}
+      {error && !addressError && !coordinateError && <p role="alert" className="sheet-error-box">{error}</p>}
       <div className={placeActions}>
         <button type="submit" className="btn-primary" disabled={saving}>{t("SavedPlaces.save")}</button>
       </div>
     </form>
+    {discardDialog}
   </MobileSheet>;
 }
 
@@ -383,10 +432,10 @@ function SavedPlaceDetail({ place, places, expenses, serviceLogs, historyLoading
           onClick={onToggleFavorite}><Glyph name="star" /></button>}
       </div>
 
-      <section className="saved-place-summary rounded-(--r-card) bg-(--surface-1) p-3 [border:1px_solid_var(--line)]" aria-label={t("SavedPlaces.relatedHistory")}>
+      {!historyLoading && !offline && !historyError && <section className="saved-place-summary rounded-(--r-card) bg-(--surface-1) p-3 [border:1px_solid_var(--line)]" aria-label={t("SavedPlaces.relatedHistory")}>
         <p><strong>{t("SavedPlaces.lastVisit")}: </strong>{lastVisit ? visitDate(lastVisit) : t("SavedPlaces.neverVisited")}</p>
-        {price ? <p className="saved-place-price font-[number:var(--weight-semibold)] text-content">{historicalPriceText(price)}</p> : <p>{t("SavedPlaces.noPrice")}</p>}
-      </section>
+        {price ? <p className="saved-place-price font-[number:var(--weight-semibold)] text-content tabular-nums">{historicalPriceText(price)}</p> : <p>{t("SavedPlaces.noPrice")}</p>}
+      </section>}
 
       {directions && <section>
         <h3>{t("SavedPlaces.directions")}</h3>
@@ -445,7 +494,7 @@ function SavedPlaceDetail({ place, places, expenses, serviceLogs, historyLoading
                 onClick={() => onLink(kind, id, false)}><Glyph name="xmark" className="sm" /></button>}
             </li>;
           })}
-        </ul> : <p className="saved-place-empty-history text-secondary">{t("SavedPlaces.noLinkedHistory")}</p>}
+        </ul> : !historyLoading && !offline && !historyError && <p className="saved-place-empty-history text-secondary">{t("SavedPlaces.noLinkedHistory")}</p>}
       </section>
 
       {canManage && <section className="saved-place-link-section">
@@ -495,7 +544,8 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
   const { user, car, isOnline, isArchived, notify, sheets } = useMobile();
   const { canWriteSavedPlaces } = useGarageAccess();
   const canManage = canWriteSavedPlaces && !isArchived;
-  const { places, conflicts, importFailed, retryImport, save, resolveConflicts } = useSavedPlaces(user.id, car.id, car.name);
+  const { places, conflicts, importFailed, retryImport, save, resolveConflicts, loading, loadFailed, refreshing, retryLoad } =
+    useSavedPlaces(user.id, car.id, car.name);
   const history = usePlaceHistory(isOnline && places.length > 0);
   const [category, setCategory] = useState<SavedPlaceFilter>("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -614,7 +664,16 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
         </button>
       </div>
     </div>}
-    {places.length === 0 ? <p className="mobile-empty">{t("SavedPlaces.noSavedPlacesYetOnlyYouCanSee")}</p>
+    {loadFailed && <div className="flex flex-wrap items-center justify-between gap-2" role="status">
+      <p className="min-w-0 flex-[1_1_180px] text-caption text-secondary">
+        {places.length ? t("R5Service.cachedPlaces") : t("R5Service.placesFailed")}
+      </p>
+      <button type="button" className="btn-ghost" onClick={() => void retryLoad()} disabled={!isOnline || refreshing}
+        aria-busy={refreshing}>{t("SavedPlaces.retry")}</button>
+    </div>}
+    {places.length === 0 ? !loadFailed && <p className="mobile-empty" role="status">
+      {loading ? t("R5Service.placesLoading") : t("SavedPlaces.noSavedPlacesYetOnlyYouCanSee")}
+    </p>
       : filtered.length === 0 ? <p className="mobile-empty">{t("SavedPlaces.emptyFiltered")}</p> : <>
       {mapped.length > 0 && <>
         <div className="saved-places-map" role="group" aria-label={t("SavedPlaces.mapLabel")}>

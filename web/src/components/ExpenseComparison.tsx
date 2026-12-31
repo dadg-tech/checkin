@@ -1,3 +1,4 @@
+import "./ExpenseAnalytics.css";
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import type { CompareAnalyticsResponse } from "@shared/types";
@@ -112,7 +113,7 @@ function ComparisonResults({ comparison }: { comparison: CompareAnalyticsRespons
   );
 }
 
-export function ExpenseComparison({ month, isOffline }: { month: string; isOffline: boolean }) {
+export function ExpenseComparison({ month, isOffline, inSheet }: { month: string; isOffline: boolean; inSheet?: boolean }) {
   const [preset, setPreset] = useTabFilter("comparison", "month_prev");
   const [category, setCategory] = useTabFilter("comparisonCategory", "");
   const [custom, setCustom] = useTabFilter("customRange", () => computePresetRanges("month_prev", month));
@@ -134,7 +135,7 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
 
   return (
     <section className="expenses-panel" aria-labelledby="compare-heading">
-      <h3 id="compare-heading" className="section-title"><Icon name="layers" size={20} />{t("ExpenseComparison.comparePeriods")}</h3>
+      <h3 id="compare-heading" className={inSheet ? "sr-only" : "section-title"}><Icon name="layers" size={20} />{t("ExpenseComparison.comparePeriods")}</h3>
       <div className="expenses-compare-filters">
         <label className="expenses-field">
           {t("ExpenseComparison.comparisonPeriod")}

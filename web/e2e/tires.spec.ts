@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, getActiveCar, installTelegramBackButton, openCarTab, test } from "./garage.ts";
 
 const km = (value: number) => `${new Intl.NumberFormat("ru-RU").format(value)}\u00a0км`;
 
@@ -11,6 +11,63 @@ function afterExistingReading(current: string | null, readingDate: string) {
   parsed.setUTCDate(parsed.getUTCDate() + 1);
   return parsed.toISOString().slice(0, 10);
 }
+
+test("первая установка шин переживает офлайн, а Telegram Back сохраняет черновик до подтверждения", async ({ page, context }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact service tools only");
+  await installTelegramBackButton(page);
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 752014002 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  await page.getByRole("tab", { name: "Диагностика", exact: true }).click();
+  await page.getByRole("button", { name: "Инструменты сервиса" }).click();
+  await page.getByRole("dialog", { name: "Инструменты сервиса" }).getByRole("button", { name: "Шины", exact: true }).click();
+
+  const tires = page.getByRole("dialog", { name: "Шины", exact: true });
+  const install = tires.locator(".tire-quick-prompt");
+  const season = install.getByRole("button", { name: "Зимние", exact: true });
+  const reading = install.getByLabel("Одометр, км");
+  const save = install.getByRole("button", { name: "Сохранить установку" });
+  await season.click();
+  await reading.fill("84500");
+  await expect(save).toBeEnabled();
+  await context.setOffline(true);
+  await expect(save).toBeDisabled();
+  await expect(install.getByRole("status")).toContainText("Нет подключения к интернету");
+  await expect(reading).toHaveValue(/84\s?500/);
+  await context.setOffline(false);
+  await expect(save).toBeEnabled();
+  await expect(reading).toHaveValue(/84\s?500/);
+  await expect(season).toHaveAttribute("aria-pressed", "true");
+
+  await tires.getByRole("group", { name: "Комплекты шин" }).getByRole("button", { name: /^Зимние/ }).click();
+  const editor = page.getByRole("dialog", { name: "Зимние шины", exact: true });
+  await editor.getByLabel("Модель").fill("Nokian Hakkapeliitta 10");
+  await context.setOffline(true);
+  await editor.getByLabel("Дата покупки").fill("2024-11-01");
+  const purchase = editor.getByLabel("Расход на шины");
+  await expect(purchase).toContainText("Нет сети");
+  await expect(purchase).not.toContainText("Нет подходящих расходов");
+  await context.setOffline(false);
+  await expect(purchase).toContainText("Нет подходящих расходов");
+  await expect(editor).toContainText("«Шины», «ТО и ремонт» или «Прочее»");
+  const back = () => page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  await back();
+  const discard = page.getByRole("alertdialog", { name: "Закрыть без сохранения?" });
+  await discard.getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(editor.getByLabel("Модель")).toHaveValue("Nokian Hakkapeliitta 10");
+  await back();
+  await discard.getByRole("button", { name: "Не сохранять" }).click();
+  await expect(editor).toBeHidden();
+  await expect(tires).toBeVisible();
+  await expect(reading).toHaveValue(/84\s?500/);
+
+  await save.click();
+  await expect(install).toBeHidden();
+  await expect(tires.getByRole("button", { name: /^Зимние/ })).toContainText(km(84500));
+});
 
 test("сезонные шины сохраняют комплекты, переобувки и пробег", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());

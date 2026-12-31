@@ -7,8 +7,7 @@ import { closeProfile, expect, getActiveCar, openProfile, openVehicleView, test 
 
 async function openMcpSettings(page: Page) {
   const settings = await openProfile(page, "mcp");
-  await settings.getByRole("button", { name: "Помощники в чате" }).click();
-  return settings;
+  return settings.getByRole("region", { name: "Помощники", exact: true });
 }
 
 test("в режиме просмотра можно отключить интеграции, но нельзя выдать новые токены", async ({ page }) => {
@@ -32,7 +31,6 @@ test("в режиме просмотра можно отключить инте�
   await expect(profile.getByText("Доступ для «Assistant» отключён")).toBeVisible();
   await closeProfile(page);
   const shortcuts = await openProfile(page, "shortcuts");
-  await shortcuts.getByRole("button", { name: "Быстрые команды и умный дом" }).click();
   await expect(shortcuts.getByRole("button", { name: /Создать ключ|Создать токен/ })).toHaveCount(0);
   await shortcuts.getByRole("button", { name: "Отключить «iOS»" }).click();
   await shortcuts.getByRole("button", { name: "Подтвердить отключение" }).click();
@@ -92,15 +90,19 @@ test("владелец выпускает токен, пишет через MCP 
   await settings.getByText("Настроить вручную").click();
   await expect(settings.getByText(/В GigaAgent/)).toBeVisible();
   await expect(settings.getByRole("checkbox", { name: /История и расходы/ })).toBeChecked();
-  await expect(settings.getByRole("checkbox", { name: /Добавление записей/ })).not.toBeChecked();
+  await expect(settings.getByRole("checkbox")).toHaveCount(1);
   await expect(settings.getByRole("textbox", { name: "Адрес гаража" })).toHaveValue(endpoint);
 
   const rights = settings.getByRole("group", { name: "Что разрешить" });
   const write = rights.getByRole("checkbox", { name: /Добавление записей/ });
   const read = rights.getByRole("checkbox", { name: /История и расходы/ });
   const issue = settings.getByRole("button", { name: "Создать ключ" });
+  await rights.getByText("Добавление и изменение записей").click();
   await expect(write).not.toBeChecked();
   await expect(read).toBeChecked();
+  await expect(rights.getByRole("checkbox", { name: /^Паспорт и VIN/ })).toHaveCount(0);
+  await rights.getByText("Машины, паспорт и VIN").click();
+  await expect(rights.getByRole("checkbox")).toHaveCount(12);
   await expect(rights.getByRole("checkbox", { name: /^Паспорт и VIN/ })).not.toBeChecked();
   await expect(rights.getByRole("checkbox", { name: /Управление делами/ })).not.toBeChecked();
   await expect(rights.getByRole("checkbox", { name: /Изменение и удаление расходов/ })).not.toBeChecked();
@@ -183,7 +185,7 @@ test("владелец выпускает токен, пишет через MCP 
   await expect(reopened.getByText("Добавление записей · История и расходы", { exact: true })).toBeVisible();
   await expect(reopened.getByText(/Последнее использование/)).toBeVisible();
   await expect(reopened.getByRole("textbox", { name: "Ключ для ГигаЧата" })).toHaveCount(0);
-  expect(await reopened.getByRole("region", { name: "Помощники" }).evaluate(
+  expect(await reopened.evaluate(
     (region) => region.scrollWidth <= region.clientWidth,
   )).toBe(true);
   await reopened.getByRole("button", { name: `Отключить «${clientName}»` }).click();
@@ -202,6 +204,7 @@ test("помощник настраивает стартовую карточк�
   const settings = await openMcpSettings(page);
   await settings.getByRole("button", { name: "ГигаЧат" }).click();
   await settings.getByText("Настроить вручную").click();
+  await settings.getByText("Машины, паспорт и VIN").click();
   const manageCars = settings.getByRole("checkbox", { name: /Машины в гараже/ });
   await expect(manageCars).not.toBeChecked();
   await manageCars.check();
@@ -354,4 +357,35 @@ test("Помощник заполняет карточку и ставит со�
   await openVehicleView(page);
   await expect(hero.locator(".studio-lights")).toBeVisible();
   await expect(hero.getByRole("button", { name: "Подсветка фар на изображении" })).toBeVisible();
+});
+
+
+test("assistant settings retain connections when refresh fails and while offline", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 840000031 } })).toBeOK();
+  let failed = false;
+  await page.route("**/api/v1/settings/mcp-tokens", route => failed ? route.fulfill({
+    status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
+  }) : route.fulfill({
+    json: { items: [{ id: 1, name: "Assistant", scopes: ["read"],
+      createdAt: "2026-12-01T00:00:00Z", expiresAt: "2099-12-01T00:00:00Z" }] },
+  }));
+  await page.goto("/");
+  const settings = await openMcpSettings(page);
+  const connection = settings.getByRole("listitem").filter({ hasText: "Assistant" });
+  const refresh = settings.getByRole("button", { name: "Обновить статус" });
+  await expect(connection).toBeVisible();
+  failed = true;
+  await refresh.click();
+  await expect(settings.getByRole("alert")).toContainText("Показаны подключения на момент последней проверки");
+  await expect(connection).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(refresh).toBeDisabled();
+  await expect(settings.getByText(/Нет интернета. Показаны подключения/)).toBeVisible();
+  await expect(connection.getByRole("button", { name: /Отключить/ })).toBeDisabled();
+  failed = false;
+  await page.context().setOffline(false);
+  await expect(refresh).toBeEnabled();
+  await expect(settings.getByRole("alert")).toHaveCount(0);
+  await expect(connection).toBeVisible();
 });

@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{.Language}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Name}} — контекст для СТО · Чек-ин</title>
-  <meta property="og:locale" content="ru_RU">
+  <title>{{.Name}} — {{$.Language.Text "контекст для СТО" "workshop brief"}} · {{$.Language.Text "Чек-ин" "Check-in"}}</title>
+  <meta property="og:locale" content="{{.Language.Text "ru_RU" "en_GB"}}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Чек-ин">
-  <meta property="og:title" content="{{.Name}} — контекст для СТО">
-  <meta property="og:description" content="Симптомы, модификации, прошлые ремонты и купленные детали. Только выбранные владельцем записи.">
+  <meta property="og:site_name" content="{{$.Language.Text "Чек-ин" "Check-in"}}">
+  <meta property="og:title" content="{{.Name}} — {{$.Language.Text "контекст для СТО" "workshop brief"}}">
+  <meta property="og:description" content="{{$.Language.Text "Симптомы, модификации, прошлые ремонты и купленные детали. Только выбранные владельцем записи." "Symptoms, modifications, earlier repairs and purchased parts. Only records selected by the owner."}}">
   <meta property="og:url" content="{{.Origin}}/sto/">
   <meta property="og:image" content="{{.Origin}}/icons/icon-512.png">
-  <meta property="og:image:alt" content="Чек-ин">
+  <meta property="og:image:alt" content="{{$.Language.Text "Чек-ин" "Check-in"}}">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <link rel="icon" href="/favicon.svg">
   <style nonce="{{.Nonce}}">
@@ -46,6 +46,7 @@
     .media {margin-top:10px}
     .media :is(img,video,audio) {display:block; width:100%; max-width:520px; max-height:420px; border-radius:12px; background:#0e131a}
     .media audio {background:transparent}
+    .media-print {display:none}
     .pill {display:inline-block; padding:3px 9px; border-radius:999px; background:var(--soft); color:var(--muted); font-size:12px; font-weight:600}
     .pill.done {background:#e8f5ef; color:var(--green)}
     .items {display:grid; gap:6px; margin-top:10px; padding:0; list-style:none; font-size:15px}
@@ -64,10 +65,18 @@
       td,th {font-size:12px}
     }
     @page {size:A4; margin:14mm}
+    @media screen and (prefers-color-scheme: dark) {
+      :root {color-scheme:dark; --ink:#fafafa; --muted:#b6bfcb; --blue:#a2d4ff; --green:#4ade80; --line:#364354; --soft:#1c222a; --surface:#13171d}
+      body {background:#000}
+      main, button {background:var(--surface)}
+      button:hover, .notice {color:var(--ink)}
+      .pill.done {background:#123528}
+    }
     @media print {
       body {background:white; font-size:11pt}
       main {margin:0; padding:0}
-      button {display:none}
+      button, .media :is(video,audio) {display:none}
+      .media-print {display:block}
       .card, li {break-inside:avoid}
       h2 {break-after:avoid}
       section, header {padding:14px 0}
@@ -77,10 +86,10 @@
 <body>
 <main>
   <header>
-    <div class="brand"><img src="/favicon.svg" alt="">Чек-ин</div>
+    <div class="brand"><img src="/favicon.svg" alt="">{{$.Language.Text "Чек-ин" "Check-in"}}</div>
     <button id="print" type="button">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6z"/></svg>
-      Печать / PDF
+      {{$.Language.Text "Печать / PDF" "Print / PDF"}}
     </button>
   </header>
   <div class="intro">
@@ -90,24 +99,25 @@
         {{with .Spec}}<p>{{.}} {{with $.BodyCode}}· {{.}}{{end}}</p>{{else}}{{with .BodyCode}}<p>{{.}}</p>{{end}}{{end}}
         {{with .MaskedVIN}}<p class="meta">VIN {{.}}</p>{{end}}
       </div>
-      {{if .OdometerKm}}<div><div class="meta">Последний пробег</div><strong class="reading">{{km .OdometerKm}}</strong></div>{{end}}
+      {{if .OdometerKm}}<div><div class="meta">{{$.Language.Text "Последний пробег" "Latest odometer reading"}}</div><strong class="reading">{{$.Language.Odometer .OdometerKm}}</strong></div>{{end}}
     </div>
-    <p class="notice">Подборка для СТО. Здесь только записи, которые владелец отметил для мастера. Расходы, суммы, личные комментарии и остальная история не включены.</p>
+    <p class="notice">{{$.Language.Text "Подборка для СТО. Здесь только записи, которые владелец отметил для мастера. Расходы, суммы, личные комментарии и остальная история не включены." "This brief contains only the records the owner selected for the workshop. Expenses, amounts, private notes and other history are excluded."}}</p>
   </div>
 
   {{if .Symptoms}}
   <section aria-labelledby="sto-symptoms">
-    <div class="section-head"><h2 id="sto-symptoms">Симптомы</h2><span class="meta">{{len .Symptoms}}</span></div>
+    <div class="section-head"><h2 id="sto-symptoms">{{$.Language.Text "Симптомы" "Symptoms"}}</h2><span class="meta">{{len .Symptoms}}</span></div>
     <ol class="list">
       {{range .Symptoms}}
       <li class="card">
-        <p class="meta"><time datetime="{{.Date}}">{{date .Date}}</time>{{with .OdometerKm}} · {{km .}}{{end}}{{if .ContentType}} · {{mediaLabel .ContentType}}{{end}}</p>
+        <p class="meta"><time datetime="{{.Date}}">{{$.Language.Date .Date}}</time>{{with .OdometerKm}} · {{$.Language.Odometer .}}{{end}}{{if .ContentType}} · {{mediaLabel $.Language .ContentType}}{{end}}</p>
         <p class="note">{{.Note}}</p>
         {{if .ContentType}}
         <div class="media">
           {{if isImage .ContentType}}<img src="/api/v1/sto-share/media/{{.ID}}" alt="{{.Note}}" loading="lazy">
-          {{else if isVideo .ContentType}}<video controls playsinline preload="metadata" src="/api/v1/sto-share/media/{{.ID}}"></video>
-          {{else}}<audio controls preload="none" src="/api/v1/sto-share/media/{{.ID}}"></audio>{{end}}
+          {{else if isVideo .ContentType}}<video controls playsinline preload="metadata" aria-label="{{$.Language.Text "Видео симптома" "Symptom video"}}" src="/api/v1/sto-share/media/{{.ID}}"></video>
+          {{else}}<audio controls preload="none" aria-label="{{$.Language.Text "Аудиозапись симптома" "Symptom audio"}}" src="/api/v1/sto-share/media/{{.ID}}"></audio>{{end}}
+          {{if not (isImage .ContentType)}}<p class="media-print">{{mediaLabel $.Language .ContentType}} · {{$.Language.Text "Для воспроизведения откройте исходную ссылку для СТО." "Open the original workshop link to play this recording."}}</p>{{end}}
         </div>
         {{end}}
       </li>
@@ -118,16 +128,16 @@
 
   {{if .Retrofits}}
   <section aria-labelledby="sto-retrofits">
-    <div class="section-head"><h2 id="sto-retrofits">Модификации и дооснащение</h2><span class="meta">{{len .Retrofits}}</span></div>
+    <div class="section-head"><h2 id="sto-retrofits">{{$.Language.Text "Модификации и дооснащение" "Modifications and retrofits"}}</h2><span class="meta">{{len .Retrofits}}</span></div>
     <div class="list">
       {{range .Retrofits}}
       <article class="card">
         <h3>{{.Title}}</h3>
-        <span class="pill{{if eq .Status "completed"}} done{{end}}">{{status .Status}}</span>
+        <span class="pill{{if eq .Status "completed"}} done{{end}}">{{status $.Language .Status}}</span>
         {{if .Items}}
         <ul class="items">
           {{range .Items}}
-          <li><span>{{.Title}}{{with .SKU}} <span class="meta">· {{.}}</span>{{end}}</span><span class="state{{if .Done}} ok{{end}}">{{if .Done}}Готово{{else}}{{itemKind .Kind}} в плане{{end}}</span></li>
+          <li><span>{{.Title}}{{with .SKU}} <span class="meta">· {{.}}</span>{{end}}</span><span class="state{{if .Done}} ok{{end}}">{{if .Done}}{{$.Language.Text "Готово" "Done"}}{{else}}{{printf ($.Language.Text "%s в плане" "%s planned") (itemKind $.Language .Kind)}}{{end}}</span></li>
           {{end}}
         </ul>
         {{end}}
@@ -139,14 +149,14 @@
 
   {{if .Repairs}}
   <section aria-labelledby="sto-repairs">
-    <div class="section-head"><h2 id="sto-repairs">Связанные прошлые ремонты</h2><span class="meta">{{len .Repairs}}</span></div>
+    <div class="section-head"><h2 id="sto-repairs">{{$.Language.Text "Связанные прошлые ремонты" "Related past repairs"}}</h2><span class="meta">{{len .Repairs}}</span></div>
     <ol class="list">
       {{range .Repairs}}
       <li class="card">
-        <p class="meta"><time datetime="{{.DoneDate}}">{{date .DoneDate}}</time> · {{logKind .Kind}}{{with .OdometerKm}} · {{km .}}{{end}}</p>
+        <p class="meta"><time datetime="{{.DoneDate}}">{{$.Language.Date .DoneDate}}</time> · {{logKind $.Language .Kind}}{{with .OdometerKm}} · {{$.Language.Odometer .}}{{end}}</p>
         <h3>{{.Title}}</h3>
         {{if .Parts}}
-        <ul class="parts">{{range .Parts}}<li><span class="part-name">{{.Name}}</span>{{with .SKU}} · арт. {{.}}{{end}}{{with .Manufacturer}} · {{.}}{{end}}</li>{{end}}</ul>
+        <ul class="parts">{{range .Parts}}<li><span class="part-name">{{.Name}}</span>{{with .SKU}} · {{$.Language.Text "арт." "part no."}} {{.}}{{end}}{{with .Manufacturer}} · {{.}}{{end}}</li>{{end}}</ul>
         {{end}}
       </li>
       {{end}}
@@ -156,13 +166,13 @@
 
   {{if .Parts}}
   <section aria-labelledby="sto-parts">
-    <div class="section-head"><h2 id="sto-parts">Купленные детали</h2><span class="meta">{{len .Parts}}</span></div>
+    <div class="section-head"><h2 id="sto-parts">{{$.Language.Text "Купленные детали" "Purchased parts"}}</h2><span class="meta">{{len .Parts}}</span></div>
     <ul class="list">
       {{range .Parts}}
       <li class="card">
-        <p class="meta">{{zone .Zone}}{{with fitment .Side .Axle}} · {{.}}{{end}}</p>
+        <p class="meta">{{zone $.Language .Zone}}{{with fitment $.Language .Side .Axle}} · {{.}}{{end}}</p>
         <h3>{{.Name}}</h3>
-        <p class="note">{{if .Manufacturer}}{{.Manufacturer}} · {{end}}арт. {{.SKU}}</p>
+        <p class="note">{{if .Manufacturer}}{{.Manufacturer}} · {{end}}{{$.Language.Text "арт." "part no."}} {{.SKU}}</p>
       </li>
       {{end}}
     </ul>
@@ -170,8 +180,8 @@
   {{end}}
 
   <footer>
-    <span>Подборка для СТО · Чек-ин</span>
-    <span>Данные на {{date .Today}} · ссылка действует до {{date .ExpiresAt}}</span>
+    <span>{{$.Language.Text "Подборка для СТО · Чек-ин" "Workshop brief · Check-in"}}</span>
+    <span>{{printf ($.Language.Text "Данные на %s · ссылка действует до %s" "Current as of %s · link expires %s") ($.Language.Date .Today) ($.Language.Date .ExpiresAt)}}</span>
   </footer>
 </main>
 </body>

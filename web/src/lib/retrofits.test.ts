@@ -26,3 +26,12 @@ test("Сумма за пределами точности клиента не д
   assert.equal(totals.spent, null);
   assert.equal(totals.remaining, null);
 });
+
+test("linked refunds reduce retrofit spending and restore the budget, including a refund-only project", () => {
+  const payment = { amountKopecks: 50_000 };
+  const refund = { amountKopecks: 12_345, refundOfExpenseId: 4 };
+  const totals = retrofitTotals([], [payment, refund], 60_000);
+  assert.equal(totals.spent, 37_655);
+  assert.equal(totals.remaining, 22_345);
+  assert.equal(retrofitTotals([], [{ amountKopecks: 12_345, isRefund: true }], 0).spent, -12_345);
+});

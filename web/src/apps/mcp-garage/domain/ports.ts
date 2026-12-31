@@ -13,6 +13,7 @@ export type WriteTool = (
 
 export interface ActionTrigger {
   setDisabled(disabled: boolean): void;
+  focus(): void;
 }
 
 export interface ViewContext<TRoot = unknown> {
@@ -37,9 +38,13 @@ export interface ViewContext<TRoot = unknown> {
 export type ViewActions = Omit<ViewContext, "root">;
 
 export interface WidgetSurface {
+  isEditing(): boolean;
+  setLanguage(language: import("./locale").WidgetLanguage): void;
   setTheme(mode: "light" | "dark"): void;
   setCar(carId: number | null): void;
   setToast(text: string, kind?: string): void;
   clearView(): void;
+  focusHeading(): void;
+  rememberView(): () => boolean;
   showBack(onBack: () => void): void;
 }

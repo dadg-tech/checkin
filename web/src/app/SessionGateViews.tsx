@@ -2,7 +2,6 @@ import { BrandMark, Icon } from "../ui/Icon.tsx";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CarsResponse } from "@shared/types";
-import { OfflineBanner } from "../components/OfflineBanner.tsx";
 import { SupportLink } from "../components/TelegramLink.tsx";
 import { t } from "../lib/i18n.ts";
 import { carsKey, createCarScope } from "../lib/car-scope.ts";
@@ -31,20 +30,15 @@ export function SessionLoadingView() {
 
 interface SessionOfflineViewProps {
   isOnline: boolean;
-  onRetryConnection: () => void;
+  retrying: boolean;
   onRetry: () => void;
 }
 
-export function SessionOfflineView({ isOnline, onRetryConnection, onRetry }: SessionOfflineViewProps) {
+export function SessionOfflineView({ isOnline, retrying, onRetry }: SessionOfflineViewProps) {
   return (
     <div className="app-stage flex justify-center">
       <div className="app-viewport relative flex flex-col">
-        <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline="true">
-          <OfflineBanner
-            visible
-            isOffline={!isOnline}
-            onRetry={onRetryConnection}
-          />
+        <div className="app-canvas relative min-h-0 flex flex-col">
           <main className="auth-screen">
             <div className="auth-card">
               <div className="auth-brand grid gap-2">
@@ -59,6 +53,7 @@ export function SessionOfflineView({ isOnline, onRetryConnection, onRetry }: Ses
               <button
                 type="button"
                 className="auth-primary-btn"
+                disabled={retrying}
                 onClick={onRetry}
               >
                 {t("SessionGate.retry")}

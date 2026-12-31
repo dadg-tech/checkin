@@ -1,9 +1,11 @@
 import { language, t } from "../lib/i18n.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { expenseAmountKopecks } from "../lib/draft.ts";
 import { restoreFields, type StoredExpenseDraft } from "../lib/expense-drafts.ts";
 import { formatKopecks } from "../lib/money.ts";
+import { syncTelegramBackButton } from "../lib/telegram.ts";
+import { AlertDialog } from "../ui/AlertDialog.tsx";
 import { Icon } from "../ui/Icon.tsx";
 
 function ageLabel(updatedAt: number) {
@@ -16,6 +18,7 @@ function ageLabel(updatedAt: number) {
 }
 
 interface Props {
+  amountInputRef: RefObject<HTMLInputElement | null>;
   offers: StoredExpenseDraft[];
   cachedKey?: string;
   dirty: boolean;
@@ -23,7 +26,35 @@ interface Props {
   onDelete: (entry: StoredExpenseDraft) => void;
 }
 
-export function ExpenseDraftOffer({ offers, cachedKey, dirty, onResume, onDelete }: Props) {
+export function DeleteDraftButton({ amountInputRef, onDelete, sessionOnly }: {
+  amountInputRef: Props["amountInputRef"];
+  onDelete: () => void;
+  sessionOnly?: boolean;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  function cancel() {
+    setConfirm(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  }
+  useEffect(() => {
+    if (confirm) return syncTelegramBackButton(true, cancel, 2);
+  }, [confirm]);
+  return <>
+    <button ref={trigger} type="button" aria-label={sessionOnly ? t("ExpenseSheet.deleteDraft") : undefined} onClick={() => setConfirm(true)}>
+      {sessionOnly ? <Icon name="trash" size={18} /> : t("ExpenseDraftOffer.remove")}
+    </button>
+    {confirm && <AlertDialog title={sessionOnly ? t("ExpenseDraftOffer.confirmDelete") : t("PendingDrafts.confirmDismiss")}
+      cancelLabel={t("ExpenseSheet.cancel")} confirmLabel={t("ExpenseDraftOffer.remove")}
+      onCancel={cancel} onConfirm={() => {
+        setConfirm(false);
+        onDelete();
+        requestAnimationFrame(() => amountInputRef.current?.focus());
+      }} />}
+  </>;
+}
+
+export function ExpenseDraftOffer({ offers, cachedKey, dirty, onResume, onDelete, amountInputRef }: Props) {
   const [selected, setSelected] = useState<string>();
   const [confirm, setConfirm] = useState<string>();
   const [, tick] = useState(0);
@@ -79,7 +110,7 @@ export function ExpenseDraftOffer({ offers, cachedKey, dirty, onResume, onDelete
           <div className="draft-resume">
             {!checkJournal && <button type="button"
               onClick={() => dirty ? setConfirm(idempotencyKey) : onResume(entry)}>{t("ExpenseDraftOffer.continue")}</button>}
-            <button type="button" onClick={() => onDelete(entry)}>{t("ExpenseDraftOffer.remove")}</button>
+            <DeleteDraftButton key={`${idempotencyKey}:${entry.updatedAt}`} amountInputRef={amountInputRef} onDelete={() => onDelete(entry)} />
           </div>
         </>
       )}

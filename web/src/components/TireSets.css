@@ -35,6 +35,23 @@
   @apply flex-1 gap-[2px];
 }
 
+.tire-set-group { container-type: inline-size; }
+
+@container (width < 23rem) {
+  .tire-sets .tire-set-group .ios-row.tire-set-row {
+    @apply grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+  .tire-set-row .season-icon { grid-row: 1 / 3; }
+  .tire-set-row .tire-set-description { grid-area: 1 / 2; }
+  .tire-set-row .chevron { grid-area: 1 / 3 / 3 / 4; }
+  .tire-set-row .tire-set-usage {
+    @apply justify-items-start text-left wrap-anywhere;
+    grid-area: 2 / 2;
+  }
+}
+
 .tire-set-description > span,
 .tire-set-usage > span,
 .tire-history-row time,

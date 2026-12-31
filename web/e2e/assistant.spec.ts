@@ -1,5 +1,47 @@
 import { expect, test } from "./garage.ts";
 
+test("starting a conversation on desktop preserves a draft without a first message", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 768, "Wide assistant");
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749492100 } })).toBeOK();
+  await page.goto("/");
+  await page.locator("#tab-assistant").click();
+  const input = page.locator("#chat-input");
+  const draft = "Когда следующее ТО?";
+  await input.fill(draft);
+  await page.locator("[data-chat-new]").click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(page.locator("[data-chat-new]")).toBeHidden();
+  await page.locator("[data-chat-history]").click();
+  await page.locator("[data-thread='0']").click();
+  await expect(input).toHaveValue(draft);
+  await expect(input).toBeFocused();
+  await expect(page.locator(".bubble.user")).toHaveCount(0);
+});
+
+test("a quick question leaves the independent draft in place until explicitly sent", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 749493000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  await page.goto("/");
+  await page.locator("#tab-assistant").click();
+  const input = page.locator("#chat-input");
+  const draft = "Сравнить расходы за два месяца";
+  await input.fill(draft);
+  await page.locator(".ask-ideas button").first().press("Enter");
+  await expect(page.locator(".bubble.user")).toHaveCount(1);
+  await expect(input).toHaveValue(draft);
+  await page.locator("#tab-expenses").click();
+  await expect(page.locator("#mobile-view")).toHaveAttribute("aria-labelledby", "tab-expenses");
+  await page.locator("#tab-assistant").click();
+  await expect(input).toHaveValue(draft);
+  await expect(page.locator(".bubble.bot").first()).toBeVisible();
+  await input.press("Enter");
+  await expect(page.locator(".bubble.user").last()).toHaveText(draft);
+  await expect(input).toHaveValue("");
+});
+
 test("assistant example fills an editable draft and history starts with the sent question", async ({ page, browserName }) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact assistant only");
   await page.route("https://telegram.org/**", route => route.abort());
@@ -8,13 +50,14 @@ test("assistant example fills an editable draft and history starts with the sent
   await page.goto("/");
   await page.locator("#tab-assistant").tap();
   const input = page.locator("#chat-input");
-  const example = page.getByRole("button", { name: "Когда меняли свечи?", exact: true });
+  const example = page.getByRole("button", { name: "Подставить вопрос «Когда меняли свечи?»", exact: true });
   await example.tap();
   await expect(input).toBeFocused();
   await expect(input).toHaveCSS("box-shadow", "none");
   await expect(input).toHaveValue("Когда меняли свечи?");
   await expect(example).toBeHidden();
   await expect(page.locator(".bubble.user")).toHaveCount(0);
+  await expect(page.locator("[data-chat-voice]")).toBeVisible();
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   const send = page.locator(".ask-form .send-btn");
   await expect(send).toBeFocused();
@@ -22,18 +65,23 @@ test("assistant example fills an editable draft and history starts with the sent
   await input.fill("Когда меняли колодки?");
 
   const history = page.locator(".assistant-history-sheet");
-  await page.locator("[data-chat-history]").tap();
-  const first = history.getByRole("button", { name: "Задать первый вопрос" });
-  await expect(history.locator(".panel-body button")).toHaveCount(1);
-  await expect(history.locator(".mobile-empty")).toContainText("при перезагрузке, закрытии страницы или выходе из аккаунта");
-  expect((await first.boundingBox())!.y).toBeLessThan((await history.locator(".mobile-empty").boundingBox())!.y);
-  await first.tap();
-  await expect(input).toBeFocused();
-  await expect(input).toHaveValue("Когда меняли колодки?");
+  await expect(page.locator("[data-chat-history], [data-action=garage-list]")).toHaveCount(0);
   await send.tap();
   await expect(page.locator(".bubble.user")).toHaveText("Когда меняли колодки?");
   await page.locator("[data-chat-history]").tap();
-  await expect(history.locator(".ask-current span")).toHaveText("Когда меняли колодки?");
-  await expect(history.locator(".ask-current small")).toHaveText("Сейчас");
-  await expect(first).toBeHidden();
+  await expect(history.locator("[data-current-thread] .t")).toHaveText("Когда меняли колодки?");
+  await expect(history.locator("[data-current-thread] .m")).toHaveText("Сейчас");
+  await expect(history.locator(".mobile-empty")).toContainText("при перезагрузке, закрытии страницы или выходе из аккаунта");
+  expect((await history.boundingBox())!.y).toBeLessThan(60);
+  await page.keyboard.press("Escape");
+  await input.fill("Уточнить стоимость колодок");
+  await page.locator("[data-chat-new]").tap();
+  await expect(input).toHaveValue("");
+  await input.fill("Новый вопрос без отправки");
+  await page.locator("[data-chat-history]").tap();
+  await history.getByRole("button", { name: /Когда меняли колодки.*Черновик/ }).tap();
+  await expect(input).toHaveValue("Уточнить стоимость колодок");
+  await page.locator("[data-chat-history]").tap();
+  await history.getByRole("button", { name: /Новый вопрос без отправки.*Черновик/ }).tap();
+  await expect(input).toHaveValue("Новый вопрос без отправки");
 });

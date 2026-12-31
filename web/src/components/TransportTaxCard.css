@@ -14,7 +14,7 @@
   padding: 8px 12px;
   @apply frame-outline rounded-field surface-glass text-content;
   font: inherit;
-  font-size: var(--text-row);
+  font-size: max(16px, var(--text-row));
   font-variant-numeric: tabular-nums;
   @apply elevation-glass;
 }

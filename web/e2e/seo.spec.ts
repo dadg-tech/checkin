@@ -93,6 +93,6 @@ test("вошедший пользователь на корне не индек�
     data: { telegramId: 128000001, displayName: "Индексация" },
   })).toBeOK();
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeVisible();
+  await expect(page.locator(".home-dashboard .auto-head")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow, noarchive");
 });

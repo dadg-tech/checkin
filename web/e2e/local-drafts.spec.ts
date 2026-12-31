@@ -20,10 +20,11 @@ async function setup(page: Page, account: number, enabled = true) {
   const note = form.getByLabel("Комментарий", { exact: true });
   const odometer = form.getByLabel("Пробег, км");
   const save = expenseSave(page);
-  const toggle = page.getByRole("switch", { name: /Сохранять незавершённые расходы на этом устройстве в течение 30 минут/ });
   if (enabled) {
-    await openProfile(page);
+    const data = await openProfile(page, "data");
+    const toggle = data.getByRole("switch", { name: "Хранить незавершённые расходы 30 минут", exact: true });
     await toggle.click();
+    await expect(toggle).toBeChecked();
     await closeProfile(page);
   }
   async function fuel() {
@@ -50,7 +51,7 @@ test("незавершённая запись возвращается толь�
   async function selectCar(name: string) {
     await page.getByRole("tab", { name: "Ещё", exact: true }).click();
     await page.getByRole("button", { name: /^Мои авто/ }).click();
-    await page.getByRole("dialog", { name: "Автомобили" }).getByRole("button", { name }).click();
+    await page.getByRole("dialog", { name: "Мои авто", exact: true }).getByRole("button", { name }).click();
   }
   await selectCar(car.name);
   const resume = form.getByRole("button", { name: /Вернуть черновик/ });
@@ -73,6 +74,31 @@ test("незавершённая запись возвращается толь�
 function drafts(page: Page) {
   return page.evaluate(() => Object.keys(localStorage)
     .filter(key => key.startsWith("checkin:expense:add:")).map(key => localStorage.getItem(key)));
+}
+
+for (const persisted of [false, true]) {
+  test(`удаление черновика ${persisted ? "на устройстве" : "в памяти"} требует подтверждения и возвращает фокус`, async ({ page }) => {
+    const { add, amount, form, offer } = await setup(page, persisted ? 752040000 : 752042000, persisted);
+    await add();
+    await amount.fill("5600");
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await add();
+    const remove = persisted ? offer.getByRole("button", { name: "Удалить" })
+      : form.getByRole("button", { name: "Удалить черновик" });
+    await remove.click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm.getByRole("button", { name: "Отмена" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    await expect(remove).toBeFocused();
+    expect(await drafts(page)).toHaveLength(persisted ? 1 : 0);
+    await remove.click();
+    await confirm.getByRole("button", { name: "Удалить" }).click();
+    await expect(remove).toBeHidden();
+    await expect(amount).toBeFocused();
+    expect(await drafts(page)).toEqual([]);
+  });
 }
 
 test("после перезагрузки только Продолжить возвращает показания, флаги, дату и цену", async ({ page }) => {
@@ -170,12 +196,25 @@ test("прерванный расход с заметкой требует пр�
   await expect(queue.getByRole("button", { name: "Изменить" })).toHaveCount(0);
   await expect(queue.getByRole("button", { name: "Подтвердить" })).toBeDisabled();
   await expect(queue).toContainText("Проверьте журнал");
+  await reopened.getByRole("tab", { name: "Ещё", exact: true }).click();
   await reopened.locator("[data-documents-inbox]").click();
   const inbox = reopened.getByRole("region", { name: "Входящие документы" });
   await expect(inbox).toContainText("Проверьте журнал");
   await expect(inbox).not.toContainText("Все документы проверены");
   await expect(inbox).not.toContainText("Документов пока нет.");
-  await inbox.getByRole("button", { name: "Убрать" }).click();
+  const dismiss = inbox.getByRole("button", { name: "Убрать", exact: true });
+  const cancel = inbox.getByRole("button", { name: "Отмена", exact: true });
+  await dismiss.click();
+  await expect(inbox.getByRole("alert")).toHaveText("Удалить черновик с устройства?");
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(dismiss).toBeFocused();
+  await expect(inbox).toContainText("Проверьте журнал");
+  await dismiss.click();
+  await inbox.getByRole("button", { name: "Удалить", exact: true }).click();
+  const notice = inbox.getByRole("status").filter({ hasText: "Черновик убран." });
+  await expect(notice).toBeVisible();
+  await expect(notice).toBeFocused();
   await expect(inbox).toContainText("Документов пока нет.");
 });
 

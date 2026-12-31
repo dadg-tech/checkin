@@ -5,9 +5,17 @@ import {
   findTransportTaxRegion,
   nextTaxDeadlineDate,
   parseHorsepower,
+  parseManualHorsepower,
   taxYearForDeadline,
   transportTaxRegions,
 } from "./transport-tax.ts";
+
+test("manual horsepower validates the whole entry without changing its magnitude", () => {
+  for (const raw of ["98,5", "98.5", "-98", "98 hp", "1e2", "14999", "29", "1501", ""]) {
+    assert.equal(parseManualHorsepower(raw), null);
+  }
+  for (const hp of [30, 98, 1500]) assert.equal(parseManualHorsepower(String(hp)), hp);
+});
 
 test("horsepower parses common engine spec markers and stays inside safe bounds", () => {
   assert.equal(parseHorsepower("B48 2.0 184 л.с."), 184);

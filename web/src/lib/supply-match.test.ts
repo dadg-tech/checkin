@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Supply } from "@shared/types";
-import { buildPlanCandidateFromSupply, inferZoneFromWork, matchSuppliesForWork, missingConsumablesForWork } from "./supply-match.ts";
+import { buildPlanCandidateFromSupply, inferZoneFromWork, matchSuppliesForWork, missingConsumablesForWork, supplyNameWithSku, supplyPart } from "./supply-match.ts";
 
 function lot(name: string, quantity = 1): Supply {
   return { id: 1, name, quantity, unit: "pcs", location: "garage", purchaseDate: "2026-12-01", expenseId: null };
@@ -27,7 +27,19 @@ test("infers zones and creates a candidate with an actual SKU or a placeholder",
     zone: "engine", name: "Фильтр W712-95", sku: "W712-95", manufacturer: "",
   });
   assert.equal(buildPlanCandidateFromSupply("Масло 5W-30 1000ml", "engine").sku, "Уточнить артикул");
+  assert.deepEqual(buildPlanCandidateFromSupply("Фильтр SKU: 00-47 / B", "engine"), {
+    zone: "engine", name: "Фильтр", sku: "00-47 / B", manufacturer: "",
+  });
   assert.equal(buildPlanCandidateFromSupply("а".repeat(140), "engine").name.length, 120);
+});
+
+test("supply names round-trip a cart SKU without duplicating or truncating it", () => {
+  const name = supplyNameWithSku("Фильтр SKU: old", "00-47 / B");
+  assert.ok(name);
+  assert.deepEqual(supplyPart(name), { name: "Фильтр", sku: "00-47 / B" });
+  assert.equal(supplyNameWithSku("Масло", ""), "Масло");
+  assert.equal(supplyNameWithSku("A".repeat(110), "0042")?.length, 120);
+  assert.equal(supplyNameWithSku("A".repeat(111), "0042"), null);
 });
 
 test("reports each missing consumable even when another one is in stock", () => {

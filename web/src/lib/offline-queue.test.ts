@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 import type { CreateExpenseRequest, ExpenseCategory } from "@shared/types";
 import { ApiError, getErrorMessage, NetworkError, isRetryableWriteError } from "./api.ts";
@@ -7,10 +8,10 @@ import {
   classifyQueueError,
   clearOfflineQueueForUser,
   createOfflineQueueStorage,
-  MemoryOfflineQueueStorage,
   OfflineQueueEngine,
   OTHER_ACCOUNT_RETENTION_MS,
   pruneOtherAccountsQueue,
+  rejectedExpense,
   sendOfflineOperation,
   SYNCED_MAX_RECORDS,
   SYNCED_RETENTION_MS,
@@ -34,9 +35,83 @@ import {
   RETRY_CAP_MS,
   retryDelay,
   safeParseOfflineOperation,
+  type NewOfflineOperation,
   type OfflineOperation,
   type OfflineQueuePayload,
 } from "./offline-queue-model.ts";
+
+function sameOperation(current: OfflineOperation | undefined, expected: OfflineOperation): current is OfflineOperation {
+  return current?.seq === expected.seq && current.id === expected.id &&
+    current.userId === expected.userId && current.carId === expected.carId;
+}
+
+function canReplace(current: OfflineOperation | undefined, original: OfflineOperation, next: OfflineOperation): boolean {
+  if (!sameOperation(current, original) || current.state.status !== "failed" || original.state.status !== "failed" ||
+    current.state.failedAt !== original.state.failedAt || current.state.code !== original.state.code ||
+    next.seq !== current.seq || next.id === current.id || next.userId !== current.userId || next.carId !== current.carId ||
+    next.state.status !== "pending" || (next.payload.kind !== "fuel" && next.payload.kind !== "expense")) return false;
+  const body = rejectedExpense(current);
+  return !!body && (body.ledgerCurrency ?? "RUB") === (next.payload.body.ledgerCurrency ?? "RUB");
+}
+
+function clone<T>(value: T): T {
+  if (typeof structuredClone === "function") return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+class MemoryOfflineQueueStorage implements OfflineQueueStorage {
+  private records = new Map<number, OfflineOperation>();
+  private nextSeq = 1;
+
+  async list(): Promise<OfflineOperation[]> {
+    return Array.from(this.records.values())
+      .sort((a, b) => a.seq - b.seq)
+      .map(clone);
+  }
+
+  async add(operation: NewOfflineOperation): Promise<OfflineOperation> {
+    const seq = this.nextSeq;
+    const parsed = parseOfflineOperation({ ...operation, seq });
+    if (Array.from(this.records.values()).some((record) => record.id === parsed.id)) {
+      throw new Error("duplicate offline operation id");
+    }
+    this.nextSeq++;
+    this.records.set(seq, clone(parsed));
+    return clone(parsed);
+  }
+
+  async update(operation: OfflineOperation): Promise<boolean> {
+    const parsed = parseOfflineOperation(operation);
+    const current = this.records.get(parsed.seq);
+    if (!sameOperation(current, parsed) || current.state.status === "synced") return false;
+    this.records.set(parsed.seq, { ...current, state: parsed.state });
+    return true;
+  }
+
+  async replaceRejected(original: OfflineOperation, replacement: OfflineOperation): Promise<boolean> {
+    const next = parseOfflineOperation(replacement);
+    if (!canReplace(this.records.get(original.seq), original, next) ||
+      [...this.records.values()].some(record => record.id === next.id)) return false;
+    this.records.set(original.seq, clone(next));
+    return true;
+  }
+
+  async remove(operation: OfflineOperation, unsentOnly = false): Promise<boolean> {
+    const current = this.records.get(operation.seq);
+    return sameOperation(current, operation) && (!unsentOnly || current.state.status !== "synced") &&
+      this.records.delete(operation.seq);
+  }
+
+  async clearUser(userId: number): Promise<void> {
+    for (const [seq, record] of this.records) {
+      if (record.userId === userId) this.records.delete(seq);
+    }
+  }
+
+  async clearAll(): Promise<void> {
+    this.records.clear();
+  }
+}
 
 const fuelBody: CreateExpenseRequest = {
   category: "fuel",
@@ -96,6 +171,67 @@ async function enqueuePayload(
     payload,
   });
 }
+
+test("stored queue errors and both device confirmations follow the current English language", () => {
+  const result = spawnSync(process.execPath, ["--input-type=module", "--eval", `
+    Object.defineProperty(globalThis, "localStorage", { value: { getItem: key => key === "checkin.language" ? "en" : null } });
+    const { classifyQueueError, queueFailureMessage } = await import("${new URL("./offline-queue.ts", import.meta.url).href}");
+    const { ApiError } = await import("${new URL("./api.ts", import.meta.url).href}");
+    const { t } = await import("${new URL("./i18n.ts", import.meta.url).href}");
+    console.log(queueFailureMessage({ status: "failed", code: "unauthorized", message: "Войдите снова", failedAt: 1 }));
+    console.log(queueFailureMessage({ status: "failed", code: "validation_error", message: "Проверьте сумму", httpStatus: 400, failedAt: 1 }));
+    console.log(classifyQueueError(new ApiError(503, "internal_error", "Server detail")).message);
+    console.log(t("R5Capture.savedRetry"), t("R5Capture.savedOffline"));
+  `], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Sign in again/);
+  assert.match(result.stdout, /retry automatically/);
+  assert.doesNotMatch(result.stdout, /Server detail|offline|connection/i);
+  assert.doesNotMatch(result.stdout, /[А-Яа-я]|undefined/);
+  assert.equal(result.stdout.match(/Saved on this device/g)?.length, 2);
+});
+
+test("repair replaces only the original rejected expense, with a fresh key and the same queue slot", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => { throw new ApiError(400, "validation_error", "Проверьте"); }, () => 1000);
+  await enqueuePayload(engine, expensePayload());
+  await engine.drain();
+  const [original] = await engine.list();
+  assert.ok(original && original.state.status === "failed");
+  const repair = {
+    id: generateIdempotencyKey(), carId: original.carId, carName: original.carName,
+    date: original.date, payload: expensePayload("wash"), replacementFor: original,
+  };
+  await assert.rejects(engine.enqueue({ ...repair, id: original.id }));
+  await assert.rejects(engine.enqueue({ ...repair, carId: 99 }));
+  await assert.rejects(engine.enqueue({ ...repair, payload: { kind: "fuel", body: { ...fuelBody, amountKopecks: -1 } } }));
+  await assert.rejects(engineFor(storage, 8, async () => {}, () => 1000).enqueue(repair));
+  assert.deepEqual(await engine.list(), [original]);
+  const replacement = await engine.enqueue(repair);
+  assert.equal(replacement.state.status, "pending");
+  assert.equal(replacement.seq, original.seq);
+  assert.equal(replacement.payload.kind, "expense");
+  assert.equal(replacement.id, repair.id);
+  await assert.rejects(engine.enqueue({ ...repair, id: generateIdempotencyKey() }));
+  assert.deepEqual(await engine.list(), [replacement]);
+  await engine.drain();
+  assert.equal(await engine.retry(original.seq, original.id), null);
+  assert.equal((await engine.list())[0]?.state.status, "failed");
+});
+
+test("repair cannot overwrite a retry started by another tab", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => { throw new ApiError(422, "validation_error", "Проверьте"); }, () => 1000);
+  await enqueuePayload(engine, expensePayload());
+  await engine.drain();
+  const [original] = await engine.list();
+  assert.ok(original && original.state.status === "failed");
+  const retry = await engine.retry(original.seq);
+  await assert.rejects(engine.enqueue({
+    ...original, payload: expensePayload("wash"), id: generateIdempotencyKey(), replacementFor: original,
+  }));
+  assert.deepEqual(await engine.list(), [retry]);
+});
 
 test("queued expenses retain explicit trip membership and exclusion", () => {
   for (const tripId of [24, 0]) {
@@ -352,6 +488,19 @@ test("removing a queued op while another is in flight prevents sending or resurr
   assert.deepEqual(sent, [1]);
 });
 
+test("confirming deletion cannot remove another operation or one already synced", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => ({ resultId: 10 }), () => 5_000);
+  const operation = await enqueuePayload(engine, expensePayload());
+
+  assert.equal(await engine.remove(operation.seq, "a-different-operation"), false);
+  await engine.drain();
+
+  assert.equal(await engine.remove(operation.seq, operation.id), false);
+  assert.equal(await storage.remove(operation, true), false);
+  assert.equal((await engine.list())[0]?.state.status, "synced");
+});
+
 test("next retry timer waits for each car's head operation", () => {
   const waitingHead = baseOperation({
     seq: 1, carId: 12,
@@ -419,6 +568,7 @@ test("terminal failure does not block later ops, retryable failure blocks the ca
   if (pending.state.status === "pending") {
     assert.equal(pending.state.attempts, 1);
     assert.equal(pending.state.nextAttemptAt, 10_000 + 500);
+    assert.equal(pending.state.lastError, "Не удалось отправить запись. Повторим автоматически.");
   }
   // Not due yet: nothing is sent.
   await engine.drain();

@@ -16,6 +16,7 @@ import { useSaveTripMutation, useTripExpensesQuery, useTripsQuery } from "../lib
 import { distanceFactor } from "../lib/regional.ts";
 import { tripFormSchema } from "../lib/trips.ts";
 import { Sheet } from "../ui/Sheet.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { ExpenseRow } from "./ExpenseRow.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
@@ -212,12 +213,15 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
   const submitting = useRef(false);
   const save = useSaveTripMutation();
   const currentKm = Math.max(car.odometerKm, finishing ? finishing.startOdometerKm + finishing.distanceKm : 0);
-  const { control, register, handleSubmit, watch, formState: { errors } } = useForm({
+  const { control, register, handleSubmit, watch, formState: { errors, isDirty } } = useForm({
     values: { name: finishing?.name ?? "", odometerKm: currentKm ? String(currentKm) : "", budget: "" },
     resetOptions: { keepDirtyValues: true },
     resolver: zodResolver(tripFormSchema(currentKm)),
   });
   const finishKm = finishing ? parseOdometerKm(watch("odometerKm")) : null;
+  const { requestClose, discardDialog } = useDiscardChanges({
+    dirty: isDirty, busy: save.isPending, onClose: onBack, telegram: true,
+  });
   const send = async (input: Parameters<typeof save.mutateAsync>[0]) => {
     if (submitting.current || disabled) return;
     submitting.current = true;
@@ -237,9 +241,9 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
       : { body: { ...body, utcOffsetMinutes }, idempotencyKey });
   });
   return (
-    <Sheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finishTrip") : t("TripsSheet.startTrip")} onClose={onBack}
+    <Sheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finishTrip") : t("TripsSheet.startTrip")} onClose={requestClose}
       dismissDisabled={save.isPending}
-      leftAction={<button type="button" className="sheet-nav-btn left" disabled={save.isPending} onClick={onBack}>{t("TripsSheet.back")}</button>}
+      leftAction={<button type="button" className="sheet-nav-btn left" disabled={save.isPending} onClick={requestClose}>{t("TripsSheet.back")}</button>}
       bottomAction={
         <>
           {save.error && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}{retryStart && <p>{t("TripsSheet.startNotConfirmed")}</p>}</div>}
@@ -280,18 +284,19 @@ function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry,
         )}
         <p className="maintenance-meta">{t("TripsSheet.theNewReadingWillBeSavedToThe")}</p>
       </form>
+      {discardDialog}
     </Sheet>
   );
 }
 
 export default function TripsSheet({ car, archived, offline, onClose, onAddExpense, onEditExpense }: Props) {
-  const { readOnly, canChangeRecord } = useGarageAccess();
+  const { readOnly, canWriteNonFuel, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const [view, setView] = useState<View>({ kind: "list" });
   const active = trips.data?.items.find((trip) => !trip.endDate);
   const requested = "id" in view ? trips.data?.items.find((item) => item.id === view.id) : undefined;
   const selected = requested?.endDate && (view.kind === "summary" || view.kind === "finish") ? requested : undefined;
-  const writable = !readOnly && !archived;
+  const writable = canWriteNonFuel && !archived;
   const canFinish = !!active && writable && canChangeRecord(active.createdBy);
   const disconnected = offline || trips.isPaused;
   const disabled = disconnected || !trips.data || trips.isError;
@@ -318,14 +323,15 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
       onClose={selected ? back : onClose}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("TripsSheet.close")}</button>}
       rightAction={selected && <button className="sheet-nav-btn right" type="button" onClick={back}>{t("TripsSheet.backToList")}</button>}
-      bottomAction={active && !selected && writable && (
+      bottomAction={active && !selected && !archived && !readOnly && (
         <div className="trip-actions flex items-center justify-between flex-wrap gap-x-2 gap-y-1 min-w-0">
-          <button type="button" className="sheet-primary-btn" disabled={disabled} onClick={onAddExpense}>{t("TripsSheet.addExpense")}</button>
+          <button type="button" className="sheet-primary-btn" disabled={disabled} onClick={onAddExpense}>{writable ? t("TripsSheet.addExpense") : t("MoneyData.fuel")}</button>
           {canFinish && <button type="button" className="maintenance-action" disabled={disabled}
             onClick={() => setView({ kind: "finish", id: active.id })}>{t("TripsSheet.finishTrip")}</button>}
         </div>
       )}>
       <div className="trip-sheet-content">
+        {view.kind === "finish" && selected && <p role="alert">{t("R5Service.tripFinishedElsewhere")}</p>}
         <TripQueryNotice offline={disconnected} offlineText={t("TripsSheet.connectToUpdateTrips")}
           error={trips.error} fetching={trips.isFetching} onRetry={retry} />
         {trips.isLoading && !disconnected && <p className="maintenance-meta" role="status">{t("TripsSheet.loadingTrips")}</p>}

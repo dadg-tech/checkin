@@ -18,8 +18,8 @@ export interface RepairVsSellInput {
 }
 
 export interface RepairVsSellResult {
-  verdict: RepairSellVerdict;
-  verdictLabel: string;
+  verdict: RepairSellVerdict | null;
+  verdictLabel: string | null;
   marketPriceKopecks: number;
   priceMonth: string;
   priceStale: boolean;
@@ -78,11 +78,11 @@ export function calculateRepairVsSell(input: RepairVsSellInput): RepairVsSellRes
   const upcomingReserveKopecks = Math.round(nonNegative(input.upcomingReserveKopecks));
   const projectedBurdenKopecks = annualServiceKopecks + upcomingReserveKopecks;
   const rawSharePercent = (projectedBurdenKopecks / price.priceKopecks) * 100;
-  const verdict = repairSellVerdict(rawSharePercent);
+  const verdict = days >= 365 ? repairSellVerdict(rawSharePercent) : null;
   const sharePercent = Math.round(rawSharePercent * 10) / 10;
   return {
     verdict,
-    verdictLabel: REPAIR_SELL_VERDICT_LABELS[verdict],
+    verdictLabel: verdict ? REPAIR_SELL_VERDICT_LABELS[verdict] : null,
     marketPriceKopecks: price.priceKopecks,
     priceMonth: price.month,
     priceStale: price.stale,

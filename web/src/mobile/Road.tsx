@@ -8,7 +8,7 @@ import { t } from "../lib/i18n.ts";
 import { formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
 import { useParkingQuery, useTripsQuery } from "../lib/queries.ts";
 import { tripDates } from "../lib/trips.ts";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadStatus, RoadTripDetails, RoadTripExpenses, RoadTripSplit, tripCostLabel, tripCostPerDistance } from "./RoadTripDetails.tsx";
 import { RoadTripForm, TripStart } from "./RoadTripForm.tsx";
@@ -23,8 +23,10 @@ type Overlay = { kind: "start" }
   | { kind: "expense"; id: number; expense: Expense; standalone?: boolean };
 
 export default function Road() {
-  const { back, car, user, isArchived, isOnline, notify, platform, openExpense, openParking, sheets } = useMobile();
-  const { readOnly, canChangeRecord } = useGarageAccess();
+  const { car, user, isArchived, isOnline } = useWorkspaceSession();
+  const { back, notify, openExpense, openParking } = useWorkspaceNavigationContext();
+  const { sheets } = useWorkspaceFeatures();
+  const { canAddExpense, canWriteNonFuel, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const { data: parking } = useParkingQuery(car.id);
   const parked = parking?.active;
@@ -32,7 +34,7 @@ export default function Road() {
   const [returnFocus, setReturnFocus] = useState<number>();
   const active = trips.data?.items.find(trip => !trip.endDate);
   const past = trips.data?.items.filter(trip => trip.endDate);
-  const writable = !readOnly && !isArchived;
+  const writable = canWriteNonFuel && !isArchived;
   const canFinish = writable && active && canChangeRecord(active.createdBy);
   const offline = !isOnline || trips.isPaused;
   const disabled = offline || trips.isError;
@@ -51,7 +53,9 @@ export default function Road() {
       <div className="road-primary contents">
         {(writable || parked) && <button type="button" className="auto-row road-trip road-parking-action" data-action="parking" aria-haspopup="dialog" onClick={openParking}>
           <Glyph name="parking" />
-          <span>{parked ? <>{t("Road.manageParking")}<small>{t("Road.extendTheTimerOrFinish")}</small></>
+          <span>{parked ? writable && canChangeRecord(parked.createdBy)
+            ? <>{t("Road.manageParking")}<small>{t("Road.extendTheTimerOrFinish")}</small></>
+            : <>{t("Home.parking")}<small>{parked.spotNote || parked.zoneCode}</small></>
             : <>{t("Road.iParked")}<small>{t("Road.saveYourSpotAndSetATimer")}</small></>}</span>
           {parked && <MobileParkingClock session={parked} />}
           <Glyph name="chevron-right" className="sm" />
@@ -66,15 +70,16 @@ export default function Road() {
             <div className="mobile-trip-budget tabular-nums" data-over={balance !== null && balance < 0 ? "" : undefined}>
               <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> <span>{t("Road.of")} {money(budget)}</span></>}</span>
               {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
-                aria-label={t("Road.budgetUsed")} />}
+                aria-label={t("Road.budgetUsed")}
+                aria-valuetext={`${money(active.totalKopecks)} ${t("Road.of")} ${money(budget)}${balance !== null && balance < 0 ? ` · ${t("Road.overBudget")}` : ""}`} />}
             </div>
             <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto">
               {balance !== null && <div><dt>{balance < 0 ? t("Road.overBudget") : t("Road.remaining")}</dt><dd>{money(Math.abs(balance))}</dd></div>}
               <div><dt>{tripCostLabel()}</dt><dd>{tripCostPerDistance(active)}</dd></div>
             </dl>
-            {writable && (canFinish || platform !== "mobile") && <div className="mobile-trip-actions">
-              {platform !== "mobile" && <button className="btn-primary" type="button" data-action="add-expense" disabled={disabled}
-                onClick={() => openExpense(active.id)}>{t("Road.addExpense")}</button>}
+            {canAddExpense && !isArchived && <div className="mobile-trip-actions">
+              <button className="btn-primary" type="button" data-action="add-expense" disabled={disabled}
+                onClick={() => openExpense(active.id)}>{writable ? t("Road.addExpense") : t("MoneyData.fuel")}</button>
               {canFinish && <button className="mobile-text-button" type="button" data-action="end-trip" aria-haspopup="dialog" disabled={disabled}
                 onClick={() => setOverlay({ kind: "finish", id: active.id })}>{t("Road.finish")}</button>}
             </div>}
@@ -87,7 +92,7 @@ export default function Road() {
               setOverlay({ kind: "expense", expense, id: active.id });
             }}
               empty={writable ? t("Road.noExpensesYetAddTheFirstOneTo") : t("TripsSheet.noExpensesForThisTrip")} />
-            <button className="mobile-text-button" type="button" onClick={() => setOverlay({ kind: "split", id: active.id })}>
+            <button className="mobile-text-button" type="button" aria-haspopup="dialog" onClick={() => setOverlay({ kind: "split", id: active.id })}>
               {t("TripsSheet.sharedExpensesAndTransfers")}
             </button>
           </section>
@@ -117,7 +122,9 @@ export default function Road() {
       </section>}
     </div>
     {overlay?.kind === "start" && <TripStart onClose={close} />}
-    {overlay?.kind === "finish" && canFinish && overlay.id === active.id && <RoadTripForm key={active.id} trip={active} offline={offline} onClose={close}
+    {overlay?.kind === "finish" && selected && (selected.endDate || (canFinish && selected.id === active.id)) &&
+      <RoadTripForm key={selected.id} trip={selected} offline={offline} onClose={close}
+      onOpenSaved={() => setOverlay({ kind: "trip", id: selected.id })}
       onSaved={trip => {
         close();
         notify(t("Road.tripFinishedFormatOdometerKm", { formatOdometerKm: formatOdometerKm(trip.distanceKm) }));

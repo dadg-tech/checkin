@@ -6,6 +6,7 @@ import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { CopyField } from "./TokenControls.tsx";
+import { useProfileDraft } from "./ProfileDrafts.ts";
 import "./WebhookSection.css";
 
 const events = [
@@ -32,20 +33,21 @@ interface Props {
   cars: CarOption[];
   isOnline: boolean;
   readOnly: boolean;
+  initiallyOpen?: boolean;
 }
 
 export default function WebhookSection(props: Props) {
   const panel = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(props.initiallyOpen ?? false);
   // Collapsing must not discard a signing secret that is shown only once.
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(props.initiallyOpen ?? false);
   return (
     <section className="form-group" aria-label={t("Webhooks.title")}>
-      <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={open}
+      {props.initiallyOpen ? <h3 className="integration-heading">{t("Webhooks.title")}</h3> : <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={open}
         aria-controls={panel} onClick={() => { setOpen(!open); setOpened(true); }}>
         {t("Webhooks.title")}
         <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
-      </button>
+      </button>}
       <div id={panel} hidden={!open}>
         {opened && <WebhookPanel {...props} />}
       </div>
@@ -55,6 +57,8 @@ export default function WebhookSection(props: Props) {
 
 function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
   const [secret, setSecret] = useState("");
+  const [dirty, setDirty] = useState(false);
+  useProfileDraft(dirty);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,6 +98,7 @@ function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
       const result = await webhooksApi.createWebhook({
         url: String(form.get("url")).trim(), events: selected, ...(carId ? { carId } : {}),
       });
+      setDirty(false);
       setSecret(result.secret);
     });
   }
@@ -119,7 +124,10 @@ function WebhookPanel({ userId, cars, isOnline, readOnly }: Props) {
           </button>
         </div>
       ) : !readOnly && list.data && (
-        <form className="mcp-form" onSubmit={create}>
+        <form className="mcp-form" onSubmit={create} onChange={event => {
+          const fields = new FormData(event.currentTarget);
+          setDirty(Boolean(fields.get("url") || fields.get("carId") || events.some(([id]) => fields.has(id))));
+        }}>
           <label>{t("Webhooks.url")}
             <input name="url" type="url" required maxLength={2048} pattern="https://.+" placeholder="https://example.org/checkin"
               autoComplete="off" spellCheck={false} disabled={locked} />

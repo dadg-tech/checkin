@@ -91,10 +91,6 @@ export function consumeAnchor(key: string, maxAgeMs = ANCHOR_MAX_AGE_MS): RectSn
   return snapshot;
 }
 
-export function clearAnchor(key: string): void {
-  anchors.delete(key);
-}
-
 function clearInline(target: HTMLElement): void {
   target.style.transform = "";
   target.style.opacity = "";

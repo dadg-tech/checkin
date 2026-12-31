@@ -1,3 +1,4 @@
+import { supportedLanguage, t, type WidgetLanguage } from "../domain/locale";
 import type { McpBridgePort } from "../domain/ports";
 import { isRecord } from "../domain/types";
 import type {
@@ -59,7 +60,7 @@ function resultData(result: unknown): unknown {
 
 function unwrapResult(value: unknown): unknown {
   if (isRecord(value) && value.isError)
-    throw new Error(parseContentText(value) || "Инструмент вернул ошибку.");
+    throw new Error(parseContentText(value) || t("Инструмент вернул ошибку.", "The tool returned an error."));
   return resultData(value);
 }
 
@@ -83,7 +84,7 @@ export function createMcpBridge(main: HTMLElement): McpBridgePort {
       const timer = setTimeout(() => {
         pendingCalls.delete(id);
         reject(
-          new Error("Хост не ответил на вызов инструмента. Повторите попытку."),
+          new Error(t("Хост не ответил на вызов инструмента. Повторите попытку.", "The host did not respond. Try again.")),
         );
       }, 30000);
       pendingCalls.set(id, { resolve, reject, timer });
@@ -105,23 +106,38 @@ export function createMcpBridge(main: HTMLElement): McpBridgePort {
       );
     }
     throw new Error(
-      "Этот клиент не поддерживает вызов инструментов из приложения.",
+      t("Этот клиент не поддерживает вызов инструментов из приложения.", "This client cannot call tools from the app."),
     );
   }
 
   function start(emit: (event: HostEvent) => void) {
     let legacyInput: unknown;
     let legacyOutput: unknown;
+    let language: WidgetLanguage | undefined;
+    let hostLanguage: WidgetLanguage | undefined;
 
-    function theme(value: unknown) {
+    function localize(metadata?: unknown) {
+      const next = hostLanguage ?? supportedLanguage(metadata) ?? supportedLanguage(navigator.language) ?? "ru";
+      if (next === language) return;
+      language = next;
+      emit({ kind: "locale", language });
+    }
+
+    function context(value: unknown) {
       const ctx = value as HostContext | null | undefined;
       const mode = ctx?.theme || ctx?.colorScheme || ctx?.hostContext?.theme;
       if (mode === "light" || mode === "dark") emit({ kind: "theme", mode });
+      const locale = ctx?.locale ?? ctx?.hostContext?.locale;
+      if (locale != null) {
+        hostLanguage = supportedLanguage(locale);
+        localize();
+      }
     }
 
     function legacy() {
       const host = legacyHost();
-      theme(host);
+      context(host);
+      localize(host?.toolResponseMetadata?.["openai/locale"]);
       const inputChanged = host?.toolInput !== legacyInput;
       if (inputChanged) {
         legacyInput = host?.toolInput;
@@ -166,7 +182,7 @@ export function createMcpBridge(main: HTMLElement): McpBridgePort {
         if (event.origin !== "null") origin = event.origin;
         ready = true;
         const result = isRecord(msg.result) ? msg.result : {};
-        theme(result.hostContext || msg.result);
+        context(result.hostContext || msg.result);
         if (isRecord(result.toolInfo) && result.toolInfo.name) {
           emit({ kind: "tool-name", name: String(result.toolInfo.name) });
         }
@@ -194,7 +210,7 @@ export function createMcpBridge(main: HTMLElement): McpBridgePort {
         pendingCalls.delete(msg.id);
         clearTimeout(pending.timer);
         if (msg.error)
-          pending.reject(new Error(msg.error.message || "Ошибка хоста."));
+          pending.reject(new Error(msg.error.message || t("Ошибка хоста.", "Host error.")));
         else pending.resolve(msg.result);
         return;
       }
@@ -202,7 +218,7 @@ export function createMcpBridge(main: HTMLElement): McpBridgePort {
         msg.params && typeof msg.params === "object" ? msg.params : {};
       if (msg.method === "ui/notifications/host-context-changed") {
         const hostContext = isRecord(params) ? params.hostContext : undefined;
-        theme(hostContext || msg.params);
+        context(hostContext || msg.params);
       }
       if (
         msg.method === "ui/notifications/tool-input" ||
@@ -223,6 +239,7 @@ export function createMcpBridge(main: HTMLElement): McpBridgePort {
         emit({ kind: "input", args, name, resetNavigation: true });
       }
       if (msg.method === "ui/notifications/tool-result") {
+        if (isRecord(params) && isRecord(params._meta)) localize(params._meta["openai/locale"]);
         if (isRecord(params) && params.isError)
           emit({ kind: "error", text: parseContentText(params) });
         else emit({ kind: "result", data: resultData(params) });

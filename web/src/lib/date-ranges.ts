@@ -31,6 +31,15 @@ function monthDateRange(monthIso: string): { from: string; to: string } {
   };
 }
 
+// The same number of elapsed days must exist in both months.
+export function monthComparisonRange(month: string, today: string) {
+  const ranges = computePresetRanges("month_prev", month);
+  if (month > today.slice(0, 7)) return null;
+  if (ranges.to < today) return ranges;
+  const compareTo = ranges.compareFrom.slice(0, 7) + today.slice(7);
+  return compareTo <= ranges.compareTo ? { ...ranges, to: today, compareTo } : null;
+}
+
 export function computePresetRanges(preset: Exclude<ComparePreset, "custom">, monthIso: string): DateRangePair {
   const [yStr, mStr] = monthIso.split("-");
   const year = Number(yStr);

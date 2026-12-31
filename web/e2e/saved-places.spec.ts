@@ -25,6 +25,32 @@ async function openRoad(page: Page) {
   await expect(page.locator(".road-places")).toBeVisible();
 }
 
+test("saved places distinguish a failed first load from unavailable updates to cached places", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 749734000 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  let available = false;
+  await page.route("**" + path + "/saved-places", route => available
+    ? route.fulfill({ json: { places: [seededPlace], updatedAt: 1000 } })
+    : route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Unavailable" } } }));
+  await page.goto("/");
+  await openRoad(page);
+  const places = page.locator(".road-places");
+  await expect(places).toContainText("Не удалось загрузить сохранённые места.");
+  await expect(places).not.toContainText("Пока нет сохранённых мест");
+  available = true;
+  await places.getByRole("button", { name: "Повторить" }).click();
+  await expect(places.locator(".saved-place-row")).toContainText(seededPlace.name);
+  await expect(places).not.toContainText("Не удалось загрузить");
+  available = false;
+  await page.reload();
+  await openRoad(page);
+  await expect(places).toContainText("Не удалось обновить места. Показаны данные с этого устройства.");
+  await expect(places.locator(".saved-place-row")).toContainText(seededPlace.name);
+});
+
 async function addPlace(page: Page, name: string, latitude: string, longitude: string, category?: "Заправка" | "Сервис" | "Парковка") {
   const section = page.locator(".road-places");
   await section.locator(".auto-section-title").getByRole("button", { name: "Добавить место" }).click();
@@ -332,6 +358,14 @@ test("тайлы карты запрашиваются только после �
   await editor.getByRole("button", { name: "Сохранить место" }).click();
   await expect(editor.getByLabel("Адрес")).toBeFocused();
   await expect(editor.locator(".saved-place-address [role=alert]")).toHaveText("Введите адрес или отметьте место на карте");
+  const picker = editor.getByRole("button", { name: "Карта для выбора точки места" });
+  await picker.press("Enter");
+  const start = await editor.getByLabel("Долгота").inputValue();
+  expect(start).not.toBe("");
+  await picker.press("ArrowRight");
+  await picker.press("Space");
+  expect(Number(await editor.getByLabel("Долгота").inputValue())).toBeGreaterThan(Number(start));
+  await expect(editor.getByRole("status").filter({ hasText: "Точка выбрана" })).toHaveCount(1);
   await editor.getByLabel("Широта").fill("55.76");
   await editor.getByLabel("Долгота").fill("37.62");
   await editor.getByRole("button", { name: "Сохранить место" }).click();
@@ -342,7 +376,7 @@ test("метки переживают выход и вход, но не видн
   await page.route("https://telegram.org/**", route => route.abort());
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   await page.clock.setFixedTime(fixedTime);
-  const telegramId = 987654322;
+  const telegramId = 987654334;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const first = await getActiveCar(page.request);
   const session: SessionResponse = await (await page.request.get("/api/v1/auth/session")).json();
@@ -373,7 +407,7 @@ test("метки переживают выход и вход, но не видн
 
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.getByRole("button", { name: /^Мои авто/ }).click();
-  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  const picker = page.getByRole("dialog", { name: "Мои авто", exact: true });
   await picker.getByRole("button", { name: second.name }).click();
   await openRoad(page);
   await expect(section).toContainText("Пока нет сохранённых мест");

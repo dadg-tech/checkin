@@ -1,5 +1,5 @@
 import type { ServiceBookResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
+import { expect, getActiveCar, test } from "./garage.ts";
 
 for (const lang of ["ru", "en"] as const) {
   test(`vehicle passport isolates resale and private print documents (${lang})`, async ({ page, browserName }, testInfo) => {
@@ -38,13 +38,18 @@ for (const lang of ["ru", "en"] as const) {
       await route.fulfill({ response, json: book });
     });
     await page.goto("/");
-    await openServiceSection(page, en ? "History" : "История");
     await page.getByRole("button", { name: en ? /^Service book/ : /^Сервисная книжка/ }).click();
     const buyer = page.getByRole("button", { name: en ? "Buyer vehicle passport" : "Паспорт для покупателя" });
     const optIn = page.getByRole("checkbox", { name: en ? "Private copy" : "Личная копия" });
     const owner = page.getByRole("button", { name: en ? "Open private copy" : "Открыть личную копию" });
     await expect(optIn).not.toBeChecked();
     await expect(owner).toHaveCount(0);
+    const warning = page.getByText(en ? "Private owner copy" : "Личная копия владельца", { exact: true });
+    await expect(warning).toBeHidden();
+    await page.emulateMedia({ media: "print" });
+    await expect(warning).toBeVisible();
+    await expect(page.locator(".service-book-private-print")).toContainText("VIN");
+    await page.emulateMedia({ media: "screen" });
     for (const mode of ["buyer", "owner", "buyer-again"] as const) {
       if (mode !== "buyer") {
         await optIn.check();
@@ -112,7 +117,6 @@ test("hosted buyer PDF survives plan expiry while the annual work summary follow
       return route.fulfill({ json: { linked: true, premiumUntil } });
     }, { times: 2 });
     await page.goto("/");
-    await openServiceSection(page, "История");
     const plan = page.waitForResponse("**/api/v1/billing");
     await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
     await (await plan).finished();

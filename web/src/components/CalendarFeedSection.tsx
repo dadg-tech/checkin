@@ -16,9 +16,14 @@ import {
   useCalendarFeedQuery,
   useCreateCalendarFeedMutation,
   useDeleteCalendarFeedMutation,
+  useDevLoginMutation,
+  useSessionQuery,
   useUpdateCalendarFeedMutation,
 } from "../lib/queries.ts";
+import { isTelegramMiniApp } from "../lib/telegram.ts";
 import { Icon } from "../ui/Icon.tsx";
+import { LocalLogin } from "./LocalLogin.tsx";
+import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 import { CopyField } from "./TokenControls.tsx";
 
 function calendarError(error: unknown): string {
@@ -29,6 +34,40 @@ function calendarError(error: unknown): string {
     if (error.status === 429) return "Too many requests. Wait a moment and try again.";
   }
   return "Could not confirm calendar settings. Check your connection and reopen calendar sync.";
+}
+
+function CalendarSignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const { data: session } = useSessionQuery();
+  const login = useDevLoginMutation(session?.user ?? undefined);
+  const modes = session?.authModes;
+  const mini = isTelegramMiniApp() && modes?.telegramMiniApp;
+  const bot = session?.botUsername?.replace(/^@/, "");
+  const params = new URLSearchParams({ return_to: window.location.pathname, action: "calendar" });
+  const dadg = !mini && modes?.dadgId && session?.dadgLinked;
+  const telegram = !mini && modes?.telegramOidc;
+  const dev = modes?.devBypass && session?.user && session.user.telegramId > 0;
+  const signInAvailable = mini || dadg || telegram || modes?.localKey || dev;
+  return <div className="grid gap-2">
+    <p role="alert" className="sheet-error-box">{t("CalendarFeedSection.signInAgain")}</p>
+    {mini && (bot ? <TelegramLink className="sheet-nav-btn" href={"https://t.me/" + encodeURIComponent(bot) + "?startapp=calendar"}>
+      {t("AuthScreen.signInWithTelegram")}
+    </TelegramLink> : <p>{t("CalendarFeedSection.reopenMiniApp")}</p>)}
+    {dadg && <a className="sheet-nav-btn" href={"/api/v1/auth/dadg/login?reauth=1&" + params}>
+      {t("AuthScreen.signInWithDadgId")}
+    </a>}
+    {telegram && <a className="sheet-nav-btn" href={"/api/v1/auth/telegram/login?" + params}>
+      {t("AuthScreen.signInWithTelegram")}
+    </a>}
+    {modes?.localKey && <LocalLogin returnAction="calendar" />}
+    {dev &&
+      <button type="button" className="sheet-nav-btn" disabled={login.isPending}
+        onClick={() => login.mutate(undefined, { onSuccess: onSignedIn })}>{t("AuthScreen.localSignInDev")}</button>}
+    {session && !signInAvailable && <>
+      <p>{t("R5Account.calendarRecovery")}</p>
+      <SupportLink source="profile" />
+    </>}
+    {login.error && <p role="alert">{getErrorMessage(login.error)}</p>}
+  </div>;
 }
 
 interface CalendarFeedSectionProps {
@@ -42,7 +81,7 @@ export function CalendarFeedSection(props: CalendarFeedSectionProps) {
   const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
   return (
     <section className="profile-notifications" aria-label={t("CalendarFeedSection.calendarSync")}>
-      <div className="form-group">
+      {!props.initiallyOpen && <div className="form-group">
         <button
           type="button"
           className="disclosure-btn mcp-toggle"
@@ -53,7 +92,7 @@ export function CalendarFeedSection(props: CalendarFeedSectionProps) {
           {t("CalendarFeedSection.calendarSync")}
           <span className="chevron" aria-hidden="true"><Icon name="next" size={12} weight="bold" /></span>
         </button>
-      </div>
+      </div>}
       <p className="sheet-section-note">{t("CalendarFeedSection.seeMaintenanceInsuranceWarrantiesTireChangesAndTax")}</p>
       <div id={panelId} hidden={!expanded}>
         <div className="form-group">
@@ -81,6 +120,7 @@ function CalendarFeedPanel({
   const [confirm, setConfirm] = useState<"rotate" | "delete" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [needsLogin, setNeedsLogin] = useState(false);
   const feedQuery = useCalendarFeedQuery(expanded && isOnline);
   const createFeed = useCreateCalendarFeedMutation();
   const updateFeed = useUpdateCalendarFeedMutation();
@@ -105,11 +145,6 @@ function CalendarFeedPanel({
     setLoaded(true);
     setError("");
   }, [expanded, isOnline, feedQuery.data, feedQuery.dataUpdatedAt]);
-
-  useEffect(() => {
-    if (!expanded || !isOnline) return;
-    if (feedQuery.error) setError(calendarError(feedQuery.error));
-  }, [expanded, isOnline, feedQuery.error]);
 
   function clearFeedback() {
     setError("");
@@ -160,29 +195,10 @@ function CalendarFeedPanel({
     }
   }
 
-  async function connect() {
-    if (!isOnline || readOnly || pending) return;
+  async function connect(replace = false) {
+    if (!isOnline || readOnly || pending || needsLogin) return;
     clearFeedback();
-    setBusy("create");
-    try {
-      const response = await createFeed.mutateAsync(
-        { filters: draft.filters },
-        { onSuccess: (created) => { issuedCreatedAtRef.current = created.createdAt; } },
-      );
-      setFeed(response);
-      setDraft((current) => applyCalendarFeedCreated(current, response));
-      setNotice(t("CalendarFeedSection.subscriptionCreatedAddTheLinkToYourCalendar"));
-    } catch (err) {
-      setError(calendarError(err));
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function rotate() {
-    if (!isOnline || readOnly || pending) return;
-    clearFeedback();
-    setBusy("rotate");
+    setBusy(replace ? "rotate" : "create");
     try {
       const response = await createFeed.mutateAsync(
         { filters: draft.filters },
@@ -191,9 +207,13 @@ function CalendarFeedPanel({
       setFeed(response);
       setDraft((current) => applyCalendarFeedCreated(current, response));
       setConfirm(null);
-      setNotice(t("CalendarFeedSection.linkReplacedTheOldLinkNoLongerWorks"));
+      setNotice(replace ? t("CalendarFeedSection.linkReplacedTheOldLinkNoLongerWorks")
+        : t("CalendarFeedSection.subscriptionCreatedAddTheLinkToYourCalendar"));
     } catch (err) {
-      setError(calendarError(err));
+      if (err instanceof ApiError && err.code === "reauth_required") {
+        setConfirm(null);
+        setNeedsLogin(true);
+      } else setError(calendarError(err));
     } finally {
       setBusy("");
     }
@@ -219,13 +239,17 @@ function CalendarFeedPanel({
     }
   }
 
+  const loadError = isOnline && feedQuery.isError && <div className="sheet-error-box" role="alert">
+    <span>{t("CalendarFeedSection.loadFailed")}</span>
+    <button type="button" className="sheet-retry-btn min-h-tap shrink-0" disabled={feedQuery.isFetching || pending}
+      onClick={() => void feedQuery.refetch()}>{t("App.retry")}</button>
+  </div>;
   if (!loaded && !feed) {
     return (
       <div className="mcp-panel automation-panel">
-        <p role="status">
-          {error ? "" : isOnline ? t("CalendarFeedSection.checkingSubscription") : t("CalendarFeedSection.youAreOfflineReconnectToManageCalendarSync")}
-        </p>
-        {error && <div className="sheet-error-box" role="alert">{error}</div>}
+        {loadError || <p role="status">
+          {isOnline ? t("CalendarFeedSection.checkingSubscription") : t("CalendarFeedSection.youAreOfflineReconnectToManageCalendarSync")}
+        </p>}
       </div>
     );
   }
@@ -235,19 +259,8 @@ function CalendarFeedPanel({
 
   return (
     <div className="mcp-panel automation-panel">
-      <p><strong>{t("CalendarFeedSection.reminders7DaysAnd1DayBeforeEach")}</strong></p>
       {!isOnline && <p role="status">{t("CalendarFeedSection.youAreOfflineReconnectToManageCalendarSync")}</p>}
-      <div className="form-group" aria-busy={busy.startsWith("filter-")}>
-        {CALENDAR_FEED_CATEGORIES.map(({ key, label }) => (
-          <ProfileSwitch key={key}
-            checked={draft.filters[key]}
-            locked={filterLocked}
-            onChange={() => void toggleFilter(key)}
-          >
-            {label}
-          </ProfileSwitch>
-        ))}
-      </div>
+      {loadError}
       {draft.active ? (
         <>
           {urls ? (
@@ -267,7 +280,7 @@ function CalendarFeedPanel({
                 clearFeedback();
               }}>{t("CalendarFeedSection.cancel")}</button>
               <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={pending || !isOnline || readOnly}
-                onClick={() => void rotate()}>
+                onClick={() => void connect(true)}>
                 {busy === "rotate" ? t("CalendarFeedSection.replacing") : t("CalendarFeedSection.confirmReplacement")}
               </button>
             </div>
@@ -285,7 +298,7 @@ function CalendarFeedPanel({
             </div>
           ) : (
             <div className="inbound-address-actions">
-              <button type="button" className="sheet-nav-btn" disabled={pending || !isOnline || readOnly}
+              <button type="button" className="sheet-nav-btn" disabled={pending || !isOnline || readOnly || needsLogin}
                 onClick={() => { clearFeedback(); setConfirm("rotate"); }}>
                 {t("CalendarFeedSection.replaceLink")}
               </button>
@@ -297,21 +310,32 @@ function CalendarFeedPanel({
           )}
           {readOnly && <p>{t("CalendarFeedSection.inReadOnlyModeYouCanDisconnectThe")}</p>}
         </>
+      ) : readOnly ? (
+        <p>{t("CalendarFeedSection.restoreWriteAccessToConnectACalendar")}</p>
       ) : (
-        <>
-          <p>{t("CalendarFeedSection.connectYourCalendarToSeeServiceDatesExpiring")}</p>
-          {readOnly ? (
-            <p>{t("CalendarFeedSection.restoreWriteAccessToConnectACalendar")}</p>
-          ) : (
-            <button type="button" className="odo-save-btn min-h-tap shrink-0" disabled={!isOnline || readOnly || pending}
-              onClick={() => void connect()}>
-              {busy === "create" ? t("CalendarFeedSection.connecting") : t("CalendarFeedSection.connectCalendar")}
-            </button>
-          )}
-        </>
+        <button type="button" className="sheet-primary-btn calendar-feed-connect" disabled={!isOnline || pending || needsLogin}
+          onClick={() => void connect()}>
+          {busy === "create" ? t("CalendarFeedSection.connecting") : t("CalendarFeedSection.connectCalendar")}
+        </button>
       )}
+      {needsLogin && isOnline && !readOnly && <CalendarSignIn onSignedIn={() => setNeedsLogin(false)} />}
       {notice && <p role="status">{notice}</p>}
       {error && <div role="alert" className="sheet-error-box">{error}</div>}
+      <p>{t("CalendarFeedSection.reminders7DaysAnd1DayBeforeEach")}</p>
+      <details>
+        <summary>{t("CalendarFeedSection.chooseEvents")}</summary>
+        <div className="form-group" aria-busy={busy.startsWith("filter-")}>
+          {CALENDAR_FEED_CATEGORIES.map(({ key, label }) => (
+            <ProfileSwitch key={key}
+              checked={draft.filters[key]}
+              locked={filterLocked}
+              onChange={() => void toggleFilter(key)}
+            >
+              {label}
+            </ProfileSwitch>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }

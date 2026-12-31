@@ -26,9 +26,10 @@ test("в режиме просмотра расход можно прочита�
   await form.getByRole("button", { name: "Закрыть" }).click();
   await expect(form).toBeHidden();
   await openJournal(page);
-  await page.getByRole("button", { name: /Мойка кузова.*Просмотр расхода/ }).click();
-  await expect(form.getByLabel("Заметка")).toHaveValue("Мойка кузова");
-  await expect(form.getByRole("button", { name: "Сохранить", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /Мойка кузова/ }).click();
+  const details = page.getByRole("dialog", { name: "Мойка" });
+  await expect(details).toContainText("Мойка кузова");
+  await expect(details.getByRole("button", { name: /Сохранить|Изменить|Удалить/ })).toHaveCount(0);
 });
 
 test("форма расхода связывает ошибку с полем и сохраняет только исправленную запись", async ({ page }) => {
@@ -67,6 +68,7 @@ test("форма расхода связывает ошибку с полем и
     await expect(amount).toBeFocused();
   }
   await amount.fill("2 500,50");
+  await expect(save).toBeEnabled();
   await expect(alert).toHaveCount(0);
 
   const date = form.getByLabel("Дата расхода");
@@ -87,7 +89,7 @@ test("форма расхода связывает ошибку с полем и
     expect(await amount.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   }
   const liters = form.getByLabel("Объём, л", { exact: true });
-  await expect(form.getByRole("button", { name: "Комментарий и чек", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(form.getByRole("button", { name: "Добавить чек или комментарий", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(liters).toBeVisible();
   await liters.fill("0");
   await save.click();

@@ -39,9 +39,20 @@ test("estimate lines and discussed questions recover in the originating tab", as
     await expect(dialog.getByRole("textbox", { name: "СТО 1", exact: true })).toHaveValue(text);
     await dialog.getByRole("textbox", { name: "СТО 2", exact: true }).fill("Фильтр 1250");
     await dialog.getByRole("button", { name: "Добавить третью смету" }).click();
-    await dialog.getByRole("textbox", { name: "СТО 3", exact: true }).fill("Фильтр 1350");
+    const third = dialog.getByRole("textbox", { name: "СТО 3", exact: true });
+    await expect(third).toBeFocused();
+    await third.fill("Фильтр 1350");
+    await dialog.getByRole("button", { name: "Убрать третью смету" }).press("Enter");
+    const restore = dialog.getByRole("button", { name: "Вернуть третью смету" });
+    await expect(restore).toBeFocused();
+    await restore.press("Enter");
+    await expect(third).toBeFocused();
+    await expect(third).toHaveValue("Фильтр 1350");
     await dialog.getByRole("button", { name: "Сравнить сметы", exact: true }).click();
+    await expect(dialog.getByRole("heading", { name: "Сравнение смет" })).toBeFocused();
     await expect(dialog.getByRole("heading", { name: "Цены по позициям" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Изменить сметы" }).press("Enter");
+    await expect(dialog.getByRole("textbox", { name: "СТО 1", exact: true })).toBeFocused();
     await dialog.getByRole("button", { name: "Одна смета", exact: true }).click();
     await expect(verdict).toBeFocused();
   }
@@ -63,6 +74,41 @@ test("estimate lines and discussed questions recover in the originating tab", as
     const { violations } = await new AxeBuilder({ page }).include(".ownership").analyze();
     expect(violations).toEqual([]);
   }
+});
+
+test("comparison restores removed offers, previews source changes and uses English questions", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
+  const telegramId = 783892000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
+  await page.goto("/?action=estimate");
+  const dialog = page.getByRole("dialog", { name: "Estimate review", exact: true });
+  const source = dialog.getByRole("textbox", { name: "Estimate lines", exact: true });
+  const compare = dialog.getByRole("button", { name: "Compare 2–3 estimates" });
+  const offer = (number: number) => dialog.getByRole("textbox", { name: `Workshop ${number}`, exact: true });
+  await source.fill("Oil change 1000");
+  await compare.click();
+  await offer(2).fill("Oil change 1100\nFilter 500");
+  await dialog.getByRole("button", { name: "Add third estimate" }).click();
+  await offer(3).fill("Oil change 1200");
+  await dialog.getByRole("button", { name: "Remove third estimate" }).click();
+  await expect(offer(3)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Restore third estimate" }).click();
+  await expect(offer(3)).toHaveValue("Oil change 1200");
+  await dialog.getByRole("button", { name: "Single estimate" }).click();
+  await source.fill("Oil change 900");
+  await compare.click();
+  await expect(dialog.getByText("Oil change 900", { exact: true })).toBeVisible();
+  await expect(offer(1)).toHaveValue("Oil change 1000");
+  await dialog.getByRole("button", { name: "Replace first estimate" }).click();
+  await expect(offer(1)).toHaveValue("Oil change 900");
+  await expect(offer(2)).toHaveValue("Oil change 1100\nFilter 500");
+  await expect(offer(3)).toHaveValue("Oil change 1200");
+  await dialog.getByRole("button", { name: "Compare estimates", exact: true }).click();
+  await expect(dialog.getByLabel("Questions for Workshop 1")).toHaveValue(/Does the total include “Filter”/);
+  await expect(dialog.getByLabel("Questions for Workshop 2")).toHaveValue(/What does the price for “Oil change” include/);
 });
 
 test("a cold account change removes the departed account's workshop drafts", async ({ page }) => {
@@ -103,6 +149,9 @@ test("согласованная смета из PDF сохраняется к �
     if (response.status() !== 204 || !response.url().endsWith(path + "/analytics/events")) return;
     const body = response.request().postDataJSON();
     if (body.event.startsWith("estimate_")) observations.push(body);
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("checkin.quick-controls.v1", JSON.stringify(["camera", "wash", "parking", "fuel", "receipt"]));
   });
   await page.goto("/");
   const open = async () => {
@@ -161,6 +210,27 @@ test("согласованная смета из PDF сохраняется к �
   await expect(save).toHaveCount(0);
   await dialog.getByRole("button", { name: "Очистить", exact: true }).click();
   await expect(lines).toHaveValue("");
+  await dialog.getByRole("button", { name: "Отменить очистку" }).click();
+  await expect(lines).toHaveValue(corrected);
+  await expect(target).toHaveValue(`issue:${id}`);
+  await saved.selectOption("");
+  await expect(lines).toHaveValue("");
+  const draft = "  Диагностика 2000\nФильтр 340  ";
+  await lines.fill(draft);
+  await saved.selectOption({ index: 1 });
+  await expect(lines).toHaveValue(corrected);
+  await lines.fill(corrected + "\nДиагностика 900");
+  await saved.selectOption("");
+  await expect(lines).toHaveValue(draft);
+  await saved.selectOption({ index: 1 });
+  await expect(lines).toHaveValue(corrected + "\nДиагностика 900");
+  await page.reload();
+  await open();
+  await expect(lines).toHaveValue(draft);
+  await dialog.getByRole("button", { name: "Очистить", exact: true }).click();
+  await expect(lines).toHaveValue("");
+  await dialog.getByRole("button", { name: "Отменить очистку" }).click();
+  await expect(lines).toHaveValue(draft);
   expect(await journal()).toEqual(before);
 });
 
@@ -203,14 +273,19 @@ test("an unfinished check is not reported as a clean estimate", async ({ page })
   await expect(dialog.getByRole("heading", { name: "Замечаний не найдено" })).toBeVisible();
 });
 
-test("a five-page scan shows OCR coverage before review", async ({ page }) => {
+test("a five-page estimate keeps OCR coverage and hands a reattached original to the visit", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", {
     data: { telegramId: 783854000 + page.viewportSize()!.width },
   })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
-  await page.route("**/estimates/recognize", route => route.fulfill({ json: { text: "Фильтр 1400", scannedPages: 3 } }));
+  const text = "Пробег 85 630\nФильтр 1400\nИтого 1400";
+  let scans = 0;
+  await page.route("**/estimates/recognize", route => {
+    scans++;
+    return route.fulfill({ json: { text, scannedPages: 3 } });
+  });
   const pages = [3, 4, 5, 6, 7];
   const pdf = [
     "%PDF-1.4",
@@ -221,10 +296,39 @@ test("a five-page scan shows OCR coverage before review", async ({ page }) => {
   ].join("\n");
   await page.goto("/?action=estimate");
   const dialog = page.getByRole("dialog", { name: "Проверка сметы", exact: true });
-  await dialog.getByLabel("Файл сметы").setInputFiles({
-    name: "five.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf),
-  });
-  await expect(dialog.locator("[data-estimate-coverage]")).toContainText(/1–3 из 5.*Допишите/);
-  await dialog.getByLabel("Строки сметы").fill("");
-  await expect(dialog.locator("[data-estimate-coverage]")).not.toContainText("five.pdf");
+  const file = { name: "five.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) };
+  await dialog.getByLabel("Файл сметы").setInputFiles(file);
+  const coverage = dialog.locator("[data-estimate-coverage]");
+  await expect(coverage).toContainText(/1–3 из 5.*Допишите/);
+  await page.goto("/?action=estimate");
+  await expect(dialog.getByLabel("Строки сметы")).toHaveValue(text);
+  await expect(coverage).toContainText(/1–3 из 5.*Допишите/);
+  await expect(dialog.getByText(/Чтобы приложить оригинал к визиту/)).toBeVisible();
+  await dialog.getByLabel("Прикрепить оригинал сметы", { exact: true }).setInputFiles(file);
+  await expect(coverage).toContainText("five.pdf");
+  await expect(dialog.getByLabel("Строки сметы")).toHaveValue(text);
+  expect(scans).toBe(1);
+  await dialog.getByRole("button", { name: "Очистить", exact: true }).click();
+  await expect(coverage).not.toContainText("five.pdf");
+  await dialog.getByRole("button", { name: "Отменить очистку" }).click();
+  await expect(coverage).toContainText("five.pdf");
+  await dialog.getByRole("button", { name: "Проверить смету", exact: true }).click();
+  await dialog.getByRole("button", { name: "Провести визит" }).click();
+  const visit = page.getByRole("dialog", { name: "Визит на СТО" });
+  await expect(visit.getByText("five.pdf", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await visit.getByLabel("Сумма платежа").fill("1400");
+  const km = visit.getByLabel("Пробег, км", { exact: true });
+  await expect(km).toHaveValue("85630");
+  await km.fill("99999999");
+  const save = visit.getByRole("button", { name: "Сохранить", exact: true });
+  await expect(visit.getByRole("alert")).toContainText("Проверьте пробег или оставьте поле пустым");
+  await expect(save).toBeDisabled();
+  await visit.locator("form:visible").evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(save).toBeDisabled();
+  expect((await (await page.request.get(path + "/expenses")).json()).items).toEqual([]);
+  await km.fill("");
+  await expect(save).toBeEnabled();
+  await km.fill("85631");
+  await expect(save).toBeEnabled();
+  expect(scans).toBe(1);
 });

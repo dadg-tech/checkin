@@ -32,27 +32,31 @@ export function useCarQuery() {
   return useQuery(carOptions(useCarScope()));
 }
 
-export function useCarPassportQuery(enabled: boolean) {
-  const { api: carApi, key } = useCarScope();
-  return useQuery({
+export function carPassportOptions({ api: carApi, key }: ReturnType<typeof useCarScope>) {
+  return queryOptions({
     queryKey: key(queryKeys.carPassport),
     queryFn: ({ signal }) => carApi.getCarPassport(signal),
-    enabled,
     staleTime: 30_000,
     networkMode: "always",
   });
 }
 
-export function useCarCheatSheetQuery(enabled: boolean) {
-  const { api: carApi, key } = useCarScope();
-  return useQuery({
+export function useCarPassportQuery(enabled: boolean) {
+  return useQuery({ ...carPassportOptions(useCarScope()), enabled });
+}
+
+export function carCheatSheetOptions({ api: carApi, key }: ReturnType<typeof useCarScope>) {
+  return queryOptions({
     queryKey: key(queryKeys.cheatSheet),
     queryFn: ({ signal }) => carApi.getCarCheatSheet(signal),
-    enabled,
     staleTime: 30_000,
     networkMode: "always",
     retry: false,
   });
+}
+
+export function useCarCheatSheetQuery(enabled: boolean) {
+  return useQuery({ ...carCheatSheetOptions(useCarScope()), enabled });
 }
 
 export function useAssistantStatusQuery(enabled: boolean) {

@@ -96,10 +96,12 @@ test("конфликт расчёта сохраняет черновик до �
   await expect(first).toHaveValue("Миша");
   await expect(save).toBeDisabled();
   await button("Обновить расчёт").click();
-  await button("Отмена").click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation.getByRole("button", { name: "Отмена" })).toBeFocused();
+  await confirmation.getByRole("button", { name: "Отмена" }).click();
   await expect(first).toHaveValue("Миша");
   await button("Обновить расчёт").click();
-  await button("Подтвердить").click();
+  await confirmation.getByRole("button", { name: "Подтвердить" }).click();
   await expect(sheet.getByText("Анна", { exact: true })).toBeVisible();
   await expect(sheet.getByText("Егор", { exact: true })).toBeVisible();
 });

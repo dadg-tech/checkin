@@ -2,15 +2,20 @@ import { useId, useState } from "react";
 import { language, t } from "../lib/i18n.ts";
 import { regional, regionalLocale, regions, saveRegional } from "../lib/regional.ts";
 import { Icon } from "../ui/Icon.tsx";
+import { useProfileDraft } from "./ProfileDrafts.ts";
 
 export function RegionalSettings({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
   const [next, setNext] = useState(regional);
   const [error, setError] = useState(false);
   const previewId = useId();
   const locale = regionalLocale(language, next.region);
-  return (
-    <details open={initiallyOpen}>
-      <summary className="disclosure-btn">{t("RegionalSettings.regionAndUnits")}<Icon name="next" size={12} weight="bold" /></summary>
+  useProfileDraft(next.region !== regional.region || next.distance !== regional.distance ||
+    next.volume !== regional.volume || next.economy !== regional.economy);
+  const fields = (
+    <form className="regional-fields" id={initiallyOpen ? "profile-region" : undefined} onSubmit={event => {
+      event.preventDefault();
+      try { saveRegional(next); } catch { setError(true); }
+    }}>
       <label className="form-cell profile-weather-city">
         {t("RegionalSettings.datesAndNumbers")}
         <select aria-describedby={previewId} value={next.region} onChange={event => setNext({ ...next, region: event.target.value as typeof next.region })}>
@@ -46,9 +51,13 @@ export function RegionalSettings({ initiallyOpen = false }: { initiallyOpen?: bo
       </label>
       <p className="sheet-section-note">{t("RegionalSettings.theseSettingsApplyOnThisDeviceRecordsUse")}</p>
       {error && <p role="alert">{t("RegionalSettings.allowSiteStorageToSavePreferences")}</p>}
-      <button className="disclosure-btn regional-save" type="button" onClick={() => {
-        try { saveRegional(next); } catch { setError(true); }
-      }}>{t("RegionalSettings.saveAndReload")}</button>
+      {!initiallyOpen && <button className="disclosure-btn regional-save" type="submit">{t("RegionalSettings.saveAndReload")}</button>}
+    </form>
+  );
+  return initiallyOpen ? fields : (
+    <details>
+      <summary className="disclosure-btn">{t("RegionalSettings.regionAndUnits")}<Icon name="next" size={12} weight="bold" /></summary>
+      {fields}
     </details>
   );
 }

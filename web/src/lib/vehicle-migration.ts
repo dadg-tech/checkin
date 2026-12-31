@@ -1,6 +1,7 @@
 import { csvRecords } from "./bank-csv.ts";
 import { isValidIsoDate } from "./date.ts";
 import { isCurrency } from "./exchange.ts";
+import { yieldToMain } from "./fflate-async.ts";
 
 export interface MigrationOptions {
   source: "fuelio" | "lubelogger-fuel" | "lubelogger-service" | "lubelogger-repair" | "lubelogger-upgrade";
@@ -67,10 +68,6 @@ function utf8Exceeds(text: string, limit: number): boolean {
     if (bytes > limit) return true;
   }
   return false;
-}
-
-function yieldToMain(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 // Units are scaled integers. Round converted distance and volume once, at the destination precision.

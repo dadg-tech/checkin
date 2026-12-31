@@ -1,6 +1,6 @@
 import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
 import { t } from "../lib/i18n.ts";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import type { CarResponse, TireChangeover, TireSeason, TireSet } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -11,8 +11,9 @@ import { formatKopecks, formatOdometerKm, parseOdometerKm } from "../lib/money.t
 import { useExpensesQuery, useSaveTiresMutation, useTiresQuery } from "../lib/queries.ts";
 import { buildKolesaDaromTireUrl, parseTireSizes } from "../lib/shop-links.ts";
 import { PartsAppLink, ShopLink } from "./ShopLinks.tsx";
-import { tireSetUsage } from "../lib/tires.ts";
+import { matchesTirePurchase, tireSetUsage } from "../lib/tires.ts";
 import { Icon } from "../ui/Icon.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { SelectField } from "./SelectField.tsx";
 import "./TireSets.css";
@@ -29,27 +30,36 @@ type TireEditor =
   | { kind: "set"; set: TireSet }
   | { kind: "changeover"; change?: TireChangeover };
 
-export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline: boolean; shop?: { cpaTemplate?: string } }) {
+export function TireSets({ car, isOffline, shop, focusHeading, onFocused }: {
+  car: CarResponse; isOffline: boolean; shop?: { cpaTemplate?: string }; focusHeading?: boolean; onFocused?: () => void;
+}) {
   const query = useTiresQuery();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!focusHeading || !heading.current) return;
+    heading.current.focus({ preventScroll: true });
+    heading.current.scrollIntoView({ block: "start" });
+    onFocused?.();
+  }, [focusHeading, onFocused]);
   const { manageCar } = useGarageAccess();
   const disabled = isOffline || !manageCar;
   const [editor, setEditor] = useState<TireEditor | null>(null);
   const data = query.data;
   const latest = data?.changeovers[0];
-  const firstInstallation = data && !disabled && !latest &&
+  const firstInstallation = data && manageCar && !latest &&
     (shop || !data.sets.some(set => set.model || set.size || set.storageLocation));
 
   return (
     <section className="section-block tire-sets" aria-labelledby="tires-heading">
       <div className="section-head flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="section-title" id="tires-heading">{t("TireSets.seasonalTires")}</h2>
+        <h2 ref={heading} tabIndex={-1} className="section-title" id="tires-heading">{t("TireSets.seasonalTires")}</h2>
         {!firstInstallation && <button type="button" className="section-action" disabled={!data || disabled}
           onClick={() => setEditor({ kind: "changeover" })}>
           {t("TireSets.recordChange")}
         </button>}
       </div>
       {firstInstallation
-        ? <TireChangeoverEditor key={car.id} inline carKm={car.odometerKm} renderSets={renderSets} />
+        ? <TireChangeoverEditor key={car.id} inline carKm={car.odometerKm} isOffline={isOffline} renderSets={renderSets} />
         : renderSets()}
       {data && (latest ? (
         <details className="ios-group tire-history">
@@ -70,13 +80,14 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
           </ol>
         </details>
       ) : !firstInstallation && <p className="tire-empty-note">{t("TireSets.mileageStartsFromTheFirstRecordedInstallation")}</p>)}
-      {editor?.kind === "set" && <TireSetEditor set={editor.set} onClose={() => setEditor(null)}
+      {editor?.kind === "set" && <TireSetEditor set={editor.set} isOffline={isOffline} onClose={() => setEditor(null)}
         otherPurchase={data?.sets.find(set => set.season !== editor.set.season)?.purchaseExpenseId} />}
       {editor?.kind === "changeover" && (
         <TireChangeoverEditor
           change={editor.change}
           latest={latest}
           carKm={car.odometerKm}
+          isOffline={isOffline}
           onClose={() => setEditor(null)}
         />
       )}
@@ -141,7 +152,7 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
         )}
         {!data && !query.isError && (
           <div className="empty-state">
-            <div className="empty-state-sub">{isOffline ? t("TireSets.tiresUnavailableOffline") : t("TireSets.loadingTireSets")}</div>
+            <div className="empty-state-sub" role="status">{isOffline || query.isPaused ? t("TireSets.tiresUnavailableOffline") : t("TireSets.loadingTireSets")}</div>
           </div>
         )}
       </div>
@@ -149,15 +160,16 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
   }
 }
 
-function TireSetEditor({ set, otherPurchase, onClose }: {
+function TireSetEditor({ set, otherPurchase, isOffline, onClose }: {
   set: TireSet;
   otherPurchase?: number | null;
+  isOffline: boolean;
   onClose: () => void;
 }) {
   const save = useSaveTiresMutation();
-  const { userId } = useGarageAccess();
+  const { userId, manageCar } = useGarageAccess();
   const [purchaseExpenseId, selectPurchase] = useState(set.purchaseExpenseId ?? null);
-  const { control, register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const { control, register, handleSubmit, formState: { errors, isSubmitting, isDirty } } = useForm({
     defaultValues: {
       model: set.model,
       size: set.size,
@@ -166,19 +178,27 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
       storageLocation: set.storageLocation,
     },
   });
+  const blocked = isOffline || !manageCar;
+  const { requestClose, discardDialog } = useDiscardChanges({
+    dirty: isDirty || purchaseExpenseId !== (set.purchaseExpenseId ?? null),
+    busy: isSubmitting,
+    onClose,
+  });
   const date = useWatch({ control, name: "purchaseDate" });
   const validDate = isValidIsoDate(date);
   const expenses = useExpensesQuery(date.slice(0, 7), validDate);
-  const purchases = expenses.data?.items.filter(item => item.date === date && item.id !== otherPurchase &&
-    (!item.createdBy || item.createdBy.id === userId) &&
-    (item.category === "service" || item.category === "other" || item.category === "tires")) ?? [];
+  const purchases = expenses.data?.items.filter(item => matchesTirePurchase(item, date, userId, otherPurchase)) ?? [];
+  const offline = expenses.isPaused || isOffline;
   const emptyOption = !validDate ? t("TireSets.enterThePurchaseDate")
     : purchases.length || purchaseExpenseId ? t("TireSets.ignoreWear")
-    : expenses.isLoading ? t("TireSets.loadingExpenses") : t("TireSets.noMatchingExpenses");
+    : offline ? t("TireSets.expensesOffline")
+    : expenses.isError ? t("TireSets.couldNotLoadExpenses")
+    : expenses.isPending || expenses.isPlaceholderData ? t("TireSets.loadingExpenses") : t("TireSets.noMatchingExpenses");
 
   return (
     <MaintenanceFormSheet title={t("TireSets.valueTires", { value: seasonLabels[set.season] })} busy={isSubmitting}
-      error={save.error} onClose={onClose} onSubmit={handleSubmit(async (values) => {
+      error={save.error} saveDisabled={blocked} onClose={requestClose} onSubmit={handleSubmit(async (values) => {
+        if (blocked) return;
         await save.mutateAsync({
           season: set.season,
           details: {
@@ -187,6 +207,7 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
           },
         }).then(onClose, () => undefined);
       })}>
+      {isOffline && <p className="maintenance-note" role="status">{t("api.youReOfflineCheckYourConnectionAndTry")}</p>}
       <fieldset className="form-group maintenance-fields" disabled={isSubmitting}>
         <MaintenanceInput label={t("TireSets.model")} maxLength={120} registration={register("model")} />
         <MaintenanceInput label={t("TireSets.size")} maxLength={80} registration={register("size")} />
@@ -219,7 +240,8 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
               validate: km => parseOdometerKm(km) !== null || t("TireSets.enterTheLifespanFrom1To9999"),
             }} />
         )}
-        {expenses.isError && validDate && (
+        {offline && validDate && !isOffline && <p className="maintenance-note" role="status">{t("App.waitingForConnection")}</p>}
+        {expenses.isError && validDate && !offline && (
           <p className="maintenance-note" role="status">{t("TireSets.couldNotLoadExpenses")}{" "}
             <button type="button" className="section-action" onClick={() => void expenses.refetch()}>{t("TireSets.retry")}</button>
           </p>
@@ -229,26 +251,33 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
             : t("TireSets.toTrackWearSelectASeparateServiceOr")}
         </p>
       </fieldset>
+      {discardDialog}
     </MaintenanceFormSheet>
   );
 }
 
-function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSets }: {
+function TireChangeoverEditor({ change, inline, latest, carKm, isOffline, onClose, renderSets }: {
   change?: TireChangeover;
   latest?: TireChangeover;
   carKm: number;
+  isOffline: boolean;
 } & (
   | { inline: true; onClose?: never; renderSets: (draft?: TireSeason) => ReactNode }
   | { inline?: false; onClose: () => void; renderSets?: never }
 )) {
   const save = useSaveTiresMutation();
+  const { manageCar } = useGarageAccess();
+  const blocked = isOffline || !manageCar;
   const initialKm = change?.odometerKm ?? Math.max(carKm, latest?.odometerKm ?? 0);
-  const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
+  const { control, handleSubmit, setError, formState: { errors, isSubmitting, isDirty } } = useForm({
     defaultValues: {
       season: inline ? undefined : change?.season ?? (latest?.season === "summer" ? "winter" : "summer"),
       date: change?.date ?? todayIso(),
       odometerKm: initialKm > 0 ? String(initialKm) : "",
     },
+  });
+  const { requestClose, discardDialog } = useDiscardChanges({
+    open: !inline, dirty: isDirty, busy: isSubmitting, onClose: () => onClose?.(),
   });
   const field = save.error instanceof ApiError ? save.error.field : undefined;
   const fieldError = field === "odometerKm" || field === "date" || field === "season";
@@ -257,7 +286,7 @@ function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSe
   const reading = useWatch({ control, name: "odometerKm" });
   const startKm = parseOdometerKm(reading);
   const submit = handleSubmit(async ({ season, date, odometerKm }) => {
-    if (!season || isSubmitting) return;
+    if (!season || isSubmitting || blocked) return;
     try {
       await save.mutateAsync({ id: change?.id, changeover: { season, date, odometerKm: Number(odometerKm) } });
       onClose?.();
@@ -324,6 +353,7 @@ function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSe
           }} />
       </fieldset>
   );
+  const offlineNote = isOffline && <p className="maintenance-note" role="status">{t("api.youReOfflineCheckYourConnectionAndTry")}</p>;
   if (inline) return <>
     <form className="ios-group tire-quick-prompt" noValidate onSubmit={submit}>
       <div className="tire-quick-copy">
@@ -333,9 +363,10 @@ function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSe
           : t("TireSets.mileageStartsFromTheFirstRecordedInstallation")}</span>
       </div>
       {fields}
+      {offlineNote}
       {errors.season && <span role="alert">{errors.season.message}</span>}
       {save.error && !fieldError && <span role="alert">{getErrorMessage(save.error)}</span>}
-      <button className="tire-quick-btn" type="submit" disabled={!season || isSubmitting}>
+      <button className="tire-quick-btn" type="submit" disabled={!season || isSubmitting || blocked}>
         {t("TireSets.saveInstallation")}
       </button>
     </form>
@@ -343,8 +374,10 @@ function TireChangeoverEditor({ change, inline, latest, carKm, onClose, renderSe
   </>;
   return (
     <MaintenanceFormSheet title={change ? t("TireSets.editTireChange") : t("TireSets.recordTireChange")}
-      busy={isSubmitting} error={fieldError ? null : save.error} onClose={onClose} onSubmit={submit}>
+      busy={isSubmitting} error={fieldError ? null : save.error} saveDisabled={blocked} onClose={requestClose} onSubmit={submit}>
       {fields}
+      {offlineNote}
+      {discardDialog}
     </MaintenanceFormSheet>
   );
 }

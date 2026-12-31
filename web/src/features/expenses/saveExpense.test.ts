@@ -61,6 +61,31 @@ function makeDeps(overrides: Partial<SaveExpenseDeps> = {}): SaveExpenseDeps {
   };
 }
 
+test("an online correction goes through anomaly checks and durable replacement before any POST", async () => {
+  const original = makeQueuedOperation("original");
+  original.state = { status: "failed", failedAt: 100, code: "validation_error", message: "Check", httpStatus: 400 };
+  let writes = 0;
+  const deps = makeDeps({
+    createExpense: async () => { writes++; return makeExpense(); },
+    enqueueExpense: async ({ replacementFor, id }) => {
+      assert.equal(replacementFor, original);
+      return makeQueuedOperation(id);
+    },
+  });
+  const command = {
+    mode: "add", body: makeBody(), idempotencyKey: "replacement", carId: 7, carName: original.carName,
+    replacementFor: original, recentExpenses: [makeExpense()],
+  } as const;
+  const warning = await executeSaveExpense(command, deps);
+  assert.ok(warning.kind === "needsConfirmation");
+  const confirmed = { ...command, confirmedAnomalySignature: warning.signature };
+  const saved = await executeSaveExpense(confirmed, deps);
+  assert.ok(saved.kind === "queued" && saved.operation.id === "replacement");
+  const failed = await executeSaveExpense(confirmed, { ...deps, enqueueExpense: async () => { throw new Error("Storage failed"); } });
+  assert.equal(failed.kind, "rejected");
+  assert.equal(writes, 0);
+});
+
 test("executeSaveExpense requires confirmation for anomalies and proceeds once confirmed", async () => {
   let created = 0;
   const recent = [makeExpense({ id: 1, date: "2026-04-01", amountKopecks: 200_000 })];

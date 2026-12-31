@@ -1,0 +1,682 @@
+@reference "../styles/utilities.css";
+
+.expenses-dashboard {
+  --expenses-gap: var(--space-4);
+  --expenses-pad: clamp(var(--space-3), 4vw, var(--space-5));
+  container: expenses-dashboard / inline-size;
+}
+
+.expenses-dashboard .month-row,
+.expenses-dashboard .month-pill {
+  @apply min-w-0 max-w-full;
+}
+
+.expenses-dashboard .month-row {
+  @apply shrink-0;
+}
+
+.expenses-dashboard .month-pill {
+  @apply surface-glass;
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-ring, 0 0 0 1px var(--line));
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+}
+
+.expenses-dashboard .month-arrow {
+  transition: scale var(--duration-press) var(--ease-out);
+}
+
+.expenses-dashboard .month-name {
+  flex: 1 0 auto;
+  @apply px-1;
+}
+
+.expenses-panel {
+  @apply min-w-0;
+  padding: var(--expenses-pad);
+  @apply surface-glass frame-outline elevation-glass;
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+  @apply rounded-panel text-ui-row wrap-anywhere;
+}
+
+.expenses-panel-head {
+  gap: var(--space-2) var(--space-3);
+}
+
+.expenses-dashboard .section-title {
+  @apply weight-semibold text-balance;
+}
+
+.expenses-meta,
+.expenses-status,
+.expenses-metrics dt,
+.expenses-field {
+  @apply text-secondary text-ui-meta;
+}
+
+.expenses-status,
+.expenses-tracking-note {
+  margin: var(--space-3) 0 0;
+  line-height: 1.45;
+  @apply text-pretty;
+}
+
+.expenses-status p {
+  margin: 0 0 6px;
+}
+
+.expenses-metric-total {
+  @apply m-0;
+  font-size: clamp(var(--text-display), 10cqi, 2.75rem);
+  @apply weight-bold;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+  @apply text-balance;
+}
+
+.expenses-metric-total[data-long] {
+  font-size: clamp(1.2rem, 8.5cqi, var(--text-display));
+  /* Keep the rouble sign and tall fallback glyphs inside a single line at large text sizes. */
+  line-height: 1.4;
+}
+
+.expenses-metrics {
+  @apply flex flex-wrap;
+  gap: var(--space-3) 0;
+  margin: var(--space-4) 0 0;
+  border-top: 1px solid var(--line-strong);
+  @apply pt-4;
+}
+
+.expenses-metrics > div {
+  flex: 1 1 8rem;
+  @apply min-w-0 px-3;
+  border-inline-start: 1px solid var(--line-strong);
+}
+
+.expenses-metrics > div:first-child {
+  @apply ps-0 frame-reset;
+}
+
+.expenses-metrics dd {
+  margin: var(--space-1) 0 0;
+  @apply text-ui-title weight-semibold;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+
+.expenses-list {
+  @apply m-0 p-0;
+  list-style: none;
+}
+
+.expenses-ledger-line {
+  @apply flex flex-wrap justify-between items-baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.expenses-ledger-line strong {
+  @apply text-end weight-semibold;
+}
+
+.expenses-categories {
+  container: expenses-categories / inline-size;
+}
+
+.expenses-compare-breakdown li + li {
+  border-block-start: 1px solid var(--line);
+}
+
+.expenses-track {
+  @apply h-[4px] rounded-control surface-group;
+}
+
+.expenses-track > span {
+  @apply block h-full;
+  background: var(--ink-1);
+  border-radius: inherit;
+}
+
+.expenses-trend {
+  container: expenses-trend / inline-size;
+}
+
+.expenses-control,
+.expenses-segment button,
+.expenses-field :is(input, select) {
+  @apply min-h-tap min-w-tap frame-outline rounded-input;
+  padding: 5px 10px;
+  @apply surface-base text-content;
+  font-family: inherit;
+}
+
+.expenses-control,
+.expenses-segment button {
+  @apply max-w-full wrap-anywhere text-ui-meta system-weight-medium cursor-pointer;
+}
+
+.expenses-segment {
+  @apply flex gap-[2px] p-[3px] rounded-control surface-glass;
+  border: 1px solid var(--line);
+  @apply elevation-glass;
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+  border-color: var(--glass-border);
+  @apply min-w-0 max-w-full;
+}
+
+.expenses-segment button {
+  flex: 1 1 auto;
+  @apply frame-reset rounded-control surface-clear text-secondary;
+}
+
+.expenses-segment button[aria-pressed="true"] {
+  @apply weight-semibold text-content surface-glass;
+  box-shadow: var(--glass-specular), var(--glass-ring, 0 0 0 1px var(--line));
+}
+
+.expenses-trend-reading {
+  gap: var(--space-1) var(--space-3);
+  @apply mt-3;
+}
+
+.expenses-trend-reading strong {
+  @apply text-ui-title weight-semibold;
+}
+
+.expenses-trend-open {
+  @apply ms-auto;
+  padding: 4px 10px;
+  @apply text-ui-meta weight-semibold text-content surface-tinted border-transparent;
+}
+
+.expenses-trend-scale {
+  margin: 6px 0 8px;
+}
+
+.expenses-trend-plot {
+  @apply grid grid-flow-col;
+  grid-auto-columns: minmax(max(var(--tap-size), 2.75rem), 1fr);
+  @apply overflow-x-auto;
+  overscroll-behavior-inline: contain;
+  @apply scrollbar-thin;
+}
+
+.expenses-trend-plot > li {
+  grid-row: 1;
+  @apply min-w-0;
+}
+
+.expenses-trend-plot .expenses-trend-bars {
+  height: clamp(108px, 19vw, 136px);
+  @apply pointer-events-none;
+  z-index: 1;
+}
+
+.expenses-trend-plot[data-months="6"],
+.fuel-trend-scrub {
+  touch-action: pan-y pinch-zoom;
+}
+
+@container expenses-trend (width < 528px) {
+  .expenses-trend-plot[data-months="12"] {
+    grid-auto-columns: max(var(--tap-size), 2.75rem, 100% / 6);
+  }
+}
+
+.expenses-trend-picker {
+  @apply mt-[4px] max-w-[228px];
+}
+
+.expenses-trend-plot button {
+  @apply grid w-full min-h-tap frame-reset surface-clear text-inherit;
+  font: inherit;
+  @apply p-0 cursor-pointer;
+  border-radius: var(--space-2);
+  @apply min-w-0;
+}
+
+.expenses-trend-plot button:focus-visible,
+.expenses-segment button:focus-visible {
+  outline-offset: -2px;
+}
+
+.expenses-trend-mark {
+  align-items: end;
+  height: clamp(108px, 19vw, 136px);
+  border-block: 1px solid var(--line);
+  border-block-end-color: var(--line-strong);
+}
+
+.fuel-trend-header,
+.fuel-trend-reading {
+  @apply flex flex-wrap items-center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.fuel-trend-header p {
+  @apply m-0;
+}
+
+.fuel-trend-series {
+  @apply grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--expenses-gap);
+  @apply mt-3;
+}
+
+.fuel-trend-series h4 {
+  @apply m-0 text-ui-row weight-semibold;
+}
+
+.fuel-trend-reading {
+  margin: 4px 0 8px;
+}
+
+.fuel-trend-reading strong {
+  @apply text-ui-title;
+}
+
+#fuel-trend-heading {
+  scroll-margin-top: var(--expenses-pad);
+}
+
+.fuel-completion {
+  @apply mt-3 p-3 rounded-input surface-group text-ui-meta text-content;
+}
+
+.fuel-completion strong {
+  @apply flex flex-wrap;
+  gap: var(--space-1) var(--space-2);
+  @apply justify-between text-content text-ui-row;
+}
+
+.fuel-completion .expenses-control {
+  @apply frame-reset p-2;
+  background: var(--ink-1);
+  @apply text-canvas text-ui-row weight-bold;
+}
+
+.fuel-completion .expenses-control:disabled {
+  @apply cursor-default;
+}
+
+.fuel-completion .expenses-control:active,
+.fuel-completion .expenses-control:disabled {
+  background: var(--ink-1);
+  @apply opacity-70;
+}
+
+.fuel-trend-plot {
+  grid-template-columns: fit-content(44%) minmax(0, 1fr);
+  gap: 2px 8px;
+}
+
+.fuel-trend-scrub {
+  @apply min-w-0 h-[112px];
+}
+
+.fuel-trend-axis {
+  @apply flex flex-col justify-between text-right;
+}
+
+.fuel-trend-axis span:only-child {
+  @apply my-auto;
+}
+
+.fuel-trend-dates {
+  @apply flex;
+  grid-column: 2;
+  @apply justify-between gap-[4px];
+}
+
+.fuel-trend-details summary {
+  @apply min-h-tap;
+  padding-block: 12px;
+  @apply cursor-pointer text-ui-meta text-content weight-semibold;
+}
+
+.fuel-trend-details li {
+  @apply flex flex-wrap justify-between;
+  gap: 4px 8px;
+  padding-block: 4px;
+  @apply text-ui-meta;
+}
+
+.expenses-trend-mark::before {
+  content: "";
+  @apply absolute;
+  inset: 50% 0 auto;
+  border-block-start: 1px solid var(--line);
+}
+
+.expenses-trend-plot [aria-current="date"] .expenses-trend-mark {
+  @apply border-be-content;
+}
+
+.expenses-trend-label {
+  @apply grid;
+  align-content: start;
+  @apply min-h-[40px];
+  padding-block: var(--space-2) var(--space-1);
+  @apply text-ui-caption text-secondary;
+}
+
+.expenses-trend-year {
+  @apply text-ui-caption;
+}
+
+.expenses-trend-plot [aria-current="date"] .expenses-trend-label,
+.expenses-trend-plot [aria-pressed="true"] .expenses-trend-label {
+  @apply weight-semibold text-content;
+}
+
+.expenses-trend-plot [aria-pressed="true"] .expenses-trend-label > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.expenses-compare-filters {
+  @apply grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-2) var(--space-3);
+  @apply mbs-3;
+}
+
+.expenses-field {
+  @apply grid gap-[4px] min-w-0;
+}
+
+.expenses-field :is(input, select) {
+  @apply w-full min-w-0;
+  height: max(var(--tap-size), 2.25rem);
+  font-size: max(16px, var(--text-body));
+  @apply surface-raised;
+}
+
+.expenses-field input[aria-invalid="true"] {
+  @apply border-danger;
+}
+
+#comparison-dates-error {
+  @apply text-danger;
+}
+
+.expenses-date-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  @apply mt-3;
+}
+
+.expenses-comparison-results {
+  @apply mt-4;
+}
+
+.expenses-comparison-note {
+  margin: 0 0 var(--space-3);
+}
+
+.expenses-period-totals,
+.expenses-compare-breakdown li {
+  @apply grid gap-4;
+}
+
+.expenses-period p {
+  margin: 2px 0 0;
+}
+
+.expenses-period .expenses-track {
+  @apply h-[6px] mt-[4px];
+}
+
+.expenses-period[data-baseline="true"] .expenses-track > span {
+  background: var(--ink-2);
+}
+
+.expenses-period[data-negative] .expenses-track > span {
+  background: var(--danger);
+}
+
+.expenses-period-delta {
+  @apply flex flex-wrap items-baseline;
+  gap: 2px 8px;
+  @apply m-0 text-ui-row justify-between;
+}
+
+.expenses-period-delta strong {
+  @apply ms-auto text-ui-body weight-semibold;
+}
+
+.expenses-compare-breakdown {
+  @apply mt-3;
+  border-block-start: 1px solid var(--line);
+}
+
+.expenses-compare-breakdown summary {
+  @apply min-h-tap;
+  padding-block: 12px;
+  @apply cursor-pointer touch-manipulation weight-semibold;
+}
+
+.expenses-compare-breakdown summary:focus-visible {
+  outline: 2px solid var(--ink-1);
+}
+
+.expenses-compare-breakdown h4,
+.expenses-compare-breakdown p {
+  @apply m-0;
+}
+
+.expenses-compare-breakdown h4 {
+  @apply text-ui-row;
+}
+
+.expenses-compare-breakdown li {
+  padding-block: 10px;
+}
+
+.expenses-compare-breakdown li:last-child {
+  @apply pbe-0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .expenses-control:not([aria-pressed="true"]):hover,
+  .expenses-segment button:not([aria-pressed="true"]):hover,
+  .expenses-trend-plot button:hover {
+    @apply surface-raised;
+  }
+
+  .expenses-trend-open:hover {
+    background: color-mix(in srgb, var(--ink-1) 20%, transparent);
+  }
+
+  .fuel-completion .expenses-control:enabled:hover {
+    background: color-mix(in srgb, var(--ink-1) 90%, var(--bg));
+  }
+}
+
+.expenses-control:active,
+.expenses-segment button:active,
+.expenses-trend-plot button:active {
+  @apply surface-raised;
+}
+
+@container expenses-dashboard (width < 35rem) {
+  .expenses-metrics {
+    @apply grid grid-cols-2;
+  }
+
+  .expenses-metrics > div {
+    @apply grid;
+    grid-template-rows: 1fr auto;
+    padding-inline: 8px;
+  }
+
+  .expenses-metrics > :last-child:nth-child(odd) {
+    @apply col-span-full;
+  }
+
+  .expenses-metrics dd {
+    font-size: clamp(var(--text-row), 4.5cqi, 1.125rem);
+  }
+
+  .expenses-metrics > div:nth-child(odd) {
+    @apply ps-0;
+    border-inline-start: 0;
+  }
+}
+
+@container expenses-dashboard (width < 17rem) {
+  .expenses-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .expenses-metrics > div {
+    border-inline-start: none;
+    @apply px-0;
+  }
+}
+
+@container expenses-dashboard (width < 14rem) {
+  .expenses-segment {
+    @apply flex-col w-full;
+  }
+
+  .expenses-metric-total {
+    @apply text-size-24;
+  }
+}
+
+@container expenses-dashboard (min-width: 51rem) {
+
+  .expenses-metrics {
+    @apply items-center;
+  }
+
+  .expenses-metrics dd {
+    font-size: clamp(var(--text-body), 1.85cqi, var(--text-title));
+  }
+}
+
+@container expenses-trend (min-width: 16.5rem) and (min-width: 264px) {
+  .expenses-trend-plot[data-months="6"] ~ .expenses-trend-picker {
+    @apply hidden;
+  }
+}
+
+@container expenses-trend (min-width: 33rem) and (min-width: 528px) {
+  .expenses-trend-plot[data-months="12"] ~ .expenses-trend-picker {
+    @apply hidden;
+  }
+}
+
+.expenses-notice {
+  gap: var(--space-2) var(--space-4);
+  @apply my-2 ps-2;
+  border-inline-start: 2px solid var(--line-strong);
+  @apply text-secondary text-ui-meta;
+}
+
+.expenses-notice p {
+  flex: 1 1 9rem;
+  @apply m-0;
+}
+
+@media (width < 768px) {
+  .expenses-dashboard {
+    --expenses-gap: var(--space-3);
+    --expenses-pad: var(--space-3);
+  }
+
+  .expenses-dashboard .expenses-panel {
+    @apply surface-base elevation-flat;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expenses-dashboard .month-arrow {
+    transition: none;
+  }
+
+  .expenses-dashboard .month-arrow:active {
+    @apply scale-none;
+  }
+}
+
+.savings {
+  @apply flex items-center justify-between gap-3;
+}
+
+.savings {
+  @apply flex-wrap;
+}
+
+.savings button:focus-visible {
+  outline: 2px solid var(--ink-1);
+  outline-offset: 2px;
+}
+
+.savings p,
+.cost-layers p {
+  margin: var(--space-2) 0 0;
+}
+
+.savings button {
+  @apply inline-flex items-center gap-2 text-content surface-tinted frame-reset weight-semibold;
+}
+
+.ownership-cost {
+  @apply grid;
+  grid-template-columns: minmax(0, 1fr);
+  @apply gap-5;
+}
+
+.cost-layers > div {
+  border-bottom: 1px solid var(--line-strong);
+  @apply py-3;
+}
+
+.cost-layers > div:first-child {
+  @apply pt-0;
+}
+
+.cost-layers .expenses-meta {
+  line-height: 1.45;
+  @apply mt-1;
+}
+
+.cost-market {
+  @apply items-center min-h-tap cursor-pointer;
+}
+
+.cost-market span {
+  flex: 1 1 8rem;
+}
+
+.cost-market input {
+  @apply size-[20px] m-0 accent-content;
+}
+
+.cost-layers summary {
+  @apply text-content min-h-tap content-center cursor-pointer;
+}
+
+@container expenses-dashboard (min-width: 45rem) {
+  .ownership-cost { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expenses-dashboard .month-arrow {
+    transition: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .expenses-dashboard {
+    --expenses-pad: var(--space-4);
+    align-items: start;
+  }
+}

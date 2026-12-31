@@ -64,6 +64,12 @@ export function daysBetweenIsoDates(fromIso: string, toIso: string): number | nu
   return Math.round((toMs - fromMs) / MS_PER_DAY);
 }
 
+export function addDays(iso: string, days: number): string {
+  const date = new Date(iso + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function daysSinceIsoDate(
   iso: string | null | undefined,
   today: string = todayIso(),

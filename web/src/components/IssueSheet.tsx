@@ -16,6 +16,7 @@ import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput
 import { RecurrenceNotice, useRecurrenceHistory } from "./RecurrenceNotice.tsx";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
 import { OptionalZones } from "./bmw/ZoneSheets.tsx";
+import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 
 type IssueForm = z.input<typeof issueSchema>;
 type IssueValues = z.output<typeof issueSchema>;
@@ -34,12 +35,12 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
   const create = useCreateIssueMutation();
   const update = useUpdateIssueMutation();
   const remove = useDeleteIssueMutation();
-  const { canChangeRecord } = useGarageAccess();
-  const canChange = !issue || canChangeRecord(issue.createdBy);
+  const { canChangeRecord, canWriteNonFuel } = useGarageAccess();
+  const canChange = canWriteNonFuel && (!issue || canChangeRecord(issue.createdBy));
   const [error, setError] = useState<unknown>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [zones, setZones] = useState<ServiceZone[]>([]);
-  const { control, register, handleSubmit, watch, formState: { errors, isSubmitting } } =
+  const { control, register, handleSubmit, watch, formState: { errors, isSubmitting, isDirty } } =
     useForm<IssueForm, unknown, IssueValues>({
       resolver: zodResolver(issueSchema),
       defaultValues: {
@@ -63,11 +64,14 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
     currentOdometerKm: car?.odometerKm,
   });
   const busy = isSubmitting || remove.isPending;
+  const { requestClose, requestLeave, discardDialog } = useDiscardChanges({
+    dirty: isDirty || zones.length > 0, busy, onClose,
+  });
   const linkedItemId = issue?.maintenanceItemId;
   const hasUnloadedLink = linkedItemId != null && !items.some((item) => item.id === linkedItemId);
 
   const save = handleSubmit(async (body) => {
-    if (busy) {
+    if (busy || !canChange) {
       return;
     }
     setError(null);
@@ -84,7 +88,7 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
   });
 
   async function deleteIssue() {
-    if (!issue || busy) {
+    if (!issue || busy || !canChange) {
       return;
     }
     setError(null);
@@ -97,12 +101,13 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
   }
 
   return (
-    <MaintenanceFormSheet title={issue ? t("IssueSheet.issue") : t("IssueSheet.newIssue")} busy={busy} saveDisabled={!canChange} error={error} onClose={onClose} onSubmit={save}>
+    <MaintenanceFormSheet title={issue ? t("IssueSheet.issue") : t("IssueSheet.newIssue")} busy={busy} saveDisabled={!canChange} error={error} onClose={requestClose} onSubmit={save}>
+      {discardDialog}
       {canChange && issue?.status === "open" && onOrganize ? (
-        <button type="button" className="maintenance-action primary" disabled={busy} onClick={() => onOrganize(issue.id)}>{t("IssueSheet.findAWorkshop")}</button>
+        <button type="button" className="maintenance-action primary" disabled={busy} onClick={() => requestLeave(() => onOrganize(issue.id))}>{t("IssueSheet.findAWorkshop")}</button>
       ) : null}
       {canChange && issue?.status === "open" ? (
-        <button type="button" className="sheet-primary-btn" disabled={busy} onClick={() => onResolve(issue)}>{t("IssueSheet.recordRepairAndClose")}</button>
+        <button type="button" className="sheet-primary-btn" disabled={busy} onClick={() => requestLeave(() => onResolve(issue))}>{t("IssueSheet.recordRepairAndClose")}</button>
       ) : null}
       <fieldset className="form-group maintenance-fields" disabled={busy || !canChange}>
         <MaintenanceInput label={t("IssueSheet.title")} registration={register("title")} error={errors.title?.message} maxLength={120} />

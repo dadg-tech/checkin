@@ -7,7 +7,7 @@
 <a id="navigation"></a>
 ## Навигация
 
-Пять разделов: **Авто, Сервис, Помощник, Расходы, Ещё**. На телефоне и в Mini App вкладки внизу, в широком окне — слева. Нажмите имя машины для смены автомобиля, фото — для просмотра машины и её узлов. Нажмите на аватар для настройки аккаунта. В широком окне поиск разделов и действий открывается через Ctrl K или ⌘K на Mac.
+Пять разделов: **Авто, Сервис, Помощник, Расходы, Ещё**. На телефоне и в Mini App вкладки внизу, в широком окне — слева. Нажмите имя машины для смены автомобиля, фото — для просмотра машины и её узлов. Настройки аккаунта — в «Ещё» → «Настройки». В широком окне поиск разделов и действий открывается через Ctrl K или ⌘K на Mac.
 
 Значок кнопки записи зависит от раздела. В «Авто» карандаш открывает свободный ввод с проверкой распознанных полей, в «Сервисе» ключ открывает меню работ и задач. В «Расходах» и журнале плюс открывает форму расхода, а в «В пути» карандаш открывает начало поездки или расход поездки. Удерживайте 400 мс, чтобы выбрать камеру, диктовку или файл. С клавиатуры нажмите стрелку вверх или вниз на кнопке записи. Без права записи кнопка скрыта.
 
@@ -62,9 +62,9 @@ flowchart TD
 
 [Карта состояний главной](mobile-home.md) показывает, какие блоки появляются, исчезают и совмещаются.
 
-1. **Машина и пробег.** Имя, смена машины, дата показания, обновление пробега. Профиль — по аватару. Для семейной или архивной машины явно показать режим доступа.
+1. **Машина и пробег.** Имя, смена машины, дата показания, обновление пробега. Для семейной или архивной машины явно показать режим доступа.
 2. **То, что происходит сейчас.** Активная парковка с подписью «Осталось» или «Стоим», рядом отдельный вход в текущую поездку. Если активны обе, одно не вытесняет другое. Без активных событий блок не занимает места.
-3. **Запись.** Внизу справа над вкладками расположен карандаш. Нажатие — свободный ввод и проверка записи. Удержание — выбор камеры, микрофона или файла. Парковка и поездки доступны в «Ещё» → «В пути», а во время сессии — из активного события.
+3. **Запись.** Внизу справа над вкладками расположен плюс. Нажатие — свободный ввод и проверка записи. Удержание — выбор камеры, микрофона или файла, на «Авто» ещё и поиск по приложению. Парковка и поездки доступны в «Ещё» → «В пути», а во время сессии — из активного события.
 4. **Ближайшие дела.** Сначала срочные неисправности и просроченные задачи, затем ближайший срок. Показывать причину и переход в конкретное дело. При пустом плане предложить настроить ТО, а не показывать «Всё исправно».
 5. **Месяц и последние записи.** Итог открывает аналитику, строка — исходную запись, «Все операции» — журнал за тот же месяц. Первый запуск вместо пустых графиков предлагает добавить запись или перенести историю.
 6. **Сведения о машине.** История, справка, шины, запасы, документы и доступные дополнительные инструменты. Телеметрия — только при наличии измерений с источником и временем. Уровень топлива не равен запасу хода.
@@ -130,7 +130,7 @@ flowchart TD
 
 | Код | Экран | Вход → доступные действия |
 |---|---|---|
-| П1 | Профиль | Аватар → аккаунт, тема, язык, единицы, настройки ввода, выход |
+| П1 | Профиль | «Ещё» → «Настройки» → аккаунт, тема, язык, единицы, настройки ввода, выход |
 | П2 | Напоминания | П1 → доступные каналы, подписка на календарь; срок конкретного дела меняется в С2 |
 | П3 | Семейный доступ | П1 → выбрать машину, пригласить редактора, отозвать приглашение или доступ |
 | П4 | Интеграции | П1 → помощники в чате, разрешения, автоматизации, приём чеков по почте при наличии доступа |
@@ -225,7 +225,7 @@ flowchart TD
 <a id="maintenance"></a>
 ## Code and tests
 
-Start with the visible label. [WorkspaceChrome](../web/src/app/WorkspaceChrome.tsx) defines the tabs and their selected state. [Workspace](../web/src/mobile/Workspace.tsx) renders the current page. [Navigation](../web/src/mobile/navigation.ts) maps saved tabs to pages and tracks the return route.
+Start with the visible label. [WorkspaceChrome](../web/src/app/WorkspaceChrome.tsx) defines the tabs and their selected state. [Workspace](../web/src/app/Workspace.tsx) renders the current page. [Navigation](../web/src/mobile/navigation.ts) maps saved tabs to pages and tracks the return route.
 
 | Entry point | Page and implementation | Focused regression check |
 | --- | --- | --- |
@@ -238,13 +238,13 @@ Start with the visible label. [WorkspaceChrome](../web/src/app/WorkspaceChrome.t
 | Ещё → Настройки | `profile` → [More](../web/src/mobile/More.tsx) → [UserProfile](../web/src/components/UserProfile.tsx) | [Save, error and focus return](../web/e2e/profile.spec.ts) |
 | Pencil, tap or hold | [RecordButton](../web/src/app/RecordButton.tsx) and [Composer](../web/src/mobile/Composer.tsx) | [Input sources and cancellation](../web/e2e/record-menu.spec.ts) |
 
-Before removing an entry, check [other launch links](../web/src/app/useLaunchLinkEffect.ts), [tools opened over a page](../web/src/app/WorkspaceToolsPanel.tsx) and the wide sidebar. Check the selected tab and Back after closing a detail. The journal belongs to Расходы. Road, market and profile belong to Ещё.
+Before removing an entry, check [other launch links](../web/src/app/useLaunchLinkEffect.ts), [workspace navigation](../web/src/app/useWorkspaceNavigation.ts) and the wide sidebar. Check the selected tab and Back after closing a detail. The journal belongs to Расходы. Road, market and profile belong to Ещё.
 
 For a focused run from `web/`, use `npm run test:e2e -- --project=webkit-390 e2e/journal-filters.spec.ts` and substitute the relevant spec above. [WebKit](../web/playwright.config.ts) uses 390 × 844 with reduced motion. For the iPhone 15 Pro layout, also check 393 × 852 with the bottom tabs visible.
 
 ## Основания и границы
 
-- Рабочие экраны: [Авто](../web/src/mobile/Home.tsx), [формы гаража](../web/src/features/garage/GarageSheets.tsx), [профиль](../web/src/components/UserProfile.tsx), [внешние входы](../web/src/app/useLaunchLinkEffect.ts), [офлайн-операции](../web/src/lib/offline-queue-model.ts).
+- Рабочие экраны: [Авто](../web/src/mobile/Home.tsx), [формы гаража](../web/src/app/GarageSheets.tsx), [профиль](../web/src/components/UserProfile.tsx), [внешние входы](../web/src/app/useLaunchLinkEffect.ts), [офлайн-операции](../web/src/lib/offline-queue-model.ts).
 - Правила: [контракт приложения](../shared/api-contract.md), [модули](modules.md), [парковка](parking.md), [прогнозы и оценка](vehicle-health.md), [региональные настройки и импорт](product.md).
 - Отчёты и перенос: [расход топлива и итоги года](annual-report.md), [сравнение владения](ownership-comparison.md), [перенос журнала](journal-transfer.md), [паспорт покупателя](vehicle-passport.md).
 - Карта описывает интерфейс водителя. Бот и календарь рассматриваются как точки входа. Развёртывание сервера, администрирование и самостоятельные интерфейсы партнёров сюда не входят.

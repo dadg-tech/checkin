@@ -1,5 +1,52 @@
-import { expect, getActiveCar, openQuickActions, openTools, test } from "./garage.ts";
+import { expect, getActiveCar, installTelegramBackButton, openQuickActions, openTools, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
+
+test("an offline work order survives Escape and pickup keeps a warranty entered in miles", async ({ page, context }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem("checkin.region.v1", JSON.stringify({ region: "en-US", distance: "mi" }));
+  });
+  const telegramId = 784150000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Example", odometerKm: 68000 } })).toBeOK();
+  await page.goto("/?action=order");
+  const dialog = page.getByRole("dialog");
+  const text = dialog.getByLabel("Текст заказ-наряда");
+  const save = dialog.getByRole("button", { name: "Сохранить платёж и проверить работы" });
+  const order = "Дата 09.02.2025\nПробег 65200 км\nЗамена масла 3000\nИтого 3000";
+  await expect(text).toBeVisible();
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await text.fill(order);
+  await expect(save).toBeDisabled();
+  await expect(dialog.getByText(/нет ли такого платежа в журнале/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(text).toHaveValue(order);
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await save.click();
+  await dialog.getByRole("button", { name: "Подтвердить визит" }).click();
+  await expect(dialog.getByText("Визит проведён", { exact: true })).toBeVisible();
+  const checklist = dialog.locator(".pickup-checklist");
+  const toggle = checklist.locator("summary");
+  await toggle.click();
+  const months = checklist.getByRole("combobox", { name: "Гарантия", exact: true });
+  const distance = checklist.getByLabel("Лимит гарантии, мили");
+  await months.selectOption("6");
+  await distance.fill("100");
+  await toggle.click();
+  await expect(distance).toBeHidden();
+  await toggle.click();
+  await expect(months).toHaveValue("6");
+  await expect(distance).toHaveValue("100");
+  await checklist.getByRole("button", { name: "Сохранить гарантию" }).click();
+  await expect(checklist.getByText(/Гарантия сохранена/)).toBeVisible();
+  const response = await page.request.get(path + "/warranties");
+  await expect(response).toBeOK();
+  expect((await response.json()).items).toMatchObject([{ months: 6, endKm: 65361 }]);
+});
 
 test("оплата PDF и сверка после перезагрузки сохраняют один визит даже при потере обоих ответов", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -81,6 +128,15 @@ test("оплата PDF и сверка после перезагрузки со�
   await expect(dialog.getByLabel("Гарантия на весь наряд")).toHaveValue("6");
   await dialog.getByLabel("Строки наряда").fill(recognized);
   await dialog.getByLabel("Пробег при визите").fill("65001");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(dialog.getByLabel("Строки наряда")).toHaveValue(recognized);
+  await reopen();
+  await expect(dialog.getByText("Черновик восстановлен из этой вкладки.")).toBeVisible();
+  await expect(dialog.getByLabel("Согласованная смета")).toHaveValue(String(estimate.id));
+  await expect(dialog.getByLabel("Гарантия на весь наряд")).toHaveValue("6");
+  await expect(dialog.getByLabel("Пробег при визите")).toHaveValue("65001");
+  await expect(dialog.getByLabel("Строки наряда")).toHaveValue(recognized);
   await dialog.getByLabel("Закрыть проблему").first().selectOption(String(issue.id));
   await dialog.getByLabel("Списать со склада").first().selectOption(String(stock.id));
   await dialog.getByLabel("Согласованная смета").selectOption("");
@@ -116,6 +172,7 @@ test("оплата PDF и сверка после перезагрузки со�
 
 test("сохранённая смета открывает существующий платёж и проведённый визит", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
+  await installTelegramBackButton(page);
   const telegramId = 784140000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path } = await getActiveCar(page.request);
@@ -138,6 +195,14 @@ test("сохранённая смета открывает существующ�
   await expect(dialog.getByLabel("Строки наряда")).toHaveValue("Ремонт подвески 35 000");
   await expect(dialog.getByLabel("Название работы")).toHaveValue("Ремонт подвески");
   await expect(dialog.getByText(/Платёж больше суммы наряда на 1\s000/)).toBeVisible();
+  await dialog.getByLabel("Строки наряда").fill("Ремонт подвески 35 000\nОсмотр");
+  await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(dialog.getByLabel("Строки наряда")).toHaveValue(/Осмотр/);
+  await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  await page.getByRole("alertdialog").getByRole("button", { name: "Продолжить ввод" }).click();
+  await expect(dialog.getByLabel("Строки наряда")).toHaveValue(/Осмотр/);
+  await dialog.getByLabel("Строки наряда").fill("Ремонт подвески 35 000");
   await dialog.getByRole("button", { name: "Подтвердить визит" }).click();
   await expect(dialog.getByText("Визит проведён", { exact: true })).toBeVisible();
   await openEstimate();

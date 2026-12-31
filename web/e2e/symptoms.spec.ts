@@ -112,10 +112,12 @@ test("после потери ответа дневник показывает �
   await save.click();
   await expect(sheet.getByRole("alert")).toContainText("Нет связи с сервером");
   await field.fill("Гул на левом повороте");
-  await save.click();
+  await sheet.getByRole("button", { name: "Повторить исходную запись" }).click();
   await expect(sheet.getByRole("alert")).toContainText("Предыдущая запись уже сохранена");
   await expect(field).toHaveValue("Гул на левом повороте");
+  await expect(sheet.getByRole("button", { name: "Сохранить отдельной записью" })).toBeVisible();
   await sheet.getByRole("button", { name: "Отмена" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Не сохранять" }).click();
   await expect(sheet.getByRole("article")).toHaveCount(1);
   await expect(sheet.getByRole("article")).toContainText("Гул на повороте");
   await expect(sheet.locator("audio")).toHaveCount(1);

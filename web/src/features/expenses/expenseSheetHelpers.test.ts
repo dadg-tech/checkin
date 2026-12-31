@@ -1,12 +1,53 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createEmptyDraft, type ExpenseDraft } from "../../lib/draft.ts";
+import type { OfflineOperation } from "../../lib/offline-queue-model.ts";
 import {
   applyRecognizedDraft,
+  canCorrectExpense,
+  correctionDraft,
   detectAppliedReceiptFields,
   extractReceiptLiters,
 } from "./sheet/expenseSheetHelpers.ts";
-import type { RecognizedReceiptFields } from "../../components/ReceiptFilePicker.tsx";
+import type { RecognizedReceiptFields } from "./ReceiptFilePicker.tsx";
+
+test("opening and abandoning a rejected entry preserves the original and starts an independent correction", () => {
+  const original: OfflineOperation = {
+    id: "c8607f99-0707-42c8-869b-6bdc0b7267d5", seq: 7, carId: 8, userId: 9, carName: "Car",
+    createdAt: 100, date: "2026-01-10",
+    state: { status: "failed", failedAt: 101, httpStatus: 400, code: "validation_error", message: "Check" },
+    payload: { kind: "fuel", body: {
+      category: "fuel", amountKopecks: 87600, liters: 32.567, odometerKm: 70400,
+      comment: "Station", source: "qr", ofdFiscalKey: "1:2:3", missedPrevious: true, tankStatus: "unknown",
+      tripId: 0, inboundDraftId: 11, templateId: 99,
+    } },
+  };
+  const snapshot = structuredClone(original);
+  const fuelRole = { userId: 9, carId: 8, currency: "RUB", canAddExpense: true, canWriteNonFuel: false };
+  assert.equal(canCorrectExpense(original, fuelRole), true);
+  for (const denied of [{ userId: 10 }, { carId: 10 }, { canAddExpense: false }, { currency: "EUR" }]) {
+    assert.equal(canCorrectExpense(original, { ...fuelRole, ...denied }), false);
+  }
+  const wash: OfflineOperation = { ...original, payload: { kind: "expense", body: { amountKopecks: 12300, category: "wash" } } };
+  assert.equal(canCorrectExpense(wash, fuelRole), false);
+  assert.equal(canCorrectExpense(wash, { ...fuelRole, canWriteNonFuel: true }), true);
+  const first = correctionDraft(original);
+  assert.ok(first?.resume);
+  assert.notEqual(first.idempotencyKey, original.id);
+  assert.equal(first.tripId, 0);
+  assert.equal(first.inboundDraftId, 11);
+  assert.equal(first.resume.templateId, 99);
+  assert.deepEqual(first.resume.draft, {
+    ...createEmptyDraft("fuel", original.date, "qr"), amountInput: "876", odometerInput: "70400",
+    litersInput: "32.567", comment: "Station", isFullTank: false, missedPrevious: true,
+    tankStatus: "unknown", exchange: undefined, ofdFiscalKey: "1:2:3",
+  });
+  first.resume.draft.amountInput = "25";
+  assert.deepEqual(original, snapshot);
+  assert.equal(correctionDraft(original)?.resume?.draft.amountInput, "876");
+  assert.equal(correctionDraft({ ...original, state: { ...snapshot.state, status: "failed",
+    failedAt: 103, code: "unauthorized", message: "Sign in", httpStatus: 401 } }), null);
+});
 
 function draft(overrides: Partial<ExpenseDraft> = {}): ExpenseDraft {
   return {

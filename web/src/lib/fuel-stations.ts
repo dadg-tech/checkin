@@ -33,14 +33,6 @@ export const FUEL_GRADES = [
 
 export type FuelGradeId = (typeof FUEL_GRADES)[number]["id"];
 
-const BRAND_LABELS = new Map<FuelStationBrandId, string>(
-  FUEL_STATION_BRANDS.map((brand) => [brand.id, brand.label]),
-);
-
-const GRADE_LABELS = new Map<FuelGradeId, string>(
-  FUEL_GRADES.map((grade) => [grade.id, grade.label]),
-);
-
 const BRAND_ALIASES: Record<FuelStationBrandId, readonly string[]> = {
   lukoil: ["Лукойл", "Lukoil"],
   gazpromneft: ["Газпромнефть", "Газпром нефть", "ГПН", "GPN"],
@@ -111,14 +103,6 @@ export type FuelMetadataSource = {
   subcategory?: string | null;
   lineItems?: readonly Pick<ExpenseLineItem, "name">[] | null;
 };
-
-export function fuelStationBrandLabel(id: FuelStationBrandId): string {
-  return BRAND_LABELS.get(id) ?? id;
-}
-
-export function fuelGradeLabel(id: FuelGradeId): string {
-  return GRADE_LABELS.get(id) ?? id;
-}
 
 export function detectFuelStationBrand(text: string): FuelStationBrandId | null {
   if (!text) return null;

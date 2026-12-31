@@ -6,6 +6,7 @@ import type { TabId } from "../lib/tab-memory.ts";
 import type { CarSheetFocus } from "../features/garage/useCarDetails.ts";
 import type { MaintenanceSheetState } from "../features/maintenance/useGarageMaintenance.ts";
 import type { ComposeKind } from "../mobile/draft.ts";
+import type { WorkspaceNavigation } from "../mobile/context.ts";
 
 interface LaunchLinkEffectOptions {
   carApi: ReturnType<typeof useCarScope>["api"];
@@ -16,6 +17,7 @@ interface LaunchLinkEffectOptions {
   readOnly: boolean;
   canAddExpense: boolean;
   handleTabChange: (nextTab: TabId, reset?: boolean) => void;
+  openSetting: WorkspaceNavigation["openSetting"];
   setLinkedItemId: (id: number | null) => void;
   setMaintenanceSheet: (state: MaintenanceSheetState | null) => void;
   setAutoOpenMaintenancePlan: (open: boolean) => void;
@@ -26,7 +28,7 @@ interface LaunchLinkEffectOptions {
   openCarSheet: (focus: CarSheetFocus) => void;
   openComposer: (kind: ComposeKind) => void;
   setParkingOpen: (open: boolean) => void;
-  setPendingScrollTires: (pending: boolean) => void;
+  openSeasonalTires: () => void;
 }
 
 export function useLaunchLinkEffect({
@@ -38,6 +40,7 @@ export function useLaunchLinkEffect({
   readOnly,
   canAddExpense,
   handleTabChange,
+  openSetting,
   setLinkedItemId,
   setMaintenanceSheet,
   setAutoOpenMaintenancePlan,
@@ -48,7 +51,7 @@ export function useLaunchLinkEffect({
   openCarSheet,
   openComposer,
   setParkingOpen,
-  setPendingScrollTires,
+  openSeasonalTires,
 }: LaunchLinkEffectOptions) {
   const handledLaunchLinkRef = useRef<GarageDeepLink | null>(null);
 
@@ -80,6 +83,9 @@ export function useLaunchLinkEffect({
       return;
     }
     switch (launchLink.action) {
+      case "calendar":
+        openSetting("calendar");
+        break;
       case "setup":
         if (manageCar && !isArchived) {
           if (selectedCar.onboardingPending) {
@@ -108,8 +114,7 @@ export function useLaunchLinkEffect({
         openCarSheet("passport");
         break;
       case "tires":
-        handleTabChange("overview", true);
-        setPendingScrollTires(true);
+        openSeasonalTires();
         break;
       case "tour":
         setOnboarding("tour");
@@ -125,9 +130,9 @@ export function useLaunchLinkEffect({
         break;
     }
   }, [
-    launchLink, handleTabChange, openCarSheet, openComposer, isArchived, manageCar, readOnly, canAddExpense,
+    launchLink, handleTabChange, openSetting, openCarSheet, openComposer, isArchived, manageCar, readOnly, canAddExpense,
     selectedCar.onboardingPending, selectedCar.currency,
     setLinkedItemId, setMaintenanceSheet, setAutoOpenMaintenancePlan, setMonth,
-    setBankSession, setLinkedExpenseId, setOnboarding, setParkingOpen, setPendingScrollTires,
+    setBankSession, setLinkedExpenseId, setOnboarding, setParkingOpen, openSeasonalTires,
   ]);
 }

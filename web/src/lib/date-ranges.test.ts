@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computePresetRanges } from "./date-ranges.ts";
+import { computePresetRanges, monthComparisonRange } from "./date-ranges.ts";
+
+test("month comparisons use equal elapsed days and omit a missing comparison day", () => {
+  assert.deepEqual(monthComparisonRange("2026-01", "2026-01-12"), {
+    from: "2026-01-01", to: "2026-01-12", compareFrom: "2025-12-01", compareTo: "2025-12-12",
+  });
+  assert.equal(monthComparisonRange("2026-03", "2026-03-29"), null);
+  assert.equal(monthComparisonRange("2024-03", "2024-03-29")?.compareTo, "2024-02-29");
+  assert.equal(monthComparisonRange("2026-03", "2026-02-12"), null);
+  assert.deepEqual(monthComparisonRange("2026-03", "2026-04-01"), computePresetRanges("month_prev", "2026-03"));
+});
 
 test("computePresetRanges handles month_prev across year boundary and leap years", () => {
   const jan = computePresetRanges("month_prev", "2026-01");

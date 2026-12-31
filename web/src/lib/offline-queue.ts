@@ -6,6 +6,7 @@ import {
   NetworkError,
 } from "./api.ts";
 import { OfflineStorageUnavailableError } from "./offline-storage-error.ts";
+import { t } from "./i18n.ts";
 import {
   clearSavedPlacesPending, loadSavedPlaceConflicts, loadSavedPlacesPending, saveSavedPlaceConflicts, saveSavedPlaces,
 } from "./saved-places.ts";
@@ -32,8 +33,9 @@ export const OTHER_ACCOUNT_RETENTION_MS = 30 * 24 * 60 * 60_000;
 export interface OfflineQueueStorage {
   list(): Promise<OfflineOperation[]>;
   add(operation: NewOfflineOperation): Promise<OfflineOperation>;
+  replaceRejected(original: OfflineOperation, replacement: OfflineOperation): Promise<boolean>;
   update(operation: OfflineOperation): Promise<boolean>;
-  remove(operation: OfflineOperation): Promise<boolean>;
+  remove(operation: OfflineOperation, unsentOnly?: boolean): Promise<boolean>;
   clearUser(userId: number): Promise<void>;
   clearAll(): Promise<void>;
 }
@@ -44,53 +46,25 @@ function sameOperation(current: OfflineOperation | undefined, expected: OfflineO
     current.userId === expected.userId && current.carId === expected.carId;
 }
 
+export function rejectedExpense(operation: OfflineOperation) {
+  const { state, payload } = operation;
+  return state.status === "failed" &&
+    (state.httpStatus === 400 || state.httpStatus === 422 || (!state.httpStatus && state.code === "validation_error")) &&
+    (payload.kind === "fuel" || payload.kind === "expense") ? payload.body : undefined;
+}
+
+function canReplace(current: OfflineOperation | undefined, original: OfflineOperation, next: OfflineOperation): boolean {
+  if (!sameOperation(current, original) || current.state.status !== "failed" || original.state.status !== "failed" ||
+    current.state.failedAt !== original.state.failedAt || current.state.code !== original.state.code ||
+    next.seq !== current.seq || next.id === current.id || next.userId !== current.userId || next.carId !== current.carId ||
+    next.state.status !== "pending" || (next.payload.kind !== "fuel" && next.payload.kind !== "expense")) return false;
+  const body = rejectedExpense(current);
+  return !!body && (body.ledgerCurrency ?? "RUB") === (next.payload.body.ledgerCurrency ?? "RUB");
+}
+
 function clone<T>(value: T): T {
   if (typeof structuredClone === "function") return structuredClone(value);
   return JSON.parse(JSON.stringify(value)) as T;
-}
-
-export class MemoryOfflineQueueStorage implements OfflineQueueStorage {
-  private records = new Map<number, OfflineOperation>();
-  private nextSeq = 1;
-
-  async list(): Promise<OfflineOperation[]> {
-    return Array.from(this.records.values())
-      .sort((a, b) => a.seq - b.seq)
-      .map(clone);
-  }
-
-  async add(operation: NewOfflineOperation): Promise<OfflineOperation> {
-    const seq = this.nextSeq;
-    const parsed = parseOfflineOperation({ ...operation, seq });
-    if (Array.from(this.records.values()).some((record) => record.id === parsed.id)) {
-      throw new Error("duplicate offline operation id");
-    }
-    this.nextSeq++;
-    this.records.set(seq, clone(parsed));
-    return clone(parsed);
-  }
-
-  async update(operation: OfflineOperation): Promise<boolean> {
-    const parsed = parseOfflineOperation(operation);
-    const current = this.records.get(parsed.seq);
-    if (!sameOperation(current, parsed) || current.state.status === "synced") return false;
-    this.records.set(parsed.seq, { ...current, state: parsed.state });
-    return true;
-  }
-
-  async remove(operation: OfflineOperation): Promise<boolean> {
-    return sameOperation(this.records.get(operation.seq), operation) && this.records.delete(operation.seq);
-  }
-
-  async clearUser(userId: number): Promise<void> {
-    for (const [seq, record] of this.records) {
-      if (record.userId === userId) this.records.delete(seq);
-    }
-  }
-
-  async clearAll(): Promise<void> {
-    this.records.clear();
-  }
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -210,11 +184,24 @@ export class IndexedDbOfflineQueueStorage implements OfflineQueueStorage {
     return this.mutate(parseOfflineOperation(operation), "update");
   }
 
-  remove(operation: OfflineOperation): Promise<boolean> {
-    return this.mutate(operation, "remove");
+  async replaceRejected(original: OfflineOperation, replacement: OfflineOperation): Promise<boolean> {
+    const next = parseOfflineOperation(replacement);
+    const db = await this.openDurably();
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    // A concurrent retry, deletion or correction must win over a stale editor.
+    const current = safeParseOfflineOperation(await requestResult(store.get(original.seq)));
+    if (!current.success || !canReplace(current.data, original, next)) return false;
+    store.put(next);
+    await transactionDone(tx);
+    return true;
   }
 
-  private async mutate(operation: OfflineOperation, action: "update" | "remove"): Promise<boolean> {
+  remove(operation: OfflineOperation, unsentOnly = false): Promise<boolean> {
+    return this.mutate(operation, "remove", unsentOnly);
+  }
+
+  private async mutate(operation: OfflineOperation, action: "update" | "remove", unsentOnly = false): Promise<boolean> {
     const db = await this.open();
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
@@ -222,6 +209,7 @@ export class IndexedDbOfflineQueueStorage implements OfflineQueueStorage {
     const current = await requestResult(store.get(operation.seq));
     if (!sameOperation(current, operation)) return false;
     if (action === "remove") {
+      if (unsentOnly && current.state.status === "synced") return false;
       store.delete(operation.seq);
     } else {
       if (current.state.status === "synced") return false;
@@ -263,6 +251,10 @@ class UnavailableOfflineQueueStorage implements OfflineQueueStorage {
   }
 
   async update(): Promise<boolean> {
+    throw new OfflineStorageUnavailableError();
+  }
+
+  async replaceRejected(): Promise<boolean> {
     throw new OfflineStorageUnavailableError();
   }
 
@@ -315,19 +307,25 @@ export type QueueFailure =
   | { retryable: true; message: string }
   | { retryable: false; code: string; message: string; httpStatus?: number };
 
+export function queueFailureMessage(state: Extract<OfflineOperation["state"], { status: "failed" }>): string {
+  if (state.httpStatus === 401 || state.code === "unauthorized") return t("R5Capture.sessionExpired");
+  const status = state.httpStatus ?? (state.code === "validation_error" ? 400 : 0);
+  return getErrorMessage(new ApiError(status, state.code, state.message));
+}
+
 export function classifyQueueError(error: unknown): QueueFailure {
   if (error instanceof NetworkError) {
-    return { retryable: true, message: error.message || "Нет связи с сервером." };
+    return { retryable: true, message: error.message || t("R5Capture.unreachable") };
   }
   if (error instanceof ApiError) {
     if (isRetryableWriteError(error)) {
-      return { retryable: true, message: error.message || getErrorMessage(error) };
+      return { retryable: true, message: t("R5Capture.unreachable") };
     }
     if (error.status === 401) {
       return {
         retryable: false,
         code: error.code || "unauthorized",
-        message: "Сессия истекла. Войдите снова — после входа очередь отправится.",
+        message: t("R5Capture.sessionExpired"),
         httpStatus: 401,
       };
     }
@@ -343,7 +341,7 @@ export function classifyQueueError(error: unknown): QueueFailure {
     code: "unknown_error",
     message: error instanceof Error && error.message
       ? error.message
-      : "Не удалось отправить запись.",
+      : t("OfflineQueueSheet.notSent"),
   };
 }
 
@@ -392,6 +390,7 @@ export async function sendOfflineOperation(operation: OfflineOperation): Promise
 }
 
 export interface EnqueueOperationInput {
+  replacementFor?: OfflineOperation;
   id: string;
   carId: number;
   carName: string;
@@ -471,7 +470,15 @@ export class OfflineQueueEngine {
         lastError: input.lastError,
       }),
     };
-    const added = await this.storage.add(operation);
+    let added: OfflineOperation;
+    if (input.replacementFor) {
+      added = parseOfflineOperation({ ...operation, seq: input.replacementFor.seq });
+      if (!await this.storage.replaceRejected(input.replacementFor, added)) {
+        throw new ApiError(409, "queue_changed", t("R5Capture.queueChanged"));
+      }
+    } else {
+      added = await this.storage.add(operation);
+    }
     try {
       onPersisted?.();
       await this.emit();
@@ -481,9 +488,9 @@ export class OfflineQueueEngine {
     return added;
   }
 
-  async retry(seq: number): Promise<OfflineOperation | null> {
+  async retry(seq: number, id?: string): Promise<OfflineOperation | null> {
     const operation = (await this.list()).find((item) => item.seq === seq);
-    if (!operation || operation.state.status !== "failed") return null;
+    if (!operation || (id !== undefined && operation.id !== id) || operation.state.status !== "failed") return null;
     const updated = resetOperationForRetry(operation, this.now());
     const changed = await this.storage.update(updated);
     await this.emit();
@@ -505,11 +512,12 @@ export class OfflineQueueEngine {
     return changed;
   }
 
-  async remove(seq: number): Promise<boolean> {
+  async remove(seq: number, id?: string): Promise<boolean> {
     if (this.active.has(seq)) return false;
     const operation = (await this.list()).find((item) => item.seq === seq);
-    if (!operation) return false;
-    const removed = await this.storage.remove(operation);
+    if (!operation || this.active.has(seq)) return false;
+    if (id !== undefined && (operation.id !== id || operation.state.status === "synced")) return false;
+    const removed = await this.storage.remove(operation, id !== undefined);
     await this.emit();
     return removed;
   }
