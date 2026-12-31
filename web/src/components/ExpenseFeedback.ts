@@ -164,6 +164,7 @@ export function useExpenseFeedback(edit: (expense: Expense) => void) {
   }, [feedback, uploadStatus]);
   const setRecoveryToast = useCallback((toast: ToastState | null) => feedback.set("recovery", toast), [feedback]);
   const entry = recoveries[0];
-  const recovery = entry && { entry, confirm, clearRecovery, setRecoveryToast, showToast };
+  const recovery = useMemo(() => entry && { entry, confirm, clearRecovery, setRecoveryToast, showToast },
+    [entry, confirm, clearRecovery, setRecoveryToast, showToast]);
   return { freshId, confirm, forgetExpense, showToast, feedback, recovery };
 }

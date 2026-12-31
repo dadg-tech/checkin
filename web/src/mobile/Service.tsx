@@ -2,13 +2,11 @@ import "../styles/records.css";
 import "../styles/secondary.css";
 import "./styles/service.css";
 import { Tabs } from "../ui/Tabs.tsx";
-import { Popover } from "../ui/Popover.tsx";
 import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
 import { createPortal } from "react-dom";
-import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
-import { SheetHost } from "../components/SheetHost.ts";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -29,7 +27,6 @@ import {
   usePostponeMaintenanceItemMutation,
   useServiceMapQuery,
 } from "../lib/queries.ts";
-import { syncTelegramBackButton } from "../lib/telegram.ts";
 import {
   cancelPendingTask,
   claimPendingTask,
@@ -54,58 +51,15 @@ import {
 import { canPostponeByWeek, hasFreshMileage, isPlanTask, serviceDay, serviceKm, serviceReading, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
 import { ServicePlanSheet, type ServicePlanPreset } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
-import { BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { MobileSheet } from "./MobileSheet.tsx";
+import { ServiceMenu } from "./ServiceMenu.tsx";
+import { ServiceTools } from "./ServiceTools.tsx";
+import { Glyph, MobileHead } from "./ui.tsx";
 import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
 import "./Service.css";
 import "./master-detail.css";
 
 export { ServiceWorkSheet } from "./ServiceWork.tsx";
-
-const TireSets = lazy(() => import("../components/TireSets.tsx").then(m => ({ default: m.TireSets })));
-
-export function ServiceTools({ onClose }: { onClose: () => void }) {
-  const { car, forms, isOnline, openEstimate, openServiceBook } = useMobile();
-  const { canWriteNonFuel } = useGarageAccess();
-  const [tires, setTires] = useState(false);
-  const stageButton = useRef<HTMLButtonElement>(null);
-  function showTires(open: boolean) {
-    setTires(open);
-    requestAnimationFrame(() => {
-      stageButton.current?.focus({ preventScroll: true });
-      stageButton.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    });
-  }
-  if (tires) return <MobileSheet title={t("CarCheatSheet.tires")} onClose={onClose} onBack={() => showTires(false)}
-    headerAction={<BackButton ref={stageButton} className="order-first" onClick={() => showTires(false)} />}>
-    <Suspense fallback={<p role="status">{t("Service.loadingTires")}</p>}>
-      <TireSets car={car} isOffline={!isOnline} />
-    </Suspense>
-  </MobileSheet>;
-  const symptoms = forms.serviceControls.onOpenSymptoms;
-  const actions = [
-    { title: t("Service.checkEstimate"), icon: "doc", run: canWriteNonFuel ? openEstimate : undefined },
-    { title: t("Service.serviceForecast"), icon: "chart", run: () => forms.openMaintenanceSheet({ kind: "ownership", section: "forecast" }) },
-    { title: t("ServiceBook.serviceBook"), subtitle: t("Service.qrCodeForTheBuyer"), icon: "journal", run: openServiceBook },
-  ];
-  return <MobileSheet title={t("Service.serviceTools")} onClose={onClose}>
-    <div className="car-actions service-tools-group rounded-card bg-(--surface-1) px-3" role="group" aria-label={t("Service.vehicle")}>
-      <button ref={stageButton} className="auto-row" type="button" onClick={() => showTires(true)}>
-        <Glyph name="tires" /><span>{t("CarCheatSheet.tires")}</span><Glyph name="chevron-right" className="sm" />
-      </button>
-      <button className="auto-row" type="button" onClick={() => { onClose(); forms.openMaintenanceSheet({ kind: "inspections" }); }}>
-        <Glyph name="checklist" /><span>{t("MaintenanceTab.inspectionChecklists")}</span><Glyph name="chevron-right" className="sm" />
-      </button>
-      {symptoms && <button className="auto-row" type="button" onClick={() => { onClose(); symptoms(); }}>
-        <Glyph name="alert" /><span>{t("Service.symptomsAndRecordings")}</span><Glyph name="chevron-right" className="sm" />
-      </button>}
-    </div>
-    <div className="car-actions service-tools-group rounded-card bg-(--surface-1) px-3" role="group" aria-label={t("Service.planningAndRecords")}>
-      {actions.map(({ title, subtitle, icon, run }) => run && <button className="auto-row" type="button" key={title} onClick={() => { onClose(); run(); }}>
-        <Glyph name={icon} /><span>{title}{subtitle && <small>{subtitle}</small>}</span><Glyph name="chevron-right" className="sm" />
-      </button>)}
-    </div>
-  </MobileSheet>;
-}
 
 const tabs = [
   ["plan", t("Service.plan")],
@@ -758,71 +712,4 @@ export default function Service() {
     {sheet?.kind === "plan" && <ServicePlanSheet preset={sheet.preset} defaultUnknownHistory={goalActivation.state.unknownHistory} onClose={close} onSaved={message => saved(message, "plan")} />}
     {sheet?.kind === "history" && !masterDetail && <WorkDetail log={sheet.log} onClose={close} />}
   </>;
-}
-
-function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: () => void; choose: (kind: "plan" | "work" | "tools") => void }) {
-  const host = useContext(SheetHost);
-  const first = useRef<HTMLButtonElement>(null);
-  const viewport = host?.viewport;
-  const register = host?.registerOpenSheet;
-  const { platform } = useMobile();
-  const wide = platform !== "mobile";
-  const workHint = !wide ? t("Service.alreadyDone") : undefined;
-  const planHint = !wide ? t("Service.stillToDo") : undefined;
-  useLayoutEffect(() => register?.(), [register]);
-  const close = useRef(onClose);
-  useLayoutEffect(() => { close.current = onClose; }, [onClose]);
-  useEffect(() => syncTelegramBackButton(true, () => close.current(), 1), []);
-
-  if (!viewport) return null;
-  const anchor = () => viewport.querySelector<HTMLElement>(opener);
-  return <Popover className="overlay-panel service-menu" layerClassName="service-menu-layer"
-      container={viewport} anchor={anchor} above={!wide && !anchor()?.hasAttribute("data-plan-add")}
-      onDismiss={onClose} initialFocus={first} finalFocus={false} data-open="true" aria-label={t("Service.serviceEntry")}
-      onKeyDown={event => {
-        if (["Tab", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-          event.preventDefault();
-          const buttons = event.currentTarget.querySelectorAll("button");
-          if (!buttons?.length) return;
-          const current = Array.from(buttons).findIndex(button => button === document.activeElement);
-          const direction = event.key === "ArrowUp" || event.shiftKey ? -1 : 1;
-          const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
-            : (current + direction + buttons.length) % buttons.length;
-          buttons[next]?.focus({ preventScroll: true });
-          buttons[next]?.scrollIntoView({ block: "nearest" });
-        }
-      }}>
-      <button type="button" ref={first} data-action="add-service" aria-label={t("Service.recordWork")} aria-description={workHint} onClick={() => { choose("work"); }}>
-        <Glyph name="work-record" /><span>{t("Service.recordWork")}{workHint && <small>{workHint}</small>}</span>
-      </button>
-      <button type="button" data-action="add-plan" aria-label={t("Service.addTask")} aria-description={planHint} onClick={() => { choose("plan"); }}>
-        <Glyph name="calendar" /><span>{t("Service.addTask")}{planHint && <small>{planHint}</small>}</span>
-      </button>
-      {!wide && <button type="button" onClick={() => {
-        choose("tools");
-      }}>
-        <Glyph name="sliders" />{t("Service.serviceTools")}
-      </button>}
-  </Popover>;
-}
-
-export function ServiceMenu({ onClose, opener = "[data-service-pencil]" }: { opener?: string; onClose: () => void }) {
-  const { notify, goalActivation, selectServiceTab } = useMobile();
-  const { canWriteNonFuel } = useGarageAccess();
-  const [action, setAction] = useState<"plan" | "work" | "tools">();
-  const host = useContext(SheetHost);
-  function close() {
-    onClose();
-    requestAnimationFrame(() => host?.viewport?.querySelector<HTMLElement>(opener)?.focus({ preventScroll: true }));
-  }
-  function saved(message: string) {
-    close();
-    selectServiceTab(action === "plan" ? "plan" : "history");
-    notify(message);
-  }
-  if (!canWriteNonFuel) return <ServiceTools onClose={close} />;
-  if (action === "plan") return <ServicePlanSheet defaultUnknownHistory={goalActivation.state.unknownHistory} onClose={close} onSaved={saved} />;
-  if (action === "tools") return <ServiceTools onClose={close} />;
-  if (action === "work") return <ServiceWorkSheet onClose={close} onSaved={saved} />;
-  return <ServicePopover opener={opener} onClose={close} choose={setAction} />;
 }

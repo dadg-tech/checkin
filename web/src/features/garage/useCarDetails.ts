@@ -1,5 +1,5 @@
 import { ModuleFeaturesContext } from "../../lib/module-features.ts";
-import { useContext, useCallback, useEffect, useRef, useState } from "react";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CarOption, SessionAccess, User } from "@shared/types";
 import { isConnectionError } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -62,8 +62,13 @@ export function useCarDetails({ user, access, cars }: CarDetailsOptions) {
     }
   }, [carQuery.data, carId, user, access, cars, features]);
 
-  return {
+  const carSheetEverOpened = sheet !== null;
+  const carSheetFocus = sheet?.focus ?? "odometer";
+  return useMemo(() => ({
     car, carQuery, odometerQuery, connectionIssue, openCarSheet, closeCarSheet, finishCarSheet,
-    carSheetOpen, carSheetEverOpened: sheet !== null, carSheetFocus: sheet?.focus ?? "odometer",
-  };
+    carSheetOpen, carSheetEverOpened, carSheetFocus,
+  }), [
+    car, carQuery, odometerQuery, connectionIssue, openCarSheet, closeCarSheet, finishCarSheet,
+    carSheetOpen, carSheetEverOpened, carSheetFocus,
+  ]);
 }

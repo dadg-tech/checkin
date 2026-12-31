@@ -1,7 +1,8 @@
+import "../styles/alert-dialog.css";
 import { useFocusScopeBranch } from "@radix-ui/react-focus-scope";
 import { AlertDialog as Base } from "@base-ui/react/alert-dialog";
 import { useContext, useRef, useState } from "react";
-import { SheetHost } from "../components/SheetHost.ts";
+import { SheetHost } from "./SheetHost.ts";
 
 export function AlertDialog({ title, cancelLabel, confirmLabel, onCancel, onConfirm }: {
   title: string;

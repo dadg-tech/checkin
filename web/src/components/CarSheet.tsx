@@ -3,7 +3,7 @@ import "../styles/secondary.css";
 import { displayCarName, storedCarName } from "../lib/car-name.ts";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
-import { SheetHost } from "./SheetHost.ts";
+import { SheetHost } from "../ui/SheetHost.ts";
 import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CarResponse, OdometerListResponse, StudioCoverPreviewResponse, StudioLight } from "@shared/types";

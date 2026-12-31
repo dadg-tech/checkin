@@ -39,7 +39,7 @@
   --dock-toast-inset: calc(var(--dock-bottom) + var(--dock-tabs-height) + var(--dock-extra, 0px) + var(--space-4));
 }
 :root:not([data-theme="dark"]) .app-viewport[data-platform] { --dock-compose-ink: var(--sky); }
-[data-platform] .m-view:focus, [data-platform] .overlay-panel:focus { @apply elevation-flat; }
+[data-platform] .m-view:focus { @apply elevation-flat; }
 [data-platform] button:focus-visible, [data-platform] summary:focus-visible { outline: 2px solid var(--ink-1); outline-offset: -2px; }
 [data-platform] .mobile-scroll {
   @apply relative;
@@ -143,18 +143,6 @@
   [data-layout="wide"] .workspace-toolbar .tab-plus:enabled:hover { background: var(--brand-hover); @apply text-on-action; }
   [data-layout="compact"] .tabbar .tab-plus:enabled:hover { @apply border-divider-strong; }
 }
-.app-viewport[data-platform] .overlay { @apply p-0; }
-.app-viewport[data-platform] .panel-head h2 { font-size: min(var(--text-title), 8.5vw); }
-[data-platform] .panel-sheet .panel-grab { @apply relative cursor-grab touch-none; }
-[data-platform] .panel-sheet .panel-grab::before { content: ''; @apply absolute; inset: -12px -44px; }
-[data-platform] .panel-sheet .panel-head { @apply items-center; }
-[data-platform] .panel-sheet .panel-head > div { @apply min-w-0 wrap-anywhere; }
-[data-platform] .panel-sheet .panel-head .sub { @apply text-caption; line-height: 1.4; }
-[data-platform] .panel-sheet .panel-foot :is(.btn-primary, .btn-ghost) { @apply min-h-[46px] text-label-copy; }
-[data-platform] .panel-sheet .panel-body { @apply overscroll-contain; }
-.app-viewport[data-platform] .panel-body { @apply pb-[14px]; }
-.app-viewport[data-platform] :where(.panel-body):last-child { padding-bottom: max(14px, var(--safe-bottom)); }
-.app-viewport[data-platform] .panel-foot { padding-bottom: max(18px, var(--safe-bottom)); }
 
 [data-platform] .m-view { @apply gap-[10px]; }
 
@@ -189,8 +177,6 @@
   transition: transform .25s var(--spring), scale var(--duration-press) var(--ease-out);
 }
 [data-platform] .m-icon:hover { @apply surface-raised; transform: translateY(-1px); }
-.app-viewport[data-platform] .overlay .overlay-backdrop { border-radius: inherit; }
-.app-viewport[data-platform] .panel-foot.stack { @apply flex-col items-stretch gap-0; border-top: 0; @apply pt-[8px]; }
 
 @media (max-width: 380px) {
 
@@ -254,13 +240,11 @@
 [data-platform] .auto-row strong { @apply max-w-[46%] wrap-anywhere text-caption text-right; }
 [data-platform] .auto-row small { @apply block text-caption text-secondary mt-[4px]; font-weight: 400; }
 [data-platform] .auto-row + .auto-row { border-top: 1px solid var(--line); }
-[data-layout="compact"] .auto-highlights button + button,
-[data-layout="compact"] .panel-body .auto-row + .auto-row {
+[data-layout="compact"] .auto-highlights button + button {
   @apply relative;
   border-top: 0;
 }
-[data-layout="compact"] .auto-highlights button + button::before,
-[data-layout="compact"] .panel-body .auto-row + .auto-row::before {
+[data-layout="compact"] .auto-highlights button + button::before {
   content: "";
   @apply absolute;
   inset: 0 0 auto var(--space-8);
@@ -269,7 +253,6 @@
   transform: scaleY(.5);
 }
 [data-layout="compact"] .auto-highlights button > span,
-[data-layout="compact"] .panel-body .auto-row > span,
 [data-layout="compact"] .m-view .settings-group .r-title {
   font-size: clamp(var(--fs-15), 4.55vw, var(--fs-17));
   @apply system-weight-regular;
@@ -279,7 +262,6 @@
   [data-platform] .auto-row { @apply gap-[5px]; }
 }
 [data-platform] .mobile-scroll { padding-top: max(14px, var(--safe-top)); }
-[data-platform] .panel-foot [data-delete-expense] { @apply text-danger; }
 [data-platform] :is(.auto-row, .auto-highlights button, .op-row, .r-row, .road-parking, .auto-photo):active { @apply opacity-62; }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] :is(.auto-row, .auto-highlights button, .op-row, .r-row, .road-parking, .auto-mileage, .auto-photo) { transition: opacity .12s; }
@@ -353,11 +335,11 @@
   background: var(--page-bg, var(--bg));
   @apply pointer-events-none;
 }
-.app-viewport[data-platform] :is(.screen,.overlay,.sheet-layer,.offline-banner,.access-banner,.update-notice) :is(button,a,input,select,textarea,[tabindex]):not(.ios-sheet,.overlay-panel,.m-view,.mobile-scroll,.view-scroll):focus-visible {
+.app-viewport[data-platform] :is(.screen,.sheet-layer,.offline-banner,.access-banner,.update-notice) :is(button,a,input,select,textarea,[tabindex]):not(.ios-sheet,.overlay-panel,.m-view,.mobile-scroll,.view-scroll):focus-visible {
   outline: 2px solid transparent;
   @apply elevation-focus;
 }
-.app-viewport[data-platform] :is(.screen,.overlay) .input:focus-visible {
+.app-viewport[data-platform] .screen .input:focus-visible {
   @apply border-action;
   box-shadow: inset 0 0 0 1px var(--brand);
 }
@@ -434,7 +416,7 @@
   backdrop-filter: none;
 }
 [data-layout="compact"] .mobile-scroll[data-back-gesture] { touch-action: pan-y pinch-zoom; }
-[data-layout="compact"] :is(.m-view, .tabbar, .panel-sheet) .ic { stroke-width: 1.75; }
+[data-layout="compact"] :is(.m-view, .tabbar) .ic { stroke-width: 1.75; }
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] [data-back-gesture]:not([data-dragging]) > #mobile-view { transition: translate .32s var(--ease-spring); }
 }
@@ -543,49 +525,6 @@
     to { opacity: 1; scale: 1; }
   }
 }
-[data-platform] .overlay { @apply fixed inset-0; z-index: 120; @apply grid place-items-center p-[24px]; }
-[data-platform] .overlay-backdrop { @apply absolute inset-0; background: var(--backdrop); }
-[data-platform] .overlay-panel {
-  @apply relative;
-  width: min(520px, 100%);
-  max-height: min(86vh, 760px);
-  @apply flex flex-col;
-  border-radius: var(--r-sheet);
-  @apply surface-panel frame-glass;
-  box-shadow: var(--elev-2), inset 0 1px 0 var(--glass-hi);
-  @apply text-content overflow-hidden;
-}
-[data-platform] .panel-grab { @apply hidden w-[38px] h-[5px] rounded-control; background: var(--line-strong); margin: 9px auto 0; @apply flex-none; }
-[data-platform] .panel-head { @apply flex-none flex items-start justify-between gap-[12px]; padding: 22px 24px 12px; }
-[data-platform] .panel-head h2 { @apply text-title weight-bold; letter-spacing: -.03em; }
-[data-platform] .panel-head .sub { @apply mt-[4px] text-size-11 weight-medium text-secondary; }
-[data-platform] .panel-close { @apply size-[32px] flex-none rounded-circle grid place-items-center surface-base frame-outline text-secondary; }
-@media (hover: hover) { [data-platform] .panel-close:hover { @apply surface-raised text-content; } }
-[data-platform] .panel-body { padding: 4px 24px 18px; @apply overflow-y-auto flex-1 min-h-0; }
-[data-platform] .panel-foot { @apply flex-none flex items-center justify-end gap-[8px]; padding: 14px 24px 20px; border-top: 1px solid var(--line); @apply surface-panel; }
-[data-platform] .panel-sheet .panel-grab { @apply block; }
-[data-platform] .panel-sheet .panel-head { padding: 14px 20px 10px; }
-[data-platform] .panel-sheet .panel-body { padding: 4px 20px 16px; }
-[data-platform] .panel-sheet .panel-foot { padding: 12px 20px 18px; }
-
-[data-platform] .record-discard {
-  @apply m-auto p-0;
-  width: min(300px, 90vw, calc(100vw - 40px));
-  max-height: calc(100dvh - 32px);
-  @apply overflow-auto overscroll-contain frame-reset rounded-ui-lg elevation-panel text-content surface-panel text-center;
-}
-[data-platform] :is(.discard-backdrop, .discard-viewport) { @apply fixed inset-0; z-index: 121; }
-[data-platform] .discard-viewport { @apply grid place-items-center; }
-[data-platform] .discard-backdrop,
-[data-platform] .record-discard::backdrop { @apply surface-dialog-scrim; }
-[data-platform] .record-discard h2 { @apply text-body-copy; padding: 22px 14px; @apply wrap-anywhere; }
-[data-platform] .record-discard button {
-  @apply w-full min-h-[50px];
-  border-top: 1px solid var(--line);
-  @apply text-center text-label-copy weight-semibold;
-}
-[data-platform] .record-discard [data-discard] { @apply text-danger weight-medium; }
-[data-platform] .record-discard button:active { @apply surface-group; }
 
 .app-viewport[data-platform] {
   --mobile-vv-height: var(--app-height, 100dvh);
@@ -606,20 +545,20 @@
   flex-direction: column;
   @apply overflow-hidden;
 }
-[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation, .record-discard) {
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .tabbar) {
   line-height: normal;
   font-family: var(--font);
   @apply text-content;
 }
-:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation, .record-discard)) :is(h1,h2,h3,h4,p) { @apply m-0 text-wrap; }
-:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation, .record-discard)) button {
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar)) :is(h1,h2,h3,h4,p) { @apply m-0 text-wrap; }
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar)) button {
   font: inherit;
   @apply text-inherit frame-reset surface-none p-0 cursor-pointer;
   text-align: inherit;
 }
-:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation)) :is(input, textarea, select) { font: inherit; @apply text-inherit; }
-:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation)) :is(img,svg) { @apply block; }
-:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay)) a { text-decoration: none; @apply text-inherit; }
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar)) :is(input, textarea, select) { font: inherit; @apply text-inherit; }
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar)) :is(img,svg) { @apply block; }
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail)) a { text-decoration: none; @apply text-inherit; }
 [data-platform] ::selection { background: var(--brand-soft); }
 [data-platform] .avatar img { @apply size-full object-cover; border-radius: inherit; }
 [data-platform] .avatar { @apply overflow-hidden; }
@@ -705,47 +644,18 @@
   @apply rounded-ui-sm elevation-flat;
 }
 [data-platform] .toast-pill .toast-action-btn { text-decoration: underline; text-underline-offset: 3px; }
-[data-platform] .overlay {
-  @apply absolute inset-0;
-  z-index: var(--layer-sheet);
-  @apply block size-full p-0 m-0 max-h-none max-w-none overflow-hidden surface-none frame-reset;
-}
-[data-platform] dialog.overlay:not([open]) { @apply hidden; }
-[data-platform] dialog.overlay::backdrop { @apply surface-clear; }
-[data-platform] dialog.composer-overlay:modal, [data-platform] dialog.overlay:modal, [data-platform] .ci-dictation:modal {
-  @apply fixed;
-  top: var(--mobile-vv-top);
-  @apply left-0 w-full;
-  height: var(--mobile-vv-height);
-  @apply rounded-none;
-}
-[data-platform] .panel-sheet {
-  @apply absolute left-0 w-full bottom-0;
-  max-height: calc(100% - max(12px, var(--safe-top)));
-  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-  box-shadow: var(--elev-3);
-}
 [data-platform] .events-panel { @apply animate-none; }
-[data-platform] .overlay[data-open="false"] { @apply pointer-events-none; }
-[data-platform] .overlay[data-open="false"] .overlay-backdrop { opacity: 0; }
-[data-platform] .overlay .overlay-backdrop { transition: opacity .24s var(--ease); }
-[data-platform] .overlay:has(~ .overlay[data-open="true"], ~ .sheet-layer [data-open="true"]) { @apply pointer-events-none; }
 :root[data-keyboard-open="true"] [data-platform] .screen:has(.mobile-scroll :is(input,textarea):focus) .tabbar { @apply hidden; }
 :root[data-keyboard-open="true"] [data-platform] { --safe-bottom: 0px; }
-@media (prefers-reduced-motion: no-preference) {
-  @starting-style {
-    [data-platform] .overlay .overlay-backdrop { opacity: 0; }
-  }
-}
 @media (prefers-reduced-transparency: reduce) {
-  .app-viewport[data-platform] :is(.tabs,.panel-sheet,.ios-sheet,.events-trigger,.service-menu,.chat-form) {
+  .app-viewport[data-platform] :is(.tabs,.ios-sheet,.events-trigger,.chat-form) {
     background: var(--surface-sheet);
     background-image: none;
     @apply border-divider-strong;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .app-viewport[data-platform] :is(.overlay-backdrop,.record-scrim) {
+  .app-viewport[data-platform] .record-scrim {
     background: var(--backdrop);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

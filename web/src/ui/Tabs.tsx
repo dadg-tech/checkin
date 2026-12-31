@@ -1,6 +1,6 @@
 import { Tabs as Base } from "@base-ui/react/tabs";
 import type { ComponentProps } from "react";
-import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
+import { SelectionPill } from "./SelectionPill.tsx";
 
 function List(props: ComponentProps<typeof Base.List>) {
   return <Base.List activateOnFocus loopFocus {...props} />;

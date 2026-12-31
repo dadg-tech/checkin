@@ -33,12 +33,12 @@ const Composer = lazy(() => import("./Composer.tsx"));
 const loadExpenses = () => import("./Expenses.tsx");
 const loadJournal = () => import("./Journal.tsx");
 const loadService = () => import("./Service.tsx");
-const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
-const ServiceTools = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceTools })));
+const ServiceMenu = lazy(() => import("./ServiceMenu.tsx").then(m => ({ default: m.ServiceMenu })));
+const ServiceTools = lazy(() => import("./ServiceTools.tsx").then(m => ({ default: m.ServiceTools })));
 const loadAssistant = () => import("./Assistant.tsx");
 const loadRoad = () => import("./Road.tsx");
 const loadMore = () => import("./More.tsx");
-const CarPicker = lazy(() => import("./More.tsx").then(m => ({ default: m.CarPicker })));
+const CarPicker = lazy(() => import("./CarPicker.tsx").then(m => ({ default: m.CarPicker })));
 
 type TabRefs = RefObject<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>;
 

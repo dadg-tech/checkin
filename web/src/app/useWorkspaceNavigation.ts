@@ -90,10 +90,10 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
     setTab(normalizedTab);
   }, [filters, journalMemory, prepareScroll, rememberSheetOpener, routeOverride, scrollRef, setLinkedExpenseId, setLinkedItemId, setTab, setHistoryOpen]);
 
-  function navigate(next: MobilePage) {
+  const navigate = useCallback((next: MobilePage) => {
     const destination = routeForPage(next, route);
     handleTabChange(workspaceTab(destination), page === "journal" && next === "expenses", destination);
-  }
+  }, [handleTabChange, page, route]);
 
   const openSetting = useCallback((setting?: Setting) => {
     const destination = { ...routeForPage("profile", route), setting };
@@ -102,7 +102,7 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
   }, [handleTabChange, route]);
 
   const showTools = Boolean(route.tools || showHistory || pendingScrollTires || autoOpenMaintenancePlan);
-  const back = () => {
+  const back = useCallback(() => {
     const previous = route.previous ?? { page: page === "journal" ? "expenses" : page === "road" || page === "market" ? "more" : page };
     setAutoOpenMaintenancePlan(false);
     setPendingScrollTires(false);
@@ -110,7 +110,7 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
       : route.returnFocus ? `[data-route-opener="${CSS.escape(route.returnFocus)}"]` : null;
     handleTabChange(workspaceTab(previous), false, previous);
     scrollRef.current?.focus({ preventScroll: true });
-  };
+  }, [handleTabChange, page, route, scrollRef, showHistory]);
 
   const canGoBack = !anySheetOpen && !sheets.anySheetOpen && !serviceBookOpen &&
     (!!route.previous || showTools || page === "journal");
@@ -121,12 +121,12 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
   usePageEscape(canGoBack ? back : undefined);
   useEffect(() => {
     if (canGoBack) return syncTelegramBackButton(true, back);
-  }, [canGoBack, routeOverride, page, showHistory, tgReadyTick]);
+  }, [canGoBack, back, tgReadyTick]);
 
-  function openHistory() {
+  const openHistory = useCallback(() => {
     handleTabChange("journal", false, { page: "journal", previous: route }, true);
     scrollRef.current?.focus({ preventScroll: true });
-  }
+  }, [handleTabChange, route, scrollRef]);
 
   const openMaintenanceView = useCallback((view: "plan" | "issues") => {
     filters.maintenanceView = view;
@@ -173,23 +173,28 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
     return () => window.removeEventListener("popstate", openLinkedTools);
   }, [openTools]);
 
-  function openVehicleView(view: "xray" | "diagram", zone: ServiceZone | null) {
+  const openVehicleView = useCallback((view: "xray" | "diagram", zone: ServiceZone | null) => {
     filters.garageView = view;
     filters.garageZone = zone;
     handleTabChange("overview", true, { page: "garage", tools: "overview", vehicleFirst: true, previous: route });
-  }
+  }, [filters, handleTabChange, route]);
 
   useEffect(() => {
     if (pendingScrollTires && primaryTab !== "overview") setPendingScrollTires(false);
   }, [pendingScrollTires, primaryTab]);
   const clearPendingScrollTires = useCallback(() => setPendingScrollTires(false), []);
 
-  return {
+  return useMemo(() => ({
     page, routeName, filters, journalMemory, journalRevision, showTools,
     journalOrigin: page === "journal" ? route.previous?.page : undefined,
     vehicleFirst: route.vehicleFirst,
     navigate, back, handleTabChange, openHistory, openJournal, openImportedJournal, setting: route.setting, openSetting,
     openMaintenanceView, openTools, openVehicleView, autoOpenMaintenancePlan,
     setAutoOpenMaintenancePlan, pendingScrollTires, openSeasonalTires, clearPendingScrollTires,
-  };
+  }), [
+    page, route, routeName, filters, journalMemory, journalRevision, showTools,
+    navigate, back, handleTabChange, openHistory, openJournal, openImportedJournal, openSetting,
+    openMaintenanceView, openTools, openVehicleView, autoOpenMaintenancePlan,
+    pendingScrollTires, openSeasonalTires, clearPendingScrollTires,
+  ]);
 }

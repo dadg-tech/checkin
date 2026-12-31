@@ -1,6 +1,6 @@
-import { glassSurface } from "../../ui/GlassSurface.tsx";
-import { useMotion } from "./MotionProvider.tsx";
-import { spring } from "./presets.ts";
+import { useMotion } from "../lib/motion/MotionProvider.tsx";
+import { spring } from "../lib/motion/presets.ts";
+import { glassSurface } from "./GlassSurface.tsx";
 
 export function SelectionPill({ id, className: custom }: { id: string; className?: string }) {
   const m = useMotion();

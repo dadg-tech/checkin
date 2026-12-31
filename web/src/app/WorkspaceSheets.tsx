@@ -1,11 +1,17 @@
+import { Command } from "cmdk";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
+import { LazyPanel } from "../components/ChunkBoundary.tsx";
 import { LazySheet } from "../components/LazySheet.tsx";
 import { GarageSheets } from "../features/garage/GarageSheets.tsx";
 import { useCarScope } from "../lib/car-scope.ts";
 import { t } from "../lib/i18n.ts";
+import { useMobile } from "../mobile/context.ts";
+import { DocumentInboxSheet } from "../mobile/DocumentInboxSheet.tsx";
+import { MobileSheet } from "../mobile/ui.tsx";
 import { useSheetTelegramBack } from "../ui/useDiscardChanges.tsx";
 import { usePageEscape } from "../ui/usePageEscape.ts";
 
+const loadSearch = () => import("./CommandSearch.tsx");
 const MobileParking = lazy(() => import("../mobile/Parking.tsx"));
 const ServiceBook = lazy(() =>
   import("../components/ServiceBook.tsx").then((m) => ({ default: m.ServiceBook })),
@@ -27,6 +33,39 @@ export function useWorkspaceSheetHost() {
   const [parkingOpen, setParkingOpen] = useState(false);
   const closeParking = useCallback(() => setParkingOpen(false), []);
   return { sheetHost, sheetOpenerRef, setViewport, openSheetCount, parkingOpen, closeParking, setParkingOpen };
+}
+
+export function CommandSearch({ close }: { close: () => void }) {
+  const { platform, car } = useMobile();
+  const [query, setQuery] = useState("");
+  const [inbox, setInbox] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const focusInput = useCallback(() => input.current?.focus({ preventScroll: true }), []);
+  const setInput = useCallback((node: HTMLInputElement | null) => {
+    input.current = node;
+    if (node) {
+      focusInput();
+      queueMicrotask(() => {
+        if (input.current === node) focusInput();
+      });
+    }
+  }, [focusInput]);
+
+  if (inbox) return <DocumentInboxSheet key={car.id} open close={close} />;
+
+  return <MobileSheet instantOpen title={t("WorkspaceChrome.searchTheApp")} onClose={close}
+    className={"workspace-search [&_.panel-head_h2]:animate-none! [&>.panel-body]:flex [&>.panel-body]:flex-col [&>.panel-body]:gap-2 [&>.panel-body]:overflow-hidden!" + (platform === "mobile" ? " h-full" : "")}>
+    <Command className="command-palette flex min-h-0 flex-col gap-2" label={t("WorkspaceChrome.searchRecordsAndActions")} shouldFilter={false} loop>
+      <Command.Input inputMode="search" ref={setInput} className="input flex-none min-h-tap text-[length:max(16px,var(--text-body))]! leading-[1.35] py-2" autoComplete="off"
+        placeholder={t("WorkspaceChrome.searchPlaceholder")} value={query} onValueChange={setQuery} />
+      <LazyPanel load={loadSearch} componentProps={{ query, focusInput, openInbox: () => setInbox(true), close }}
+        loading={<p role="status">{t("LazySheet.loading")}</p>}
+        errorMessage={t("WorkspaceChrome.searchLoadError")}
+        renderError={alert => <div onClick={focusInput} onKeyDown={event => {
+          if (event.key === "Enter") event.stopPropagation();
+        }}>{alert}</div>} />
+    </Command>
+  </MobileSheet>;
 }
 
 interface WorkspaceSheetsProps {

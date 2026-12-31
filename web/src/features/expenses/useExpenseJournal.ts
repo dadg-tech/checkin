@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { ExpenseCategory } from "@shared/types";
 import { isConnectionError } from "../../lib/api.ts";
 import { currentMonthIso } from "../../lib/date.ts";
@@ -45,10 +45,14 @@ export function useExpenseJournal(tab: TabId, isOnline = true) {
     (tab === "car" && isConnectionError(overviewSummaryQuery.error)) ||
     (templatesSheetOpen && isConnectionError(templatesQuery.error));
 
-  return {
+  return useMemo(() => ({
     month, setMonth, overviewMonth, maxMonth, journalCategory, setJournalCategory,
     showHistory, setHistoryOpen, isJournalTabOpen, linkedExpenseId, setLinkedExpenseId,
     templatesSheetOpen, templatesSheetEverOpened: templatesState !== "initial", templateEditId, openTemplates, closeTemplates,
     expensesQuery, linkedExpenseQuery, summaryQuery, overviewSummaryQuery, templatesQuery, connectionIssue,
-  };
+  }), [
+    month, overviewMonth, maxMonth, journalCategory, showHistory, isJournalTabOpen, linkedExpenseId,
+    templatesSheetOpen, templatesState, templateEditId, openTemplates, closeTemplates,
+    expensesQuery, linkedExpenseQuery, summaryQuery, overviewSummaryQuery, templatesQuery, connectionIssue,
+  ]);
 }

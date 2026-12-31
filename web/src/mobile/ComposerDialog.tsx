@@ -1,5 +1,7 @@
+import "./overlay-sheet.css";
+import "../styles/alert-dialog.css";
 import { useContext, useEffect, useId, useLayoutEffect, useRef } from "react";
-import { SheetHost } from "../components/SheetHost.ts";
+import { SheetHost } from "../ui/SheetHost.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 
 export function useComposerDialog(onClose: () => void, priority: number) {

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import { useEventCallback } from "usehooks-ts";
-import { SheetPresence } from "../components/SheetHost.ts";
+import { SheetPresence } from "./SheetHost.ts";
 import { t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { AlertDialog } from "./AlertDialog.tsx";

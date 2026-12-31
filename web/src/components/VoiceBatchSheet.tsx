@@ -36,6 +36,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { VoiceRowEditor } from "../features/expenses/voice/VoiceRowEditor.tsx";
 import { METER_BARS, voiceErrorMessage, voiceWarning } from "../features/expenses/voice/voiceHelpers.ts";
 import { useVoiceRecorder } from "../features/expenses/voice/useVoiceRecorder.ts";
+import "../styles/alert-dialog.css";
 import "./VoiceBatchSheet.css";
 
 interface VoiceBatchSheetProps {

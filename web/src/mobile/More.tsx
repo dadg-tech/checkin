@@ -1,10 +1,7 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
-import { Menu } from "../ui/Menu.tsx";
-import { useResolvedTheme } from "../lib/theme.ts";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { CarOption } from "@shared/types";
 import type { PwaInstallState } from "../lib/pwa.ts";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { LazyPanel } from "../components/ChunkBoundary.tsx";
@@ -15,7 +12,6 @@ import { api } from "../lib/api.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { carChoiceLabel } from "../lib/garage-access.tsx";
 import { language, t } from "../lib/i18n.ts";
-import { formatOdometerKm } from "../lib/money.ts";
 import { useCalendarFeedQuery, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
 import { useSettingsConnections } from "./useSettingsConnections.ts";
 import { deliveryStatus, useNotificationChannels } from "../lib/notification-channels.ts";
@@ -24,7 +20,9 @@ import { shareLink } from "../lib/share-link.ts";
 import { buildPartsAppHref } from "../lib/shop-links.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
 import { useMobile, type Setting } from "./context.ts";
-import { AvatarImage, BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { MobileSheet } from "./MobileSheet.tsx";
+import { SettingsTheme } from "./SettingsTheme.tsx";
+import { AvatarImage, Glyph, MobileHead } from "./ui.tsx";
 import { DocumentInboxSheet } from "./DocumentInboxSheet.tsx";
 import { MobileParkingClock } from "./ParkingTools.tsx";
 import "./More.css";
@@ -41,72 +39,6 @@ interface MoreProps {
   botUsername?: string;
   canInvite: boolean;
   onImportCsv: () => void;
-}
-
-export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
-  cars: CarOption[];
-  renderProfile: RenderProfile;
-  onClose: () => void;
-  onSelect: (id: number) => void;
-}) {
-  const { car, sheets, openSetup } = useMobile();
-  const [manage, setManage] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const detailsButton = useRef<HTMLButtonElement>(null);
-  const returnFocus = useRef(false);
-  useLayoutEffect(() => {
-    if (detailsOpen || !returnFocus.current) return;
-    const frame = requestAnimationFrame(() => {
-      detailsButton.current?.focus({ preventScroll: true });
-      returnFocus.current = false;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [detailsOpen]);
-
-  function openDetails() {
-    setDetailsOpen(true);
-    sheets.handleOpenCarSheet("garage", () => {
-      returnFocus.current = true;
-      setDetailsOpen(false);
-    }, onClose);
-  }
-
-  const stageButton = useRef<HTMLButtonElement>(null);
-  const wasManaging = useRef(false);
-  useLayoutEffect(() => {
-    if (manage || wasManaging.current) stageButton.current?.focus();
-    wasManaging.current = manage;
-  }, [manage]);
-  if (detailsOpen) return null;
-  return <MobileSheet title={t("More.myCars")} onClose={onClose}
-    onBack={manage ? () => setManage(false) : onClose} className="mobile-profile-sheet more-garage-sheet"
-    headerAction={manage && <BackButton ref={stageButton} className="more-picker-back" aria-label={t("More.back")} onClick={() => setManage(false)} />}>
-    {manage ? renderProfile(onClose, "garage") : <div className="more-car-picker">
-      <div>{cars.map(option => {
-        const current = option.id === car.id;
-        const detail = [
-          option.archivedAt && t("More.archived"),
-          current && (car.spec || car.plate),
-          current && car.odometerKm > 0 && formatOdometerKm(car.odometerKm),
-          option.accessRole === "editor" && t("More.familyAccess"),
-        ].filter(Boolean).join(" · ");
-        return <button key={option.id} type="button" className="auto-row" aria-current={current || undefined} onClick={() => onSelect(option.id)}>
-          <Glyph name="car" /><span>{carChoiceLabel(option)}{detail && <small>{detail}</small>}</span><Glyph name={current ? "check" : "chevron-right"} />
-        </button>;
-      })}</div>
-      <div>
-        {openSetup && <button className="auto-row" type="button" onClick={() => { onClose(); openSetup(); }}>
-          <Glyph name="check" /><span>{t("More.finishSetup")}</span><Glyph name="chevron-right" />
-        </button>}
-        <button ref={detailsButton} className="auto-row" type="button" onClick={openDetails}>
-          <Glyph name="sliders" /><span>{t("More.carDetails")}</span><Glyph name="chevron-right" />
-        </button>
-        <button ref={stageButton} className="auto-row" type="button" onClick={() => setManage(true)}>
-          <Glyph name="plus" /><span>{t("More.addAndArchiveCars")}{cars.length > 1 && <small>{t("More.compareExpenses")}</small>}</span><Glyph name="chevron-right" />
-        </button>
-      </div>
-    </div>}
-  </MobileSheet>;
 }
 
 interface Row {
@@ -147,16 +79,6 @@ function ShareApp({ botUsername }: { botUsername?: string }) {
         autoComplete="off" spellCheck={false} onFocus={event => event.currentTarget.select()} />
     </label>}
   </div>;
-}
-
-export function SettingsTheme() {
-  const { themePref, onChangeTheme } = useMobile();
-  const dark = useResolvedTheme(themePref) === "dark";
-  return <Menu
-    label={t("More.appearance")} trigger={<Glyph name={dark ? "sun" : "moon"} />}
-    value={themePref} onChange={onChangeTheme}
-    items={[["system", t("More.system")], ["light", t("App.light")], ["dark", t("App.dark")]] as const}
-  />;
 }
 
 function SettingsSheet({ section, children, close }: { section: Row; children: ReactNode; close: () => void }) {

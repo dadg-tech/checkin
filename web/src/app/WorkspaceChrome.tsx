@@ -1,13 +1,11 @@
-import { Command } from "cmdk";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { t } from "../lib/i18n.ts";
 import { isEditableShortcutTarget, resolveWorkspaceShortcut } from "../lib/keyboard-shortcuts.ts";
 import type { TabId } from "../lib/tab-memory.ts";
 import { useMobile, type MobilePage } from "../mobile/context.ts";
-import { DocumentInboxSheet } from "../mobile/DocumentInboxSheet.tsx";
 import { moneyMonth } from "../mobile/MoneyData.ts";
 import { BackButton, Glyph, MobileSheet } from "../mobile/ui.tsx";
-import { LazyPanel } from "../components/ChunkBoundary.tsx";
 
 export type PrimaryTabId = Exclude<TabId, "journal" | "car">;
 
@@ -36,41 +34,14 @@ function Shortcut({ label, keys }: { label: string; keys: string }) {
   </div>;
 }
 
-const loadSearch = () => import("../ui/CommandSearch.tsx");
-const SettingsTheme = lazy(() => import("../mobile/More.tsx").then(m => ({ default: m.SettingsTheme })));
-
-export function CommandSearch({ close }: { close: () => void }) {
-  const { platform, car } = useMobile();
-  const [query, setQuery] = useState("");
-  const [inbox, setInbox] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const focusInput = useCallback(() => input.current?.focus({ preventScroll: true }), []);
-  useLayoutEffect(focusInput, [focusInput]);
-
-  if (inbox) return <DocumentInboxSheet key={car.id} open close={close} />;
-
-  return <MobileSheet instantOpen title={t("WorkspaceChrome.searchTheApp")} onClose={close}
-    className={"workspace-search [&_.panel-head_h2]:animate-none! [&>.panel-body]:flex [&>.panel-body]:flex-col [&>.panel-body]:gap-2 [&>.panel-body]:overflow-hidden!" + (platform === "mobile" ? " h-full" : "")}>
-    <Command className="command-palette flex min-h-0 flex-col gap-2" label={t("WorkspaceChrome.searchRecordsAndActions")} shouldFilter={false} loop>
-      <Command.Input inputMode="search" ref={input} className="input flex-none min-h-tap text-[length:max(16px,var(--text-body))]! leading-[1.35] py-2" autoComplete="off"
-        placeholder={t("WorkspaceChrome.searchPlaceholder")} value={query} onValueChange={setQuery} />
-      <LazyPanel load={loadSearch} componentProps={{ query, focusInput, openInbox: () => setInbox(true), close }}
-        loading={<p role="status">{t("LazySheet.loading")}</p>}
-        errorMessage={t("WorkspaceChrome.searchLoadError")}
-        renderError={alert => <div onClick={focusInput} onKeyDown={event => {
-          if (event.key === "Enter") event.stopPropagation();
-        }}>{alert}</div>} />
-    </Command>
-  </MobileSheet>;
-}
+const SettingsTheme = lazy(() => import("../mobile/SettingsTheme.tsx").then(m => ({ default: m.SettingsTheme })));
 
 export function WorkspaceToolbar({ children, disabled, onSectionKey }: {
   children: ReactNode;
   disabled: boolean;
   onSectionKey: (page: typeof sections[number]["page"]) => void;
 }) {
-  const { platform, page, onChangeTheme, journal, back, openComposer, openExpense, canAddExpense } = useMobile();
-  const [search, setSearch] = useState(false);
+  const { platform, page, onChangeTheme, journal, back, openComposer, openExpense, openSearch, canAddExpense } = useMobile();
   const [shortcuts, setShortcuts] = useState(false);
   const mac = platform === "mac";
   const title = page === "profile" ? t("More.settings") : sections.find(item => item.page === sectionFor(page))!.name;
@@ -92,14 +63,14 @@ export function WorkspaceToolbar({ children, disabled, onSectionKey }: {
       if (!shortcut) return;
       event.preventDefault();
       if (shortcut.kind === "section") onSectionKey(sections[shortcut.index]!.page);
-      else if (shortcut.kind === "search") setSearch(true);
+      else if (shortcut.kind === "search") flushSync(openSearch);
       else if (shortcut.kind === "new-record") openComposer();
       else if (shortcut.kind === "new-expense") openExpense();
       else setShortcuts(true);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [disabled, mac, canAddExpense, shortcuts, onSectionKey, openComposer, openExpense]);
+  }, [disabled, mac, canAddExpense, shortcuts, onSectionKey, openComposer, openExpense, openSearch]);
   return <header className="workspace-toolbar">
     <div className={page === "profile" ? "m-title-row" : undefined}>
       {page === "profile" && <BackButton onClick={back} />}
@@ -108,7 +79,7 @@ export function WorkspaceToolbar({ children, disabled, onSectionKey }: {
     <button type="button" className="workspace-find" data-route-opener="search" title={t("WorkspaceChrome.searchTheApp")}
       aria-keyshortcuts={mac ? "Meta+k" : "Control+k"} onClick={event => {
         event.currentTarget.focus({ preventScroll: true });
-        setSearch(true);
+        openSearch();
       }}>
       <Glyph name="search" /><span>{t("WorkspaceChrome.searchTheApp")}</span><kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
@@ -120,7 +91,6 @@ export function WorkspaceToolbar({ children, disabled, onSectionKey }: {
     </button>}
     {page === "garage" && <div id="toolbar-events" />}
     {children}
-    {search && <CommandSearch close={() => setSearch(false)} />}
     {shortcuts && <MobileSheet className="shortcut-sheet" title={t("WorkspaceChrome.keyboardShortcuts")} onClose={() => setShortcuts(false)}>
       <dl className="shortcut-list m-0 grid gap-2">
         <Shortcut label={t("WorkspaceChrome.searchTheApp")} keys={mac ? "⌘K" : "Ctrl+K"} />

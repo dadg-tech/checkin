@@ -2,7 +2,7 @@ import "../styles/records.css";
 import "../styles/secondary.css";
 import { Command } from "cmdk";
 import { useState } from "react";
-import { sections } from "../app/WorkspaceChrome.tsx";
+import { sections } from "./WorkspaceChrome.tsx";
 import { t } from "../lib/i18n.ts";
 import { useMobile } from "../mobile/context.ts";
 import { useSettingsConnections } from "../mobile/useSettingsConnections.ts";
@@ -13,10 +13,10 @@ import { todayIso } from "../lib/date.ts";
 import { LOG_LABELS } from "../lib/maintenance-format.ts";
 import { formatKopecks } from "../lib/money.ts";
 import { hasFreshMileage, serviceDay, taskLabels } from "../mobile/ServiceData.ts";
-import { shouldLoadSearchCollections, type ActionSearchItem, type SearchSectionId, type UnifiedSearchResult } from "../app/command-search-model.ts";
+import { shouldLoadSearchCollections, type ActionSearchItem, type SearchSectionId, type UnifiedSearchResult } from "./command-search-model.ts";
 import { useSupportUrl } from "../components/TelegramLink.tsx";
 import { openExternalUrl } from "../lib/host-bridge.ts";
-import { useUnifiedSearch } from "../app/useUnifiedSearch.ts";
+import { useUnifiedSearch } from "./useUnifiedSearch.ts";
 
 const searchSectionLabels: Record<SearchSectionId, string> = {
   recent: t("WorkspaceChrome.recentActions"),

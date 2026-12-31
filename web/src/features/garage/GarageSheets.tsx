@@ -1,12 +1,13 @@
 import { displayCarName } from "../../lib/car-name.ts";
 import { t } from "../../lib/i18n.ts";
 import { lazy, useEffect, useMemo, type ReactNode } from "react";
+import { hashKey, useQueryClient } from "@tanstack/react-query";
 import type { CarOption, Expense } from "@shared/types";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { activeTireContext, parseTankVolumeLiters } from "../../lib/cheat-sheet.ts";
 import { loadOfflineCheatSheet, saveOfflineCheatSheet } from "../../lib/cheat-sheet-cache.ts";
 import {
-  useCarCheatSheetQuery, useCarPassportQuery, useExpenseHistoryQuery, useTiresQuery,
+  carCheatSheetOptions, carPassportOptions, tiresOptions, useCarCheatSheetQuery, useExpenseHistoryQuery,
 } from "../../lib/queries.ts";
 import { ExpenseForm } from "../expenses/ExpenseForm.tsx";
 import { ImportSheets, type useExpenseImports } from "../expenses/ImportSheets.tsx";
@@ -83,14 +84,15 @@ export function GarageSheets({
   const { car, carSheetEverOpened, carSheetOpen, carSheetFocus, odometerQuery, finishCarSheet } = details;
   const { templatesSheetEverOpened, templatesSheetOpen, templatesQuery, templateEditId, closeTemplates } = journal;
   const { showToast, handleSelectTemplate } = expenses;
-  const { userId, carId } = useCarScope();
+  const scope = useCarScope();
+  const queryClient = useQueryClient();
+  const isArchived = selectedCar.archivedAt !== null;
   const carName = displayCarName(car?.name ?? selectedCar.name);
   const templates = templatesQuery.data?.items ?? [];
 
-  const warmEnabled = Boolean(car && isOnline);
-  const warmCheatSheet = useCarCheatSheetQuery(warmEnabled);
-  const warmPassport = useCarPassportQuery(warmEnabled);
-  const warmTires = useTiresQuery(false);
+  const { data: cheatSheet } = useCarCheatSheetQuery(Boolean(
+    car && isOnline && !isArchived && sheets.expenseSheet !== null,
+  ));
   const expenseHistory = useExpenseHistoryQuery(
     allowExpenseHistory && sheets.expenseSheet !== null && journal.expensesQuery.isFetched,
   );
@@ -103,25 +105,59 @@ export function GarageSheets({
   }, [expenseHistory.data, journal.expensesQuery.data, journal.overviewSummaryQuery.data]);
 
   useEffect(() => {
-    if (!car || !isOnline || !warmCheatSheet.data) return;
-    const cachedContext = loadOfflineCheatSheet(userId, carId)?.context;
-    const liveTires = activeTireContext(warmTires.data, car);
-    saveOfflineCheatSheet({
-      userId,
-      carId,
-      sheet: warmCheatSheet.data,
-      context: {
-        vin: warmPassport.data ? warmPassport.data.vin : cachedContext?.vin ?? "",
-        engine: warmPassport.data ? warmPassport.data.engine : cachedContext?.engine ?? "",
-        plate: car.plate || cachedContext?.plate || "",
-        activeTireSize: warmTires.data ? liveTires.activeTireSize : cachedContext?.activeTireSize ?? "",
-        activeTireSeason: warmTires.data ? liveTires.activeTireSeason : cachedContext?.activeTireSeason ?? "",
-      },
-    });
-  }, [
-    car, isOnline, userId, carId,
-    warmCheatSheet.data, warmPassport.data, warmTires.data,
-  ]);
+    if (!car || !isOnline || isArchived) return;
+    const { userId, carId } = scope;
+    const referenceOptions = carCheatSheetOptions(scope);
+    const passportOptions = carPassportOptions(scope);
+    const tireOptions = tiresOptions(scope);
+    const options = [referenceOptions, passportOptions, tireOptions];
+    const hashes = new Set(options.map(({ queryKey }) => hashKey(queryKey)));
+    function saveSnapshot() {
+      const sheet = queryClient.getQueryData(referenceOptions.queryKey);
+      if (!sheet) return;
+      const passport = queryClient.getQueryData(passportOptions.queryKey);
+      const tires = queryClient.getQueryData(tireOptions.queryKey);
+      const cachedContext = loadOfflineCheatSheet(userId, carId)?.context;
+      const tireContext = activeTireContext(tires, car);
+      saveOfflineCheatSheet({
+        userId,
+        carId,
+        sheet,
+        context: {
+          vin: passport ? passport.vin : cachedContext?.vin ?? "",
+          engine: passport ? passport.engine : cachedContext?.engine ?? "",
+          plate: car?.plate || cachedContext?.plate || "",
+          activeTireSize: tires ? tireContext.activeTireSize : cachedContext?.activeTireSize ?? "",
+          activeTireSeason: tires ? tireContext.activeTireSeason : cachedContext?.activeTireSeason ?? "",
+        },
+      });
+    }
+    let unsubscribe: (() => void) | undefined;
+    function warmCache() {
+      if (!navigator.onLine) return;
+      unsubscribe = queryClient.getQueryCache().subscribe(event => {
+        if (event.type === "updated" && event.action.type === "success" && hashes.has(event.query.queryHash)) {
+          saveSnapshot();
+        }
+      });
+      saveSnapshot();
+      void queryClient.prefetchQuery(referenceOptions);
+      void queryClient.prefetchQuery(passportOptions);
+      void queryClient.prefetchQuery(tireOptions);
+    }
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warmCache, { timeout: 2_000 });
+      return () => {
+        window.cancelIdleCallback(id);
+        unsubscribe?.();
+      };
+    }
+    const id = window.setTimeout(warmCache, 250);
+    return () => {
+      window.clearTimeout(id);
+      unsubscribe?.();
+    };
+  }, [car, isArchived, isOnline, queryClient, scope]);
 
   return (
     <>
@@ -157,8 +193,8 @@ export function GarageSheets({
         carOdometerKm={car?.odometerKm ?? 0}
         isOnline={isOnline}
         fuelStats={car?.fuelStats}
-        tankVolumeLiters={(warmCheatSheet.data
-          ? parseTankVolumeLiters(warmCheatSheet.data.fluids.fuelTankLiters)
+        tankVolumeLiters={(cheatSheet
+          ? parseTankVolumeLiters(cheatSheet.fluids.fuelTankLiters)
           : car?.fuelStats.tankVolumeLiters) ?? null}
         recentExpenses={recentExpenses}
       />
@@ -206,7 +242,7 @@ export function GarageSheets({
         >
           <ServiceLogSheet
             log={serviceLogSheet}
-            isArchived={selectedCar.archivedAt !== null}
+            isArchived={isArchived}
             onClose={() => setServiceLogSheet(null)}
             onDeleted={() => {
               setServiceLogSheet(null);
@@ -268,7 +304,7 @@ export function GarageSheets({
         expenses={expenses}
         car={car}
         carName={carName}
-        isArchived={selectedCar.archivedAt !== null}
+        isArchived={isArchived}
         isOnline={isOnline}
       />
     </>

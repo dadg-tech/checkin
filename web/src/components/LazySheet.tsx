@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n.ts";
 import { Suspense, use, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { Sheet } from "../ui/Sheet.tsx";
-import { SheetPresence } from "./SheetHost.ts";
+import { SheetPresence } from "../ui/SheetHost.ts";
 
 interface LazySheetProps {
   open: boolean;

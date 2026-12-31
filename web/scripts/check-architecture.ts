@@ -197,9 +197,9 @@ function wrongWayReason(fromRel: string, targetRel: string): string | null {
   const fromLayer = fromParts[0];
   const targetLayer = targetParts[0];
 
-  if (fromLayer === "lib") {
+  if (fromLayer === "lib" || fromLayer === "ui") {
     if (targetLayer === "components" || targetLayer === "features" || targetLayer === "mobile" || targetLayer === "app") {
-      return `lib cannot import ${targetLayer}`;
+      return `${fromLayer} cannot import ${targetLayer}`;
     }
   } else if (fromLayer === "components") {
     if (targetLayer === "features" || targetLayer === "mobile" || targetLayer === "app") {
@@ -225,7 +225,7 @@ function checkFrontendLayers() {
   const allowlist = readAllowlist();
   const allowedSet = new Set(allowlist.wrongWayImports);
   const seenEdges = new Set<string>();
-  const folders = ["lib", "components", "features", "mobile"] as const;
+  const folders = ["lib", "ui", "components", "features", "mobile"] as const;
 
   for (const folder of folders) {
     const dir = join(src, folder);

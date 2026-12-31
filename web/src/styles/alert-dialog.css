@@ -1,0 +1,31 @@
+@reference "./utilities.css";
+
+[data-platform] .record-discard {
+  @apply m-auto p-0;
+  width: min(300px, 90vw, calc(100vw - 40px));
+  max-height: calc(100dvh - 32px);
+  @apply overflow-auto overscroll-contain frame-reset rounded-ui-lg elevation-panel text-content surface-panel text-center;
+}
+[data-platform] :is(.discard-backdrop, .discard-viewport) { @apply fixed inset-0; z-index: 121; }
+[data-platform] .discard-viewport { @apply grid place-items-center; }
+[data-platform] .discard-backdrop,
+[data-platform] .record-discard::backdrop { @apply surface-dialog-scrim; }
+[data-platform] .record-discard h2 { @apply text-body-copy; padding: 22px 14px; @apply wrap-anywhere; }
+[data-platform] .record-discard button {
+  @apply w-full min-h-[50px];
+  border-top: 1px solid var(--line);
+  @apply text-center text-label-copy weight-semibold;
+}
+[data-platform] .record-discard [data-discard] { @apply text-danger weight-medium; }
+[data-platform] .record-discard button:active { @apply surface-group; }
+[data-platform] :where(.record-discard) {
+  line-height: normal;
+  font-family: var(--font);
+  @apply text-content;
+}
+:where([data-platform] :is(.record-discard)) :is(h1,h2,h3,h4,p) { @apply m-0 text-wrap; }
+:where([data-platform] :is(.record-discard)) button {
+  font: inherit;
+  @apply text-inherit frame-reset surface-none p-0 cursor-pointer;
+  text-align: inherit;
+}

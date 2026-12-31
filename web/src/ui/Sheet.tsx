@@ -16,7 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Drawer } from "vaul";
-import { SheetHost, SheetPresence } from "../components/SheetHost.ts";
+import { SheetHost, SheetPresence } from "./SheetHost.ts";
 import { Icon } from "./Icon.tsx";
 import { selectionHaptic } from "../lib/telegram.ts";
 import { resistance, shouldCommit } from "../lib/gesture.ts";

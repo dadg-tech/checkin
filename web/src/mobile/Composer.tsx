@@ -2,7 +2,7 @@ import "../styles/secondary.css";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ReadingInput } from "../components/ReadingInput.tsx";
-import { SheetHost } from "../components/SheetHost.ts";
+import { SheetHost } from "../ui/SheetHost.ts";
 import { cycleDialogFocus } from "../ui/cycleDialogFocus.ts";
 import { ExpenseAnomalyGuard } from "../features/expenses/sheet/ExpenseAnomalyGuard.tsx";
 import type { ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";

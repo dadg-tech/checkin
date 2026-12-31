@@ -25,7 +25,7 @@ import {
 } from "../lib/saved-places.ts";
 import { useMobile } from "./context.ts";
 import { moneyCategories } from "./MoneyData.ts";
-import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
+import { SelectionPill } from "../ui/SelectionPill.tsx";
 import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
 import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
 import { Glyph, MobileSheet } from "./ui.tsx";

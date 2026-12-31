@@ -2,7 +2,7 @@ import { ReadingInput } from "./ReadingInput.tsx";
 import { regional, fromMetric } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
 import { t } from "../lib/i18n.ts";
-import { SheetHost } from "./SheetHost.ts";
+import { SheetHost } from "../ui/SheetHost.ts";
 import { useContext, useId, useLayoutEffect, useRef, type ComponentProps, type FormEventHandler, type ReactNode } from "react";
 import { useController, type UseFormRegisterReturn, type FieldValues, type FieldPath, type UseControllerProps } from "react-hook-form";
 import { useGarageAccess } from "../lib/garage-access.tsx";
