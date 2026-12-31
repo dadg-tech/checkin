@@ -225,7 +225,7 @@ flowchart TD
 <a id="maintenance"></a>
 ## Code and tests
 
-Start with the visible label. [WorkspaceChrome](../web/src/app/WorkspaceChrome.tsx) defines the tabs and their selected state. [Workspace](../web/src/mobile/Workspace.tsx) renders the current page. [Navigation](../web/src/mobile/navigation.ts) maps saved tabs to pages and tracks the return route.
+Start with the visible label. [WorkspaceChrome](../web/src/app/WorkspaceChrome.tsx) defines the tabs and their selected state. [Workspace](../web/src/app/Workspace.tsx) renders the current page. [Navigation](../web/src/mobile/navigation.ts) maps saved tabs to pages and tracks the return route.
 
 | Entry point | Page and implementation | Focused regression check |
 | --- | --- | --- |
