@@ -1397,9 +1397,11 @@ test("compact quick actions, navigation labels and assistant controls survive te
   ), normal)).toBe(true);
   await page.locator("#tab-assistant").click();
   await expect(page.locator("#chat-input")).toBeVisible();
-  const attach = (await page.locator("[data-chat-add]").boundingBox())!;
-  const dictate = (await page.locator("[data-chat-voice]").boundingBox())!;
-  expect(attach.x + attach.width).toBeLessThanOrEqual(dictate.x + 0.5);
+  await expect.poll(() => page.evaluate(() => {
+    const attach = document.querySelector("[data-chat-add]")?.getBoundingClientRect();
+    const dictate = document.querySelector("[data-chat-voice]")?.getBoundingClientRect();
+    return Boolean(attach && dictate && attach.right <= dictate.left + 0.5);
+  })).toBe(true);
   for (const selector of ["[data-chat-add]", "[data-chat-voice]", "#chat-input", ".ask-ideas button:first-child"]) {
     await page.locator(selector).click({ trial: true });
   }
