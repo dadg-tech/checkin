@@ -143,12 +143,15 @@
   height: max(var(--space-2), var(--safe-top));
   padding: 0;
 }
+[data-layout="compact"] .event-drawer[data-empty]:has(.events-trigger:focus-visible) {
+  height: var(--tap-size);
+}
 [data-layout="compact"] .event-drawer[data-empty] .events-trigger {
   @apply absolute inset-x-0 top-full p-0 min-h-0 h-[10px] surface-clear frame-reset;
 }
 [data-layout="compact"] .event-drawer[data-empty] .events-trigger > .ic { @apply invisible; }
 [data-layout="compact"] .event-drawer[data-empty] .events-trigger:is(:focus-visible, [data-pulling]) {
-  @apply min-h-tap surface-panel;
+  @apply top-0 min-h-tap surface-panel;
   & > .ic { @apply visible; }
 }
 [data-layout="compact"] .event-drawer[data-preview] { @apply sticky top-0; }

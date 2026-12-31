@@ -106,7 +106,7 @@
   }
   [data-platform] .tabbar .tab-label {
     @apply max-w-full overflow-hidden text-ellipsis whitespace-nowrap;
-    font-size: min(.75rem, 3.4vw);
+    font-size: min(.75rem, 2.5vw + .125rem);
     @apply system-weight-semibold;
     letter-spacing: -.025em;
     line-height: 1.12;

@@ -77,7 +77,7 @@
   @apply text-label-copy weight-medium;
 }
 [data-platform] .auto-photo > .ic { @apply size-[66px] max-h-full; color: var(--sky); }
-[data-layout="compact"] .mobile-scroll:has(.home-dashboard) {
+[data-layout="compact"] .mobile-scroll:has(.home-dashboard .event-drawer:not([data-empty])) {
   padding-top: 0;
 }
 /* events top strip (compact home) */
@@ -207,6 +207,8 @@
 /* quick actions carousel */
 [data-platform] .home-quick-carousel {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   gap: var(--space-2);
   overflow-x: auto;
   overflow-y: visible;
@@ -275,6 +277,8 @@
 [data-platform] .home-month-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   border: 0.5px solid var(--line);
   border-radius: var(--card-radius);
@@ -286,6 +290,8 @@
 }
 [data-platform] .home-month-card .home-month-head {
   display: flex;
+  width: 100%;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -343,6 +349,8 @@
 }
 [data-platform] .home-month-card :is(.home-month-latest, .home-month-recent) {
   display: flex;
+  width: 100%;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap-size);
@@ -424,7 +432,7 @@
 }
 [data-platform] .car-position i { background: var(--showroom-label); @apply opacity-50; transform: scaleX(1); }
 [data-platform] .car-position [data-current] { background: var(--sky); opacity: 1; transform: scaleX(2.8); }
-[data-platform] .auto-id :is(h1, h2) { font-size: clamp(1.375rem, 6.2vw, 1.75rem); @apply weight-semibold; line-height: 1.2; letter-spacing: -.025em; }
+[data-platform] .auto-id :is(h1, h2) { font-size: clamp(1.375rem, 6.2vw, 1.75rem); @apply weight-semibold; line-height: 1.28; letter-spacing: -.025em; }
 [data-platform] .auto-id p { @apply text-caption; color: var(--showroom-label); @apply system-weight-medium; }
 [data-platform] .auto-fact:empty { @apply hidden; }
 [data-platform] .auto-mileage {

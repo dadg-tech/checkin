@@ -1,5 +1,5 @@
 import type { CDPSession, Locator } from "@playwright/test";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { expect, getActiveCar, test } from "./garage.ts";
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`garage controls, theme changes and sheet gestures with ${reducedMotion}`, async ({ page }) => {
@@ -374,10 +374,15 @@ test("pulling at the top refreshes the current car on Home, Service and Journal"
   async function refresh(endpoint: string) {
     await settle(page.locator("#mobile-view"));
     const heading = page.locator("#mobile-view").getByRole("heading", { level: 1 });
-    await expect(heading).toBeInViewport();
-    const title = (await heading.boundingBox())!;
+    const srOnly = await heading.evaluate(el => el.classList.contains("sr-only"));
+    let startY = 110;
+    if (!srOnly) {
+      await expect(heading).toBeInViewport();
+      const title = (await heading.boundingBox())!;
+      startY = title.y + title.height / 2;
+    }
     const response = page.waitForResponse(r => new URL(r.url()).pathname === path + endpoint && r.request().method() === "GET");
-    await swipe(cdp, 130, title.y + title.height / 2, 0, 110);
+    await swipe(cdp, 130, startY, 0, 110);
     expect((await response).ok()).toBe(true);
     await expect(page.locator(".pull-refresh")).toHaveCSS("opacity", "0");
   }
@@ -433,13 +438,25 @@ test("mobile sheets and the vehicle stage expand from their openers", async ({ p
   await morph(".op-row[data-op]", ".panel-sheet", true);
 });
 
-test("long mobile sheets stop midway, expand and dismiss", async ({ page }) => {
+test("long mobile sheets stop midway, expand and dismiss", async ({ page }, info) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact sheets only");
   await page.setViewportSize({ width: 320, height: 600 });
   await page.route("https://telegram.org/**", route => route.abort());
-  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749921420 } })).toBeOK();
+  const telegramId = info.project.name === "webkit-390" ? 749921421 : 749921420;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(`${path}/expenses`, {
+    data: {
+      category: "service",
+      amountKopecks: 1850000,
+      comment: "Замена моторного масла, фильтров и диагностика подвески. ".repeat(8),
+      odometerKm: 84312,
+    },
+  })).toBeOK();
   await page.goto("/");
-  const panel = await openProfile(page, "security");
+  await page.locator(".home-month-latest:not(.home-month-empty)").click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toBeVisible();
   const grip = panel.locator(".panel-grab");
   async function drag(distance: number) {
     await expect(panel).toHaveCSS("transform", "none");

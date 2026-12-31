@@ -45,7 +45,7 @@ export function usePull(ref: RefObject<HTMLElement | null>, enabled: boolean, on
       suppressClick.current = false;
       const target = event.target;
       if (!canPull || !(target instanceof Element) ||
-          Boolean(target.closest("[data-events-trigger], .event-drawer[data-empty] + .auto-head .auto-id-row")) !== (kind === "events") ||
+          Boolean(target.closest("[data-events-trigger]")) !== (kind === "events") ||
           target.closest("input, textarea, select, [contenteditable], [role=slider]") ||
           (touch && (event.touches.length !== 1 || x < 24 || x > window.innerWidth - 24))) return reset(indicator);
       phase.current = "pending";
