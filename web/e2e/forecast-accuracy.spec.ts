@@ -6,7 +6,14 @@ const dayMs = 86_400_000;
 
 async function openBudget(page: Page) {
   await openAnalytics(page);
-  await page.getByRole("button", { name: /Прогноз расходов/ }).click();
+  const opener = page.getByRole("button", { name: /^(Аналитика и выписки|Analytics & statements)$/ });
+  const showReport = page.locator("[data-show-report]");
+  await expect(opener.or(showReport).first()).toBeVisible();
+  if (!await opener.isVisible() && await showReport.isVisible()) {
+    await showReport.click();
+  }
+  await opener.click();
+  await page.getByRole("button", { name: /Прогноз (расходов|обслуживания)/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("Бюджет расходов", { exact: true }).click();
   return dialog;

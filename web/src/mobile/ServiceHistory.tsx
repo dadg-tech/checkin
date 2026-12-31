@@ -61,7 +61,7 @@ export function WorkHistory({ logs, onOpen, onRecordWork, selectedId }: {
 }) {
   const { currency } = useCarScope();
   const { manageCar, editor, canAssignMaintenance } = useGarageAccess();
-  const { isOnline, isArchived, openLastOrder, openEstimate } = useMobile();
+  const { isOnline, isArchived, openLastOrder, openEstimate, sheets } = useMobile();
   const rows = logs.data?.logs ?? [];
   const role = resolveOnboardingRole({ manageCar, editor, readOnly: !canAssignMaintenance, archived: isArchived });
   const emptyState = resolveServiceEmptyState({
@@ -74,7 +74,12 @@ export function WorkHistory({ logs, onOpen, onRecordWork, selectedId }: {
   });
   const emptyActions = resolveServiceEmptyActions({ role, isOnline });
   return <section className="auto-section">
-    <div className="auto-section-title"><h2>{t("Service.workHistory")}</h2></div>
+    <div className="auto-section-title">
+      <h2>{t("Service.workHistory")}</h2>
+      <button type="button" className="link inline-flex items-center gap-1 min-h-tap" onClick={event => sheets.handleOpenServiceBook(event.currentTarget, "service")}>
+        {t("ServiceBook.serviceBook")} <Glyph name="chevron-right" className="sm" />
+      </button>
+    </div>
     {rows.length ? <div className="r-list mobile-flat-list service-rows">{rows.map(log => {
       const paid = !!log.amountKopecks;
       return <Row key={log.id} title={log.title} tint={log.kind === "repair" ? "amber" : "teal"} icon="wrench"

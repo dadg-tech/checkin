@@ -82,7 +82,7 @@ export function CarWorkspace({
   renderProfile, canInvite, billingEnabled, installState, selectedCar, activeCars, launchLink, showLinkError, focusAfterSelection,
   carDirection, onSelectCar, onOpenPortfolio, tab, setTab, profileRef, sessionDrafts,
 }: CarWorkspaceProps) {
-  const { readOnly, fuelOnly, canAddExpense, manageCar } = useGarageAccess();
+  const { readOnly, canAddExpense, manageCar } = useGarageAccess();
   const { api: carApi } = useCarScope();
   const journal = useExpenseJournal(tab, isOnline);
   const { isJournalTabOpen, setLinkedExpenseId } = journal;
@@ -109,14 +109,13 @@ export function CarWorkspace({
   const expenseForms = useExpenseForms(sheets, journal, sessionDrafts);
   const { showToast, feedback, handleOpenAddExpense, handleSelectTemplate } = expenseForms;
   const openComposer = useCallback((next: ComposeSource = "text", kind: ComposeKind | null = null) => {
-    if (fuelOnly) handleOpenAddExpense("fuel");
-    if (readOnly) return;
+    if (!canAddExpense) return;
     rememberSheetOpener();
     flushSync(() => {
       setComposeKind(kind);
       setSource(next);
     });
-  }, [readOnly, fuelOnly, handleOpenAddExpense, rememberSheetOpener]);
+  }, [canAddExpense, rememberSheetOpener]);
   const closeComposer = useCallback(() => {
     setSource(null);
     setComposeKind(null);

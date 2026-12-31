@@ -24,7 +24,8 @@ import { followUpKeys, type FollowUpKey } from "./assistant-followups.ts";
 import { GlassButton, glassSurface } from "../ui/GlassSurface.tsx";
 import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { Dictation } from "./Dictation.tsx";
-import { Glyph, MobileSheet } from "./ui.tsx";
+import { MobileSheet } from "./MobileSheet.tsx";
+import { Glyph } from "./ui.tsx";
 import { usePull } from "./usePull.ts";
 import "./EventDrawer.css";
 import "./AssistantAdaptive.css";
@@ -80,7 +81,7 @@ function HistoryTrigger({ recent, open, onOpen }: { recent: string; open: boolea
 }
 
 function Chat() {
-  const { platform, demoGarage, car, isOnline, readOnly } = useWorkspaceSession();
+  const { platform, demoGarage, car, isOnline, canAddExpense } = useWorkspaceSession();
   const { openGarage, openComposer, notify } = useWorkspaceNavigationContext();
   const { forms } = useWorkspaceFeatures();
   const wide = platform !== "mobile";
@@ -351,7 +352,7 @@ function Chat() {
     </div>
     <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question, { fromDraft: true }); }}>
       <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"
-        disabled={readOnly} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
+        disabled={!canAddExpense} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
       <div className="ask-field" data-pending={busy || undefined}>
         {!busy && <button type="button" data-chat-voice aria-label={t("Assistant.dictateAQuestion")} aria-haspopup="dialog" onClick={() => setPanel("voice")}>
           <Glyph name="waveform" />

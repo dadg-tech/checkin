@@ -229,7 +229,7 @@ test("Service empty states preserve mileage template intervals, clear hidden due
 
   // Plan empty state offers starter templates, work order upload, and estimate check
   await expect(page.getByText("В плане пока нет работ.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
+  await expect(page.locator(".plan-empty").getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Проверить смету" })).toBeVisible();
 
   // Oil template preserves both 12 mo and 10,000 km; unchecking unknown history drops custom dueDate
@@ -261,7 +261,7 @@ test("Service empty states preserve mileage template intervals, clear hidden due
   await page.getByRole("tab", { name: "История", exact: true }).click();
   await expect(page.getByText("Выполненных работ пока нет.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Записать работу", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
+  await expect(page.locator(".plan-empty").getByRole("button", { name: "Загрузить заказ-наряд" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Проверить смету" })).toBeVisible();
 
   // Offline with no cached history data shows unavailable status, NOT empty-history copy.

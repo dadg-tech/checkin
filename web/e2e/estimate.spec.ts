@@ -150,6 +150,9 @@ test("согласованная смета из PDF сохраняется к �
     const body = response.request().postDataJSON();
     if (body.event.startsWith("estimate_")) observations.push(body);
   });
+  await page.addInitScript(() => {
+    localStorage.setItem("checkin.quick-controls.v1", JSON.stringify(["camera", "wash", "parking", "fuel", "receipt"]));
+  });
   await page.goto("/");
   const open = async () => {
     await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();

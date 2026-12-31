@@ -63,7 +63,7 @@ export function composeAmount(value: string | undefined, optional = false) {
 }
 
 export function useComposerSave() {
-  const { canWriteNonFuel, readOnly } = useGarageAccess();
+  const { canAddExpense, canWriteNonFuel } = useGarageAccess();
   const { api, key, userId, carId, currency } = useCarScope();
   const { car, expenses } = useMobile();
   const queue = useOfflineQueue();
@@ -82,7 +82,7 @@ export function useComposerSave() {
     // A retry uses the original request, including defaults that came from live queries.
     const attempt = replay ?? { input, key: generateIdempotencyKey(), carMileage: car.odometerKm, currency };
     const { kind, source, values, tripId, date, file, utcOffsetMinutes, label } = attempt.input;
-    if (readOnly) throw new ComposerSaveError(t("api.youDonTHavePermissionForThisAction"));
+    if (!canAddExpense) throw new ComposerSaveError(t("api.youDonTHavePermissionForThisAction"));
     if (!canWriteNonFuel && kind !== "fuel") throw new ComposerSaveError(t("R5Capture.fuelOnly"));
     const text = values.text?.trim() ?? "";
     const name = values.name?.trim() ?? "";

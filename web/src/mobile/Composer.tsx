@@ -47,11 +47,11 @@ type RepeatDraft = { kind: ComposeKind; values: ReviewFields; price?: number | n
 
 export default function Composer(props: Props) {
   const viewport = useContext(SheetHost)?.viewport;
-  const { readOnly } = useGarageAccess();
+  const { canAddExpense } = useGarageAccess();
   useEffect(() => {
-    if (readOnly) props.onClose();
-  }, [readOnly]);
-  if (readOnly || !viewport) return null;
+    if (!canAddExpense) props.onClose();
+  }, [canAddExpense]);
+  if (!canAddExpense || !viewport) return null;
   return createPortal(<ComposerEntry {...props} />, viewport);
 }
 
@@ -325,7 +325,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!review || activeSave.current || blocked || unconfirmed || mobile.readOnly) return;
+    if (!review || activeSave.current || blocked || unconfirmed || !mobile.canAddExpense) return;
     setInvalid(null);
     const kind = review.kind;
     const values: ReviewFields = {};

@@ -28,7 +28,8 @@ import { moneyCategories } from "./MoneyData.ts";
 import { SelectionPill } from "../ui/SelectionPill.tsx";
 import { ChoiceGroup } from "../ui/ChoiceGroup.tsx";
 import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
-import { Glyph, MobileSheet } from "./ui.tsx";
+import { MobileSheet } from "./MobileSheet.tsx";
+import { Glyph } from "./ui.tsx";
 import "./SavedPlaces.css";
 
 const placePrivacy = "saved-place-privacy flex items-start gap-1.5 text-[length:var(--fs-11)] leading-[1.4] text-secondary";

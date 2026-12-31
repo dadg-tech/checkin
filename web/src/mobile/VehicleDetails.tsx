@@ -55,6 +55,9 @@ export default function VehicleDetails({ view, zone }: Omit<Extract<WorkspaceDet
       {showBmwVisuals && <button type="button" className="auto-row" aria-haspopup="dialog" onClick={() => serviceControls.onGuide()}>
         <Glyph name="bookmark" /><span>{t("OverviewTab.bmwGuide")}</span><Glyph name="chevron-right" className="sm" />
       </button>}
+      <button type="button" className="auto-row" aria-haspopup="dialog" onClick={() => openMaintenanceSheet({ kind: "ownership", section: "assistant" })}>
+        <Glyph name="sparkles" /><span>{showBmwVisuals ? t("OwnershipEntry.askAboutMyBMW") : t("OwnershipEntry.askAboutMyCar")}</span><Glyph name="chevron-right" className="sm" />
+      </button>
       <button type="button" className="auto-row" aria-haspopup="dialog" onClick={() => openMaintenanceSheet({ kind: "ownership", section: "retrofits" })}>
         <Glyph name="checklist" /><span>{t("OwnershipEntry.retrofitProjects")}</span><Glyph name="chevron-right" className="sm" />
       </button>

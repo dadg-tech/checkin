@@ -30,6 +30,9 @@ test("a workshop visit resumes and records one payment after a lost response", a
   } else {
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   }
+  await page.addInitScript(() => {
+    localStorage.setItem("checkin.quick-controls.v1", JSON.stringify(["camera", "wash", "parking", "fuel", "receipt"]));
+  });
   await page.goto("/");
   const open = async () => {
     await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
@@ -114,6 +117,7 @@ test("a workshop visit resumes and records one payment after a lost response", a
   await page.reload();
   await openTools(page, "overview");
   await page.getByRole("button", { name: /Визит на СТО/ }).click();
+  await page.getByRole("dialog").locator("[data-edit-expense]").click();
   await page.getByRole("dialog").getByText("Действия с расходом", { exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Заказ-наряд и работы" }).click();
   const savedComparison = saved.getByRole("region", { name: "Сверка сумм" });
@@ -151,6 +155,9 @@ test("a visit reuses the selected payment and requires storage before sending co
   });
   await expect(savedEstimate).toBeOK();
   const estimate = await savedEstimate.json();
+  await page.addInitScript(() => {
+    localStorage.setItem("checkin.quick-controls.v1", JSON.stringify(["camera", "wash", "parking", "fuel", "receipt"]));
+  });
   await page.goto("/");
   await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
   await page.getByRole("dialog", { name: "Чек / Наряд", exact: true })
