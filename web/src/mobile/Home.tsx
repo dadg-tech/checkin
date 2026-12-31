@@ -49,7 +49,7 @@ const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digi
 
 function QuickAction({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return <button type="button" className="home-quick-action" aria-haspopup="dialog" onClick={onClick}>
-    <span className="home-quick-circle" data-icon={icon}><Glyph name={icon} /></span>
+    <Glyph name={icon} />
     <span className="home-quick-label">{label}</span>
   </button>;
 }
@@ -434,7 +434,6 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       {trip && <button className="auto-row road-trip" type="button" data-route-opener="trip" onClick={() => mobile.navigate("road")}><Glyph name="map" /><span><b>{trip.name || t("Home.currentTrip")}</b><small>{canWrite ? t("Home.continueTrip") : t("Home.openTrip")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
     </section>}
     {(!firstUse || fuelOnly) && canAddExpense && !isArchived && <section className="home-quick-carousel" aria-label={t("OverviewTab.quickActions")}>
-      {canWriteNonFuel && <QuickAction icon="plus" label={t("ExpenseSheet.expense")} onClick={() => mobile.openExpense()} />}
       {canWriteNonFuel && isOnline && <QuickAction icon="camera" label={t("Workspace.camera")} onClick={() => mobile.openComposer("camera")} />}
       {canWriteNonFuel && <QuickAction icon="drop" label={t("MoneyData.carWash")} onClick={() => mobile.openExpenseCategory("wash")} />}
       {canWriteNonFuel && <QuickAction icon="parking" label={t("Home.parking")} onClick={mobile.openParking} />}

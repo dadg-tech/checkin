@@ -215,7 +215,7 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
             onAdd();
           }
         }}>
-        <RecordFace freshId={freshId} icon={compact || expense ? "plus" : service ? "wrench" : "compose"} />
+        <RecordFace freshId={freshId} compact={compact} icon={compact || expense ? "plus" : service ? "wrench" : "compose"} />
       </ToolButton>
       {open && <div className="record-menu" role="menu" data-search={onSearch ? "" : undefined} ref={menu} id={id} aria-label={label}>
         {items.map(source => (
@@ -230,9 +230,16 @@ export function RecordButton({ compact, disabled, allowSources, freshId, userId,
   );
 }
 
-const RecordFace = memo(function RecordFace({ freshId, icon }: Pick<RecordButtonProps, "freshId"> & { icon: "compose" | "wrench" | "plus" }) {
+const RecordFace = memo(function RecordFace({ freshId, compact, icon }: Pick<RecordButtonProps, "freshId"> & { compact: boolean; icon: "compose" | "wrench" | "plus" }) {
   return <span className="record-face">
-    {freshId === null ? <Glyph name={icon} /> : <>
+    {freshId === null ? (
+      compact && icon !== "wrench" ? (
+        <svg className="ic ic-sf-compose" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V12" />
+          <path d="M18.375 3.625a1.8 1.8 0 0 1 2.546 2.546L12.5 14.59l-3.6.91.91-3.6 8.565-8.275Z" />
+        </svg>
+      ) : <Glyph name={icon} />
+    ) : <>
       <span key={freshId} className="saved-icon" aria-hidden="true"><Glyph name="check" /></span>
       <span className="saved-ring" aria-hidden="true" key={"ring-" + freshId} />
     </>}

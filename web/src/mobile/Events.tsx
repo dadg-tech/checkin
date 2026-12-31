@@ -1,5 +1,4 @@
 import { createPortal } from "react-dom";
-import { glassSurface } from "../ui/GlassSurface.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords, ParkingSession, Trip } from "@shared/types";
@@ -30,10 +29,7 @@ function EventPanel({ events, unread, failed, pending, offline, retrying, error,
 }) {
   const complete = !pending && !failed && !offline;
   const sub = unread.size ? t("Events.unread") + unread.size : complete && events.length && !undo && !saving ? t("Events.allEventsRead") : undefined;
-  return <MobileSheet title={t("Events.events")} className={standalone ? "events-panel events-panel-full" : "events-panel"} onClose={() => close()} sub={sub}
-    footer={canMark && (undo || unread.size > 0) ? <button className="events-mark-read w-full min-h-tap rounded-(--r-control)" type="button" onClick={undo ?? markAll}>
-      {undo ? t("Service.undo") : t("Events.markAllAsRead2")}
-    </button> : undefined}>
+  const body = (
     <div>
       {offline ? <p role="status">{t("Home.someDataIsUnavailableOffline")}</p>
         : failed ? <p role="status">{t("Events.partial")} <button className="btn-ghost" type="button" disabled={retrying} aria-busy={retrying} onClick={retry}>{t("Events.tryAgain")}</button></p>
@@ -54,6 +50,12 @@ function EventPanel({ events, unread, failed, pending, offline, retrying, error,
         <p className="max-w-[29ch] text-secondary text-caption leading-[1.4]">{t("Events.serviceRemindersAndOtherGarageNotificationsWillAppear")}</p>
       </div>}
     </div>
+  );
+  return <MobileSheet title={t("Events.events")} className={standalone ? "events-panel events-notifications-panel events-panel-full" : "events-panel events-notifications-panel"} onClose={() => close()} sub={sub}
+    footer={canMark && (undo || unread.size > 0) ? <button className="events-mark-read w-full min-h-tap rounded-(--r-control)" type="button" onClick={undo ?? markAll}>
+      {undo ? t("Service.undo") : t("Events.markAllAsRead2")}
+    </button> : undefined}>
+    {body}
   </MobileSheet>;
 }
 
@@ -122,7 +124,7 @@ function EventDrawer({ events, unread, ready, status, standalone, open, show }: 
 
   return <div ref={drawer} className="event-drawer" data-standalone={standalone || undefined}
     data-empty={!event || undefined} data-preview={!!preview || undefined}>
-    <button type="button" className={event ? glassSurface({ variant: "pill", className: "events-trigger" }) : "events-trigger"}
+    <button type="button" className={event ? "events-trigger events-top-strip" : "events-trigger"}
       ref={trigger} data-events-trigger=""
       aria-haspopup="dialog" aria-expanded={open} aria-description={t("Events.pullDownOrTapToOpen")}
       onFocus={() => { if (preview) setPaused(true); }} onBlur={() => setPaused(false)}
@@ -133,10 +135,13 @@ function EventDrawer({ events, unread, ready, status, standalone, open, show }: 
         show();
       }}>
       <span className="sr-only">{t("Events.events")}</span>
-      <Glyph name="bell" />
-      {label && <span className="events-trigger-label">{label}</span>}
-      {detail && <span className="events-detail">· {detail}</span>}
-      {more && <span className="events-more">{more}</span>}
+      {event && <span className="events-strip-dot" data-urgency={event.urgency} aria-hidden="true" />}
+      {!event && <Glyph name="bell" />}
+      {event && <span className="events-strip-body">
+        {label && <span className="events-strip-title">{label}</span>}
+        {detail && <span className="events-strip-date">{detail}</span>}
+      </span>}
+      {event && events.length > 0 && <span className="events-strip-pill">{more ?? events.length}</span>}
       {status && <span className="sr-only">{status}</span>}
       {unread.size > 0 ? <span className="events-trigger-count sr-only">{t("Events.unread")}{unread.size}</span>
         : !status && <span className="sr-only">{t("Events.noNewEvents")}</span>}
