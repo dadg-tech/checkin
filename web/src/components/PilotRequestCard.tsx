@@ -7,7 +7,7 @@ import { formatKopecks } from "../lib/money.ts";
 import { useAttachmentsQuery, useUploadAttachmentMutation } from "../lib/queries.ts";
 import { visitCost } from "../lib/pilot-visit.ts";
 import { formatSupplyQuantity } from "../lib/supplies.ts";
-import { AttachmentPreview } from "./AttachmentSection.tsx";
+import { AttachmentPreview } from "./AttachmentPreview.tsx";
 import { PilotConfirmation } from "./PilotConfirmation.tsx";
 import "./PilotRequestCard.css";
 

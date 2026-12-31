@@ -5,7 +5,7 @@ import { useWarrantiesQuery } from "../../../lib/queries.ts";
 import { Icon } from "../../../ui/Icon.tsx";
 import { ServiceLogRow } from "../../../components/ExpenseRow.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
-import type { MaintenanceTabProps } from "../../../components/MaintenanceTab.tsx";
+import type { MaintenanceTabProps } from "../../../components/maintenance-tab-types.ts";
 import { QueryContent } from "./MaintenanceTabShared.tsx";
 
 export function MaintenanceHistoryView({

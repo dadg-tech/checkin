@@ -4,8 +4,8 @@ import { rejectedExpense } from "../../../lib/offline-queue.ts";
 import type { OfflineOperation } from "../../../lib/offline-queue-model.ts";
 import type { StoredExpenseDraft } from "../../../lib/expense-drafts.ts";
 import { kopecksToInputString } from "../../../lib/money.ts";
-import type { RecognizedReceiptFields, ReceiptStatus } from "../../../components/ReceiptFilePicker.tsx";
-import type { SplitDraft } from "../../../components/ReceiptExpensesSheet.tsx";
+import type { RecognizedReceiptFields, ReceiptStatus } from "../ReceiptFilePicker.tsx";
+import type { SplitDraft } from "../ReceiptExpensesSheet.tsx";
 
 export type ExpensePreset = "fuel" | "wash" | "full";
 

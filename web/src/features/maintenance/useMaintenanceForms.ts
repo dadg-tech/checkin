@@ -1,18 +1,22 @@
 import { t } from "../../lib/i18n.ts";
-import { useCallback, useEffect, useMemo } from "react";
-import type { CarIssue, MaintenanceItem, ServiceZone } from "@shared/types";
-import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
-import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
-import type { MaintenanceSheetState, useGarageMaintenance } from "./useGarageMaintenance.ts";
-import type { WorkTarget } from "../../components/CompleteWorkSheet.tsx";
+import { useCallback, useEffect, useMemo, type Dispatch, type SetStateAction } from "react";
+import type { CarIssue, MaintenanceItem, ServiceLog, ServiceZone } from "@shared/types";
+import type { MaintenanceSheetState, WorkTarget, useGarageMaintenance } from "./useGarageMaintenance.ts";
 import type { ServiceMapProps } from "../../components/bmw/ServiceMap.tsx";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
+import type { ToastState } from "../../ui/Toast.tsx";
 
 interface MaintenanceFormOptions {
-  sheets: GarageSheetsState;
+  sheets: {
+    linkedItemId: number | null;
+    setLinkedItemId: Dispatch<SetStateAction<number | null>>;
+    rememberSheetOpener: () => void;
+    handleCloseSheets: () => void;
+    handleOpenServiceLog: (log: ServiceLog) => void;
+  };
   maintenance: ReturnType<typeof useGarageMaintenance>;
   isOnline: boolean;
-  showToast: ExpenseForms["showToast"];
+  showToast: (toast: ToastState) => void;
   setLinkedExpenseId: (id: number) => void;
 }
 

@@ -1,9 +1,9 @@
 import { useDrag } from "@use-gesture/react";
 import { useEffect, useRef, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { resistance, shouldCommit } from "../lib/gesture.ts";
-import { prefersReducedMotion } from "../lib/motion.ts";
-import { useMotion } from "../lib/motion/MotionProvider.tsx";
-import { spring } from "../lib/motion/presets.ts";
+import { resistance, shouldCommit } from "./gesture.ts";
+import { prefersReducedMotion } from "./motion.ts";
+import { useMotion } from "./motion/MotionProvider.tsx";
+import { spring } from "./motion/presets.ts";
 
 const dragScale = .55;
 const dragLimit = 58;

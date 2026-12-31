@@ -4,7 +4,7 @@ import type { ServiceZone } from "@shared/types";
 import { zoneIds, zoneNames, type ZoneViewProps } from "../../lib/service-map.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { usePinchZoom } from "./usePinchZoom.ts";
-import { useHorizontalSwipe } from "../../mobile/useHorizontalSwipe.ts";
+import { useHorizontalSwipe } from "../../lib/useHorizontalSwipe.ts";
 import { ZoneSymbol } from "./ZoneSymbol.tsx";
 import type { StageEntrySource } from "../../lib/garage-motion.ts";
 import { acquireStage, releaseStage, type StageController } from "./stage.ts";

@@ -1,52 +1,52 @@
-import { displayCarName } from "../../lib/car-name.ts";
-import { t } from "../../lib/i18n.ts";
+import { displayCarName } from "../lib/car-name.ts";
+import { t } from "../lib/i18n.ts";
 import { lazy, useEffect, useMemo, type ReactNode } from "react";
 import { hashKey, useQueryClient } from "@tanstack/react-query";
 import type { CarOption, Expense } from "@shared/types";
-import { useCarScope } from "../../lib/car-scope.ts";
-import { activeTireContext, parseTankVolumeLiters } from "../../lib/cheat-sheet.ts";
-import { loadOfflineCheatSheet, saveOfflineCheatSheet } from "../../lib/cheat-sheet-cache.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { activeTireContext, parseTankVolumeLiters } from "../lib/cheat-sheet.ts";
+import { loadOfflineCheatSheet, saveOfflineCheatSheet } from "../lib/cheat-sheet-cache.ts";
 import {
   carCheatSheetOptions, carPassportOptions, tiresOptions, useCarCheatSheetQuery, useExpenseHistoryQuery,
-} from "../../lib/queries.ts";
-import { ExpenseForm } from "../expenses/ExpenseForm.tsx";
-import { ImportSheets, type useExpenseImports } from "../expenses/ImportSheets.tsx";
-import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
-import type { useExpenseJournal } from "../expenses/useExpenseJournal.ts";
-import { MaintenanceSheets } from "../maintenance/MaintenanceSheets.tsx";
-import type { MaintenanceForms } from "../maintenance/useMaintenanceForms.ts";
-import type { useGarageMaintenance } from "../maintenance/useGarageMaintenance.ts";
-import type { GoalActivationProps } from "../../components/ProgressiveOnboarding.tsx";
-import type { useOnboardingActions } from "../onboarding/useOnboardingActions.ts";
-import type { useCarDetails } from "./useCarDetails.ts";
+} from "../lib/queries.ts";
+import { ExpenseForm } from "./ExpenseForm.tsx";
+import { ImportSheets, type useExpenseImports } from "./ImportSheets.tsx";
+import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
+import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
+import { MaintenanceSheets } from "./MaintenanceSheets.tsx";
+import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
+import type { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
+import type { GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
+import type { useOnboardingActions } from "./useOnboardingActions.ts";
+import type { useCarDetails } from "../features/garage/useCarDetails.ts";
 import type { GarageSheetsState } from "./useGarageSheets.ts";
-import { carChoiceLabel } from "../../lib/garage-access.tsx";
-import { LazySheet } from "../../components/LazySheet.tsx";
-import { LOG_LABELS } from "../../lib/maintenance-format.ts";
-import { OfflineQueueSheet } from "../../components/OfflineQueueSheet.tsx";
-import type { ThemePreference } from "../../lib/theme.ts";
+import { carChoiceLabel } from "../lib/garage-access.tsx";
+import { LazySheet } from "../components/LazySheet.tsx";
+import { LOG_LABELS } from "../lib/maintenance-format.ts";
+import { OfflineQueueSheet } from "../components/OfflineQueueSheet.tsx";
+import type { ThemePreference } from "../lib/theme.ts";
 
 const VoiceBatchSheet = lazy(() =>
-  import("../../components/VoiceBatchSheet.tsx").then((m) => ({ default: m.VoiceBatchSheet })),
+  import("../features/expenses/VoiceBatchSheet.tsx").then((m) => ({ default: m.VoiceBatchSheet })),
 );
 const OnboardingSheet = lazy(() =>
-  import("../../components/OnboardingSheet.tsx").then((m) => ({ default: m.OnboardingSheet })),
+  import("../components/OnboardingSheet.tsx").then((m) => ({ default: m.OnboardingSheet })),
 );
-const WrappedSheet = lazy(() => import("../../components/WrappedSheet.tsx"));
+const WrappedSheet = lazy(() => import("../components/WrappedSheet.tsx"));
 const CarSheet = lazy(() =>
-  import("../../components/CarSheet.tsx").then((m) => ({ default: m.CarSheet })),
+  import("../features/garage/CarSheet.tsx").then((m) => ({ default: m.CarSheet })),
 );
 const ServiceLogSheet = lazy(() =>
-  import("../../components/ServiceLogSheet.tsx").then((m) => ({ default: m.ServiceLogSheet })),
+  import("../components/ServiceLogSheet.tsx").then((m) => ({ default: m.ServiceLogSheet })),
 );
 const TemplatesSheet = lazy(() =>
-  import("../../components/TemplatesSheet.tsx").then((m) => ({ default: m.TemplatesSheet })),
+  import("../components/TemplatesSheet.tsx").then((m) => ({ default: m.TemplatesSheet })),
 );
 const CarCheatSheet = lazy(() =>
-  import("../../components/CarCheatSheet.tsx").then((m) => ({ default: m.CarCheatSheet })),
+  import("../components/CarCheatSheet.tsx").then((m) => ({ default: m.CarCheatSheet })),
 );
 const NoteSheet = lazy(() =>
-  import("../../components/NoteSheet.tsx").then((m) => ({ default: m.NoteSheet })),
+  import("../components/NoteSheet.tsx").then((m) => ({ default: m.NoteSheet })),
 );
 
 interface GarageSheetsProps {

@@ -5,7 +5,7 @@ import { healthIndex, issuePoints, servicePoints } from "../lib/health-index.ts"
 import { healthTone } from "../lib/vehicle-hub.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
+import type { MaintenanceTabProps } from "./maintenance-tab-types.ts";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
 import "./HealthIndex.css";
 

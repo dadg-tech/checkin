@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseCategory, ExpenseTemplate, FuelCompletion } from "@shared/types";
-import type { ExpensePreset, PausedExpense } from "../../components/ExpenseSheet.tsx";
+import type { ExpensePreset, ExpenseSheetState, PausedExpense } from "./ExpenseSheet.tsx";
 import { useExpenseFeedback, type ReceiptUpload } from "../../components/ExpenseFeedback.ts";
 import { getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { t } from "../../lib/i18n.ts";
 import { todayIso } from "../../lib/date.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
-import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { useExpenseJournal } from "./useExpenseJournal.ts";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { expenseRestoreRequest } from "../../lib/expense-restore.ts";
@@ -18,13 +17,22 @@ import { voiceRecordsWord } from "../../lib/voice.ts";
 import type { OfflineOperation } from "../../lib/offline-queue-model.ts";
 import { canCorrectExpense, correctionDraft } from "./sheet/expenseSheetHelpers.ts";
 
+export interface ExpenseSheetControls {
+  expenseSheet: ExpenseSheetState | null;
+  setExpenseSheet: Dispatch<SetStateAction<ExpenseSheetState | null>>;
+  sheetOpenerRef: RefObject<HTMLElement | null>;
+  rememberSheetOpener: (opener?: Element | null) => void;
+  handleCloseSheets: () => void;
+  setQueueOpen: (open: boolean) => void;
+}
+
 // Closing the form can retain a receipt in memory, never in persistent storage.
 export function useSessionDrafts() {
   return useState(() => new Map<string, NonNullable<PausedExpense>>());
 }
 
 export function useExpenseForms(
-  sheets: GarageSheetsState, journal: ReturnType<typeof useExpenseJournal>,
+  sheets: ExpenseSheetControls, journal: ReturnType<typeof useExpenseJournal>,
   [drafts, setDrafts]: ReturnType<typeof useSessionDrafts>,
 ) {
   const { canAddExpense, canWriteNonFuel } = useGarageAccess();

@@ -19,7 +19,7 @@ import { AccountingGapBanner } from "../components/AccountingGapBanner.tsx";
 import { HomeReserve } from "./HomeReserve.tsx";
 import { hasFreshMileage } from "./ServiceData.ts";
 import { BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
-import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
+import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { type MobileWorkspace, useMobile } from "./context.ts";
 import {

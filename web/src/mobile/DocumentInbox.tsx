@@ -1,7 +1,7 @@
 import "../styles/secondary.css";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AttachmentSection } from "../components/AttachmentSection.tsx";
+import { AttachmentSection } from "../features/expenses/AttachmentSection.tsx";
 import type { CarNote, InboundEmailDraft, MobileRecords } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";

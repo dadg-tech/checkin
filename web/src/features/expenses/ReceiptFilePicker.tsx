@@ -1,21 +1,19 @@
-import { t } from "../lib/i18n.ts";
+import { t } from "../../lib/i18n.ts";
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReceiptAIResult, ReceiptDraft } from "@shared/types";
-import { ApiError, getErrorMessage } from "../lib/api.ts";
-import { useCarScope } from "../lib/car-scope.ts";
-import { useAssistantStatusQuery } from "../lib/queries.ts";
-import { isValidIsoDate } from "../lib/date.ts";
-import { openTelegramQrScanner } from "../lib/telegram.ts";
-import { Icon } from "../ui/Icon.tsx";
-import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
+import { ApiError, getErrorMessage } from "../../lib/api.ts";
+import { useCarScope } from "../../lib/car-scope.ts";
+import { useAssistantStatusQuery } from "../../lib/queries.ts";
+import { isValidIsoDate } from "../../lib/date.ts";
+import { openTelegramQrScanner } from "../../lib/telegram.ts";
+import { allowedTypes, attachmentError, inspectDocument, statementMessage } from "../../lib/receipt-file.ts";
+import { Icon } from "../../ui/Icon.tsx";
+import { MobileExpenseReceiptActions } from "./sheet/MobileExpenseReceiptActions.tsx";
 
-const QrScannerPanel = lazy(() => import("../features/expenses/sheet/QrScannerPanel.tsx").then(m => ({ default: m.QrScannerPanel })));
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const QrScannerPanel = lazy(() => import("./sheet/QrScannerPanel.tsx").then(m => ({ default: m.QrScannerPanel })));
 
 type RecognitionSource = "photo" | "qr";
 type ApplyReceipt = (fields: RecognizedReceiptFields, signal: AbortSignal) => void | Promise<void>;
-const statementMessage = t("ReceiptFilePicker.thisIsABankStatementUploadItUnder");
 
 export interface RecognizedReceiptFields extends Omit<ReceiptDraft, "source"> {
   source: RecognitionSource;
@@ -241,35 +239,6 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
 
   return { file, status, selectionError, clear, select, scanQr, qrFallback, submitQrFallback, cancelQrFallback,
     retryQr: failedQr ? retryQr : undefined, restore, refine, aiAvailable, aiProvider: aiStatus.data?.provider };
-}
-
-async function inspectDocument(file: File, onPages?: (count: number) => void) {
-  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name) && await file.slice(0, 5).text() !== "%PDF-") return "other";
-  const { inspectReceiptPdf } = await import("../lib/bank-pdf.ts");
-  return inspectReceiptPdf(new Uint8Array(await file.arrayBuffer()), onPages);
-}
-
-export async function orderFileError(file: File, onPages?: (count: number) => void) {
-  const invalid = attachmentError(file);
-  if (invalid) return invalid;
-  try {
-    return await inspectDocument(file, onPages) === "statement" ? statementMessage : "";
-  } catch {
-    return t("ReceiptFilePicker.couldNotCheckTheFileChooseItAgain");
-  }
-}
-
-function attachmentError(file: File) {
-  if (/выписк|vypisk|statement|история.?операц|реестр.?операц/i.test(file.name)) {
-    return statementMessage;
-  }
-  if (file.type && !allowedTypes.includes(file.type)) {
-    return t("ReceiptFilePicker.unsupportedFormatChooseAPhotoOrPDF");
-  }
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    return t("ReceiptFilePicker.fileExceeds10MBChooseASmallerFile");
-  }
-  return file.size === 0 ? t("ReceiptFilePicker.emptyFileChooseAnotherFileOrTakeA") : "";
 }
 
 function receiptStatusText(status: ReceiptStatus, reviewCategory: boolean) {

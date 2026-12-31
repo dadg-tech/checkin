@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { CarNote, ServiceLog } from "@shared/types";
-import type { ExpenseSheetState } from "../../components/ExpenseSheet.tsx";
-import type { useExpenseJournal } from "../expenses/useExpenseJournal.ts";
-import type { useGarageMaintenance } from "../maintenance/useGarageMaintenance.ts";
-import type { CarSheetFocus, useCarDetails } from "./useCarDetails.ts";
-import type { TabId } from "../../lib/tab-memory.ts";
-import type { WrappedPhoto } from "../../lib/draw-wrapped.ts";
-import type { WrappedCard } from "../../lib/wrapped.ts";
-import { syncTelegramBackButton } from "../../lib/telegram.ts";
+import type { ExpenseSheetState } from "../features/expenses/ExpenseSheet.tsx";
+import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
+import type { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
+import type { CarSheetFocus, useCarDetails } from "../features/garage/useCarDetails.ts";
+import type { TabId } from "../lib/tab-memory.ts";
+import type { WrappedPhoto } from "../lib/draw-wrapped.ts";
+import type { WrappedCard } from "../lib/wrapped.ts";
+import { syncTelegramBackButton } from "../lib/telegram.ts";
 
 type PrimaryTab = Exclude<TabId, "journal" | "car">;
 export type ServiceBookOrigin = "car" | "service";

@@ -7,7 +7,7 @@ import { useSymptomsQuery } from "../../../lib/queries.ts";
 import { Icon } from "../../../ui/Icon.tsx";
 import { RecordByline } from "../../../components/RecordByline.tsx";
 import { SEVERITY_LABELS } from "../../../components/MaintenanceRows.tsx";
-import type { MaintenanceTabProps } from "../../../components/MaintenanceTab.tsx";
+import type { MaintenanceTabProps } from "../../../components/maintenance-tab-types.ts";
 import { QueryContent, VISIT_STEPS } from "./MaintenanceTabShared.tsx";
 
 const severityOrder = { high: 0, medium: 1, low: 2 };

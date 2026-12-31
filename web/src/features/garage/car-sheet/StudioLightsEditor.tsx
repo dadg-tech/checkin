@@ -1,4 +1,4 @@
-import { locale, t } from "../lib/i18n.ts";
+import { locale, t } from "../../../lib/i18n.ts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { StudioLight } from "@shared/types";
 import {
@@ -7,8 +7,8 @@ import {
   STUDIO_STAGE_HEIGHT,
   STUDIO_STAGE_WIDTH,
   studioPointFromClient,
-} from "../lib/studio-lights.ts";
-import { StudioFloor, StudioLights } from "./CarHeroCard.tsx";
+} from "../../../lib/studio-lights.ts";
+import { StudioFloor, StudioLights } from "../CarHeroCard.tsx";
 
 const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
 

@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, type ComponentProps, type ComponentPropsWithR
 import { t } from "../lib/i18n.ts";
 import { useMobile } from "./context.ts";
 import { Glyph } from "../ui/Icon.tsx";
-import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
+import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
 
 export { Glyph };
 

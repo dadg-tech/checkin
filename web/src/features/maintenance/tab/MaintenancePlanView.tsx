@@ -16,7 +16,7 @@ import { MaintenanceQuickSetupCard, ProgressiveVinCard } from "../../../componen
 import { OilEngineHoursCard } from "../../../components/OilEngineHoursCard.tsx";
 import { RecallCampaigns } from "../../../components/RecallCampaigns.tsx";
 import { RecommendationsPanel } from "../../../components/RecommendationsPanel.tsx";
-import type { MaintenanceTabProps } from "../../../components/MaintenanceTab.tsx";
+import type { MaintenanceTabProps } from "../../../components/maintenance-tab-types.ts";
 import { QueryContent, SERVICE_SECTIONS } from "./MaintenanceTabShared.tsx";
 
 const MileageRadar = lazy(() =>

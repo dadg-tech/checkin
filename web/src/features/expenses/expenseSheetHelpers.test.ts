@@ -9,7 +9,7 @@ import {
   detectAppliedReceiptFields,
   extractReceiptLiters,
 } from "./sheet/expenseSheetHelpers.ts";
-import type { RecognizedReceiptFields } from "../../components/ReceiptFilePicker.tsx";
+import type { RecognizedReceiptFields } from "./ReceiptFilePicker.tsx";
 
 test("opening and abandoning a rejected entry preserves the original and starts an independent correction", () => {
   const original: OfflineOperation = {

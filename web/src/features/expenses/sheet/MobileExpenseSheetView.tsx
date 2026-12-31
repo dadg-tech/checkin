@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseCategory, ExpenseTemplate } from "@shared/types";
-import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
+import { AttachmentSection } from "../AttachmentSection.tsx";
 import { exchangeLabel } from "../../../lib/exchange.ts";
 import { DeleteDraftButton, ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
 import { Icon } from "../../../ui/Icon.tsx";
-import { ReceiptFilePicker, type useReceiptFile } from "../../../components/ReceiptFilePicker.tsx";
+import { ReceiptFilePicker, type useReceiptFile } from "../ReceiptFilePicker.tsx";
 import { Warranties } from "../../../components/Warranties.tsx";
 import { getCategoryMeta } from "../../../lib/categories.ts";
 import { generateIdempotencyKey, type ExpenseDraft } from "../../../lib/draft.ts";

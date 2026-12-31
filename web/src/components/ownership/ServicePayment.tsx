@@ -18,7 +18,7 @@ import { useCreateExpenseMutation, useExpensesQuery, useServiceMapQuery } from "
 import { parseOrder } from "../../lib/work-order.ts";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
 import { Icon } from "../../ui/Icon.tsx";
-import { orderFileError } from "../ReceiptFilePicker.tsx";
+import { orderFileError } from "../../lib/receipt-file.ts";
 import { OrderComparison } from "./OrderComparison.tsx";
 import { PaymentCheckStatus, paymentCheckReady } from "./PaymentCheckStatus.tsx";
 

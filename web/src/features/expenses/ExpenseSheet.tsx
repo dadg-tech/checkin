@@ -1,21 +1,21 @@
-import "../styles/records.css";
-import "../styles/secondary.css";
-import { useMotion } from "../lib/motion/MotionProvider.tsx";
-import { spring } from "../lib/motion/presets.ts";
-import { useGridPill } from "../lib/motion/useGridPill.ts";
-import { ledgerLabel } from "../lib/money.ts";
-import { readingFormat, regional, toMetric } from "../lib/regional.ts";
-import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
-import { ExchangeAmount } from "./ExchangeAmount.tsx";
-import { locale, t } from "../lib/i18n.ts";
+import "../../styles/records.css";
+import "../../styles/secondary.css";
+import { useMotion } from "../../lib/motion/MotionProvider.tsx";
+import { spring } from "../../lib/motion/presets.ts";
+import { useGridPill } from "../../lib/motion/useGridPill.ts";
+import { ledgerLabel } from "../../lib/money.ts";
+import { readingFormat, regional, toMetric } from "../../lib/regional.ts";
+import { useOptionalWorkspaceSession } from "../../lib/workspace-session.ts";
+import { ExchangeAmount } from "../../components/ExchangeAmount.tsx";
+import { locale, t } from "../../lib/i18n.ts";
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelStats, RetentionDraftEvent } from "@shared/types";
-import { getErrorMessage } from "../lib/api.ts";
-import { useCarScope } from "../lib/car-scope.ts";
-import { useGarageAccess } from "../lib/garage-access.tsx";
-import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
-import { todayIso } from "../lib/date.ts";
+import { getErrorMessage } from "../../lib/api.ts";
+import { useCarScope } from "../../lib/car-scope.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { CATEGORIES, getCategoryMeta } from "../../lib/categories.ts";
+import { todayIso } from "../../lib/date.ts";
 import {
   createEmptyDraft,
   draftFromExpense,
@@ -25,34 +25,34 @@ import {
   repeatExpense,
   validateExpenseDraft,
   type ExpenseDraft,
-} from "../lib/draft.ts";
-import { hasDraftInput, restoreFields, type StoredExpenseDraft } from "../lib/expense-drafts.ts";
-import { computeFuelRefuelInsight, type ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
-import type { OfflineOperation } from "../lib/offline-queue-model.ts";
-import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
-import { rejectedExpense } from "../lib/offline-queue.ts";
+} from "../../lib/draft.ts";
+import { hasDraftInput, restoreFields, type StoredExpenseDraft } from "../../lib/expense-drafts.ts";
+import { computeFuelRefuelInsight, type ExpenseAnomalyWarning } from "../../lib/expense-anomaly-guard.ts";
+import type { OfflineOperation } from "../../lib/offline-queue-model.ts";
+import { useOfflineQueue } from "../../lib/offline-queue-context.tsx";
+import { rejectedExpense } from "../../lib/offline-queue.ts";
 import {
   computePricePerLiterKopecks,
   parseLiters,
   parseOdometerKm,
   kopecksToInputString,
-} from "../lib/money.ts";
+} from "../../lib/money.ts";
 import {
   useCreateTemplateMutation,
   useDeleteExpenseMutation,
   useServiceLogsQuery,
   useTemplatesQuery,
   useWorkOrderQuery,
-} from "../lib/queries.ts";
-import { useSaveExpense } from "../features/expenses/useSaveExpense.ts";
-import { telegramHaptic } from "../lib/telegram.ts";
-import { validateTemplateDraft } from "../lib/templates.ts";
-import { tripDates } from "../lib/trips.ts";
-import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
+} from "../../lib/queries.ts";
+import { useSaveExpense } from "./useSaveExpense.ts";
+import { telegramHaptic } from "../../lib/telegram.ts";
+import { validateTemplateDraft } from "../../lib/templates.ts";
+import { tripDates } from "../../lib/trips.ts";
+import { useExpenseTrips } from "../../lib/useExpenseTrips.ts";
 import { useExpenseDrafts } from "./useExpenseDrafts.ts";
-import { Icon } from "../ui/Icon.tsx";
-import type { ReceiptUpload } from "./ExpenseFeedback.ts";
-import { LazySheet } from "./LazySheet.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import type { ReceiptUpload } from "../../components/ExpenseFeedback.ts";
+import { LazySheet } from "../../components/LazySheet.tsx";
 import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
 import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile, type RecognizedReceiptFields, type ReceiptStatus } from "./ReceiptFilePicker.tsx";
 import {
@@ -67,9 +67,9 @@ import {
   type ExpensePreset,
   type ExpenseSheetState,
   type PausedExpense,
-} from "../features/expenses/sheet/expenseSheetHelpers.ts";
-import { captureAnchor } from "../lib/motion/sharedElement.ts";
-import type { ReceiptLiftHandle } from "../lib/motion/fieldLift.ts";
+} from "./sheet/expenseSheetHelpers.ts";
+import { captureAnchor } from "../../lib/motion/sharedElement.ts";
+import type { ReceiptLiftHandle } from "../../lib/motion/fieldLift.ts";
 import {
   ExpenseCommentField,
   ExpenseDateField,
@@ -79,18 +79,18 @@ import {
   ExpenseMissedPreviousToggle,
   ExpenseOdometerField,
   type ExpenseFieldProps,
-} from "../features/expenses/sheet/ExpenseReadingsFields.tsx";
-import { DesktopExpenseSheetView } from "../features/expenses/sheet/DesktopExpenseSheetView.tsx";
-import { MobileExpenseSheetView } from "../features/expenses/sheet/MobileExpenseSheetView.tsx";
+} from "./sheet/ExpenseReadingsFields.tsx";
+import { DesktopExpenseSheetView } from "./sheet/DesktopExpenseSheetView.tsx";
+import { MobileExpenseSheetView } from "./sheet/MobileExpenseSheetView.tsx";
 
-import type { ExpenseTemplateValues } from "../features/expenses/sheet/MobileExpenseTemplates.tsx";
-import "../features/expenses/sheet/ExpenseMobileEntry.css";
+import type { ExpenseTemplateValues } from "./sheet/MobileExpenseTemplates.tsx";
+import "./sheet/ExpenseMobileEntry.css";
 
 export type { ExpensePreset, ExpenseSheetState, PausedExpense };
 
-const ExpenseTemplatePanel = lazy(() => import("../features/expenses/sheet/ExpenseTemplatePanel.tsx")
+const ExpenseTemplatePanel = lazy(() => import("./sheet/ExpenseTemplatePanel.tsx")
   .then(m => ({ default: m.ExpenseTemplatePanel })));
-const ReceiptBankMatch = lazy(() => import("./ReceiptBankMatch.tsx").then(m => ({ default: m.ReceiptBankMatch })));
+const ReceiptBankMatch = lazy(() => import("../../components/ReceiptBankMatch.tsx").then(m => ({ default: m.ReceiptBankMatch })));
 const ReceiptExpensesSheet = lazy(() => import("./ReceiptExpensesSheet.tsx").then(m => ({ default: m.ReceiptExpensesSheet })));
 const fuelReadingFormat = readingFormat(locale);
 const mobileFieldIds = { ...fieldIds, amount: "rec-amount", liters: "rec-liters", fuelPrice: "rec-price", date: "rec-day", comment: "rec-note" };
@@ -459,7 +459,7 @@ export function ExpenseSheet({
     const ids = mobileEntry ? mobileFieldIds : fieldIds;
     const generation = receiptLiftGeneration.current;
     const isActive = () => generation === receiptLiftGeneration.current;
-    void import("../lib/motion/fieldLift.ts").then(({ scheduleReceiptLift }) => {
+    void import("../../lib/motion/fieldLift.ts").then(({ scheduleReceiptLift }) => {
       if (!isActive()) return;
       receiptLiftHandle.current = scheduleReceiptLift({ formId, applied, targetIds: ids }, isActive,
         (handle) => { receiptLiftHandle.current = handle; });

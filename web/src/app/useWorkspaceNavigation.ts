@@ -1,7 +1,7 @@
 import type { ExpenseCategory, ServiceZone } from "@shared/types";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
-import type { GarageSheetsState } from "../features/garage/useGarageSheets.ts";
+import type { GarageSheetsState } from "./useGarageSheets.ts";
 import { useTabScroll, type TabFilters, type TabId } from "../lib/tab-memory.ts";
 import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";

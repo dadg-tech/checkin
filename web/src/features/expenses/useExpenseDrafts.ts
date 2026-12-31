@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { useCarScope } from "../lib/car-scope.ts";
-import { createEmptyDraft, type ExpenseDraft } from "../lib/draft.ts";
+import { useCarScope } from "../../lib/car-scope.ts";
+import { createEmptyDraft, type ExpenseDraft } from "../../lib/draft.ts";
 import {
   DRAFT_TTL, draftConsent, draftFields, hasDraftInput, loadExpenseDrafts, observeExpenseDrafts,
   removeExpenseDraft, saveExpenseDraft, type DraftScope, type StoredExpenseDraft,
-} from "../lib/expense-drafts.ts";
+} from "../../lib/expense-drafts.ts";
 import type { ExpenseSheetState, PausedExpense } from "./ExpenseSheet.tsx";
-import { getTelegramWebApp } from "../lib/telegram.ts";
+import { getTelegramWebApp } from "../../lib/telegram.ts";
 
 type AddForm = NonNullable<PausedExpense>;
 

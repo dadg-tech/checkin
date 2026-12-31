@@ -1,21 +1,21 @@
-import { t } from "../lib/i18n.ts";
-import { ReadingInput } from "./ReadingInput.tsx";
-import { regional } from "../lib/regional.ts";
-import { ledgerLabel, distanceLabel, volumeLabel, volumeUnit } from "../lib/money.ts";
+import { t } from "../../lib/i18n.ts";
+import { ReadingInput } from "../../components/ReadingInput.tsx";
+import { regional } from "../../lib/regional.ts";
+import { ledgerLabel, distanceLabel, volumeLabel, volumeUnit } from "../../lib/money.ts";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import type { Expense, ExpenseCategory } from "@shared/types";
-import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
-import { CATEGORIES } from "../lib/categories.ts";
-import type { ExpenseDraft } from "../lib/draft.ts";
-import { formatKopecks } from "../lib/money.ts";
-import { useCreateReceiptExpensesMutation } from "../lib/queries.ts";
-import { receiptExpenses, receiptRow, receiptTotals, type ReceiptRow } from "../lib/receipt.ts";
-import { telegramHaptic } from "../lib/telegram.ts";
-import type { ReceiptUpload } from "./ExpenseFeedback.ts";
-import { Sheet } from "../ui/Sheet.tsx";
-import { Icon } from "../ui/Icon.tsx";
+import { ApiError, getErrorMessage, isRetryableWriteError } from "../../lib/api.ts";
+import { CATEGORIES } from "../../lib/categories.ts";
+import type { ExpenseDraft } from "../../lib/draft.ts";
+import { formatKopecks } from "../../lib/money.ts";
+import { useCreateReceiptExpensesMutation } from "../../lib/queries.ts";
+import { receiptExpenses, receiptRow, receiptTotals, type ReceiptRow } from "../../lib/receipt.ts";
+import { telegramHaptic } from "../../lib/telegram.ts";
+import type { ReceiptUpload } from "../../components/ExpenseFeedback.ts";
+import { Sheet } from "../../ui/Sheet.tsx";
+import { Icon } from "../../ui/Icon.tsx";
 import type { RecognizedReceiptFields } from "./ReceiptFilePicker.tsx";
-import "./ReceiptExpensesSheet.css";
+import "../../components/ReceiptExpensesSheet.css";
 
 export interface SplitDraft {
   rows: ReceiptRow[];

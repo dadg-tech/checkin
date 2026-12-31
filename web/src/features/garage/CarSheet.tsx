@@ -1,17 +1,17 @@
-import "../styles/records.css";
-import "../styles/secondary.css";
-import { displayCarName, storedCarName } from "../lib/car-name.ts";
-import { t } from "../lib/i18n.ts";
-import { useModuleFeatures } from "../lib/module-features.ts";
-import { SheetHost } from "../ui/SheetHost.ts";
+import "../../styles/records.css";
+import "../../styles/secondary.css";
+import { displayCarName, storedCarName } from "../../lib/car-name.ts";
+import { t } from "../../lib/i18n.ts";
+import { useModuleFeatures } from "../../lib/module-features.ts";
+import { SheetHost } from "../../ui/SheetHost.ts";
 import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CarResponse, OdometerListResponse, StudioCoverPreviewResponse, StudioLight } from "@shared/types";
-import type { CarSheetFocus } from "../features/garage/useCarDetails.ts";
-import { getErrorMessage } from "../lib/api.ts";
-import { useCarScope } from "../lib/car-scope.ts";
-import { useGarageAccess } from "../lib/garage-access.tsx";
-import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
+import type { CarSheetFocus } from "./useCarDetails.ts";
+import { getErrorMessage } from "../../lib/api.ts";
+import { useCarScope } from "../../lib/car-scope.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { useOfflineQueue } from "../../lib/offline-queue-context.tsx";
 import {
   useApplyStudioCoverMutation,
   useCreateOdometerMutation,
@@ -20,20 +20,20 @@ import {
   useSaveCarPassportMutation,
   useUpdateCarMutation,
   useUploadCarPhotoMutation,
-} from "../lib/queries.ts";
-import type { ThemePreference } from "../lib/theme.ts";
-import "./CarSheet.css";
-import { Sheet } from "../ui/Sheet.tsx";
-import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
-import { Icon } from "../ui/Icon.tsx";
-import { CarAppearanceSection } from "../features/garage/car-sheet/CarAppearanceSection.tsx";
-import { CarCoverSection } from "../features/garage/car-sheet/CarCoverSection.tsx";
-import { CarDataSection } from "../features/garage/car-sheet/CarDataSection.tsx";
-import { CarOdometerSection, type ReadingLinks } from "../features/garage/car-sheet/CarOdometerSection.tsx";
-import { CarPhotoSection } from "../features/garage/car-sheet/CarPhotoSection.tsx";
-import { CarProfileSection } from "../features/garage/car-sheet/CarProfileSection.tsx";
+} from "../../lib/queries.ts";
+import type { ThemePreference } from "../../lib/theme.ts";
+import "../../components/CarSheet.css";
+import { Sheet } from "../../ui/Sheet.tsx";
+import { useDiscardChanges } from "../../ui/useDiscardChanges.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { CarAppearanceSection } from "./car-sheet/CarAppearanceSection.tsx";
+import { CarCoverSection } from "./car-sheet/CarCoverSection.tsx";
+import { CarDataSection } from "./car-sheet/CarDataSection.tsx";
+import { CarOdometerSection, type ReadingLinks } from "./car-sheet/CarOdometerSection.tsx";
+import { CarPhotoSection } from "./car-sheet/CarPhotoSection.tsx";
+import { CarProfileSection } from "./car-sheet/CarProfileSection.tsx";
 
-const CarPassportSection = lazy(() => import("./CarPassportSection.tsx").then(module => ({ default: module.CarPassportSection })));
+const CarPassportSection = lazy(() => import("../../components/CarPassportSection.tsx").then(module => ({ default: module.CarPassportSection })));
 
 interface CarSheetProps {
   open: boolean;

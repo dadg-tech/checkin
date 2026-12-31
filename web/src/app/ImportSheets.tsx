@@ -1,13 +1,13 @@
 import { lazy, useCallback } from "react";
-import { LazySheet } from "../../components/LazySheet.tsx";
-import { useGarageAccess } from "../../lib/garage-access.tsx";
-import { t } from "../../lib/i18n.ts";
-import type { TabId } from "../../lib/tab-memory.ts";
-import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
-import type { useExpenseJournal } from "./useExpenseJournal.ts";
+import { LazySheet } from "../components/LazySheet.tsx";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import type { TabId } from "../lib/tab-memory.ts";
+import type { GarageSheetsState } from "./useGarageSheets.ts";
+import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
 
-const CsvImportSheet = lazy(() => import("../../components/CsvImportSheet.tsx"));
-const BankImportSheet = lazy(() => import("../../components/BankImportSheet.tsx"));
+const CsvImportSheet = lazy(() => import("../components/CsvImportSheet.tsx"));
+const BankImportSheet = lazy(() => import("../components/BankImportSheet.tsx"));
 
 interface ImportOptions {
   sheets: GarageSheetsState;

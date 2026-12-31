@@ -1,4 +1,4 @@
-import "../styles/hero.css";
+import "../../styles/hero.css";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type {
@@ -12,31 +12,31 @@ import type {
   MaintenanceOverviewResponse,
   MonthlySummaryResponse,
 } from "@shared/types";
-import { useWorkspaceViewport } from "../app/useWorkspaceViewport.ts";
-import { useGarageAccess } from "../lib/garage-access.tsx";
-import { t } from "../lib/i18n.ts";
-import { useModuleFeatures } from "../lib/module-features.ts";
-import { isTelegramMiniApp } from "../lib/telegram.ts";
-import { shouldShowStandaloneGoalActivation, type ActivationChecklistModel, type ChecklistAction, type OnboardingRole } from "../lib/onboarding.ts";
-import { useExpensesQuery, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
-import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
+import { useWorkspaceViewport } from "../../lib/useWorkspaceViewport.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { t } from "../../lib/i18n.ts";
+import { useModuleFeatures } from "../../lib/module-features.ts";
+import { isTelegramMiniApp } from "../../lib/telegram.ts";
+import { shouldShowStandaloneGoalActivation, type ActivationChecklistModel, type ChecklistAction, type OnboardingRole } from "../../lib/onboarding.ts";
+import { useExpensesQuery, useParkingQuery, useTripsQuery } from "../../lib/queries.ts";
+import type { ServiceMapProps } from "../../components/bmw/ServiceMap.tsx";
 import { CarHeroCard } from "./CarHeroCard.tsx";
-import { HealthIndex } from "./HealthIndex.tsx";
-import { Icon } from "../ui/Icon.tsx";
-import { OwnershipEntry, type OwnershipAction } from "./ownership/OwnershipEntry.tsx";
-import { ActivationChecklist, ActivationGoalPanel, type GoalActivationProps } from "./ProgressiveOnboarding.tsx";
+import { HealthIndex } from "../../components/HealthIndex.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { OwnershipEntry, type OwnershipAction } from "../../components/ownership/OwnershipEntry.tsx";
+import { ActivationChecklist, ActivationGoalPanel, type GoalActivationProps } from "../../components/ProgressiveOnboarding.tsx";
 import {
   ActiveParkingBanner, HomeAttentionStrip, nextQuickControls, QuickControlsSection,
   readQuickControls, saveQuickControls, selectHomeAttention, type QuickControl,
-} from "../features/garage/overview/OverviewWidgets.tsx";
+} from "./overview/OverviewWidgets.tsx";
 import {
   RecentTransactionsSection, SuppliesSection, TiresDeferredSection,
   TripEntryButton, VehicleInfoSection,
-} from "../features/garage/overview/OverviewRecentSection.tsx";
-import { CompactVehicleHeader } from "../features/garage/hero/CompactVehicleHeader.tsx";
-import { OverviewMonth } from "../features/garage/overview/OverviewMonth.tsx";
-import { OverviewOrderControl, useOverviewOrder } from "../features/garage/overview/OverviewOrder.tsx";
-import "../features/garage/overview/OverviewHome.css";
+} from "./overview/OverviewRecentSection.tsx";
+import { CompactVehicleHeader } from "./hero/CompactVehicleHeader.tsx";
+import { OverviewMonth } from "./overview/OverviewMonth.tsx";
+import { OverviewOrderControl, useOverviewOrder } from "./overview/OverviewOrder.tsx";
+import "./overview/OverviewHome.css";
 
 interface OverviewTabProps {
   car: CarResponse;

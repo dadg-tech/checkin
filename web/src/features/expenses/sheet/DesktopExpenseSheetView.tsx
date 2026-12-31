@@ -1,7 +1,7 @@
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseTemplate, FuelCompletion } from "@shared/types";
-import { AttachmentSection } from "../../../components/AttachmentSection.tsx";
+import { AttachmentSection } from "../AttachmentSection.tsx";
 import { Sheet } from "../../../ui/Sheet.tsx";
 import { DeleteDraftButton, ExpenseDraftOffer } from "../../../components/ExpenseDraftOffer.tsx";
 import { Icon } from "../../../ui/Icon.tsx";

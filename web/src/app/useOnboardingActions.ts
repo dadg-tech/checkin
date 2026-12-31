@@ -1,16 +1,16 @@
 import type { CarOption } from "@shared/types";
-import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
-import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
-import type { MaintenanceForms } from "../maintenance/useMaintenanceForms.ts";
-import { useCarScope } from "../../lib/car-scope.ts";
-import { useGarageAccess } from "../../lib/garage-access.tsx";
-import type { TabId } from "../../lib/tab-memory.ts";
+import type { GarageSheetsState } from "./useGarageSheets.ts";
+import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
+import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import type { TabId } from "../lib/tab-memory.ts";
 import {
   onboardingEventForAction,
   retentionEventForAction,
   trackOnboardingEvent,
   type ChecklistAction,
-} from "../../lib/onboarding.ts";
+} from "../lib/onboarding.ts";
 
 interface OnboardingActions {
   sheets: GarageSheetsState;

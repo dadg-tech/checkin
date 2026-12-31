@@ -21,7 +21,7 @@ import { estimatePartWear, needsPartWearAttention, summarizePartWear } from "../
 import { matchesPart, partHistories, partPositionKey, partPositionLabel } from "../../lib/parts.ts";
 import { queryKeys, usePartsPlanQuery, usePartsQuery, useServiceMapQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import { zoneIds, zoneNames } from "../../lib/service-map.ts";
-import { AttachmentSection } from "../AttachmentSection.tsx";
+import { AttachmentSection } from "../../features/expenses/AttachmentSection.tsx";
 import { AutodocLink, ShopLink } from "../ShopLinks.tsx";
 import { Warranties } from "../Warranties.tsx";
 import { PartFitment } from "./PartFitment.tsx";

@@ -3,7 +3,7 @@ import { AnimatedMoney, AnimatedOdometer } from "../ui/Number.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
+import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
 import { defaultCarName, displayCarName } from "../lib/car-name.ts";

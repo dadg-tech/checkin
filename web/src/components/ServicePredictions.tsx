@@ -4,7 +4,7 @@ import { t } from "../lib/i18n.ts";
 import { formatOdometerKm } from "../lib/money.ts";
 import { useOdometerQuery } from "../lib/queries.ts";
 import { servicePredictions } from "../lib/service-prediction.ts";
-import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
+import type { MaintenanceTabProps } from "./maintenance-tab-types.ts";
 import { Icon } from "../ui/Icon.tsx";
 
 type Props = Pick<MaintenanceTabProps, "onOpenItem"> & {

@@ -10,7 +10,7 @@ import { formatDateRu, todayIso } from "../lib/date.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { useDeleteServiceLogMutation } from "../lib/queries.ts";
 import { formatUsedSupplies, serviceDeletionMessage } from "../lib/supplies.ts";
-import { AttachmentSection } from "./AttachmentSection.tsx";
+import { AttachmentSection } from "../features/expenses/AttachmentSection.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { PickupChecklistSheet } from "./ownership/PickupChecklistSheet.tsx";

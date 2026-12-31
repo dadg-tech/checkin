@@ -15,7 +15,7 @@ import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import {
   useDeleteWarrantyMutation, useSaveWarrantyMutation, useSearchQuery, useWarrantiesQuery,
 } from "../lib/queries.ts";
-import { AttachmentSection } from "./AttachmentSection.tsx";
+import { AttachmentSection } from "../features/expenses/AttachmentSection.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import "./Warranties.css";
 

@@ -1,43 +1,43 @@
-import { t } from "../../lib/i18n.ts";
-import { useGarageAccess } from "../../lib/garage-access.tsx";
-import { useModuleFeatures } from "../../lib/module-features.ts";
+import { t } from "../lib/i18n.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { useModuleFeatures } from "../lib/module-features.ts";
 import { lazy } from "react";
 import type { CarResponse } from "@shared/types";
-import { LazySheet } from "../../components/LazySheet.tsx";
-import { ownershipTitles } from "../../components/ownership/titles.ts";
-import { isActive } from "../../lib/pilot.ts";
-import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
-import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
-import type { useGarageMaintenance } from "./useGarageMaintenance.ts";
-import type { MaintenanceForms } from "./useMaintenanceForms.ts";
+import { LazySheet } from "../components/LazySheet.tsx";
+import { ownershipTitles } from "../components/ownership/titles.ts";
+import { isActive } from "../lib/pilot.ts";
+import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
+import type { GarageSheetsState } from "./useGarageSheets.ts";
+import type { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
+import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
 
-const OwnershipSheet = lazy(() => import("../../components/ownership/OwnershipSheet.tsx"));
+const OwnershipSheet = lazy(() => import("../components/ownership/OwnershipSheet.tsx"));
 const ZoneSheets = lazy(() =>
-  import("../../components/bmw/ZoneSheets.tsx").then((m) => ({ default: m.ZoneSheets })),
+  import("../components/bmw/ZoneSheets.tsx").then((m) => ({ default: m.ZoneSheets })),
 );
-const TripsSheet = lazy(() => import("../../components/TripsSheet.tsx"));
+const TripsSheet = lazy(() => import("../components/TripsSheet.tsx"));
 const MaintenanceItemSheet = lazy(() =>
-  import("../../components/MaintenanceItemSheet.tsx").then((m) => ({ default: m.MaintenanceItemSheet })),
+  import("../components/MaintenanceItemSheet.tsx").then((m) => ({ default: m.MaintenanceItemSheet })),
 );
-const PilotSheet = lazy(() => import("../../components/PilotSheet.tsx"));
+const PilotSheet = lazy(() => import("../components/PilotSheet.tsx"));
 const SupplySheet = lazy(() =>
-  import("../../components/SupplySheet.tsx").then((m) => ({ default: m.SupplySheet })),
+  import("../components/SupplySheet.tsx").then((m) => ({ default: m.SupplySheet })),
 );
 const IssueSheet = lazy(() =>
-  import("../../components/IssueSheet.tsx").then((m) => ({ default: m.IssueSheet })),
+  import("../components/IssueSheet.tsx").then((m) => ({ default: m.IssueSheet })),
 );
-const BMWGuide = lazy(() => import("../../components/bmw/BMWGuide.tsx"));
+const BMWGuide = lazy(() => import("../components/bmw/BMWGuide.tsx"));
 const InspectionsSheet = lazy(() =>
-  import("../../components/InspectionsSheet.tsx").then((m) => ({ default: m.InspectionsSheet })),
+  import("../components/InspectionsSheet.tsx").then((m) => ({ default: m.InspectionsSheet })),
 );
 const SymptomsSheet = lazy(() =>
-  import("../../components/SymptomsSheet.tsx").then((m) => ({ default: m.SymptomsSheet })),
+  import("../components/SymptomsSheet.tsx").then((m) => ({ default: m.SymptomsSheet })),
 );
 const CompleteWorkSheet = lazy(() =>
-  import("../../components/CompleteWorkSheet.tsx").then((m) => ({ default: m.CompleteWorkSheet })),
+  import("./CompleteWorkSheet.tsx").then((m) => ({ default: m.CompleteWorkSheet })),
 );
 const PostponeSheet = lazy(() =>
-  import("../../components/PostponeSheet.tsx").then((m) => ({ default: m.PostponeSheet })),
+  import("../components/PostponeSheet.tsx").then((m) => ({ default: m.PostponeSheet })),
 );
 
 interface MaintenanceSheetsProps {

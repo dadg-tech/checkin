@@ -18,7 +18,7 @@ import { formatOdometerKm } from "../../../lib/money.ts";
 import { formatMaintenanceRemaining } from "../../../lib/maintenance-format.ts";
 import { formatParkingCountdown, formatParkingElapsed } from "../../../lib/parking-sms.ts";
 import { useParkingClock } from "../../../lib/use-parking-clock.ts";
-import type { CarHeroCard } from "../../../components/CarHeroCard.tsx";
+import type { CarHeroCard } from "../CarHeroCard.tsx";
 import { Icon } from "../../../ui/Icon.tsx";
 import { QuickTemplateChips } from "../../../components/QuickTemplateChips.tsx";
 import { SEVERITY_LABELS } from "../../../components/MaintenanceRows.tsx";

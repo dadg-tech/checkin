@@ -1,7 +1,6 @@
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useMemo, useState } from "react";
 import type { CarIssue, CarResponse, InspectionTemplateInput, MaintenanceItem, MaintenanceKind, ServiceZone } from "@shared/types";
-import type { WorkTarget } from "../../components/CompleteWorkSheet.tsx";
 import type { OwnershipAction } from "../../components/ownership/OwnershipEntry.tsx";
 import { isConnectionError } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -12,6 +11,10 @@ import {
   useCarPassportQuery, useIssuesQuery, useMaintenanceQuery, usePilotQuery,
   useRemindersQuery, useServiceLogsQuery,
 } from "../../lib/queries.ts";
+
+export type WorkTarget =
+  | { kind: "maintenance"; item: MaintenanceItem }
+  | { kind: "issue"; issue: CarIssue };
 
 export type MaintenanceSheetState =
   | ZoneSheetState

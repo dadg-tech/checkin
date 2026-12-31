@@ -1,415 +1,425 @@
 @import "../ui/theme.css";
-/* interaction motion */
-/* Leave the drag, swipe and shared-element transforms on their owners. */
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
-  @keyframes ci-arrive {
-    from { opacity: .5; translate: 0 6px; }
-  }
 
-  @keyframes ci-reveal {
-    from { opacity: .65; scale: .965; }
-  }
-
-  @keyframes ci-confirm {
-    from { opacity: .4; scale: .75; rotate: -12deg; }
-    70% { scale: 1.05; rotate: 2deg; }
-  }
-
-  @keyframes ci-forward {
-    from { opacity: .65; translate: -6px 0; }
-  }
-
-  .auth-primary-btn > svg,
-  .mileage-label .ic,
-  .ask-welcome > .ic,
-  .more-road > .ic:first-child,
-  .service-menu > button > .ic:first-child,
-  .mobile-profile-id > .avatar,
-  .road-new > .ic,
-  .compose-mic > .ic,
-  .journal-check[data-checked] > .ic,
-  .panel-save:enabled > .ic {
-    animation: ci-confirm var(--duration-enter) var(--ease-out) backwards;
-  }
-
-  .service-menu > button:nth-child(2) > .ic:first-child { animation-delay: 25ms; }
-  .service-menu > button:nth-child(3) > .ic:first-child { animation-delay: 50ms; }
-
-  .auto-setup-link,
-  .parking-actions button[aria-pressed="true"],
-  .tire-quick-btn[aria-pressed="true"],
-  .journal-category [data-filter][aria-pressed="true"],
-  .auth-links,
-  .money-overview-total,
-  .ask-conversation .bubble.user:last-child,
-  .parts-app-tabs button[aria-pressed="true"],
-  .parts-panel > h2,
-  .tire-sets .section-title,
-  .journal-batch-actions,
-  .compose-quick,
-  .record-menu > button {
-    animation: ci-reveal var(--duration-tab) var(--ease-out) backwards;
-  }
-
-  .panel-head h2,
-  .sheet-header h2,
-  .hero-identity,
-  .service-book-title,
-  .mobile-journal-summary,
-  .ask-conversation .bubble.bot:last-child,
-  .command-result-main,
-  .more-car-picker > button > span {
-    animation: ci-forward var(--duration-tab) var(--ease-out) backwards;
-  }
-
-  .panel-head .sub,
-  .m-head .m-actions,
-  .service-panel:not([hidden]) .auto-section-title,
-  .service-panel:not([hidden]) .plan-empty > p:first-of-type,
-  .compose-head,
-  .ask-welcome h2,
-  .mobile-trip-status,
-  .mobile-profile-id,
-  .journal-batch-summary,
-  .sheet-notice,
-  .parts-toast {
-    animation: ci-arrive var(--duration-tab) var(--ease-out) 35ms backwards;
-  }
-
-  :is(button.auto-row, .more-road, .auto-next, .m-back, .panel-close) > .ic:last-child {
-    transition: translate var(--duration-state) var(--ease-out), rotate var(--duration-state) var(--ease-out);
-  }
-
-  :is(button.auto-row, .more-road, .auto-next):enabled:active > .ic:last-child:not(:first-child) { translate: 3px 0; }
-  .m-back:enabled:active > .ic { translate: -3px 0; }
-  .panel-close:enabled:active > .ic { rotate: -12deg; }
-}
-
-
-@font-face {
-  font-family: Manrope;
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("../assets/manrope-latin.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: Manrope;
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("../assets/manrope-cyrillic.woff2") format("woff2");
-  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-
-@font-face {
-  font-family: Manrope;
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  /* The font policy allows same-origin files only. Keep this small subset external. */
-  src: url("../assets/manrope-ruble.woff2?no-inline") format("woff2");
-  unicode-range: U+20BD;
-}
-
-*,
-*::before,
-*::after {
-  @apply box-border;
-}
-
-html {
-  -webkit-tap-highlight-color: transparent;
-  -webkit-text-size-adjust: 100%;
-  @apply overscroll-none surface-canvas text-content;
-}
-
-/* Let the iOS text-size preference drive the rem scale. */
-@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
-  html {
-    /* biome-ignore lint/a11y/useGenericFontNames: This is a system font shorthand. The font stack follows below. */
-    font: -apple-system-body;
-  }
-}
-
-html,
-body,
-#root {
-  @apply m-0 p-0 h-full;
-  font-family: var(--font);
-  -webkit-font-smoothing: antialiased;
-  font-optical-sizing: auto;
-}
-
-body {
-  @apply overscroll-none surface-canvas text-content;
-  line-height: var(--leading-body);
-  font-kerning: normal;
-}
-
-button,
-a,
-[role="button"],
-[role="tab"],
-label.btn-control {
-  @apply touch-manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-/* Minimum 16px prevents iOS Safari auto-zoom on input focus */
-input,
-textarea,
-select {
-  font-family: inherit;
-  font-size: max(16px, var(--text-body));
-  @apply text-inherit;
-}
-
-/* Keep the native popup on engines without customizable selects. */
-:where(select:not([multiple], [size]:not([size="0"], [size="1"]))) {
-  @apply min-w-0 max-w-full min-h-tap;
-  padding: var(--space-2) var(--space-3);
-  @apply frame-outline rounded-input bg-panel text-ellipsis cursor-pointer;
-}
-
-select:disabled { @apply cursor-default; }
-
-@supports (appearance: base-select) and selector(::picker(select)) {
-  @media (forced-colors: none) {
-    /* Some closed controls turn off native appearance to supply their own arrow. */
-    select:not([hidden], [multiple], [size]:not([size="0"], [size="1"])) {
-      appearance: base-select !important;
-      @apply inline-flex items-center justify-between gap-2;
+@layer components {
+  /* interaction motion */
+  /* Leave the drag, swipe and shared-element transforms on their owners. */
+  @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+    @keyframes ci-arrive {
+      from { opacity: .5; translate: 0 6px; }
     }
 
-    select::picker-icon {
-      content: "";
-      @apply flex-none size-[9px];
-      margin-inline: 3px;
-      border-inline-end: 2px solid currentColor;
-      border-block-end: 2px solid currentColor;
-      @apply text-secondary;
-      transform: translateY(-2px) rotate(45deg);
+    @keyframes ci-reveal {
+      from { opacity: .65; scale: .965; }
     }
 
-    select:open::picker-icon { transform: translateY(2px) rotate(225deg); @apply text-action; }
-    .car-cover-select select::picker-icon,
-    [data-layout="compact"] .month-picker-label select::picker-icon,
-    [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field > select::picker-icon {
-      @apply hidden;
+    @keyframes ci-confirm {
+      from { opacity: .4; scale: .75; rotate: -12deg; }
+      70% { scale: 1.05; rotate: 2deg; }
     }
 
-    select::picker(select) {
-      appearance: base-select;
-      min-inline-size: min(100% - 24px, max(anchor-size(width), 12rem));
-      max-inline-size: calc(100% - 24px);
-      max-block-size: min(60dvh, 30rem);
-      margin-block: 6px;
-      @apply p-1 overflow-auto overscroll-contain frame-outline rounded-input surface-panel elevation-panel text-content;
-      text-align: start;
-      text-align-last: auto;
+    @keyframes ci-forward {
+      from { opacity: .65; translate: -6px 0; }
     }
 
-    select:not([multiple], [size]:not([size="0"], [size="1"])) option {
-      font: var(--fw-regular) var(--text-body)/1.3 var(--font);
-      @apply min-h-tap;
-      padding: var(--space-2) var(--space-3);
-      @apply gap-3 rounded-ui-sm text-content surface-clear whitespace-normal wrap-anywhere cursor-pointer;
+    .auth-primary-btn > svg,
+    .mileage-label .ic,
+    .ask-welcome > .ic,
+    .more-road > .ic:first-child,
+    .service-menu > button > .ic:first-child,
+    .mobile-profile-id > .avatar,
+    .road-new > .ic,
+    .compose-mic > .ic,
+    .journal-check[data-checked] > .ic,
+    .panel-save:enabled > .ic {
+      animation: ci-confirm var(--duration-enter) var(--ease-out) backwards;
     }
 
-    select option::checkmark {
-      content: "";
-      @apply order-1 flex-none ms-auto w-[8px] h-[14px];
-      border-inline-end: 2px solid currentColor;
-      border-block-end: 2px solid currentColor;
-      transform: translate(-3px, -2px) rotate(45deg);
+    .service-menu > button:nth-child(2) > .ic:first-child { animation-delay: 25ms; }
+    .service-menu > button:nth-child(3) > .ic:first-child { animation-delay: 50ms; }
+
+    .auto-setup-link,
+    .parking-actions button[aria-pressed="true"],
+    .tire-quick-btn[aria-pressed="true"],
+    .journal-category [data-filter][aria-pressed="true"],
+    .auth-links,
+    .money-overview-total,
+    .ask-conversation .bubble.user:last-child,
+    .parts-app-tabs button[aria-pressed="true"],
+    .parts-panel > h2,
+    .tire-sets .section-title,
+    .journal-batch-actions,
+    .compose-quick,
+    .record-menu > button {
+      animation: ci-reveal var(--duration-tab) var(--ease-out) backwards;
     }
 
-    select:not([multiple], [size]:not([size="0"], [size="1"])) option:checked {
-      @apply text-action;
-      background: var(--brand-soft);
-      @apply weight-semibold;
+    .panel-head h2,
+    .sheet-header h2,
+    .hero-identity,
+    .service-book-title,
+    .mobile-journal-summary,
+    .ask-conversation .bubble.bot:last-child,
+    .command-result-main,
+    .more-car-picker > button > span {
+      animation: ci-forward var(--duration-tab) var(--ease-out) backwards;
     }
 
-    select:not([multiple], [size]:not([size="0"], [size="1"])) option:disabled {
-      @apply text-muted cursor-default;
+    .panel-head .sub,
+    .m-head .m-actions,
+    .service-panel:not([hidden]) .auto-section-title,
+    .service-panel:not([hidden]) .plan-empty > p:first-of-type,
+    .compose-head,
+    .ask-welcome h2,
+    .mobile-trip-status,
+    .mobile-profile-id,
+    .journal-batch-summary,
+    .sheet-notice,
+    .parts-toast {
+      animation: ci-arrive var(--duration-tab) var(--ease-out) 35ms backwards;
     }
 
-    select option:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-    @media (hover: hover) {
-      select option:enabled:not(:checked):hover { @apply surface-group; }
+    :is(button.auto-row, .more-road, .auto-next, .m-back, .panel-close) > .ic:last-child {
+      transition: translate var(--duration-state) var(--ease-out), rotate var(--duration-state) var(--ease-out);
     }
+
+    :is(button.auto-row, .more-road, .auto-next):enabled:active > .ic:last-child:not(:first-child) { translate: 3px 0; }
+    .m-back:enabled:active > .ic { translate: -3px 0; }
+    .panel-close:enabled:active > .ic { rotate: -12deg; }
   }
-}
 
-h1, h2, h3 {
-  @apply text-balance;
-}
 
-p, .empty-state-sub, .sheet-error-box, .toast-message {
-  @apply text-pretty;
-}
+  @font-face {
+    font-family: Manrope;
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("../assets/manrope-latin.woff2") format("woff2");
+  }
 
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--ink-1);
-  outline-offset: 2px;
-}
+  @font-face {
+    font-family: Manrope;
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("../assets/manrope-cyrillic.woff2") format("woff2");
+    unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+  }
 
-.tnum {
-  font-variant-numeric: tabular-nums;
-}
+  @font-face {
+    font-family: Manrope;
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    /* The font policy allows same-origin files only. Keep this small subset external. */
+    src: url("../assets/manrope-ruble.woff2?no-inline") format("woff2");
+    unicode-range: U+20BD;
+  }
 
-.sr-only {
-  @apply absolute size-px p-0;
-  margin: -1px;
-  @apply overflow-hidden;
-  clip: rect(0, 0, 0, 0);
-  @apply whitespace-nowrap frame-reset;
-}
-
-@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0s !important;
-    animation-delay: 0s !important;
+    @apply box-border;
   }
 
-  button:active,
-  .btn-control:active,
-  .app-canvas,
-  .ios-sheet,
-  .toast-pill {
-    transform: none !important;
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    @apply overscroll-none surface-canvas text-content;
   }
 
-  :is(button, a, [role="button"], .btn-control):active { scale: none !important; }
+  /* Let the iOS text-size preference drive the rem scale. */
+  @supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+    html {
+      /* biome-ignore lint/a11y/useGenericFontNames: This is a system font shorthand. The font stack follows below. */
+      font: -apple-system-body;
+    }
+  }
+
+  html,
+  body,
+  #root {
+    @apply m-0 p-0 h-full;
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    font-optical-sizing: auto;
+  }
+
+  body {
+    @apply overscroll-none surface-canvas text-content;
+    line-height: var(--leading-body);
+    font-kerning: normal;
+  }
+
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  label.btn-control {
+    @apply touch-manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Minimum 16px prevents iOS Safari auto-zoom on input focus */
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+    font-size: max(16px, var(--text-body));
+    @apply text-inherit;
+  }
+
+  /* Keep the native popup on engines without customizable selects. */
+  :where(select:not([multiple], [size]:not([size="0"], [size="1"]))) {
+    @apply min-w-0 max-w-full min-h-tap;
+    padding: var(--space-2) var(--space-3);
+    @apply frame-outline rounded-input bg-panel text-ellipsis cursor-pointer;
+  }
+
+  select:disabled { @apply cursor-default; }
+
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    @media (forced-colors: none) {
+      select:not([hidden], [multiple], [size]:not([size="0"], [size="1"])) {
+        @apply inline-flex items-center justify-between gap-2;
+      }
+
+      select::picker-icon {
+        content: "";
+        @apply flex-none size-[9px];
+        margin-inline: 3px;
+        border-inline-end: 2px solid currentColor;
+        border-block-end: 2px solid currentColor;
+        @apply text-secondary;
+        transform: translateY(-2px) rotate(45deg);
+      }
+
+      select:open::picker-icon { transform: translateY(2px) rotate(225deg); @apply text-action; }
+      .car-cover-select select::picker-icon,
+      [data-layout="compact"] .month-picker-label select::picker-icon,
+      [data-layout="compact"] .ios-sheet .maintenance-fields .maintenance-field > select::picker-icon {
+        @apply hidden;
+      }
+
+      select::picker(select) {
+        appearance: base-select;
+        min-inline-size: min(100% - 24px, max(anchor-size(width), 12rem));
+        max-inline-size: calc(100% - 24px);
+        max-block-size: min(60dvh, 30rem);
+        margin-block: 6px;
+        @apply p-1 overflow-auto overscroll-contain frame-outline rounded-input surface-panel elevation-panel text-content;
+        text-align: start;
+        text-align-last: auto;
+      }
+
+      select:not([multiple], [size]:not([size="0"], [size="1"])) option {
+        font: var(--fw-regular) var(--text-body)/1.3 var(--font);
+        @apply min-h-tap;
+        padding: var(--space-2) var(--space-3);
+        @apply gap-3 rounded-ui-sm text-content surface-clear whitespace-normal wrap-anywhere cursor-pointer;
+      }
+
+      select option::checkmark {
+        content: "";
+        @apply order-1 flex-none ms-auto w-[8px] h-[14px];
+        border-inline-end: 2px solid currentColor;
+        border-block-end: 2px solid currentColor;
+        transform: translate(-3px, -2px) rotate(45deg);
+      }
+
+      select:not([multiple], [size]:not([size="0"], [size="1"])) option:checked {
+        @apply text-action;
+        background: var(--brand-soft);
+        @apply weight-semibold;
+      }
+
+      select:not([multiple], [size]:not([size="0"], [size="1"])) option:disabled {
+        @apply text-muted cursor-default;
+      }
+
+      select option:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+      @media (hover: hover) {
+        select option:enabled:not(:checked):hover { @apply surface-group; }
+      }
+    }
+  }
+
+  h1, h2, h3 {
+    @apply text-balance;
+  }
+
+  p, .empty-state-sub, .sheet-error-box, .toast-message {
+    @apply text-pretty;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--ink-1);
+    outline-offset: 2px;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sr-only {
+    @apply absolute size-px p-0;
+    margin: -1px;
+    @apply overflow-hidden;
+    clip: rect(0, 0, 0, 0);
+    @apply whitespace-nowrap frame-reset;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+      animation-delay: 0s !important;
+    }
+
+    button:active,
+    .btn-control:active,
+    .app-canvas,
+    .ios-sheet,
+    .toast-pill {
+      transform: none !important;
+    }
+
+    :is(button, a, [role="button"], .btn-control):active { scale: none !important; }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .sheet-header[data-scrolled="true"],
+    .sheet-nav .sheet-nav-btn,
+    .sheet-nav .sheet-glass-btn,
+    [data-platform="mobile"] .tabs,
+    .record-scrim,
+    .garage-modes,
+    .toast-pill,
+    .sheet-scrim {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    .sheet-header[data-scrolled="true"],
+    .sheet-nav .sheet-nav-btn,
+    .sheet-nav .sheet-glass-btn,
+    [data-platform="mobile"] .tabs {
+      background: var(--surface-1) !important;
+    }
+
+    .sheet-nav .sheet-glass-btn.sheet-glass-primary {
+      background: var(--accent) !important;
+    }
+
+    .toast-pill {
+      background: var(--surface-sheet) !important;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :root[data-theme] {
+      --ink-2: var(--ink-1);
+      --ink-3: var(--ink-1);
+      --line-strong: var(--ink-1);
+      --line: var(--line-strong);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .app-scroll,
+    .sheet-body {
+      @apply scrollbar-thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+
+    .app-scroll::-webkit-scrollbar,
+    .sheet-body::-webkit-scrollbar {
+      @apply size-[8px];
+    }
+
+    .app-scroll::-webkit-scrollbar-track,
+    .sheet-body::-webkit-scrollbar-track {
+      @apply surface-clear;
+    }
+
+    .app-scroll::-webkit-scrollbar-thumb,
+    .sheet-body::-webkit-scrollbar-thumb {
+      background: var(--line-strong);
+      @apply rounded-control;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    .app-scroll::-webkit-scrollbar-thumb:hover,
+    .sheet-body::-webkit-scrollbar-thumb:hover {
+      background: var(--ink-3);
+      background-clip: content-box;
+    }
+  }
+
+  @media (forced-colors: active) {
+    button, .btn-control, input, select, textarea {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+
+    [aria-selected="true"], [aria-pressed="true"], [aria-current="page"] {
+      color: Highlight;
+      text-decoration: underline;
+      text-underline-offset: .2em;
+    }
+
+    :focus-visible {
+      outline: 3px solid Highlight !important;
+      outline-offset: -3px !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])) {
+      transition: scale var(--duration-press) var(--ease-out);
+    }
+    :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])):active {
+      scale: .97;
+    }
+    details::details-content {
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-tab) var(--ease-out);
+    }
+    details[open]::details-content { opacity: 1; @apply transform-none; }
+    :is(.disclosure-btn, .service-book-disclosure)[aria-expanded="true"] + div,
+    .overview-disclosure-body:not([hidden]),
+    .oil-hours-editor,
+    .retrofit-body,
+    .history-inspection,
+    .history-visit {
+      animation: disclosure-in var(--duration-state) var(--ease-out);
+    }
+    @keyframes disclosure-in { from { opacity: 0; } }
+    summary > svg:last-child, summary::before, summary::after,
+    [aria-expanded] > .chevron,
+    :is(.history-row, .overview-row, .retrofit-toggle)[aria-expanded] > svg:last-child {
+      transition: transform var(--duration-state) var(--ease-out);
+    }
+    :is(.theme-toggle, .workspace-theme) svg { animation: theme-glyph .24s var(--ease-out); }
+    @keyframes theme-glyph { from { transform: rotate(-90deg) scale(.6); opacity: 0; } }
+  }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .sheet-header[data-scrolled="true"],
-  .sheet-nav .sheet-nav-btn,
-  .sheet-nav .sheet-glass-btn,
-  [data-platform="mobile"] .tabs,
-  .record-scrim,
-  .garage-modes,
-  .toast-pill,
-  .sheet-scrim {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+/* Opt single selects into the native picker even when their closed control supplies its own arrow. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  @media (forced-colors: none) {
+    select:not([hidden], [multiple], [size]:not([size="0"], [size="1"])):is(:enabled, :disabled) {
+      appearance: base-select;
+    }
   }
-
-  .sheet-header[data-scrolled="true"],
-  .sheet-nav .sheet-nav-btn,
-  .sheet-nav .sheet-glass-btn,
-  [data-platform="mobile"] .tabs {
-    background: var(--surface-1) !important;
-  }
-
-  .sheet-nav .sheet-glass-btn.sheet-glass-primary {
-    background: var(--accent) !important;
-  }
-
-  .toast-pill {
-    background: var(--surface-sheet) !important;
-  }
-}
-
-@media (prefers-contrast: more) {
-  :root[data-theme] {
-    --ink-2: var(--ink-1);
-    --ink-3: var(--ink-1);
-    --line-strong: var(--ink-1);
-    --line: var(--line-strong);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .app-scroll,
-  .sheet-body {
-    @apply scrollbar-thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
-
-  .app-scroll::-webkit-scrollbar,
-  .sheet-body::-webkit-scrollbar {
-    @apply size-[8px];
-  }
-
-  .app-scroll::-webkit-scrollbar-track,
-  .sheet-body::-webkit-scrollbar-track {
-    @apply surface-clear;
-  }
-
-  .app-scroll::-webkit-scrollbar-thumb,
-  .sheet-body::-webkit-scrollbar-thumb {
-    background: var(--line-strong);
-    @apply rounded-control;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-
-  .app-scroll::-webkit-scrollbar-thumb:hover,
-  .sheet-body::-webkit-scrollbar-thumb:hover {
-    background: var(--ink-3);
-    background-clip: content-box;
-  }
-}
-
-@media (forced-colors: active) {
-  button, .btn-control, input, select, textarea {
-    outline: 1px solid ButtonText;
-    outline-offset: -1px;
-  }
-
-  [aria-selected="true"], [aria-pressed="true"], [aria-current="page"] {
-    color: Highlight;
-    text-decoration: underline;
-    text-underline-offset: .2em;
-  }
-
-  :focus-visible {
-    outline: 3px solid Highlight !important;
-    outline-offset: -3px !important;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])) {
-    transition: scale var(--duration-press) var(--ease-out);
-  }
-  :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])):active {
-    scale: .97;
-  }
-  details::details-content {
-    opacity: 0;
-    transform: translateY(-4px);
-    transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-tab) var(--ease-out);
-  }
-  details[open]::details-content { opacity: 1; @apply transform-none; }
-  :is(.disclosure-btn, .service-book-disclosure)[aria-expanded="true"] + div,
-  .overview-disclosure-body:not([hidden]),
-  .oil-hours-editor,
-  .retrofit-body,
-  .history-inspection,
-  .history-visit {
-    animation: disclosure-in var(--duration-state) var(--ease-out);
-  }
-  @keyframes disclosure-in { from { opacity: 0; } }
-  summary > svg:last-child, summary::before, summary::after,
-  [aria-expanded] > .chevron,
-  :is(.history-row, .overview-row, .retrofit-toggle)[aria-expanded] > svg:last-child {
-    transition: transform var(--duration-state) var(--ease-out);
-  }
-  :is(.theme-toggle, .workspace-theme) svg { animation: theme-glyph .24s var(--ease-out); }
-  @keyframes theme-glyph { from { transform: rotate(-90deg) scale(.6); opacity: 0; } }
 }

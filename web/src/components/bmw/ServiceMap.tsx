@@ -20,7 +20,7 @@ import {
   type FollowUp, type ZoneEntry, type ZoneViewProps,
 } from "../../lib/service-map.ts";
 import { Icon } from "../../ui/Icon.tsx";
-import type { MaintenanceTabProps } from "../MaintenanceTab.tsx";
+import type { MaintenanceTabProps } from "../maintenance-tab-types.ts";
 import { Recording } from "../SymptomsSheet.tsx";
 import {
   isBmwXrayReady, loadBmwXray, prewarmBmwXray,

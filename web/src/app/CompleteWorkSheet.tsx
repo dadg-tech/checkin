@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
-import type { CarIssue, MaintenanceItem, Supply, SupplyUse } from "@shared/types";
+import type { MaintenanceItem, Supply, SupplyUse } from "@shared/types";
 import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
@@ -20,18 +20,15 @@ import { formatKopecks, formatOdometerKm, kopecksToInputString, parseOdometerKm,
 import { queryKeys, useCompleteMaintenanceItemMutation, useResolveIssueMutation, useSuppliesQuery } from "../lib/queries.ts";
 import { buildPlanCandidateFromSupply, inferZoneFromWork, matchSuppliesForWork, missingConsumablesForWork } from "../lib/supply-match.ts";
 import { formatSupplyQuantity, parseSupplyQuantity, SUPPLY_LOCATIONS, supplyQuantityInput } from "../lib/supplies.ts";
-import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
-import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile } from "./ReceiptFilePicker.tsx";
-import { WorkPaymentField } from "./WorkPaymentField.tsx";
+import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "../components/MaintenanceFormSheet.tsx";
+import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile } from "../features/expenses/ReceiptFilePicker.tsx";
+import type { WorkTarget } from "../features/maintenance/useGarageMaintenance.ts";
+import { WorkPaymentField } from "../components/WorkPaymentField.tsx";
 
 type WorkForm = z.input<typeof completeWorkSchema>;
 type WorkValues = z.output<typeof completeWorkSchema>;
 type WorkSubmission = { values: WorkValues; file: File | null; supplies: SupplyUse[]; expenseId?: number; idempotencyKey: string };
 type SelectedSupply = { supply: Supply; input: string };
-
-export type WorkTarget =
-  | { kind: "maintenance"; item: MaintenanceItem }
-  | { kind: "issue"; issue: CarIssue };
 
 interface CompleteWorkSheetProps {
   target: WorkTarget;

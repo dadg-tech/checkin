@@ -1,451 +1,453 @@
 @reference "./utilities.css";
 
-/* base */
-/* Only the grab area owns touch gestures. Body scroll and pinch zoom stay native. */
-:is(.ios-sheet, .panel-sheet)[data-vaul-drawer] {
-  @apply touch-auto;
-  transition: none;
-  @apply will-change-auto;
-}
-
-.panel-sheet .panel-grab[data-vaul-handle] {
-  @apply touch-none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Sibling scrim and sheet surfaces fade independently. */
-.sheet-scrim {
-  @apply absolute inset-0;
-  background: var(--backdrop);
-  opacity: 0;
-  @apply pointer-events-none;
-  transition: opacity var(--duration-sheet) var(--ease-out);
-  z-index: var(--layer-scrim);
-}
-
-.sheet-scrim[data-open="true"] {
-  opacity: 1;
-  @apply pointer-events-auto;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @starting-style {
-    .sheet-scrim[data-open="true"]:not([data-handoff]) {
-      opacity: 0;
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sheet-scrim {
+@layer components {
+  /* base */
+  /* Only the grab area owns touch gestures. Body scroll and pinch zoom stay native. */
+  :is(.ios-sheet, .panel-sheet)[data-vaul-drawer] {
+    @apply touch-auto;
     transition: none;
+    @apply will-change-auto;
   }
-}
 
-.sheet-layer {
-  @apply inset-0;
-  z-index: var(--layer-sheet);
-}
-
-.ios-sheet {
-  @apply relative w-full surface-panel text-content;
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  box-shadow: var(--elev-3);
-  max-height: calc(100% - max(var(--safe-top), 12px));
-  @apply flex flex-col overflow-clip pointer-events-none;
-}
-
-/* Programmatic focus starts on the dialog. Tab stops retain their own rings. */
-.ios-sheet:focus { outline: none; }
-
-.sheet-notice {
-  margin: 0 var(--page-gutter) var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  @apply rounded-input surface-tinted text-content text-ui-label weight-medium max-h-[20%] overflow-auto;
-}
-
-.ios-sheet[data-open="true"] {
-  @apply pointer-events-auto;
-}
-
-.sheet-header {
-  z-index: 2;
-  @apply pt-[10px];
-  border-bottom: 0.5px solid transparent;
-  container-type: inline-size;
-}
-
-.sheet-header[data-scrolled="true"] {
-  @apply surface-panel border-b-divider;
-}
-
-@media not all and (min-width: 768px) and (pointer: fine) {
-  .sheet-header[data-swipe] {
-    @apply relative;
-    touch-action: pan-x;
+  .panel-sheet .panel-grab[data-vaul-handle] {
+    @apply touch-none;
     user-select: none;
     -webkit-user-select: none;
   }
 
-  .sheet-header[data-swipe]::before {
-    content: "";
-    @apply absolute;
-    inset: 6px 0 auto;
-    @apply mx-auto w-[36px] h-[4px] rounded-[4px];
-    background: var(--ink-3);
-    @apply opacity-55;
-  }
-}
-
-/* Sticky sheet navbar keeps Save always reachable with mobile keyboard open */
-.sheet-nav {
-  grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
-  padding: 6px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
-}
-
-.sheet-nav:not(:has(.sheet-nav-btn:not(.sheet-glass-btn))) {
-  grid-template-columns: var(--tap-size) minmax(0, 1fr) var(--tap-size);
-}
-
-.sheet-nav > div:first-child {
-  @apply flex justify-start min-w-0;
-}
-
-.sheet-nav > div:last-child {
-  @apply flex justify-end min-w-0;
-}
-
-/* Give enlarged labels their own line, keeping the actions within thumb reach. */
-@container (max-width: 19rem) {
-  .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) .sheet-nav-title {
-    grid-area: 1 / 1 / 2 / -1;
-  }
-}
-
-.sheet-nav-title {
-  @apply m-0 text-center text-ui-body weight-semibold;
-  letter-spacing: -0.018em;
-  @apply text-balance wrap-anywhere;
-  line-height: 1.2;
-}
-
-.sheet-nav-btn {
-  @apply appearance-none frame-none surface-clear text-content;
-  font: inherit;
-  @apply min-h-tap;
-  font-size: var(--text-row);
-  padding: 6px 0;
-  @apply wrap-anywhere cursor-pointer;
-  transition: opacity var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-spring);
-}
-
-.sheet-nav .sheet-nav-btn:not(.sheet-glass-btn) {
-  @apply inline-flex items-center justify-center;
-  padding: 0 12px;
-  @apply rounded-control surface-group text-ui-meta weight-semibold;
-}
-
-.sheet-nav .sheet-glass-btn {
-  @apply inline-flex items-center justify-center size-tap min-w-tap min-h-tap p-0 rounded-control surface-group text-content;
-}
-
-.sheet-nav .sheet-glass-btn.sheet-glass-primary {
-  @apply surface-accent text-on-action;
-}
-
-.sheet-nav .sheet-glass-btn > svg {
-  stroke-width: 2.1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .sheet-nav-btn:not(:disabled):hover {
-    @apply opacity-72;
-  }
-
-  .disclosure-btn:hover,
-  .destructive-cell:not(:disabled):hover,
-  .pwa-install-row:hover {
-    @apply surface-raised;
-  }
-
-  .sheet-primary-btn:not(:disabled):hover,
-  .odo-save-btn:not(:disabled):hover {
-    background: var(--action-hover);
-  }
-
-  .upload-label-btn:hover {
-    @apply opacity-85;
-  }
-
-  .inline-danger-btn:not(:disabled):hover {
-    @apply opacity-72;
-  }
-}
-
-.sheet-nav-btn:active {
-  @apply opacity-65;
-  scale: 0.94;
-}
-
-.sheet-nav .sheet-glass-btn:not(:disabled):hover {
-  opacity: 1;
-  filter: brightness(1.06);
-}
-
-.sheet-nav-btn.left {
-  @apply text-left;
-}
-
-.sheet-nav-btn.right {
-  @apply text-right weight-semibold;
-}
-
-.sheet-nav-btn:disabled {
-  @apply opacity-34 cursor-not-allowed;
-}
-
-.sheet-body {
-  @apply overflow-y-auto overscroll-contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 6px calc(16px + var(--safe-right)) calc(20px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
-  @apply flex flex-col gap-4;
-}
-
-.sheet-body > * {
-  @apply shrink-0;
-}
-
-.sheet-body:focus-visible {
-  outline: 2px solid var(--ink-1);
-  outline-offset: -2px;
-}
-
-.sheet-footer {
-  @apply shrink-0;
-  padding: 10px calc(16px + var(--safe-right)) calc(10px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
-  border-top: 0.5px solid var(--line-strong);
-}
-
-.sheet-footer .sheet-primary-btn {
-  @apply min-h-tap;
-}
-
-
-.empty-state {
-  padding: var(--space-7) var(--space-4);
-  @apply wrap-anywhere text-pretty text-center flex flex-col items-center gap-2;
-}
-
-.empty-state-title {
-  @apply text-ui-row weight-semibold text-content;
-}
-
-.empty-state-sub {
-  @apply text-ui-meta text-secondary;
-  max-width: 35ch;
-}
-
-.empty-cta {
-  @apply appearance-none frame-none mt-1 surface-tinted text-content;
-  font: inherit;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-  padding: var(--space-2) var(--space-4);
-  @apply rounded-input min-h-tap cursor-pointer;
-  transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-press) var(--ease-out);
-}
-
-.empty-cta:active {
-  @apply opacity-70;
-  scale: 0.97;
-}
-
-.section-title,
-.section-action,
-.empty-cta {
-  @apply inline-flex items-center justify-center gap-2;
-}
-
-.sheet-footer .expense-save {
-  @apply flex flex-wrap justify-center items-center;
-  gap: var(--space-1) var(--space-2);
-  min-height: max(48px, 3rem);
-  background: var(--ink-1);
-  @apply text-canvas text-ui-body weight-bold;
-  line-height: 1.25;
-}
-
-.sheet-footer .expense-save:disabled {
-  opacity: 1;
-  @apply surface-group text-secondary;
-}
-
-.sheet-footer .expense-save:not(:disabled):active {
-  @apply opacity-80;
-}
-
-.sheet-footer .expense-save:focus-visible {
-  outline: 2px solid var(--ink-1);
-  outline-offset: 2px;
-}
-
-.form-cell {
-  @apply flex items-center justify-between gap-3;
-  padding: 10px 14px;
-  @apply relative min-h-[46px];
-}
-
-.form-cell + .form-cell::before,
-.form-cell + .disclosure-btn::before {
-  content: "";
-  @apply absolute top-0 left-[14px] right-0 h-[0.5px];
-  background: var(--line-strong);
-}
-
-.form-cell label {
-  @apply text-ui-row text-content shrink-0;
-}
-
-.form-cell input {
-  @apply frame-none surface-clear text-content text-ui-body text-right w-full min-w-0;
-  padding: 2px 0;
-}
-
-.form-cell input[type="date"] {
-  @apply w-auto text-content system-weight-medium cursor-pointer;
-}
-
-.form-cell input::placeholder {
-  @apply text-muted;
-}
-
-.form-cell-val {
-  @apply text-ui-row text-secondary text-right;
-}
-.form-cell-stacked {
-  @apply flex-col items-stretch gap-[4px];
-  padding-block: 12px;
-}
-
-.form-cell-stacked > label {
-  @apply text-ui-meta;
-  line-height: 1.3;
-  @apply text-secondary;
-}
-
-.form-cell-stacked > .form-cell-val {
-  @apply min-w-0 text-left wrap-anywhere;
-}
-
-.disclosure-btn {
-  @apply appearance-none frame-none w-full surface-clear text-content;
-  font: inherit;
-  font-size: var(--text-row);
-  font-weight: var(--fw-medium);
-  padding: 12px 14px;
-  @apply min-h-tap flex items-center justify-between cursor-pointer relative;
-}
-
-.disclosure-btn:active {
-  @apply surface-raised;
-}
-
-.sheet-error-box {
-  background: var(--danger-soft);
-  @apply text-danger rounded-input;
-  padding: 10px 13px;
-  @apply text-ui-meta;
-  line-height: 1.4;
-  @apply flex items-center justify-between gap-3 wrap-anywhere;
-}
-
-.sheet-retry-btn {
-  @apply appearance-none frame-none surface-clear text-inherit;
-  font: inherit;
-  font-size: var(--text-meta);
-  font-weight: var(--weight-bold);
-  padding: 2px 0;
-  @apply cursor-pointer;
-}
-
-.sheet-section-note {
-  @apply text-ui-meta text-secondary;
-  padding: 0 4px;
-}@media not all and (min-width: 768px) and (pointer: fine) {
-  .ios-sheet[data-form] {
-    @apply h-full;
-  }
-
-  .ios-sheet[data-form] .sheet-body {
-    @apply flex-1 gap-3;
-  }
-}
-@media (max-width: 360px) {
-  .sheet-nav {
-    padding-left: calc(12px + var(--safe-left));
-    padding-right: calc(12px + var(--safe-right));
-  }
-
-  .form-cell {
-    @apply gap-2;
-    padding: 10px 12px;
-  }
-
-  .form-cell label {
-    @apply text-ui-label;
-  }
-}
-
-@media (min-width: 768px) and (pointer: fine) {
+  /* Sibling scrim and sheet surfaces fade independently. */
   .sheet-scrim {
-    @apply fixed;
-    background: var(--n-1000-a44);
+    @apply absolute inset-0;
+    background: var(--backdrop);
+    opacity: 0;
+    @apply pointer-events-none;
+    transition: opacity var(--duration-sheet) var(--ease-out);
+    z-index: var(--layer-scrim);
+  }
+
+  .sheet-scrim[data-open="true"] {
+    opacity: 1;
+    @apply pointer-events-auto;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      .sheet-scrim[data-open="true"]:not([data-handoff]) {
+        opacity: 0;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-scrim {
+      transition: none;
+    }
   }
 
   .sheet-layer {
-    @apply fixed items-center p-[24px];
+    @apply inset-0;
+    z-index: var(--layer-sheet);
   }
 
   .ios-sheet {
-    @apply max-w-[520px];
-    max-height: min(86vh, 760px);
-    @apply rounded-drawer;
-    opacity: 0;
-    transition: opacity var(--duration-tab) var(--ease-out);
+    @apply relative w-full surface-panel text-content;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    box-shadow: var(--elev-3);
+    max-height: calc(100% - max(var(--safe-top), 12px));
+    @apply flex flex-col overflow-clip pointer-events-none;
+  }
+
+  /* Programmatic focus starts on the dialog. Tab stops retain their own rings. */
+  .ios-sheet:focus { outline: none; }
+
+  .sheet-notice {
+    margin: 0 var(--page-gutter) var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    @apply rounded-input surface-tinted text-content text-ui-label weight-medium max-h-[20%] overflow-auto;
   }
 
   .ios-sheet[data-open="true"] {
-    opacity: 1;
+    @apply pointer-events-auto;
   }
 
   .sheet-header {
-    @apply pt-[8px];
-    border-bottom: 0.5px solid var(--line-strong);
+    z-index: 2;
+    @apply pt-[10px];
+    border-bottom: 0.5px solid transparent;
+    container-type: inline-size;
   }
 
+  .sheet-header[data-scrolled="true"] {
+    @apply surface-panel border-b-divider;
+  }
+
+  @media not all and (min-width: 768px) and (pointer: fine) {
+    .sheet-header[data-swipe] {
+      @apply relative;
+      touch-action: pan-x;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .sheet-header[data-swipe]::before {
+      content: "";
+      @apply absolute;
+      inset: 6px 0 auto;
+      @apply mx-auto w-[36px] h-[4px] rounded-[4px];
+      background: var(--ink-3);
+      @apply opacity-55;
+    }
+  }
+
+  /* Sticky sheet navbar keeps Save always reachable with mobile keyboard open */
   .sheet-nav {
-    padding: 6px 20px 12px;
+    grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+    padding: 6px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
+  }
+
+  .sheet-nav:not(:has(.sheet-nav-btn:not(.sheet-glass-btn))) {
+    grid-template-columns: var(--tap-size) minmax(0, 1fr) var(--tap-size);
+  }
+
+  .sheet-nav > div:first-child {
+    @apply flex justify-start min-w-0;
+  }
+
+  .sheet-nav > div:last-child {
+    @apply flex justify-end min-w-0;
+  }
+
+  /* Give enlarged labels their own line, keeping the actions within thumb reach. */
+  @container (max-width: 19rem) {
+    .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) .sheet-nav-title {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+  }
+
+  .sheet-nav-title {
+    @apply m-0 text-center text-ui-body weight-semibold;
+    letter-spacing: -0.018em;
+    @apply text-balance wrap-anywhere;
+    line-height: 1.2;
+  }
+
+  .sheet-nav-btn {
+    @apply appearance-none frame-none surface-clear text-content;
+    font: inherit;
+    @apply min-h-tap;
+    font-size: var(--text-row);
+    padding: 6px 0;
+    @apply wrap-anywhere cursor-pointer;
+    transition: opacity var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-spring);
+  }
+
+  .sheet-nav .sheet-nav-btn:not(.sheet-glass-btn) {
+    @apply inline-flex items-center justify-center;
+    padding: 0 12px;
+    @apply rounded-control surface-group text-ui-meta weight-semibold;
+  }
+
+  .sheet-nav .sheet-glass-btn {
+    @apply inline-flex items-center justify-center size-tap min-w-tap min-h-tap p-0 rounded-control surface-group text-content;
+  }
+
+  .sheet-nav .sheet-glass-btn.sheet-glass-primary {
+    @apply surface-accent text-on-action;
+  }
+
+  .sheet-nav .sheet-glass-btn > svg {
+    stroke-width: 2.1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sheet-nav-btn:not(:disabled):hover {
+      @apply opacity-72;
+    }
+
+    .disclosure-btn:hover,
+    .destructive-cell:not(:disabled):hover,
+    .pwa-install-row:hover {
+      @apply surface-raised;
+    }
+
+    .sheet-primary-btn:not(:disabled):hover,
+    .odo-save-btn:not(:disabled):hover {
+      background: var(--action-hover);
+    }
+
+    .upload-label-btn:hover {
+      @apply opacity-85;
+    }
+
+    .inline-danger-btn:not(:disabled):hover {
+      @apply opacity-72;
+    }
+  }
+
+  .sheet-nav-btn:active {
+    @apply opacity-65;
+    scale: 0.94;
+  }
+
+  .sheet-nav .sheet-glass-btn:not(:disabled):hover {
+    opacity: 1;
+    filter: brightness(1.06);
+  }
+
+  .sheet-nav-btn.left {
+    @apply text-left;
+  }
+
+  .sheet-nav-btn.right {
+    @apply text-right weight-semibold;
+  }
+
+  .sheet-nav-btn:disabled {
+    @apply opacity-34 cursor-not-allowed;
   }
 
   .sheet-body {
-    padding: 16px 20px 24px;
+    @apply overflow-y-auto overscroll-contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px calc(16px + var(--safe-right)) calc(20px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
+    @apply flex flex-col gap-4;
+  }
+
+  .sheet-body > * {
+    @apply shrink-0;
+  }
+
+  .sheet-body:focus-visible {
+    outline: 2px solid var(--ink-1);
+    outline-offset: -2px;
   }
 
   .sheet-footer {
-    padding: 12px 20px 20px;
+    @apply shrink-0;
+    padding: 10px calc(16px + var(--safe-right)) calc(10px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
+    border-top: 0.5px solid var(--line-strong);
   }
-}
-.garage-portfolio-btn {
-  @apply w-full min-h-[36px];
-  padding: 6px 12px;
-  @apply rounded-input frame-outline surface-tinted text-content text-ui-label weight-semibold cursor-pointer;
-}
 
-.garage-portfolio-btn:hover {
-  filter: brightness(0.97);
+  .sheet-footer .sheet-primary-btn {
+    @apply min-h-tap;
+  }
+
+
+  .empty-state {
+    padding: var(--space-7) var(--space-4);
+    @apply wrap-anywhere text-pretty text-center flex flex-col items-center gap-2;
+  }
+
+  .empty-state-title {
+    @apply text-ui-row weight-semibold text-content;
+  }
+
+  .empty-state-sub {
+    @apply text-ui-meta text-secondary;
+    max-width: 35ch;
+  }
+
+  .empty-cta {
+    @apply appearance-none frame-none mt-1 surface-tinted text-content;
+    font: inherit;
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    padding: var(--space-2) var(--space-4);
+    @apply rounded-input min-h-tap cursor-pointer;
+    transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-press) var(--ease-out);
+  }
+
+  .empty-cta:active {
+    @apply opacity-70;
+    scale: 0.97;
+  }
+
+  .section-title,
+  .section-action,
+  .empty-cta {
+    @apply inline-flex items-center justify-center gap-2;
+  }
+
+  .sheet-footer .expense-save {
+    @apply flex flex-wrap justify-center items-center;
+    gap: var(--space-1) var(--space-2);
+    min-height: max(48px, 3rem);
+    background: var(--ink-1);
+    @apply text-canvas text-ui-body weight-bold;
+    line-height: 1.25;
+  }
+
+  .sheet-footer .expense-save:disabled {
+    opacity: 1;
+    @apply surface-group text-secondary;
+  }
+
+  .sheet-footer .expense-save:not(:disabled):active {
+    @apply opacity-80;
+  }
+
+  .sheet-footer .expense-save:focus-visible {
+    outline: 2px solid var(--ink-1);
+    outline-offset: 2px;
+  }
+
+  .form-cell {
+    @apply flex items-center justify-between gap-3;
+    padding: 10px 14px;
+    @apply relative min-h-[46px];
+  }
+
+  .form-cell + .form-cell::before,
+  .form-cell + .disclosure-btn::before {
+    content: "";
+    @apply absolute top-0 left-[14px] right-0 h-[0.5px];
+    background: var(--line-strong);
+  }
+
+  .form-cell label {
+    @apply text-ui-row text-content shrink-0;
+  }
+
+  .form-cell input {
+    @apply frame-none surface-clear text-content text-ui-body text-right w-full min-w-0;
+    padding: 2px 0;
+  }
+
+  .form-cell input[type="date"] {
+    @apply w-auto text-content system-weight-medium cursor-pointer;
+  }
+
+  .form-cell input::placeholder {
+    @apply text-muted;
+  }
+
+  .form-cell-val {
+    @apply text-ui-row text-secondary text-right;
+  }
+  .form-cell-stacked {
+    @apply flex-col items-stretch gap-[4px];
+    padding-block: 12px;
+  }
+
+  .form-cell-stacked > label {
+    @apply text-ui-meta;
+    line-height: 1.3;
+    @apply text-secondary;
+  }
+
+  .form-cell-stacked > .form-cell-val {
+    @apply min-w-0 text-left wrap-anywhere;
+  }
+
+  .disclosure-btn {
+    @apply appearance-none frame-none w-full surface-clear text-content;
+    font: inherit;
+    font-size: var(--text-row);
+    font-weight: var(--fw-medium);
+    padding: 12px 14px;
+    @apply min-h-tap flex items-center justify-between cursor-pointer relative;
+  }
+
+  .disclosure-btn:active {
+    @apply surface-raised;
+  }
+
+  .sheet-error-box {
+    background: var(--danger-soft);
+    @apply text-danger rounded-input;
+    padding: 10px 13px;
+    @apply text-ui-meta;
+    line-height: 1.4;
+    @apply flex items-center justify-between gap-3 wrap-anywhere;
+  }
+
+  .sheet-retry-btn {
+    @apply appearance-none frame-none surface-clear text-inherit;
+    font: inherit;
+    font-size: var(--text-meta);
+    font-weight: var(--weight-bold);
+    padding: 2px 0;
+    @apply cursor-pointer;
+  }
+
+  .sheet-section-note {
+    @apply text-ui-meta text-secondary;
+    padding: 0 4px;
+  }@media not all and (min-width: 768px) and (pointer: fine) {
+    .ios-sheet[data-form] {
+      @apply h-full;
+    }
+
+    .ios-sheet[data-form] .sheet-body {
+      @apply flex-1 gap-3;
+    }
+  }
+  @media (max-width: 360px) {
+    .sheet-nav {
+      padding-left: calc(12px + var(--safe-left));
+      padding-right: calc(12px + var(--safe-right));
+    }
+
+    .form-cell {
+      @apply gap-2;
+      padding: 10px 12px;
+    }
+
+    .form-cell label {
+      @apply text-ui-label;
+    }
+  }
+
+  @media (min-width: 768px) and (pointer: fine) {
+    .sheet-scrim {
+      @apply fixed;
+      background: var(--n-1000-a44);
+    }
+
+    .sheet-layer {
+      @apply fixed items-center p-[24px];
+    }
+
+    .ios-sheet {
+      @apply max-w-[520px];
+      max-height: min(86vh, 760px);
+      @apply rounded-drawer;
+      opacity: 0;
+      transition: opacity var(--duration-tab) var(--ease-out);
+    }
+
+    .ios-sheet[data-open="true"] {
+      opacity: 1;
+    }
+
+    .sheet-header {
+      @apply pt-[8px];
+      border-bottom: 0.5px solid var(--line-strong);
+    }
+
+    .sheet-nav {
+      padding: 6px 20px 12px;
+    }
+
+    .sheet-body {
+      padding: 16px 20px 24px;
+    }
+
+    .sheet-footer {
+      padding: 12px 20px 20px;
+    }
+  }
+  .garage-portfolio-btn {
+    @apply w-full min-h-[36px];
+    padding: 6px 12px;
+    @apply rounded-input frame-outline surface-tinted text-content text-ui-label weight-semibold cursor-pointer;
+  }
+
+  .garage-portfolio-btn:hover {
+    filter: brightness(0.97);
+  }
 }

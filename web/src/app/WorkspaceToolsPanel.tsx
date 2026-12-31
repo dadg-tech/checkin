@@ -3,14 +3,14 @@ import "../styles/secondary.css";
 import type { CarOption, CarResponse, User } from "@shared/types";
 import { Suspense, lazy } from "react";
 import { FreshExpense } from "../components/ExpenseFeedback.ts";
-import { OverviewTab } from "../components/OverviewTab.tsx";
+import { OverviewTab } from "../features/garage/OverviewTab.tsx";
 import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
-import type { GarageSheetsState, ServiceBookOrigin } from "../features/garage/useGarageSheets.ts";
+import type { GarageSheetsState, ServiceBookOrigin } from "./useGarageSheets.ts";
 import type { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
 import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
 import type { useGarageOnboarding } from "../features/onboarding/useGarageOnboarding.ts";
-import type { useOnboardingActions } from "../features/onboarding/useOnboardingActions.ts";
+import type { useOnboardingActions } from "./useOnboardingActions.ts";
 import { displayCarName } from "../lib/car-name.ts";
 import { defaultCarName } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
@@ -23,7 +23,7 @@ import type { useWorkspaceNavigation } from "./useWorkspaceNavigation.ts";
 const JournalTab = lazy(() => import("../components/JournalTab.tsx").then((m) => ({ default: m.JournalTab })));
 const CarHistory = lazy(() => import("../components/CarHistory.tsx"));
 const ExpensesTab = lazy(() => import("../components/ExpensesTab.tsx").then((m) => ({ default: m.ExpensesTab })));
-const MaintenanceTab = lazy(() => import("../components/MaintenanceTab.tsx").then((m) => ({ default: m.MaintenanceTab })));
+const MaintenanceTab = lazy(() => import("../features/maintenance/MaintenanceTab.tsx").then((m) => ({ default: m.MaintenanceTab })));
 
 interface WorkspaceToolsPanelProps {
   tab: TabId;

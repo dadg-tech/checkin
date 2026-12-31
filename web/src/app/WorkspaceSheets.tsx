@@ -2,7 +2,7 @@ import { Command } from "cmdk";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
 import { LazyPanel } from "../components/ChunkBoundary.tsx";
 import { LazySheet } from "../components/LazySheet.tsx";
-import { GarageSheets } from "../features/garage/GarageSheets.tsx";
+import { GarageSheets } from "./GarageSheets.tsx";
 import { useCarScope } from "../lib/car-scope.ts";
 import { t } from "../lib/i18n.ts";
 import { useMobile } from "../mobile/context.ts";

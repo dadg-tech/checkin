@@ -1,14 +1,14 @@
 import { lazy, Suspense } from "react";
-import { t } from "../../lib/i18n.ts";
-import { Sheet } from "../../ui/Sheet.tsx";
+import { t } from "../lib/i18n.ts";
+import { Sheet } from "../ui/Sheet.tsx";
 import type { Expense, FuelStats } from "@shared/types";
-import { useGarageAccess } from "../../lib/garage-access.tsx";
-import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
-import type { ExpenseForms } from "./useExpenseForms.ts";
-import type { MaintenanceForms } from "../maintenance/useMaintenanceForms.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import type { GarageSheetsState } from "./useGarageSheets.ts";
+import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
+import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
 
-const ExpenseSheet = lazy(() => import("../../components/ExpenseSheet.tsx").then(module => ({ default: module.ExpenseSheet })));
-const ExpenseRecovery = lazy(() => import("./ExpenseRecovery.tsx"));
+const ExpenseSheet = lazy(() => import("../features/expenses/ExpenseSheet.tsx").then(module => ({ default: module.ExpenseSheet })));
+const ExpenseRecovery = lazy(() => import("../features/expenses/ExpenseRecovery.tsx"));
 
 interface ExpenseFormProps {
   prepareEntry: boolean;

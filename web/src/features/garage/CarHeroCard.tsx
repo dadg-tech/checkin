@@ -1,30 +1,30 @@
-import { displayCarName } from "../lib/car-name.ts";
-import { t } from "../lib/i18n.ts";
-import { useModuleFeatures } from "../lib/module-features.ts";
+import { displayCarName } from "../../lib/car-name.ts";
+import { t } from "../../lib/i18n.ts";
+import { useModuleFeatures } from "../../lib/module-features.ts";
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type {
   CarIssue, CarResponse, MaintenanceItem, MaintenanceOverviewResponse, ServiceZone,
 } from "@shared/types";
-import type { SummarySnapshot } from "../lib/queries.ts";
-import { studioDrive, type GarageView, type MapView, type StageEntrySource } from "../lib/garage-motion.ts";
-import { useGarageAccess } from "../lib/garage-access.tsx";
-import { defaultCarName } from "../lib/car-scope.ts";
-import { daysSinceIsoDate, formatDateRu, todayIso } from "../lib/date.ts";
-import { formatMaintenanceRemaining } from "../lib/maintenance-format.ts";
-import { formatOdometerKm } from "../lib/money.ts";
-import { useTabFilter } from "../lib/tab-memory.ts";
-import { buildVehicleHeroReadModel, type VehicleHeroEvent } from "../lib/vehicle-hub.ts";
-import { loadServiceMap, prewarmGarageMode } from "./bmw/loaders.ts";
-import { transitionGarage } from "./bmw/garage-transition.ts";
-import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
-import { GarageMapLoading } from "./bmw/GarageMapLoading.tsx";
-import { CarCover } from "./CarCover.tsx";
-import { Icon } from "../ui/Icon.tsx";
-import { StudioCar, type DriveProgress } from "../features/garage/hero/StudioStage.tsx";
-export { StudioFloor, StudioLights } from "../features/garage/hero/StudioStage.tsx";
-import { HeroMetricsBar } from "../features/garage/hero/HeroMetricsBar.tsx";
-import { HeroHub, factorSeverityLabels } from "../features/garage/hero/HeroHub.tsx";
+import type { SummarySnapshot } from "../../lib/queries.ts";
+import { studioDrive, type GarageView, type MapView, type StageEntrySource } from "../../lib/garage-motion.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { defaultCarName } from "../../lib/car-scope.ts";
+import { daysSinceIsoDate, formatDateRu, todayIso } from "../../lib/date.ts";
+import { formatMaintenanceRemaining } from "../../lib/maintenance-format.ts";
+import { formatOdometerKm } from "../../lib/money.ts";
+import { useTabFilter } from "../../lib/tab-memory.ts";
+import { buildVehicleHeroReadModel, type VehicleHeroEvent } from "../../lib/vehicle-hub.ts";
+import { loadServiceMap, prewarmGarageMode } from "../../components/bmw/loaders.ts";
+import { transitionGarage } from "../../components/bmw/garage-transition.ts";
+import type { ServiceMapProps } from "../../components/bmw/ServiceMap.tsx";
+import { GarageMapLoading } from "../../components/bmw/GarageMapLoading.tsx";
+import { CarCover } from "../../components/CarCover.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { StudioCar, type DriveProgress } from "./hero/StudioStage.tsx";
+export { StudioFloor, StudioLights } from "./hero/StudioStage.tsx";
+import { HeroMetricsBar } from "./hero/HeroMetricsBar.tsx";
+import { HeroHub, factorSeverityLabels } from "./hero/HeroHub.tsx";
 
 const ServiceMap = lazy(loadServiceMap);
 

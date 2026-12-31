@@ -1,6 +1,6 @@
-import "../styles/records.css";
-import "../styles/secondary.css";
-import { t } from "../lib/i18n.ts";
+import "../../styles/records.css";
+import "../../styles/secondary.css";
+import { t } from "../../lib/i18n.ts";
 import {
   useEffect,
   useId,
@@ -10,13 +10,13 @@ import {
   type RefObject,
 } from "react";
 import type { CarResponse, CreateReceiptExpensesRequest, Expense } from "@shared/types";
-import { ApiError, getErrorMessage } from "../lib/api.ts";
-import { todayIso } from "../lib/date.ts";
-import { generateIdempotencyKey } from "../lib/draft.ts";
-import { formatKopecks, parseRublesToKopecks } from "../lib/money.ts";
-import { useCarScope } from "../lib/car-scope.ts";
-import { useCreateReceiptExpensesMutation, useVoiceStatusQuery } from "../lib/queries.ts";
-import { telegramHaptic } from "../lib/telegram.ts";
+import { ApiError, getErrorMessage } from "../../lib/api.ts";
+import { todayIso } from "../../lib/date.ts";
+import { generateIdempotencyKey } from "../../lib/draft.ts";
+import { formatKopecks, parseRublesToKopecks } from "../../lib/money.ts";
+import { useCarScope } from "../../lib/car-scope.ts";
+import { useCreateReceiptExpensesMutation, useVoiceStatusQuery } from "../../lib/queries.ts";
+import { telegramHaptic } from "../../lib/telegram.ts";
 import {
   buildVoiceBatchRequest,
   createBlankVoiceRow,
@@ -30,14 +30,14 @@ import {
   voiceSheetReducer,
   type VoicePendingAudio,
   type VoiceRowPatch,
-} from "../lib/voice.ts";
-import { Sheet } from "../ui/Sheet.tsx";
-import { Icon } from "../ui/Icon.tsx";
-import { VoiceRowEditor } from "../features/expenses/voice/VoiceRowEditor.tsx";
-import { METER_BARS, voiceErrorMessage, voiceWarning } from "../features/expenses/voice/voiceHelpers.ts";
-import { useVoiceRecorder } from "../features/expenses/voice/useVoiceRecorder.ts";
-import "../styles/alert-dialog.css";
-import "./VoiceBatchSheet.css";
+} from "../../lib/voice.ts";
+import { Sheet } from "../../ui/Sheet.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { VoiceRowEditor } from "./voice/VoiceRowEditor.tsx";
+import { METER_BARS, voiceErrorMessage, voiceWarning } from "./voice/voiceHelpers.ts";
+import { useVoiceRecorder } from "./voice/useVoiceRecorder.ts";
+import "../../styles/alert-dialog.css";
+import "../../components/VoiceBatchSheet.css";
 
 interface VoiceBatchSheetProps {
   autoStart: boolean;

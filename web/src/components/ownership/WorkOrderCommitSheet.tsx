@@ -21,7 +21,7 @@ import {
 import { suggestedWarrantyMonths } from "../../lib/warranty-review.ts";
 import { readWorkshopDraft, workshopDraftKey, writeWorkshopDraft } from "../../lib/visit-draft.ts";
 import { approvedEstimateBaseline, supplementWorks } from "../../lib/visit-works.ts";
-import { orderFileError } from "../ReceiptFilePicker.tsx";
+import { orderFileError } from "../../lib/receipt-file.ts";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
 import { PickupChecklistSheet, usePickupChecklist } from "./PickupChecklistSheet.tsx";
 import { OrderComparison } from "./OrderComparison.tsx";

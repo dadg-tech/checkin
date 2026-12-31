@@ -21,7 +21,7 @@ import { loadSavedPlaces } from "../lib/saved-places.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
 import { useMobile } from "./context.ts";
-import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
+import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
 import { formatLedgerFlow, moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount, isMoneyRefund } from "./MoneyData.ts";
 import {
   batchNeedsDeleteConfirmation, batchRecategorizeBody, canInstantUndoDelete, isBatchSelectable,

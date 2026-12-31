@@ -23,7 +23,7 @@ import { readWorkshopDraft, readWorkshopFile, workshopDraftKey, writeWorkshopDra
 import { uncertainOrderTotal } from "../../lib/work-order.ts";
 import { useAssistantStatusQuery, useCarQuery, useExpenseQuery, useEstimatesQuery, useServiceBookQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import { FriendInvitePrompt } from "../FriendInvitePrompt.tsx";
-import { orderFileError } from "../ReceiptFilePicker.tsx";
+import { orderFileError } from "../../lib/receipt-file.ts";
 import { EstimateAuditPanel } from "./EstimateAuditPanel.tsx";
 import { EstimateTender } from "./EstimateTender.tsx";
 import { useVisitTargets } from "./useVisitTargets.ts";

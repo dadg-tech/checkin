@@ -6,15 +6,15 @@ import { OfflineQueueBanner } from "../components/OfflineQueueBanner.tsx";
 import { SheetHost } from "../ui/SheetHost.ts";
 import { GarageUpdateNotice } from "../components/UpdateNotice.tsx";
 import type { ProfileSection } from "../components/UserProfile.tsx";
-import { useExpenseImports } from "../features/expenses/ImportSheets.tsx";
+import { useExpenseImports } from "./ImportSheets.tsx";
 import { useExpenseForms, type useSessionDrafts } from "../features/expenses/useExpenseForms.ts";
 import { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
 import { useCarDetails } from "../features/garage/useCarDetails.ts";
-import { useGarageSheets, type ServiceBookOrigin } from "../features/garage/useGarageSheets.ts";
+import { useGarageSheets, type ServiceBookOrigin } from "./useGarageSheets.ts";
 import { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
 import { useMaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
 import { useGarageOnboarding } from "../features/onboarding/useGarageOnboarding.ts";
-import { useOnboardingActions } from "../features/onboarding/useOnboardingActions.ts";
+import { useOnboardingActions } from "./useOnboardingActions.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { accountReadOnly, useGarageAccess } from "../lib/garage-access.tsx";
@@ -34,7 +34,7 @@ import {
 } from "../mobile/context.ts";
 import type { WorkspaceSession } from "../lib/workspace-session.ts";
 import type { ComposeKind } from "../mobile/draft.ts";
-import MobileShell from "../mobile/Workspace.tsx";
+import MobileShell from "./Workspace.tsx";
 import { useMileageForecastRefresh } from "../lib/queries/car.ts";
 import { loadingShell } from "./GarageEmptyState.tsx";
 import type { PrimaryTabId } from "./WorkspaceChrome.tsx";
@@ -42,7 +42,7 @@ import { WorkspaceSheetNotice, WorkspaceToast } from "./WorkspaceNotifications.t
 import { CommandSearch, WorkspaceServiceBook, WorkspaceSheets, useWorkspaceSheetHost } from "./WorkspaceSheets.tsx";
 import { useLaunchLinkEffect } from "./useLaunchLinkEffect.ts";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation.ts";
-import { useWorkspaceViewport } from "./useWorkspaceViewport.ts";
+import { useWorkspaceViewport } from "../lib/useWorkspaceViewport.ts";
 
 const WorkspaceToolsPanel = lazy(() => import("./WorkspaceToolsPanel.tsx").then(m => ({ default: m.WorkspaceToolsPanel })));
 
