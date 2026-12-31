@@ -26,9 +26,10 @@ test("в режиме просмотра расход можно прочита�
   await form.getByRole("button", { name: "Закрыть" }).click();
   await expect(form).toBeHidden();
   await openJournal(page);
-  await page.getByRole("button", { name: /Мойка кузова.*Просмотр расхода/ }).click();
-  await expect(form.getByLabel("Заметка")).toHaveValue("Мойка кузова");
-  await expect(form.getByRole("button", { name: "Сохранить", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /Мойка кузова/ }).click();
+  const details = page.getByRole("dialog", { name: "Мойка" });
+  await expect(details).toContainText("Мойка кузова");
+  await expect(details.getByRole("button", { name: /Сохранить|Изменить|Удалить/ })).toHaveCount(0);
 });
 
 test("форма расхода связывает ошибку с полем и сохраняет только исправленную запись", async ({ page }) => {

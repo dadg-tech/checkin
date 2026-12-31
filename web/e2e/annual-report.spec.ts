@@ -28,12 +28,20 @@ test("yearly shares are aggregate-only and the consumption comparison respects p
   }
   await page.goto("/?campaign=personal#secret");
   await openAnalytics(page);
+  await page.locator(".money-fuel-stats").click();
   const alert = page.locator("details").filter({ hasText: "Отклонения расхода топлива" });
   await alert.locator("summary").click();
   await expect(alert.getByRole("listitem")).toHaveCount(1);
   await expect(alert.getByRole("listitem")).toContainText("+25%");
+  await page.keyboard.press("Escape");
 
-  await page.getByRole("group", { name: "Период сводки" }).getByRole("button", { name: "Год", exact: true }).click();
+  const annualOpener = page.locator('[data-report="annual"]');
+  const showReport = page.locator("[data-show-report]");
+  await expect(annualOpener.or(showReport).first()).toBeVisible();
+  if (!await annualOpener.isVisible() && await showReport.isVisible()) {
+    await showReport.click();
+  }
+  await annualOpener.click();
   const report = page.locator(".annual-report");
   await report.locator("summary").click();
   const preview = await report.locator(".annual-report-preview").innerText();

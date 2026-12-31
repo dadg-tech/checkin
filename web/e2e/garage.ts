@@ -255,9 +255,11 @@ export async function chooseCostMode(page: Page, mode: "cash" | "ownership") {
     return;
   }
   if (!await ownership.isVisible()) {
-    const opener = page.getByRole("button", { name: /^(Аналитика и выписки|Analytics and statements)$/ });
-    if (!await opener.isVisible() && await page.locator("[data-show-report]").isVisible()) {
-      await page.locator("[data-show-report]").click();
+    const opener = page.getByRole("button", { name: /^(Аналитика и выписки|Analytics & statements)$/ });
+    const showReport = page.locator("[data-show-report]");
+    await expect(opener.or(showReport).first()).toBeVisible();
+    if (!await opener.isVisible() && await showReport.isVisible()) {
+      await showReport.click();
     }
     await opener.click();
     await page.getByRole("button", { name: /^(Стоимость владения|Ownership cost)/ }).click();

@@ -102,7 +102,8 @@ test.describe("офлайн-очередь с service worker", () => {
   await expect(carSheet).toBeHidden();
 
   await openServiceSection(page, "Проблемы");
-  await page.getByRole("button", { name: /Дневник симптомов/ }).click();
+  await page.getByRole("button", { name: "Инструменты сервиса" }).click();
+  await page.getByRole("button", { name: /Симптомы и записи/ }).click();
   const symptoms = page.getByRole("dialog", { name: "Симптомы" });
   await symptoms.getByRole("button", { name: "+ Запись" }).click();
   const symptomForm = page.getByRole("dialog", { name: "Новая запись" });
@@ -348,7 +349,8 @@ test.describe("офлайн-симптомы с service worker", () => {
   await expect(offline.getByRole("button", { name: "Обновить" })).toBeVisible();
   await offline.locator("summary").click();
   await openServiceSection(page, "Проблемы");
-  await page.getByRole("button", { name: /Дневник симптомов/ }).click();
+  await page.getByRole("button", { name: "Инструменты сервиса" }).click();
+  await page.getByRole("button", { name: /Симптомы и записи/ }).click();
   const symptoms = page.getByRole("dialog", { name: "Симптомы" });
   await symptoms.getByRole("button", { name: "+ Запись" }).click();
   const form = page.getByRole("dialog", { name: "Новая запись" });

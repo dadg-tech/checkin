@@ -4,6 +4,6 @@
     "components/WarrantyPanel.tsx -> features/expenses/AttachmentSection.tsx",
     "components/ownership/Parts.tsx -> features/expenses/AttachmentSection.tsx",
     "features/expenses/sheet/MobileExpenseSheetView.tsx -> mobile/Dictation.tsx",
-    "features/expenses/sheet/MobileExpenseSheetView.tsx -> mobile/ui.tsx"
+    "features/expenses/sheet/MobileExpenseSheetView.tsx -> mobile/MobileSheet.tsx"
   ]
 }

@@ -136,7 +136,7 @@ test("пропуск настройки сохраняется, а календ�
 
   await page.reload();
   const overview = await openActivationOverview(page);
-  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
+  await expect(overview.getByRole("button", { name: /^Пробег/ }).first()).toBeVisible();
   await expect(start).toHaveCount(0);
   await page.getByRole("button", { name: /Добавить первый расход/ }).click();
   const expense = page.getByRole("dialog", { name: "Новый расход" });
@@ -203,7 +203,7 @@ test("чек-лист активации обновляется по реаль�
   })).toBeOK();
   await page.reload();
   const overview = await openActivationOverview(page);
-  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
+  await expect(overview.getByRole("button", { name: /^Пробег/ }).first()).toBeVisible();
   await expect(checklist).toHaveCount(0);
 });
 
@@ -220,7 +220,7 @@ test("скрытие чек-листа активации сохраняется
 
   await page.reload();
   const overview = await openActivationOverview(page);
-  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
+  await expect(overview.getByRole("button", { name: /^Пробег/ }).first()).toBeVisible();
   await expect(checklist).toHaveCount(0);
 });
 
@@ -255,7 +255,7 @@ test("существующий пользователь видит баннер 
 
   await page.reload();
   const overview = await openActivationOverview(page);
-  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
+  await expect(overview.getByRole("button", { name: /^Пробег/ }).first()).toBeVisible();
   await expect(banner).toHaveCount(0);
 });
 

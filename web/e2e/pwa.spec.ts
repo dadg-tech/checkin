@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { closeProfile, expect, expenseAmount, expenseSave, openProfile, openQuickActions, test } from "./garage.ts";
+import { closeProfile, expect, expenseAmount, expenseSave, openExpense, openProfile, test } from "./garage.ts";
 
 async function openSettings(page: Page) {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -71,7 +71,7 @@ offlineTest("a pending offline expense delays the synthetic update until sync su
   await context.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   await expect(page.locator(".app-canvas")).toHaveAttribute("data-has-offline", "true");
-  await (await openQuickActions(page)).getByRole("button", { name: "Мойка" }).click();
+  await openExpense(page);
   await expenseAmount(page).fill("801");
   await expenseSave(page).click();
   await expect(page.locator(".offline-banner")).toContainText("Ждёт отправки · 1");

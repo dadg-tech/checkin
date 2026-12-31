@@ -41,6 +41,7 @@ const MarketPrices = lazy(() => import("../components/MarketPrices.tsx").then(m 
 const ExpenseComparison = lazy(() => import("../components/ExpenseComparison.tsx").then(m => ({ default: m.ExpenseComparison })));
 const OwnershipCostView = lazy(() => import("../components/OwnershipCostView.tsx").then(m => ({ default: m.OwnershipCostView })));
 const FuelTrend = lazy(() => import("../components/FuelTrend.tsx").then(m => ({ default: m.FuelTrend })));
+const RecurringDueBanner = lazy(() => import("../components/RecurringDueBanner.tsx").then(m => ({ default: m.RecurringDueBanner })));
 
 const percent = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const axisLabel = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
@@ -617,6 +618,9 @@ const ExpenseOverview = memo(function ExpenseOverview({
         {panel === "report" && reports}
       </div>}
       <PendingDraftsQueue />
+      <Suspense fallback={null}>
+        <RecurringDueBanner enabled={isOnline && !isArchived} />
+      </Suspense>
       <div className="money-overview-summary" {...monthSwipe}>
         {compact && !showSummary && <span className="spend-month">
           <span aria-hidden={!!picker}>{moneyMonth(month, "heading")}</span>{picker}{picker && <Glyph name="chevron-down" className="sm" />}

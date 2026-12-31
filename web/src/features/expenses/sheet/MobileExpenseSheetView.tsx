@@ -16,7 +16,8 @@ import { formatKopecks, formatOdometerKm, volumeUnit } from "../../../lib/money.
 import { AnimatedMoney } from "../../../ui/Number.tsx";
 import { fromMetric, toMetric, type regional } from "../../../lib/regional.ts";
 import { ExpenseDictation } from "../../../mobile/Dictation.tsx";
-import { Glyph, MobileSheet } from "../../../mobile/ui.tsx";
+import { Glyph } from "../../../ui/Icon.tsx";
+import { MobileSheet } from "../../../mobile/MobileSheet.tsx";
 import { ExpenseAnomalyGuard, ExpenseDeleteConfirmation } from "./ExpenseAnomalyGuard.tsx";
 import { ExpenseFuelInsight, type ExpenseFieldProps } from "./ExpenseReadingsFields.tsx";
 import {
