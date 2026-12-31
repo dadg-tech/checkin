@@ -17,15 +17,14 @@ interface NavigationOptions {
   setTab: (tab: TabId) => void;
   scrollRef: RefObject<HTMLElement | null>;
   journal: Pick<ReturnType<typeof useExpenseJournal>, "month" | "showHistory" | "setHistoryOpen" | "setMonth" | "setJournalCategory" | "setLinkedExpenseId">;
-  sheets: Pick<GarageSheetsState, "anySheetOpen" | "serviceBookOpen" | "setLinkedItemId" | "rememberSheetOpener">;
-  anySheetOpen: boolean;
+  sheets: Pick<GarageSheetsState, "anySheetOpen" | "setLinkedItemId" | "rememberSheetOpener">;
   tgReadyTick: number;
   inMiniApp: boolean;
 }
 
-export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, journal, sheets, anySheetOpen, tgReadyTick, inMiniApp }: NavigationOptions) {
+export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, journal, sheets, tgReadyTick, inMiniApp }: NavigationOptions) {
   const { month, showHistory, setHistoryOpen, setMonth, setJournalCategory, setLinkedExpenseId } = journal;
-  const { serviceBookOpen, setLinkedItemId, rememberSheetOpener } = sheets;
+  const { anySheetOpen, setLinkedItemId, rememberSheetOpener } = sheets;
   const [autoOpenMaintenancePlan, setAutoOpenMaintenancePlan] = useState(false);
   const [pendingScrollTires, setPendingScrollTires] = useState(false);
   const filters = useMemo<Partial<TabFilters>>(() => ({}), []);
@@ -112,7 +111,7 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
     scrollRef.current?.focus({ preventScroll: true });
   }, [handleTabChange, page, route, scrollRef, showHistory]);
 
-  const canGoBack = !anySheetOpen && !sheets.anySheetOpen && !serviceBookOpen &&
+  const canGoBack = !anySheetOpen &&
     (!!route.previous || showTools || page === "journal");
   useWorkspaceHistory(!inMiniApp, route, showHistory, back, (target, history) => {
     scrollRef.current?.focus({ preventScroll: true });

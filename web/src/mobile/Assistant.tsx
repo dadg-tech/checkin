@@ -22,7 +22,7 @@ import { zoneNames } from "../lib/service-map.ts";
 import { stopResponse, useAssistantSession, type ChatTurn } from "./AssistantSession.ts";
 import { followUpKeys, type FollowUpKey } from "./assistant-followups.ts";
 import { GlassButton, glassSurface } from "../ui/GlassSurface.tsx";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { Dictation } from "./Dictation.tsx";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import { usePull } from "./usePull.ts";
@@ -80,12 +80,14 @@ function HistoryTrigger({ recent, open, onOpen }: { recent: string; open: boolea
 }
 
 function Chat() {
-  const mobile = useMobile();
-  const wide = mobile.platform !== "mobile";
+  const { platform, demoGarage, car, isOnline, readOnly } = useWorkspaceSession();
+  const { openGarage, openComposer, notify } = useWorkspaceNavigationContext();
+  const { forms } = useWorkspaceFeatures();
+  const wide = platform !== "mobile";
   const { api, currency } = useCarScope();
   const { bmw } = useModuleFeatures();
   const provider = useAssistantProvider();
-  const starters = useAssistantStarters(mobile.demoGarage);
+  const starters = useAssistantStarters(demoGarage);
   const { session, read, update, updateTurn, run } = useAssistantSession();
   const { current, history } = session;
   const [question, setQuestion] = useState(session.draft);
@@ -102,7 +104,7 @@ function Chat() {
   const busy = pending(last);
   const review = provider && reviewDraft?.provider === provider && reviewDraft.turnId === last?.id ? reviewDraft : undefined;
   const reviewError = review && reviewErrorState?.turnId === review.turnId ? reviewErrorState.message : "";
-  const carName = displayCarName(mobile.car.name);
+  const carName = displayCarName(car.name);
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
@@ -194,7 +196,7 @@ function Chat() {
 
   function retry(turn: ChatTurn) {
     const latest = read()?.current.at(-1);
-    if (!mobile.isOnline || latest?.id !== turn.id || !latest.error) return;
+    if (!isOnline || latest?.id !== turn.id || !latest.error) return;
     updateTurn(turn.id, previous => ({ ...previous, error: undefined }));
     void answerTurn(turn);
   }
@@ -222,7 +224,7 @@ function Chat() {
 
   async function explain() {
     const latest = read()?.current.at(-1);
-    if (!review || !provider || !mobile.isOnline || !latest || latest.id !== review.turnId || pending(latest) || !review.question.trim()) return;
+    if (!review || !provider || !isOnline || !latest || latest.id !== review.turnId || pending(latest) || !review.question.trim()) return;
     const turnId = review.turnId;
     setReviewErrorState(undefined);
     updateTurn(turnId, previous => ({ ...previous, explaining: true }));
@@ -257,7 +259,7 @@ function Chat() {
 
   return <>
     {wide ? <header className="ask-head">
-      <button type="button" data-action="garage-list" aria-haspopup="dialog" onClick={mobile.openGarage}
+      <button type="button" data-action="garage-list" aria-haspopup="dialog" onClick={openGarage}
         aria-label={t("Assistant.carsCarNameSelected", { carName: carName })}>
         <span>{carName}</span> <Glyph name="chevron-right" />
       </button>
@@ -304,7 +306,7 @@ function Chat() {
             {turn.error && <div className="bubble bot">
               <span role="alert">{turn.error}</span>
               {latest && <div className="bubble-chips">
-                {mobile.isOnline
+                {isOnline
                   ? <button className="bubble-chip" type="button" onClick={() => retry(turn)}>{t("App.retry")}</button>
                   : <span role="status">{t("Assistant.retryWhenOnline")}</span>}
               </div>}
@@ -313,9 +315,9 @@ function Chat() {
               <span className="who">{answer.source}</span>{answer.text}
               {(answer.links?.length || canExplain || answer.estimateText != null || suggest.length) ? <div className="bubble-chips">
                 {answer.links?.map(link => <a key={link.url + link.title} className="bubble-chip" href={link.url} target="_blank" rel="noreferrer">{link.title}</a>)}
-                {canExplain && <button type="button" className="bubble-chip" disabled={busy || !mobile.isOnline}
+                {canExplain && <button type="button" className="bubble-chip" disabled={busy || !isOnline}
                   onClick={() => startReview(turn)}>{t("Assistant.discussWithAI")}</button>}
-                {answer.estimateText != null && <button type="button" className="bubble-chip" onClick={() => mobile.forms.openMaintenanceSheet({
+                {answer.estimateText != null && <button type="button" className="bubble-chip" onClick={() => forms.openMaintenanceSheet({
                   kind: "ownership", section: "estimate", estimateText: answer.estimateText,
                 })}>
                   {t("Assistant.openEstimate")}
@@ -349,7 +351,7 @@ function Chat() {
     </div>
     <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question, { fromDraft: true }); }}>
       <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"
-        disabled={mobile.readOnly} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
+        disabled={readOnly} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
       <div className="ask-field" data-pending={busy || undefined}>
         {!busy && <button type="button" data-chat-voice aria-label={t("Assistant.dictateAQuestion")} aria-haspopup="dialog" onClick={() => setPanel("voice")}>
           <Glyph name="waveform" />
@@ -405,17 +407,17 @@ function Chat() {
       <p className="mobile-empty">{t("Assistant.historyClearsWhenYouReloadOrCloseThe")}</p>
     </MobileSheet>}
     {panel === "record" && <MobileSheet title={t("Assistant.addToJournal")} onClose={() => setPanel(null)}>
-      {!mobile.isOnline && <p className="own-note" role="status">{t("R5Capture.filesOffline")}</p>}
+      {!isOnline && <p className="own-note" role="status">{t("R5Capture.filesOffline")}</p>}
       {recordOptions.map(([source, icon, russian, english]) => <button type="button" className="auto-row" data-entry={source}
-        key={source} disabled={source !== "text" && !mobile.isOnline} onClick={() => {
+        key={source} disabled={source !== "text" && !isOnline} onClick={() => {
         setPanel(null);
-        mobile.openComposer(source);
+        openComposer(source);
       }}><Glyph name={icon} /><span>{t(russian, english)}</span></button>)}
     </MobileSheet>}
     {panel === "voice" && <Dictation onText={finishVoice} onCancel={() => setPanel(null)} onError={(message, partial) => {
       if (partial.trim()) finishVoice(partial);
       else setPanel(null);
-      mobile.notify(message);
+      notify(message);
     }} />}
     {review && <MobileSheet title={t("Assistant.reviewBeforeSending")} busy={busy} onClose={() => setReview(undefined)}>
       <div className="ownership">
@@ -425,10 +427,10 @@ function Chat() {
           {busy && <><div className="own-note" role="status">{t("Assistant.waitingForTheAIResponse")}</div>
             <button type="button" onClick={() => stopResponse(review.turnId)}>{t("Assistant.stopResponse")}</button></>}
           {reviewError && <div className="own-error" role="alert">{reviewError}</div>}
-          {!mobile.isOnline && !reviewError && <div className="own-note" role="status">{t("api.youReOfflineCheckYourConnectionAndTry")}</div>}
+          {!isOnline && !reviewError && <div className="own-note" role="status">{t("api.youReOfflineCheckYourConnectionAndTry")}</div>}
           <div className="own-row">
             <button type="button" disabled={busy} onClick={() => setReview(undefined)}>{t("Assistant.cancel")}</button>
-            <button type="submit" className="own-primary" disabled={busy || !mobile.isOnline || !review.question.trim()}>{t("Assistant.sendToAI")}</button>
+            <button type="submit" className="own-primary" disabled={busy || !isOnline || !review.question.trim()}>{t("Assistant.sendToAI")}</button>
           </div>
         </form>
       </div>

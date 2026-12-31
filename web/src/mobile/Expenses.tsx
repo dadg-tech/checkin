@@ -21,7 +21,7 @@ import { hasFreshMileage } from "./ServiceData.ts";
 import { BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
-import { type MobileWorkspace, useMobile } from "./context.ts";
+import { type MobileWorkspace, useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import {
   buildEmptyExpenseTemplates,
   latestOtherMonth,
@@ -64,9 +64,9 @@ const annualRow = "flex justify-between gap-3 py-2.5 [border-top:1px_solid_var(-
 const annualValue = "font-[number:var(--weight-semibold)] text-right wrap-anywhere max-w-[60%]";
 
 function AnnualSheet({ month, onClose }: { month: string; onClose: () => void }) {
-  const mobile = useMobile();
+  const { car, isOnline } = useWorkspaceSession();
+  const { sheets } = useWorkspaceFeatures();
   const { canWriteNonFuel } = useGarageAccess();
-  const { car } = mobile;
   const { currency } = useCarScope();
   const query = useSummaryQuery(month, true, "year");
   const report = query.data;
@@ -91,13 +91,13 @@ function AnnualSheet({ month, onClose }: { month: string; onClose: () => void })
         <p className="tnum">{formatKopecks(report.totalKopecks, { currency })} ÷ {formatOdometerKm(km)} {exactDistance && cost === unitCost ? "=" : "≈"} {formatKopecks(cost, { currency, alwaysShowKopecks: true })}</p>
       </details> : <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="m-0">{hasDistance ? t("Expenses.partialDistance") : t("Expenses.recordMileageToCalculateCostPerDistance")}</p>
-        {canWriteNonFuel && <button type="button" className="btn-ghost min-h-tap" onClick={() => { onClose(); mobile.sheets.handleOpenCarSheet("odometer"); }}>{t("Home.setMileage")}</button>}
+        {canWriteNonFuel && <button type="button" className="btn-ghost min-h-tap" onClick={() => { onClose(); sheets.handleOpenCarSheet("odometer"); }}>{t("Home.setMileage")}</button>}
       </div>}
       <Suspense fallback={<p role="status">{loading}</p>}>
         <AnnualReport summary={report} currency={currency} />
         <RecapButton summary={report} closeAnnual={onClose} />
       </Suspense>
-    </div> : query.isError || query.isPaused ? <MoneyLoadError message={t("Expenses.annualLoadFailed")} offline={query.isPaused || !mobile.isOnline} retrying={query.isFetching} retry={() => void query.refetch()} /> : <p className="mobile-empty" role="status">{loading}</p>}
+    </div> : query.isError || query.isPaused ? <MoneyLoadError message={t("Expenses.annualLoadFailed")} offline={query.isPaused || !isOnline} retrying={query.isFetching} retry={() => void query.refetch()} /> : <p className="mobile-empty" role="status">{loading}</p>}
   </MobileSheet>;
 }
 
@@ -246,7 +246,8 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency,
 });
 
 function FuelStatsSheet({ month, onClose, history }: { month: string; onClose: () => void; history: ReturnType<typeof useExpenseHistoryQuery> }) {
-  const { expenses, isOnline } = useMobile();
+  const { isOnline } = useWorkspaceSession();
+  const { expenses } = useWorkspaceFeatures();
   return <MobileSheet title={t("Expenses.fuelStats")} onClose={onClose}>
     <div className="expenses-dashboard">
       <Suspense fallback={<p role="status">{t("FuelTrend.loadingFuelTrends")}</p>}>
@@ -261,7 +262,8 @@ function FuelStatsSheet({ month, onClose, history }: { month: string; onClose: (
 }
 
 function OwnershipDetails({ month, onClose }: { month: string; onClose: () => void }) {
-  const { car, user, forms, isOnline } = useMobile();
+  const { car, user, isOnline } = useWorkspaceSession();
+  const { forms } = useWorkspaceFeatures();
   const summary = useSummaryQuery(month);
   const market = useMarketQuery();
   const passport = useCarPassportQuery(isOnline);
@@ -282,7 +284,9 @@ function OwnershipDetails({ month, onClose }: { month: string; onClose: () => vo
 }
 
 function AnalyticsTools({ onClose, month }: { onClose: () => void; month: string }) {
-  const { forms, openBank, openCsvImport, isOnline, sheets } = useMobile();
+  const { isOnline } = useWorkspaceSession();
+  const { openBank, openCsvImport } = useWorkspaceNavigationContext();
+  const { forms, sheets } = useWorkspaceFeatures();
   const { canWriteNonFuel } = useGarageAccess();
   const { currency } = useCarScope();
   const [detail, setDetail] = useState<"ownership" | "compare" | null>(null);
@@ -338,11 +342,12 @@ function AnalyticsTools({ onClose, month }: { onClose: () => void; month: string
 }
 
 export default function Expenses() {
+  const { selectedCar, car, readOnly, canAddExpense, manageCar, isArchived, isOnline, platform } = useWorkspaceSession();
+  const { journal, forms, expenses } = useWorkspaceFeatures();
   const {
-    selectedCar, car, journal, openImportedJournal: openJournalMonth, forms, expenses,
-    openJournal, openExpense, readOnly, canAddExpense, manageCar, isArchived, isOnline, platform,
-    openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
-  } = useMobile();
+    openImportedJournal: openJournalMonth, openJournal, openExpense, openExpenseCategory, openExpenseTemplate,
+    openReceipt, openBank, openCsvImport, openLastOrder,
+  } = useWorkspaceNavigationContext();
   const role = resolveOnboardingRole({
     manageCar,
     editor: selectedCar.accessRole === "editor",

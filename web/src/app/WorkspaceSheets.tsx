@@ -5,7 +5,7 @@ import { LazySheet } from "../components/LazySheet.tsx";
 import { GarageSheets } from "./GarageSheets.tsx";
 import { useCarScope } from "../lib/car-scope.ts";
 import { t } from "../lib/i18n.ts";
-import { useMobile } from "../mobile/context.ts";
+import { useWorkspaceSession } from "../mobile/context.ts";
 import { DocumentInboxSheet } from "../mobile/DocumentInboxSheet.tsx";
 import { MobileSheet } from "../mobile/ui.tsx";
 import { useSheetTelegramBack } from "../ui/useDiscardChanges.tsx";
@@ -36,7 +36,7 @@ export function useWorkspaceSheetHost() {
 }
 
 export function CommandSearch({ close }: { close: () => void }) {
-  const { platform, car } = useMobile();
+  const { platform, car } = useWorkspaceSession();
   const [query, setQuery] = useState("");
   const [inbox, setInbox] = useState(false);
   const input = useRef<HTMLInputElement>(null);

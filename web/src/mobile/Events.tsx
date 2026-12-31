@@ -11,7 +11,7 @@ import { formatOdometerKm } from "../lib/money.ts";
 import { isStandaloneMode } from "../infrastructure/browserPlatform.ts";
 import { documentSummary, mostUrgent, newNotification, type EventTiming } from "./eventSummary.ts";
 import { usePull } from "./usePull.ts";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import type { DocumentsRequest } from "./Documents.tsx";
 import { currentOsago } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
@@ -63,7 +63,8 @@ function EventDrawer({ events, unread, ready, status, standalone, open, show }: 
   events: EventRow[]; unread: ReadonlySet<string>; ready: boolean; status?: string;
   standalone: boolean; open: boolean; show: () => void;
 }) {
-  const { scrollRef, sheets } = useMobile();
+  const { scrollRef } = useWorkspaceNavigationContext();
+  const { sheets } = useWorkspaceFeatures();
   const drawer = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const suppressClick = usePull(trigger, !open, show, "events");
@@ -156,7 +157,9 @@ export function Events({ sources, records, parking, trip, policies, items, onOpe
   sources: EventSource[]; records?: MobileRecords;
   parking?: ParkingSession | null; trip?: Trip | null; policies?: InsurancePolicy[]; items?: MaintenanceItem[]; onOpenDocument: (request: DocumentsRequest) => void;
 }) {
-  const { platform, inMiniApp, navigate, openParking, forms, maintenance, isOnline, isArchived, notify } = useMobile();
+  const { platform, inMiniApp, isOnline, isArchived } = useWorkspaceSession();
+  const { navigate, openParking, notify } = useWorkspaceNavigationContext();
+  const { forms, maintenance } = useWorkspaceFeatures();
   const { canWriteNonFuel } = useGarageAccess();
   const { api, key } = useCarScope();
   const client = useQueryClient();

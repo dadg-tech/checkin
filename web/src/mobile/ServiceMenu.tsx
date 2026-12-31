@@ -4,7 +4,7 @@ import { t } from "../lib/i18n.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { Popover } from "../ui/Popover.tsx";
 import { SheetHost } from "../ui/SheetHost.ts";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { ServicePlanSheet } from "./ServicePlan.tsx";
 import { ServiceTools } from "./ServiceTools.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
@@ -16,7 +16,7 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
   const first = useRef<HTMLButtonElement>(null);
   const viewport = host?.viewport;
   const register = host?.registerOpenSheet;
-  const { platform } = useMobile();
+  const { platform } = useWorkspaceSession();
   const wide = platform !== "mobile";
   const workHint = !wide ? t("Service.alreadyDone") : undefined;
   const planHint = !wide ? t("Service.stillToDo") : undefined;
@@ -58,7 +58,8 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
 }
 
 export function ServiceMenu({ onClose, opener = "[data-service-pencil]" }: { opener?: string; onClose: () => void }) {
-  const { notify, goalActivation, selectServiceTab } = useMobile();
+  const { notify, selectServiceTab } = useWorkspaceNavigationContext();
+  const { goalActivation } = useWorkspaceFeatures();
   const { canWriteNonFuel } = useGarageAccess();
   const [action, setAction] = useState<"plan" | "work" | "tools">();
   const host = useContext(SheetHost);

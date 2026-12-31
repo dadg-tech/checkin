@@ -19,7 +19,7 @@ import { regional } from "../lib/regional.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { buildPartsAppHref } from "../lib/shop-links.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
-import { useMobile, type Setting } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession, type Setting } from "./context.ts";
 import { MobileSheet } from "./MobileSheet.tsx";
 import { SettingsTheme } from "./SettingsTheme.tsx";
 import { AvatarImage, Glyph, MobileHead } from "./ui.tsx";
@@ -95,8 +95,9 @@ function SettingsSheet({ section, children, close }: { section: Row; children: R
 }
 
 function Settings({ installState, renderProfile, botUsername, canInvite, onImportCsv }: MoreProps) {
-  const { user, selectedCar, isOnline, car, manageCar, back, platform, openImportedJournal,
-    setting, openSetting, billingEnabled, showInstall } = useMobile();
+  const { user, selectedCar, isOnline, car, manageCar, platform } = useWorkspaceSession();
+  const { back, openImportedJournal, setting, openSetting } = useWorkspaceNavigationContext();
+  const { billingEnabled, showInstall } = useWorkspaceFeatures();
   const communityUrl = useAppInfo()?.communityUrl;
   const supportUrl = useSupportUrl("profile");
   const { owner, rubles, canSetUpMail, mail, mailUnconfigured, hasDrafts, channels, loadError,
@@ -219,7 +220,7 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
 }
 
 function RemindersSummary() {
-  const { user, isOnline } = useMobile();
+  const { user, isOnline } = useWorkspaceSession();
   const { channels, loadError } = useNotificationChannels(user.id, isOnline);
   const noEvents = user.notifications && !Object.entries(user.notifications).some(([key, active]) => key !== "aiInsights" && active);
   if (!isOnline) return <small>{t("More.offline")}</small>;
@@ -239,7 +240,8 @@ function RoadSummary({ carId }: { carId: number }) {
 }
 
 function Marketplace() {
-  const { back, selectedCar, isOnline } = useMobile();
+  const { selectedCar, isOnline } = useWorkspaceSession();
+  const { back } = useWorkspaceNavigationContext();
   return <>
     <MobileHead title={t("More.marketplace")} sub={carChoiceLabel(selectedCar)} onBack={back} />
     <LazyPanel load={loadParts} componentProps={{}} retryDisabled={!isOnline}
@@ -249,7 +251,9 @@ function Marketplace() {
 }
 
 export default function More(props: MoreProps) {
-  const { page, platform, car, navigate, openGarage, openProfile, setting, openSetting, canChooseGoal, showGoalPrompt, goalActivation, runOnboardingAction, sheets } = useMobile();
+  const { platform, car } = useWorkspaceSession();
+  const { page, navigate, openGarage, openProfile, setting, openSetting } = useWorkspaceNavigationContext();
+  const { canChooseGoal, showGoalPrompt, goalActivation, runOnboardingAction, sheets } = useWorkspaceFeatures();
   const [panel, setPanel] = useState<"family" | "reminders" | "inbox" | "goal" | null>(null);
   const partsHref = buildPartsAppHref({ carId: car.id });
   if (page === "market") return <Marketplace />;

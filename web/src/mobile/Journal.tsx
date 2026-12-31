@@ -1,32 +1,31 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
 import { GlassButton } from "../ui/GlassSurface.tsx";
-import { VirtualRows, type RowMeasurement } from "../ui/VirtualRows.tsx";
+import { VirtualRows } from "../ui/VirtualRows.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatedMoney } from "../ui/Number.tsx";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Expense, ExpenseCategory, ExpenseListResponse, ServiceLog } from "@shared/types";
-import { RecordByline } from "../components/RecordByline.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
-import { exchangeLabel } from "../lib/exchange.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { LOG_LABELS } from "../lib/maintenance-format.ts";
-import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
+import { formatKopecks } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { expensesOptions, useDeleteExpenseMutation, useExpenseQuery, useSavedPlacesQuery, useSummaryQuery, useUpdateExpenseMutation } from "../lib/queries.ts";
 import { loadSavedPlaces } from "../lib/saved-places.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
-import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
+import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { useMobile } from "./context.ts";
-import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
-import { formatLedgerFlow, moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount, isMoneyRefund } from "./MoneyData.ts";
+import { moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount } from "./MoneyData.ts";
 import {
   batchNeedsDeleteConfirmation, batchRecategorizeBody, canInstantUndoDelete, isBatchSelectable,
   pruneBatchSelection, selectedBatchExpenses, volumeLossCount,
 } from "./journal-batch-model.ts";
+import { JournalBatchBar } from "./JournalBatchBar.tsx";
+import { JournalOperation, JournalServiceLog, operationMeta, type Operation, type QueuedExpense } from "./JournalRow.tsx";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadTripDetails } from "./RoadTripDetails.tsx";
 import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
@@ -38,34 +37,6 @@ const allCategories: ExpenseCategory[] = ["fuel", "service", "wash", "parking", 
 const searchLabel = t("Journal.searchOperations");
 const allPeriods = "all";
 
-interface QueuedExpense {
-  id: number;
-  date: string;
-  datePrecision?: Expense["datePrecision"];
-  createdAt: string;
-  category: ExpenseCategory;
-  amountKopecks: number;
-  liters: number | null;
-  odometerKm: number | null;
-  comment: string;
-  ledgerCurrency?: string;
-  exchange?: Expense["exchange"];
-  queuedStatus: "failed" | "pending";
-}
-
-type Operation = Expense | QueuedExpense;
-
-function operationStatus(entry: Operation) {
-  if ("queuedStatus" in entry) return entry.queuedStatus === "failed" ? t("JournalTab.failedToSend") : t("JournalTab.pending");
-  return isMoneyRefund(entry) ? t("ExpenseRow.refund") : null;
-}
-
-function operationMeta(entry: Operation, today: string | null, currency: string) {
-  return [today && moneyDay(entry.date, today, entry.datePrecision), operationStatus(entry), entry.liters != null && formatLiters(entry.liters),
-    entry.odometerKm != null && formatOdometerKm(entry.odometerKm),
-    entry.exchange && exchangeLabel(entry.exchange, entry.ledgerCurrency ?? currency)].filter(Boolean).join(" · ");
-}
-
 function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
   return {
     results,
@@ -73,103 +44,6 @@ function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
     queryError: results.find(result => !result.data && (result.isError || result.isPaused)),
     items: results.flatMap(result => result.data?.items ?? []),
   };
-}
-
-function JournalOperation({ measurement, entry, today, currency, work, fresh, revealed, selectionMode, selected, active, inline, onReveal, onSelect, onToggleSelect }: {
-  measurement?: RowMeasurement;
-  entry: Operation; today: string; currency: string; work?: string; fresh: boolean; revealed: boolean;
-  selectionMode: boolean; selected: boolean; active: boolean; inline: boolean;
-  onReveal: (id: number | null) => void;
-  onSelect: (opener: HTMLButtonElement, action?: "edit" | "delete") => void;
-  onToggleSelect: () => void;
-}) {
-  const category = moneyCategories[entry.category];
-  const recorded = "attachmentCount" in entry ? entry : null;
-  const { platform, isArchived } = useMobile();
-  const { canChangeExpense } = useGarageAccess();
-  const selectable = Boolean(recorded && canChangeExpense(recorded));
-  const canSwipe = platform === "mobile" && !isArchived && !selectionMode && !!recorded && selectable;
-  const swipe = useHorizontalSwipe(canSwipe, step => onReveal(step > 0 ? entry.id : null), true, "row");
-  const row = useRef<HTMLButtonElement>(null);
-  const morph = useRef<SharedElementHandle | null>(null);
-  const cancelMorph = () => {
-    morph.current?.cancel();
-    morph.current = null;
-  };
-  useLayoutEffect(() => {
-    if (!fresh) return;
-    const el = row.current;
-    if (!el) return;
-    const anchor = consumeAnchor("saved-entry");
-    if (!anchor) return;
-    cancelMorph();
-    morph.current = morphFromRect(el, anchor, { durationMs: 300 });
-    return cancelMorph;
-  }, [fresh]);
-  const open = canSwipe && revealed;
-  const meta = operationMeta(entry, null, currency);
-  const attachments = recorded?.attachmentCount ?? 0;
-  return <div {...measurement} className="journal-item" data-fresh={fresh || undefined} data-revealed={open || undefined}
-    data-selection-mode={selectionMode || undefined}
-    data-selectable={selectionMode ? (selectable ? "true" : "false") : undefined}
-    data-selected={selectionMode && selected || undefined}
-    {...swipe} onPointerDown={event => { cancelMorph(); swipe.onPointerDown(event); }}>
-    <button ref={row} type="button" className={`op-row${active ? " is-selected" : ""}`} data-op={entry.id}
-      aria-current={active ? "true" : undefined}
-      aria-controls={active ? "journal-operation-details" : undefined}
-      aria-haspopup={selectionMode || inline ? undefined : "dialog"}
-      aria-pressed={selectionMode && selectable ? selected : undefined}
-      disabled={selectionMode && !selectable}
-      onClick={event => {
-        cancelMorph();
-        if (selectionMode) {
-          if (selectable) onToggleSelect();
-          return;
-        }
-        if (open) onReveal(null);
-        else onSelect(event.currentTarget);
-      }}>
-      {selectionMode && selectable && <span className="journal-check grid place-items-center flex-none size-[22px] rounded-full" data-checked={selected || undefined} aria-hidden="true"><Glyph name="check" className="sm" /></span>}
-      <span className={`op-ico tint-${category.key}`} style={{ color: category.color }}><Glyph name={category.glyph} /></span>
-      <div className="op-main">
-        <div className="op-title">{work || category.label}</div>
-        {platform !== "mobile" && <span className="sr-only">{moneyDay(entry.date, today, entry.datePrecision)}</span>}
-        {(meta || attachments > 0) && <div className="op-meta">{meta}
-          {attachments > 0 && <>{meta && " · "}<Glyph name="clip" className="sm" /> <span className="sr-only">{t("Journal.attachments")}</span>{attachments}</>}
-        </div>}
-        {entry.comment.trim() && <div className="op-meta op-comment">{entry.comment.trim()}</div>}
-        <RecordByline author={recorded?.createdBy} />
-      </div>
-      <span className="op-amt">{formatLedgerFlow(signedMoneyAmount(entry), entry.ledgerCurrency ?? currency)}</span>
-    </button>
-    {canSwipe && <div className="journal-actions" inert={!open} aria-hidden={!open}>
-      <button type="button" aria-label={t("ExpenseSheet.change")} title={t("ExpenseSheet.change")}
-        onClick={() => row.current && onSelect(row.current, "edit")}><Glyph name="edit" /></button>
-      <button type="button" aria-label={t("MoneyExpenseDetails.delete")} title={t("MoneyExpenseDetails.delete")}
-        onClick={() => row.current && onSelect(row.current, "delete")}><Glyph name="trash" /></button>
-    </div>}
-  </div>;
-}
-
-function JournalServiceLog({ measurement, log, workshops, selectionMode, onOpen }: {
-  measurement?: RowMeasurement;
-  log: ServiceLog; workshops: string[] | undefined; selectionMode: boolean; onOpen: (opener: HTMLButtonElement) => void;
-}) {
-  const category = moneyCategories.service;
-  const meta = [LOG_LABELS[log.kind], ...(workshops ?? [])].filter(Boolean).join(" · ");
-  return <div {...measurement} className="journal-item" data-selection-mode={selectionMode || undefined} data-selectable={selectionMode ? "false" : undefined}>
-    <button type="button" className="op-row" aria-haspopup={selectionMode ? undefined : "dialog"} disabled={selectionMode}
-      onClick={event => onOpen(event.currentTarget)}>
-      <span className={`op-ico tint-${category.key}`} style={{ color: category.color }}><Glyph name={category.glyph} /></span>
-      <div className="op-main">
-        <div className="op-title">{log.title}</div>
-        <div className="op-meta">{meta}</div>
-        {log.comment && <div className="op-meta op-comment">{log.comment}</div>}
-        <RecordByline author={log.createdBy} />
-      </div>
-      <Glyph name="chevron-right" className="sm" />
-    </button>
-  </div>;
 }
 
 function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category" | "search"; readOnly: boolean }) {
@@ -663,27 +537,18 @@ export default function Journal() {
           {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => setCategory(key)}>{moneyCategories[key].label}</button>)}
         </div>}
       </div>
-      {selectionMode && <div className="journal-batch-bar sticky top-0 z-[3] flex flex-wrap items-center justify-between gap-2 my-2 px-3 py-2" role="toolbar" aria-label={t("Journal.batchActions")}>
-        <div className="journal-batch-summary flex-auto flex flex-wrap items-center gap-2">
-          <strong role="status" aria-atomic="true">
-            {t("Journal.selectedCount", { count: selectedEntries.length })}
-            {selectedTotal && <span data-journal-selected-total="">{selectedTotal}</span>}
-          </strong>
-          <button type="button" disabled={batchBusy || selectedEntries.length === editableCount} onClick={() => setSelectedIds(new Set(selectableIds))}>{t("Journal.selectAll")}</button>
-          {selectedEntries.length > 0 && <button type="button" disabled={batchBusy} onClick={() => {
-            setSelectedIds(new Set());
-            selectionToggle.current?.focus({ preventScroll: true });
-          }}>{t("Journal.clearSelection")}</button>}
-          {!compact && done}
-        </div>
-        {selectedEntries.length > 0 && <div className="journal-batch-actions flex flex-wrap items-center gap-2">
-          {canWriteNonFuel && <button type="button" disabled={batchBusy || !isOnline} onClick={() => {
-            setDestructiveCategory(null);
-            setBatchCategoryOpen(true);
-          }}>{t("Journal.changeCategory")}</button>}
-          <button type="button" className="danger" disabled={batchBusy || !isOnline} onClick={requestBatchDelete}><Glyph name="trash" className="sm" /> {t("Journal.delete")}</button>
-        </div>}
-      </div>}
+      {selectionMode && <JournalBatchBar selectedCount={selectedEntries.length} selectedTotal={selectedTotal}
+        editableCount={editableCount} busy={batchBusy} online={isOnline} done={compact ? undefined : done}
+        onSelectAll={() => setSelectedIds(new Set(selectableIds))}
+        onClear={() => {
+          setSelectedIds(new Set());
+          selectionToggle.current?.focus({ preventScroll: true });
+        }}
+        onChangeCategory={canWriteNonFuel ? () => {
+          setDestructiveCategory(null);
+          setBatchCategoryOpen(true);
+        } : undefined}
+        onDelete={requestBatchDelete} />}
       <section className="auto-section mobile-journal-results" aria-label={t("Journal.listOfOperations")} aria-busy={incomplete && !queryError}>
         <div className="mobile-journal-summary" role="status" aria-atomic="true">
           <span data-journal-count="">{incomplete ? (queryError ? "—" : t("Journal.loadingOperations")) : moneyOperationCount(count)}

@@ -1,75 +1,29 @@
 import "../../styles/records.css";
 import "../../styles/secondary.css";
+import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import type { Expense, FuelStats } from "@shared/types";
+import type { ReceiptUpload } from "../../components/ExpenseFeedback.ts";
+import { ExchangeAmount } from "../../components/ExchangeAmount.tsx";
+import { LazySheet } from "../../components/LazySheet.tsx";
+import { useCarScope } from "../../lib/car-scope.ts";
+import { CATEGORIES, getCategoryMeta } from "../../lib/categories.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { t } from "../../lib/i18n.ts";
+import { ledgerLabel } from "../../lib/money.ts";
 import { useMotion } from "../../lib/motion/MotionProvider.tsx";
 import { spring } from "../../lib/motion/presets.ts";
 import { useGridPill } from "../../lib/motion/useGridPill.ts";
-import { ledgerLabel } from "../../lib/money.ts";
-import { readingFormat, regional, toMetric } from "../../lib/regional.ts";
-import { useOptionalWorkspaceSession } from "../../lib/workspace-session.ts";
-import { ExchangeAmount } from "../../components/ExchangeAmount.tsx";
-import { locale, t } from "../../lib/i18n.ts";
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
-import { flushSync } from "react-dom";
-import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelStats, RetentionDraftEvent } from "@shared/types";
-import { getErrorMessage } from "../../lib/api.ts";
-import { useCarScope } from "../../lib/car-scope.ts";
-import { useGarageAccess } from "../../lib/garage-access.tsx";
-import { CATEGORIES, getCategoryMeta } from "../../lib/categories.ts";
-import { todayIso } from "../../lib/date.ts";
-import {
-  createEmptyDraft,
-  draftFromExpense,
-  draftFromTemplate,
-  expenseAmountKopecks,
-  generateIdempotencyKey,
-  repeatExpense,
-  validateExpenseDraft,
-  type ExpenseDraft,
-} from "../../lib/draft.ts";
-import { hasDraftInput, restoreFields, type StoredExpenseDraft } from "../../lib/expense-drafts.ts";
-import { computeFuelRefuelInsight, type ExpenseAnomalyWarning } from "../../lib/expense-anomaly-guard.ts";
 import type { OfflineOperation } from "../../lib/offline-queue-model.ts";
-import { useOfflineQueue } from "../../lib/offline-queue-context.tsx";
-import { rejectedExpense } from "../../lib/offline-queue.ts";
-import {
-  computePricePerLiterKopecks,
-  parseLiters,
-  parseOdometerKm,
-  kopecksToInputString,
-} from "../../lib/money.ts";
-import {
-  useCreateTemplateMutation,
-  useDeleteExpenseMutation,
-  useServiceLogsQuery,
-  useTemplatesQuery,
-  useWorkOrderQuery,
-} from "../../lib/queries.ts";
-import { useSaveExpense } from "./useSaveExpense.ts";
-import { telegramHaptic } from "../../lib/telegram.ts";
-import { validateTemplateDraft } from "../../lib/templates.ts";
+import { useServiceLogsQuery, useTemplatesQuery, useWorkOrderQuery } from "../../lib/queries.ts";
 import { tripDates } from "../../lib/trips.ts";
 import { useExpenseTrips } from "../../lib/useExpenseTrips.ts";
-import { useExpenseDrafts } from "./useExpenseDrafts.ts";
+import { useOptionalWorkspaceSession } from "../../lib/workspace-session.ts";
 import { Icon } from "../../ui/Icon.tsx";
-import type { ReceiptUpload } from "../../components/ExpenseFeedback.ts";
-import { LazySheet } from "../../components/LazySheet.tsx";
-import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
-import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile, type RecognizedReceiptFields, type ReceiptStatus } from "./ReceiptFilePicker.tsx";
+import { ReceiptFilePicker } from "./ReceiptFilePicker.tsx";
 import {
-  anomalySignature,
-  applyRecognizedDraft,
-  canCorrectExpense,
-  detectAppliedReceiptFields,
-  fieldIds,
-  matchesExpense,
-  type AppliedReceiptField,
-  type DraftField,
-  type ExpensePreset,
-  type ExpenseSheetState,
-  type PausedExpense,
+  canCorrectExpense, mobileFieldIds, type DraftField, type ExpensePreset, type ExpenseSheetState, type PausedExpense,
 } from "./sheet/expenseSheetHelpers.ts";
-import { captureAnchor } from "../../lib/motion/sharedElement.ts";
-import type { ReceiptLiftHandle } from "../../lib/motion/fieldLift.ts";
 import {
   ExpenseCommentField,
   ExpenseDateField,
@@ -82,8 +36,7 @@ import {
 } from "./sheet/ExpenseReadingsFields.tsx";
 import { DesktopExpenseSheetView } from "./sheet/DesktopExpenseSheetView.tsx";
 import { MobileExpenseSheetView } from "./sheet/MobileExpenseSheetView.tsx";
-
-import type { ExpenseTemplateValues } from "./sheet/MobileExpenseTemplates.tsx";
+import { useExpenseDraftController } from "./sheet/useExpenseDraftController.ts";
 import "./sheet/ExpenseMobileEntry.css";
 
 export type { ExpensePreset, ExpenseSheetState, PausedExpense };
@@ -92,8 +45,6 @@ const ExpenseTemplatePanel = lazy(() => import("./sheet/ExpenseTemplatePanel.tsx
   .then(m => ({ default: m.ExpenseTemplatePanel })));
 const ReceiptBankMatch = lazy(() => import("../../components/ReceiptBankMatch.tsx").then(m => ({ default: m.ReceiptBankMatch })));
 const ReceiptExpensesSheet = lazy(() => import("./ReceiptExpensesSheet.tsx").then(m => ({ default: m.ReceiptExpensesSheet })));
-const fuelReadingFormat = readingFormat(locale);
-const mobileFieldIds = { ...fieldIds, amount: "rec-amount", liters: "rec-liters", fuelPrice: "rec-price", date: "rec-day", comment: "rec-note" };
 const recordCategories = [
   { id: "fuel", icon: "fuel", label: t("ExpenseSheet.fuel") },
   { id: "wash", icon: "drop", label: t("ExpenseSheet.carWash") },
@@ -152,10 +103,9 @@ export function ExpenseSheet({
   const isEdit = sheetState?.mode === "edit";
   const completion = sheetState?.mode === "edit" && sheetState.fuelMonth ? sheetState.expense : null;
   const { canAddExpense, canChangeExpense, canWriteNonFuel, fuelOnly, readOnly } = useGarageAccess();
-  const { api: carApi, userId, carId, currency } = useCarScope();
+  const scope = useCarScope();
+  const { userId, carId, currency } = scope;
   const replacementFor = sheetState?.mode === "add" ? sheetState.replacementFor : undefined;
-  const original = replacementFor && rejectedExpense(replacementFor);
-  const [replacing, setReplacing] = useState(false);
   const mobile = useOptionalWorkspaceSession();
   const categories = fuelOnly ? fuelCategories : recordCategories;
   const lockedRecord = sheetState?.mode === "edit"
@@ -180,11 +130,6 @@ export function ExpenseSheet({
   const tripOptions = useMemo(() => trips.options.map(trip => <option key={trip.id} value={trip.id}>
     {trip.name} · {trip.endDate ? tripDates(trip) : t("ExpenseSheet.active")}
   </option>), [trips.options]);
-  const [tripChoice, setTripChoice] = useState<number>();
-  const initialTripId = editingExpense?.tripId ?? trips.linked[0]?.id ?? 0;
-  const selectedTripId = tripChoice ?? initialTripId;
-  const tripChanged = selectedTripId !== initialTripId;
-  const lastSentTripId = useRef<number | undefined>(undefined);
   const [detailsMounted, setDetailsMounted] = useState(false);
   const [recordPanel, selectPanel] = useState<"templates" | "details" | null>(null);
   const templates = useTemplatesQuery(mobileEntry && canUseTemplates && !workLinked && recordPanel === "templates");
@@ -195,289 +140,40 @@ export function ExpenseSheet({
   }
   const [dictating, setDictating] = useState(false);
   const [voiceError, setVoiceError] = useState("");
-  const templateNote = useRef<string | undefined>(undefined);
-  const activeTemplate = sheetState?.mode === "add" ? sheetState.template : undefined;
 
-  const [draft, setDraft] = useState<ExpenseDraft>(() => createEmptyDraft("fuel"));
-  const [readyDraftId, setReadyDraftId] = useState<string | null>(null);
-  const local = useExpenseDrafts(replacementFor ? null : sheetState, draft, paused, setPaused, tripChoice);
-  const [showDetails, setShowDetails] = useState(false);
-  const [fullForm, setFullForm] = useState(false);
-  const preset = sheetState?.mode === "add" ? sheetState.preset ?? "full" : "full";
-  const compactFuel = isAdd && !mobileEntry && !fullForm && preset === "fuel" && draft.category === "fuel";
-  const compactWash = isAdd && !mobileEntry && !fullForm && preset === "wash" && draft.category === "wash";
-  const compact = compactFuel || compactWash;
-  const symbol = currency === "RUB" ? "₽" : currency;
-  const queue = useOfflineQueue();
-  const receipt = useReceiptFile(canCapture && currency === "RUB", currency === "RUB");
-  const [bankMatches, setBankMatches] = useState<BankEntry[]>([]);
-  const [splitReceipt, setSplitReceipt] = useState(false);
-  const [savedSplit, setSavedSplit] = useState<{ status: ReceiptStatus; draft: SplitDraft }>();
-  const splitDraft = savedSplit?.status === receipt.status ? savedSplit.draft : undefined;
-  const { file: pendingFile, clear: clearReceipt } = receipt;
-  const receiptSelectRef = useRef(receipt.select);
-  receiptSelectRef.current = receipt.select;
-  const readingReceipt = receipt.status.kind === "reading";
-  const [errorText, setErrorText] = useState<string | null>(null);
-  const [checkedField, setCheckedField] = useState<DraftField | null>(null);
-  const saveErrorRef = useRef<HTMLDivElement>(null);
-  const [canRetry, setCanRetry] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [anomalyWarnings, setAnomalyWarnings] = useState<ExpenseAnomalyWarning[] | null>(null);
-  const anomalyConfirmedRef = useRef<string | null>(null);
-  const anomalyBoxRef = useRef<HTMLDivElement>(null);
-
-  const [templateKey, setTemplateKey] = useState<string | null>(null);
-  const [templateName, setTemplateName] = useState("");
-  const [templateError, setTemplateError] = useState<string | null>(null);
-
-  const amountInputRef = useRef<HTMLInputElement | null>(null);
-  const discardDialog = useRef<HTMLDialogElement>(null);
-  const [litersEdit, setLitersEdit] = useState<{ raw: string; metric: string; unit: typeof regional.volume }>();
-  const submitting = useRef(false);
-  const pendingReceiptLift = useRef<AppliedReceiptField[] | null>(null);
-  const receiptLitersBaseline = useRef("");
-  const receiptLiftHandle = useRef<ReceiptLiftHandle | null>(null);
-  const receiptLiftGeneration = useRef(0);
-
-  function cancelReceiptLift() {
-    receiptLiftGeneration.current += 1;
-    pendingReceiptLift.current = null;
-    receiptLiftHandle.current?.cancel();
-    receiptLiftHandle.current = null;
-  }
-
-  const saveExpense = useSaveExpense();
-  const deleteMutation = useDeleteExpenseMutation();
-  const createTemplateMutation = useCreateTemplateMutation();
-
-  const inboundDraftId = sheetState?.mode === "add" ? sheetState.inboundDraftId : undefined;
-
-  const isBusy =
-    replacing ||
-    saveExpense.isPending ||
-    deleteMutation.isPending ||
-    createTemplateMutation.isPending;
-
-  function trackDraft(event: RetentionDraftEvent) {
-    if (sheetState?.mode === "add") {
-      carApi.recordRetentionEvent({ event, draftId: sheetState.idempotencyKey });
-    }
-  }
-
-  function closeDraft(split = splitDraft) {
-    if (isBusy || submitting.current) return;
-    trackDraft("expense_dismissed");
-    if (replacementFor) { onClose(); return; }
-    // Re-check unverified PDFs locally on resume. Never save an aborted upload callback.
-    const status: ReceiptStatus = receipt.status.kind === "unverified"
-      ? { kind: "reading", mode: "photo", localFile: receipt.status.localFile }
-      : receipt.status;
-    const stored = local.session.current?.flush();
-    if (sheetState?.mode === "add" && (stored || split || pendingFile || (status.kind === "reading" && status.localFile) ||
-      tripChoice !== sheetState.tripId || draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)))) {
-      // A retry must keep its original key even when the form was dismissed.
-      setPaused({
-        mode: "add", category: draft.category, expandDetails: mobileEntry ? recordPanel === "details" : showDetails,
-        tripId: canRetry ? lastSentTripId.current : tripChoice,
-        inboundDraftId: sheetState.inboundDraftId,
-        preset: fullForm ? "full" : sheetState.preset,
-        template: activeTemplate, idempotencyKey: sheetState.idempotencyKey,
-        resume: {
-          draft, file: pendingFile, status, stored, templateId: local.session.current?.templateId,
-          split: split && { draft: split, open: splitReceipt },
-          retryError: canRetry ? errorText ?? undefined : undefined,
-        },
-      });
-    }
-    onClose();
-  }
-
-  function requestClose() {
-    if (discardDialog.current?.open) { discardDialog.current.close(); return; }
-    if (dictating) { setDictating(false); return; }
-    const changedCorrection = sheetState?.mode === "add" && replacementFor &&
-      (draft !== sheetState.resume?.draft || tripChoice !== sheetState.tripId);
-    if (mobileEntry && (changedCorrection || (isEdit && editingExpense && (!matchesExpense(draft, editingExpense) ||
-      tripChanged)))) {
-      discardDialog.current?.showModal();
-      return;
-    }
-    closeDraft();
-  }
-
-  function resumeStored(offer: StoredExpenseDraft) {
-    const entry = local.find(offer);
-    if (!entry || entry.updatedAt !== offer.updatedAt || entry.status !== offer.status) return;
-    const cached = paused?.idempotencyKey === entry.idempotencyKey ? paused : null;
-    if (entry.status === "check" && !cached) return;
-    local.session.current?.discard();
-    if (cached) {
-      onOpen(cached);
-      setPaused(null);
-      return;
-    }
-    onOpen({
-      mode: "add", category: entry.fields.category, preset: "full", expandDetails: true, tripId: entry.tripId,
-      idempotencyKey: entry.idempotencyKey,
-      inboundDraftId: entry.inboundDraftId,
-      resume: {
-        draft: restoreFields(entry), stored: entry, file: null, status: { kind: "idle" }, templateId: entry.templateId,
-        retryError: entry.status === "retry" ? t("ExpenseSheet.noServerConfirmationRetryWithoutCreatingADuplicate") : undefined,
-      },
-    });
-  }
-
-  useLayoutEffect(() => {
-    if (!open || splitReceipt || bankMatches.length) return;
-    back.current = requestClose;
-    return () => { back.current = null; };
+  const controller = useExpenseDraftController({
+    sheetState, paused, setPaused, onOpen, scope, carName, fuelStats, tankVolumeLiters, recentExpenses,
+    onClose, onSaved, onQueued, onDeleted, onNotify, formId, mobileEntry, nativeMobile: mobile?.platform === "mobile",
+    lockedRecord, completion, canAddExpense, canWriteNonFuel, canUseTemplates, canCapture, fuelOnly, trips,
+    recordPanel, setRecordPanel, dictating, setDictating, back,
+    resetPresentation() {
+      setDetailsMounted(false);
+      setRecordPanel(sheetState?.mode === "add" && (sheetState.expandDetails || sheetState.initialReceiptFile || sheetState.resume?.file)
+        ? "details" : null);
+      setDictating(false);
+      setVoiceError("");
+    },
   });
+  const {
+    draft, setDraft, activeTemplate, compact, compactFuel, compactWash, showDetails, setShowDetails, setFullForm,
+    saving, deleting, isBusy, canSubmit, canRetry, setCanRetry, errorText, setErrorText, clearSaveError,
+    confirmDelete, setConfirmDelete, anomalyWarnings, anomalyBoxRef, confirmAnomalyAndSave, dismissAnomaly,
+    amountInput, parsedAmount, priceDriven, priceInput, volume, gallons, litersEdit, fuelReadingDecimal, fuelInsight,
+    showFuelInsight, parsedDraftLiters, parsedDraftOdometer, mobileFuel, today, amountInputRef, saveErrorRef, discardDialog,
+    issue, validation, setCheckedField, entryFieldId, selectedTripId, addTripId, tripChanged, setTripChoice, fresh, dirty,
+    canResume, draftOffers, localFailed, closeDraft, requestClose, resumeStored, cancelStoredDraft, discardTemplateSession,
+    trackDraft, startSplitSubmission, finishSplitSubmission, keepFocusUntilValidation, changeAmount, changeCategory,
+    changeLiters, changeMobileLiters, changePrice, validateRecordTemplate, handleFormSubmit, submitDraft, handleDelete,
+    workflow, template,
+  } = controller;
+  const {
+    receipt, pendingFile, amountRecognized, bankMatches, splitReceipt, splitDraft, canScanQr,
+    selectReceipt, scanReceiptQr, refineReceipt,
+  } = workflow;
+  const { templateKey, templateName, templateError, templateNote } = template;
+  const inboundDraftId = sheetState?.mode === "add" ? sheetState.inboundDraftId : undefined;
+  const symbol = currency === "RUB" ? "₽" : currency;
 
-  useLayoutEffect(() => {
-    clearReceipt();
-    setBankMatches([]);
-    setConfirmDelete(false);
-    setSplitReceipt(false);
-    const previous = sheetState?.mode === "add" ? sheetState.resume : undefined;
-    setSavedSplit(previous?.split ? { status: previous.status, draft: previous.split.draft } : undefined);
-    setReadyDraftId(sheetState?.mode === "add" ? sheetState.idempotencyKey : null);
-    setFullForm(false);
-    setTripChoice(sheetState?.mode === "add" ? sheetState.tripId : undefined);
-    lastSentTripId.current = sheetState?.mode === "add" ? sheetState.tripId : undefined;
-    setDetailsMounted(false);
-    setRecordPanel(sheetState?.mode === "add" && (sheetState.expandDetails || sheetState.initialReceiptFile || sheetState.resume?.file)
-      ? "details" : null);
-    setDictating(false);
-    setVoiceError("");
-    templateNote.current = sheetState?.mode === "add" ? sheetState.template?.comment : undefined;
-    setLitersEdit(undefined);
-    receiptLitersBaseline.current = "";
-    if (!sheetState) {
-      // An old alert must not take focus when the next expense opens.
-      setErrorText(null);
-      return;
-    }
-
-    if (sheetState.mode === "add") {
-      const nextDraft = sheetState.resume?.draft ?? (sheetState.repeat
-        ? repeatExpense(sheetState.repeat)
-        : sheetState.template
-          ? draftFromTemplate(sheetState.template)
-          : createEmptyDraft(sheetState.category));
-      local.begin(nextDraft);
-      setDraft(nextDraft);
-      const compactStart = (sheetState.preset === "fuel" || sheetState.preset === "wash") && !sheetState.template;
-      setShowDetails(
-        compactStart
-          ? Boolean(sheetState.resume && sheetState.expandDetails)
-          : sheetState.template
-            ? sheetState.expandDetails ||
-                sheetState.template.liters !== null ||
-                sheetState.template.comment.trim() !== ""
-            : sheetState.expandDetails,
-      );
-      const resumed = sheetState.resume;
-      if (canCapture && resumed) {
-        receipt.restore(resumed);
-        setSplitReceipt(resumed.split?.open ?? false);
-      }
-      const file = sheetState.initialReceiptFile ?? (resumed?.status.kind === "reading" &&
-        resumed.status.mode === "photo" ? resumed.status.localFile ?? resumed.file : null);
-      if (canCapture && file) {
-        void receiptSelectRef.current(
-          file,
-          startReceiptApply(nextDraft),
-        );
-      }
-    } else {
-      setDraft(draftFromExpense(sheetState.expense));
-      setShowDetails(true);
-    }
-    const retryError = sheetState.mode === "add" ? sheetState.resume?.retryError : undefined;
-    setErrorText(retryError ?? null);
-    setCheckedField(null);
-    setCanRetry(Boolean(retryError));
-    setTemplateKey(null);
-    setTemplateName("");
-    setTemplateError(null);
-    setAnomalyWarnings(null);
-    anomalyConfirmedRef.current = null;
-  }, [sheetState, clearReceipt]);
-
-  // Focus after the draft and expanded inputs have committed, still inside
-  // the opener's flushSync. Focusing the collapsed layout forces two layouts.
-  useLayoutEffect(() => {
-    if (!sheetState || (sheetState.mode === "add" && sheetState.idempotencyKey !== readyDraftId)) return;
-    const retryError = sheetState.mode === "add" && sheetState.resume?.retryError;
-    const input = amountInputRef.current;
-    if (!retryError && !lockedRecord && !completion) input?.focus({ preventScroll: true });
-    if (input && (mobileEntry && isEdit || sheetState.mode === "add" && (sheetState.repeat || sheetState.template?.amountKopecks != null))) {
-      // Select once the prefilled amount has been committed to the input.
-      const frame = requestAnimationFrame(() => {
-        if (document.activeElement === input) {
-          input.select();
-        }
-      });
-      return () => cancelAnimationFrame(frame);
-    }
-  }, [sheetState, readyDraftId]);
-
-  useLayoutEffect(() => {
-    if (!completion || !showDetails || draft.category !== "fuel" || lockedRecord) return;
-    const field = completion.missing === "odometer" ? fieldIds.odometer : fieldIds.liters;
-    document.getElementById(field)?.focus({ preventScroll: true });
-  }, [completion, showDetails, draft.category, lockedRecord]);
-
-  useLayoutEffect(() => {
-    const box = saveErrorRef.current;
-    if (!open || !errorText || isBusy || !box) return;
-    (box.querySelector("button") ?? box).focus({ preventScroll: true });
-    box.scrollIntoView({ block: "nearest" });
-  }, [open, errorText, isBusy]);
-
-  useEffect(() => {
-    setAnomalyWarnings(null);
-    anomalyConfirmedRef.current = null;
-  }, [draft.amountInput, draft.fuelPriceInput, draft.litersInput, draft.category, draft.date]);
-
-  useLayoutEffect(() => {
-    if (!anomalyWarnings) return;
-    anomalyBoxRef.current?.scrollIntoView({ block: "nearest" });
-  }, [anomalyWarnings]);
-
-  useLayoutEffect(() => {
-    if (!open || splitReceipt || bankMatches.length) {
-      pendingReceiptLift.current = null;
-      cancelReceiptLift();
-      return;
-    }
-    const applied = pendingReceiptLift.current;
-    pendingReceiptLift.current = null;
-    cancelReceiptLift();
-    if (!applied?.length) return;
-    const ids = mobileEntry ? mobileFieldIds : fieldIds;
-    const generation = receiptLiftGeneration.current;
-    const isActive = () => generation === receiptLiftGeneration.current;
-    void import("../../lib/motion/fieldLift.ts").then(({ scheduleReceiptLift }) => {
-      if (!isActive()) return;
-      receiptLiftHandle.current = scheduleReceiptLift({ formId, applied, targetIds: ids }, isActive,
-        (handle) => { receiptLiftHandle.current = handle; });
-    }).catch(() => undefined);
-  }, [open, splitReceipt, bankMatches.length, draft.amountInput, draft.date, draft.litersInput]);
-
-  useEffect(() => () => {
-    pendingReceiptLift.current = null;
-    cancelReceiptLift();
-  }, []);
-
-  const parsedAmount = expenseAmountKopecks(draft);
-  const volume = draft.gallons?.unit ?? (draft.fuelPriceInput ? "l" : regional.volume);
-  const gallons = volume === "l" ? undefined : draft.gallons ?? { unit: volume };
-  const priceDriven = draft.category === "fuel" && (mobileEntry ? draft.fuelPriceInput !== null : Boolean(draft.fuelPriceInput));
-  const amountInput = priceDriven
-    ? parsedAmount === null || draft.fuelPriceInput === "" ? "" : kopecksToInputString(parsedAmount)
-    : draft.amountInput;
   const motion = useMotion();
   const previousAmount = useRef(amountInput);
   useLayoutEffect(() => {
@@ -489,64 +185,8 @@ export function ExpenseSheet({
   }, [amountInput, mobileEntry, motion]);
   const categoryButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const { pill: categoryPill } = useGridPill(mobileEntry ? categories.findIndex(item => item.id === draft.category) : -1, categoryButtons);
-  const mobileFuel = mobileEntry && draft.category === "fuel";
-  const inferredPrice = draft.category === "fuel" && (showDetails || mobileFuel) && draft.fuelPriceInput === null && parsedAmount !== null
-    ? computePricePerLiterKopecks(parsedAmount, draft.litersInput, gallons)
-    : null;
-  const priceInput = draft.fuelPriceInput ?? (inferredPrice === null ? "" : kopecksToInputString(inferredPrice));
-  const parsedDraftLiters = draft.category === "fuel" ? parseLiters(draft.litersInput) : null;
-  const unchanged = completion && matchesExpense(draft, completion);
-  const hasAmount = mobileEntry && mobile.platform === "mobile"
-    ? parsedAmount !== null || (priceDriven && Boolean(draft.fuelPriceInput?.trim()))
-    : mobileEntry || amountInput.trim() !== "" || priceDriven;
-  const canSaveCategory = (category: ExpenseCategory) => canAddExpense && (canWriteNonFuel || category === "fuel");
-  const draftAllowed = canSaveCategory(draft.category) && (canCapture || (!pendingFile && receipt.status.kind === "idle"));
-  const canSubmit = draftAllowed && hasAmount && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
-  const today = todayIso();
-  const validation = mobileEntry && draft.date > today
-    ? { ok: false, field: "date", error: t("ExpenseSheet.expenseDateCannotBeInTheFuture") } as const
-    : mobileFuel && draft.fuelPriceInput === ""
-      ? { ok: false, field: "fuelPrice", error: t("ExpenseSheet.enterAPriceGreaterThanZero") } as const
-      : validateExpenseDraft(draft, currency);
-  const addTripId = canRetry ? lastSentTripId.current : tripChoice ?? (!replacementFor && mobileEntry && trips.options.length ? 0 : undefined);
-  const draftId = !lockedRecord && sheetState?.mode === "add" ? sheetState.idempotencyKey : null;
-  const draftShown = readyDraftId === draftId &&
-    (splitReceipt || receipt.status.kind === "review" || validation.ok);
-  useEffect(() => {
-    if (draftId) carApi.recordRetentionEvent({ event: "expense_started", draftId });
-  }, [carApi, draftId]);
-  useEffect(() => {
-    if (draftId && draftShown) carApi.recordRetentionEvent({ event: "expense_draft_shown", draftId });
-  }, [carApi, draftId, draftShown]);
-  // Keep draft and mutation hooks mounted, but don't build a hidden form on
-  // every compact navigation or render the previous draft before initialization.
-  if (!open && mobile?.platform === "mobile") return null;
-  if (mobileEntry && sheetState?.mode === "add" && readyDraftId !== sheetState.idempotencyKey) return null;
 
-  const editingExpenseId = editingExpense?.id ?? null;
-  const parsedDraftOdometer = parseOdometerKm(draft.odometerInput);
-  const fuelInsight = draft.category === "fuel"
-    ? computeFuelRefuelInsight({
-        liters: parsedDraftLiters,
-        odometerKm: parsedDraftOdometer,
-        isFullTank: draft.isFullTank,
-        missedPrevious: draft.missedPrevious,
-        date: draft.date,
-        fuelStats,
-        recentExpenses,
-        editingExpenseId,
-        tankVolumeLiters,
-      })
-    : null;
-  const showFuelInsight = fuelInsight !== null
-    && (fuelInsight.estimatedRangeKm !== null
-      || fuelInsight.filledRangeKm !== null
-      || fuelInsight.anomalyPercent !== null);
-  const issue = !validation.ok && checkedField === validation.field ? validation : null;
-
-  function entryFieldId(field: DraftField) {
-    return (mobileEntry ? mobileFieldIds : fieldIds)[field];
-  }
+  if (controller.formHidden) return null;
 
   function fieldProps(field: DraftField, next?: DraftField): ExpenseFieldProps {
     const id = entryFieldId(field);
@@ -583,412 +223,19 @@ export function ExpenseSheet({
     );
   }
 
-  function revealValidationError(field: DraftField) {
-    // Mount the field and its description before moving focus.
-    flushSync(() => {
-      setErrorText(null);
-      setCanRetry(false);
-      setCheckedField(field);
-      if (mobileEntry) {
-        if (field === "comment" || field === "odometer") setRecordPanel("details");
-      } else if (compact
-        ? field === "date" || field === "comment" || field === "fuelPrice" || (compactWash && field === "odometer")
-        : field === "odometer" || field === "comment" || field === "liters" || field === "fuelPrice") {
-        setShowDetails(true);
-      }
-    });
-    const input = document.getElementById(entryFieldId(field));
-    input?.focus({ preventScroll: true });
-    input?.closest(".field, .form-cell, .amount-field")?.scrollIntoView({ block: "nearest" });
-  }
-
-  function keepFocusUntilValidation(event: MouseEvent<HTMLButtonElement>) {
-    // Blur can grow the sticky error footer over the pressed button before click.
-    if (event.button === 0 && !validation.ok) event.preventDefault();
-  }
-
-  async function submitDraft() {
-    if (!sheetState || !draftAllowed || unchanged || lockedRecord || isBusy || submitting.current || readingReceipt || (mobileEntry && trips.loading)) {
-      return;
-    }
-
-    if (!validation.ok) {
-      trackDraft("expense_save_failed");
-      telegramHaptic("error");
-      revealValidationError(validation.field);
-      return;
-    }
-
-    const anomalyAmountKopecks = validation.payload.amountKopecks;
-    const anomalyLiters = validation.payload.liters ?? null;
-    setErrorText(null);
-    submitting.current = true;
-    if (replacementFor) setReplacing(true);
-    const session = local.session.current;
-    const offlineNow = !queue.isOnline || (typeof navigator !== "undefined" && navigator.onLine === false);
-    const queueableAdd = sheetState.mode === "add" &&
-      !pendingFile && receipt.status.kind === "idle" && !splitReceipt && !splitDraft && !bankMatches.length && Boolean(onQueued);
-
-    try {
-      const result = sheetState.mode === "add"
-        ? await saveExpense.save({
-            mode: "add",
-            body: {
-              ...validation.payload,
-              templateId: original?.templateId ?? session?.templateId ?? null,
-              ...(original?.expectedServicePayments !== undefined && { expectedServicePayments: original.expectedServicePayments }),
-              source: pendingFile && draft.source !== "qr" ? "photo" : draft.source,
-              tripId: addTripId,
-              inboundDraftId: sheetState.inboundDraftId,
-            },
-            idempotencyKey: sheetState.idempotencyKey,
-            carId,
-            carName,
-            queueable: queueableAdd,
-            replacementFor,
-            confirmedAnomalySignature: anomalyConfirmedRef.current,
-            skipAnomalyCheck: canRetry,
-            tankVolumeLiters,
-            recentExpenses,
-            beforeCreate: () => {
-              const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
-              lastSentTripId.current = addTripId;
-              session?.sending({ ...draft, source }, false, addTripId);
-            },
-          })
-        : await (() => {
-            const updatePayload = { ...validation.updatePayload };
-            if (tripChanged) updatePayload.tripId = selectedTripId;
-            if (sheetState.expense.exchange && !draft.exchange) updatePayload.exchange = null;
-            if (sheetState.expense.category === "fuel" && sheetState.expense.tankStatus === "unknown" &&
-              updatePayload.isFullTank === false) {
-              updatePayload.tankStatus = "unknown";
-            }
-            const { liters, odometerKm, isFullTank, missedPrevious, comment } = updatePayload;
-            return saveExpense.save({
-              mode: "edit",
-              id: sheetState.expense.id,
-              body: completion && sheetState.fuelMonth ? {
-                liters, odometerKm, isFullTank, missedPrevious, ledgerCurrency: currency,
-                ...(draft.comment !== completion.comment && { comment }),
-                fuelCompletion: {
-                  month: sheetState.fuelMonth, updatedAt: completion.updatedAt, reconciled: completion.reconciled,
-                },
-              } : updatePayload,
-              anomalyCheck: {
-                category: draft.category,
-                amountKopecks: anomalyAmountKopecks,
-                date: draft.date,
-                liters: anomalyLiters,
-              },
-              confirmedAnomalySignature: anomalyConfirmedRef.current,
-              tankVolumeLiters,
-              recentExpenses,
-            });
-          })();
-
-      switch (result.kind) {
-        case "needsConfirmation":
-          setAnomalyWarnings(result.warnings);
-          return;
-        case "saved": {
-          setAnomalyWarnings(null);
-          setCheckedField(null);
-          const savedEl = document.getElementById(formId)
-            ?? document.getElementById("rec-submit")
-            ?? document.querySelector<HTMLElement>(".mobile-record-sheet, .ios-sheet");
-          if (savedEl) captureAnchor("saved-entry", savedEl);
-          if (sheetState.mode === "add") {
-            session?.discard();
-            onSaved(result.expense, true, undefined, pendingFile && result.expense.attachmentCount === 0
-              ? { file: pendingFile, idempotencyKey: sheetState.idempotencyKey }
-              : undefined);
-          } else {
-            onSaved(result.expense, false);
-          }
-          return;
-        }
-        case "queued":
-          setAnomalyWarnings(null);
-          setCheckedField(null);
-          local.session.current?.discard();
-          if (!replacementFor) setPaused(null);
-          onQueued?.(result.operation);
-          return;
-        case "offlineBlocked":
-          trackDraft("expense_save_failed");
-          telegramHaptic("error");
-          setCanRetry(false);
-          setErrorText(t("ExpenseSheet.receiptProcessingQRCodesAndSplitsNeedInternet"));
-          return;
-        case "retryable":
-          trackDraft("expense_save_failed");
-          telegramHaptic("error");
-          setCanRetry(true);
-          setErrorText(
-            result.queueFailed
-              ? getErrorMessage(result.error)
-              : sheetState.mode === "add"
-                ? offlineNow
-                  ? t("ExpenseSheet.offlineRetryWhenConnectedThisWillNotCreate")
-                  : t("ExpenseSheet.serverUnavailableRetryWithoutCreatingADuplicate")
-                : offlineNow
-                  ? t("ExpenseSheet.offlineSaveAgainWhenConnected")
-                  : t("ExpenseSheet.serverUnavailableCheckTheConnectionAndRetry"),
-          );
-          return;
-        case "rejected":
-          trackDraft("expense_save_failed");
-          telegramHaptic("error");
-          session?.rejected(draft, tripChoice);
-          setCanRetry(false);
-          setErrorText(getErrorMessage(result.error));
-          return;
-      }
-    } finally {
-      submitting.current = false;
-      if (replacementFor) setReplacing(false);
-    }
-  }
-
-  function confirmAnomalyAndSave() {
-    if (!anomalyWarnings || !validation.ok) return;
-    anomalyConfirmedRef.current = anomalySignature(
-      draft.category,
-      validation.payload.amountKopecks,
-      draft.date,
-      validation.payload.liters ?? null,
-    );
-    setAnomalyWarnings(null);
-    void submitDraft();
-  }
-
-  function dismissAnomaly() {
-    setAnomalyWarnings(null);
-  }
-
-  async function handleSaveAsTemplate() {
-    if (!canUseTemplates || !templateKey || isBusy) {
-      return;
-    }
-    const validation = validateTemplateDraft({
-      name: templateName,
-      category: draft.category,
-      amountInput,
-      litersInput: draft.litersInput,
-      comment: draft.comment,
-    });
-    if (!validation.ok) {
-      setTemplateError(validation.error);
-      return;
-    }
-    setTemplateError(null);
-    try {
-      const created = await createTemplateMutation.mutateAsync({
-        body: validation.payload,
-        idempotencyKey: templateKey,
-      });
-      setTemplateKey(null);
-      setTemplateName("");
-      onNotify?.(`${t("ExpenseSheet.template")} «${created.name}» ${t("ExpenseSheet.saved")}`);
-    } catch (err) {
-      setTemplateError(getErrorMessage(err));
-    }
-  }
-
-  function startReceiptApply(baseline: ExpenseDraft, baselineLiters = "", keepAmount = false) {
-    return async (recognized: RecognizedReceiptFields, signal: AbortSignal) => {
-      const { date, amountKopecks } = recognized;
-      if (!inboundDraftId && date && amountKopecks !== null) {
-        try {
-          const { entries } = await carApi.bankHistory(signal, { from: date, to: date });
-          if (signal.aborted) return;
-          // Chat expenses may have no bank link. A linked expense can appear twice.
-          const matches = entries.filter((e) => e.date === date && e.amountKopecks === amountKopecks);
-          const nextMatches = [...new Map(matches.map((e) => [e.expenseId, e])).values()];
-          if (nextMatches.length) cancelReceiptLift();
-          setBankMatches(nextMatches);
-        } catch {
-          if (signal.aborted) return;
-          onNotify?.(t("ExpenseSheet.couldNotMatchReceiptToExpensesCheckFor"));
-        }
-      }
-      setDraft((current) => {
-        const fields = keepAmount ? { ...recognized, amountKopecks: null } : recognized;
-        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, fields, baselineLiters);
-        const ai = recognized.ai;
-        let updated = next;
-        if (ai && current.source !== "qr") {
-          const category = !fuelOnly && current.category === baseline.category && !current.fuelPriceInput && !current.litersInput
-            ? ai.category : current.category;
-          updated = {
-            ...next,
-            category,
-            litersInput: category === "fuel" && !next.litersInput && !current.fuelPriceInput && ai.litersMl
-              ? String(ai.litersMl / 1000).replace(".", ",") : next.litersInput,
-            odometerInput: !current.odometerInput && ai.odometerKm ? String(ai.odometerKm) : current.odometerInput,
-            comment: current.comment || ai.comment || "",
-          };
-        }
-        const applied = detectAppliedReceiptFields(current, updated);
-        if (applied.includes("liters")) receiptLitersBaseline.current = updated.litersInput;
-        if (applied.length) {
-          const pending = pendingReceiptLift.current;
-          pendingReceiptLift.current = pending ? [...new Set([...pending, ...applied])] : applied;
-        }
-        return updated;
-      });
-      if (recognized.ai?.litersMl || recognized.ai?.odometerKm || recognized.ai?.comment) setShowDetails(true);
-      const nextSplit = !inboundDraftId && needsReceiptSplit(recognized);
-      if (nextSplit) cancelReceiptLift();
-      setSplitReceipt(nextSplit);
-    };
-  }
-
-  function selectReceipt(file: File) {
-    cancelReceiptLift();
-    setErrorText(null);
-    setCanRetry(false);
-    void receipt.select(file, startReceiptApply(draft, "", keepEnteredAmount));
-  }
-
-  function scanReceiptQr() {
-    cancelReceiptLift();
-    setErrorText(null);
-    setCanRetry(false);
-    receipt.scanQr(startReceiptApply(draft));
-  }
-
-  function refineReceipt(text: string) {
-    cancelReceiptLift();
-    void receipt.refine(text, startReceiptApply(draft, receiptLitersBaseline.current, keepEnteredAmount));
-  }
-
   function keepAmountFocus(event: MouseEvent<HTMLButtonElement>) {
     // A quick choice shouldn't dismiss the numeric keyboard. Tab still moves focus normally.
     if (event.button === 0 && document.activeElement === amountInputRef.current) event.preventDefault();
-  }
-
-  function changeAmount(amountInput: string) {
-    setDraft((prev) => ({ ...prev, amountInput, fuelPriceInput: null }));
-    setErrorText(null);
-    setCanRetry(false);
-  }
-
-  function changeLiters(reading: string, normalized: string) {
-    const quantity = Number(normalized);
-    setDraft((prev) => ({ ...prev, litersInput: reading,
-      gallons: volume === "l" ? undefined : { unit: volume, quantity: Number.isFinite(quantity) ? quantity : undefined },
-    }));
-    setErrorText(null);
-    setCanRetry(false);
-  }
-
-  function changeMobileLiters(raw: string) {
-    const withoutTrailingDecimal = raw.trim().replace(/[.,]$/, "");
-    const normalized = fuelReadingFormat.normalize(withoutTrailingDecimal || raw, volume);
-    const metric = toMetric(normalized, volume);
-    setLitersEdit({ raw, metric, unit: volume });
-    changeLiters(metric, normalized);
-  }
-
-  function changePrice(fuelPriceInput: string) {
-    setDraft((prev) => ({ ...prev, gallons, fuelPriceInput, amountInput: amountInput || prev.amountInput }));
-    setErrorText(null);
-    setCanRetry(false);
-  }
-
-  function changeCategory(category: ExpenseCategory) {
-    if (draft.category !== category) {
-      telegramHaptic("selection");
-      const clearTemplateNote = mobileEntry && draft.comment === templateNote.current;
-      if (mobileEntry) templateNote.current = undefined;
-      setDraft((prev) => ({
-        ...prev, category, amountInput: amountInput || prev.amountInput, fuelPriceInput: null,
-        ...(clearTemplateNote && { comment: "" }),
-      }));
-    }
-    if (mobileEntry) {
-      amountInputRef.current?.focus({ preventScroll: true });
-    }
-    setErrorText(null);
-    setCanRetry(false);
-  }
-
-  function applyTemplate(next: ExpenseTemplateValues, template?: ExpenseTemplate) {
-    if (!canUseTemplates) return;
-    const canReplaceComment = !draft.comment || draft.comment === templateNote.current;
-    const keepAmount = amountInput.trim() !== "";
-    templateNote.current = canReplaceComment ? next.comment : undefined;
-    local.session.current?.setTemplateId(template?.id ?? null);
-    flushSync(() => {
-      setLitersEdit(undefined);
-      setRecordPanel(null);
-      setDraft((prev) => ({
-        ...prev, category: next.category, amountInput: keepAmount ? amountInput : next.amountInput, litersInput: next.litersInput,
-        comment: canReplaceComment ? next.comment : prev.comment,
-        fuelPriceInput: keepAmount ? null : next.fuelPriceInput ?? null, gallons: undefined,
-        exchange: keepAmount ? prev.exchange : undefined,
-      }));
-    });
-    amountInputRef.current?.focus({ preventScroll: true });
-    amountInputRef.current?.select();
-    amountInputRef.current?.scrollIntoView({ block: "nearest" });
-    setErrorText(null);
-    setCanRetry(false);
-    setCheckedField(null);
-  }
-
-  function validateRecordTemplate() {
-    if (validation.ok) return true;
-    revealValidationError(validation.field);
-    return false;
-  }
-
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void submitDraft();
-  }
-
-  async function handleDelete() {
-    if (sheetState?.mode !== "edit" || isBusy || lockedRecord) {
-      return;
-    }
-    clearReceipt();
-    setErrorText(null);
-    setCanRetry(false);
-    try {
-      const { tripId, canUndo } = await deleteMutation.mutateAsync(sheetState.expense);
-      onDeleted({ ...sheetState.expense, tripId }, canUndo);
-    } catch (err) {
-      setErrorText(getErrorMessage(err));
-    }
   }
 
   const title = lockedRecord ? t("ExpenseSheet.viewExpense") : replacementFor ? t("R5Capture.repairTitle") :
     isEdit ? t("ExpenseSheet.editRecord") : t("ExpenseSheet.newExpense");
   const selectedCategory = getCategoryMeta(draft.category);
 
-  const recognized = receipt.status.kind === "review" ? receipt.status.fields : null;
-  const amountRecognized = recognized?.amountKopecks != null && parsedAmount === recognized.amountKopecks &&
-    !needsReceiptSplit(recognized);
-  const keepEnteredAmount = mobileEntry && draft.amountInput.trim() !== "" && !amountRecognized;
-  const fresh = sheetState?.mode === "add" && !sheetState.resume && !sheetState.repeat && !activeTemplate;
-  const dirty = sheetState?.mode === "add" && Boolean(pendingFile || receipt.status.kind !== "idle" ||
-    draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)));
-  // A draft can predate the switch to the fuel-only role.
-  const pausedAllowed = paused && canSaveCategory(paused.category) && (canWriteNonFuel ||
-    (!paused.template && !paused.resume?.templateId && !paused.resume?.file && !paused.resume?.split &&
-      (!paused.resume || paused.resume.status.kind === "idle")));
-  const draftOffers = local.offers.filter(offer => canSaveCategory(offer.fields.category) &&
-    (canWriteNonFuel || !offer.templateId) && (offer.idempotencyKey !== paused?.idempotencyKey || pausedAllowed));
-  const canResume = fresh && paused && pausedAllowed && !paused.resume?.stored && !dirty;
-
-  const canScanQr = canCapture && currency === "RUB";
   const captureExpanded = Boolean(templateKey || pendingFile || receipt.selectionError || receipt.status.kind !== "idle");
 
   if (canCapture && bankMatches.length) {
-    const continueWithNewExpense = () => setBankMatches([]);
+    const continueWithNewExpense = workflow.clearBankMatches;
     return (
       <LazySheet open title={t("ReceiptBankMatch.similarExpense")} onClose={continueWithNewExpense}>
         <ReceiptBankMatch entries={bankMatches} file={pendingFile} back={back} onEdit={onEdit} onNew={continueWithNewExpense} />
@@ -1006,26 +253,17 @@ export function ExpenseSheet({
           fields={receipt.status.kind === "review" ? receipt.status.fields : undefined}
           file={pendingFile}
           idempotencyKey={sheetState.idempotencyKey}
-          onBack={review => {
-            setSavedSplit({ status: receipt.status, draft: review });
-            setSplitReceipt(false);
-          }}
+          onBack={workflow.closeSplit}
           onClose={closeDraft}
           tripId={addTripId}
-          onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
+          onSubmitting={startSplitSubmission}
           onSaveFailed={() => trackDraft("expense_save_failed")}
-          onSaved={(...args) => {
-            const savedEl = document.querySelector<HTMLElement>(".mobile-record-sheet, .ios-sheet");
-            if (savedEl) captureAnchor("saved-entry", savedEl);
-            local.session.current?.discard();
-            onSaved(...args);
-          }}
+          onSaved={finishSplitSubmission}
         />
       </LazySheet>
     );
   }
 
-  const saving = saveExpense.isPending || replacing;
   const odometerNext = compact ? (showDetails ? "comment" : undefined) : "comment";
   const renderDetails = !mobileEntry || detailsMounted;
   const odometerField = renderDetails && (
@@ -1038,8 +276,7 @@ export function ExpenseSheet({
       value={draft.odometerInput}
       onReading={(reading) => {
         setDraft((prev) => ({ ...prev, odometerInput: reading }));
-        setErrorText(null);
-        setCanRetry(false);
+        clearSaveError();
       }}
     />
   );
@@ -1068,8 +305,7 @@ export function ExpenseSheet({
       value={draft.exchange}
       apply={(amountInput, exchange) => {
         setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));
-        setErrorText(null);
-        setCanRetry(false);
+        clearSaveError();
       }}
     />
   ) : null;
@@ -1097,7 +333,7 @@ export function ExpenseSheet({
         mobileFuel={mobileFuel}
         isBusy={isBusy}
         saving={saving}
-        deleting={deleteMutation.isPending}
+        deleting={deleting}
         canSubmit={canSubmit}
         canRetry={canRetry}
         canResume={canResume}
@@ -1129,7 +365,7 @@ export function ExpenseSheet({
         volume={volume}
         gallons={gallons}
         litersEdit={litersEdit}
-        fuelReadingDecimal={fuelReadingFormat.decimal}
+        fuelReadingDecimal={fuelReadingDecimal}
         showFuelInsight={showFuelInsight}
         fuelInsight={fuelInsight}
         parsedDraftLiters={parsedDraftLiters}
@@ -1153,13 +389,9 @@ export function ExpenseSheet({
         tripOptions={tripOptions}
         templates={templates}
         localOffers={draftOffers}
-        localFailed={local.failed}
-        onDiscardTemplateSession={(id) => {
-          if (local.session.current?.templateId === id) local.session.current.setTemplateId(null);
-        }}
-        onCancelStoredDraft={(draftId) => {
-          carApi.recordRetentionEvent({ event: "expense_cancelled", draftId });
-        }}
+        localFailed={localFailed}
+        onDiscardTemplateSession={discardTemplateSession}
+        onCancelStoredDraft={cancelStoredDraft}
         templateNote={templateNote}
         odometerField={odometerField}
         fullTankToggle={fullTankToggle}
@@ -1181,15 +413,12 @@ export function ExpenseSheet({
         onChangeCategory={changeCategory}
         onChangeMobileLiters={changeMobileLiters}
         onChangePrice={changePrice}
-        onApplyTemplate={applyTemplate}
+        onApplyTemplate={template.applyTemplate}
         onValidateRecordTemplate={validateRecordTemplate}
         onResumeStored={resumeStored}
         onSelectReceipt={selectReceipt}
         onRefineReceipt={refineReceipt}
-        onSplitReceipt={() => {
-          cancelReceiptLift();
-          setSplitReceipt(true);
-        }}
+        onSplitReceipt={workflow.openMobileSplit}
         onScanQr={scanReceiptQr}
         onDelete={() => void handleDelete()}
       />
@@ -1232,8 +461,7 @@ export function ExpenseSheet({
       date={draft.date}
       onChange={(date) => {
         setDraft((prev) => ({ ...prev, date }));
-        setErrorText(null);
-        setCanRetry(false);
+        clearSaveError();
       }}
       keepAmountFocus={keepAmountFocus}
     />
@@ -1247,8 +475,7 @@ export function ExpenseSheet({
       value={draft.comment}
       onChange={(comment) => {
         setDraft((prev) => ({ ...prev, comment }));
-        setErrorText(null);
-        setCanRetry(false);
+        clearSaveError();
       }}
     />
   );
@@ -1261,22 +488,12 @@ export function ExpenseSheet({
         templateError={templateError}
         templateNamePlaceholder={selectedCategory.templateNamePlaceholder}
         isBusy={isBusy}
-        pending={createTemplateMutation.isPending}
+        pending={template.pending}
         draftComment={draft.comment}
-        onBegin={(initialName) => {
-          setTemplateName(initialName);
-          setTemplateError(null);
-          setTemplateKey(generateIdempotencyKey());
-        }}
-        onCancel={() => {
-          setTemplateKey(null);
-          setTemplateError(null);
-        }}
-        onNameChange={(name) => {
-          setTemplateName(name);
-          setTemplateError(null);
-        }}
-        onSave={() => void handleSaveAsTemplate()}
+        onBegin={template.beginCreation}
+        onCancel={template.cancelCreation}
+        onNameChange={template.changeName}
+        onSave={() => void template.handleSaveAsTemplate()}
       />
     </Suspense>
   );
@@ -1290,7 +507,7 @@ export function ExpenseSheet({
         reviewCategory
         onSelect={selectReceipt}
         onRefine={refineReceipt}
-        onSplit={inboundDraftId ? undefined : () => setSplitReceipt(true)}
+        onSplit={inboundDraftId ? undefined : workflow.openSplit}
         onScanQr={canScanQr ? scanReceiptQr : undefined}
       />}
       {templateAction}
@@ -1351,7 +568,7 @@ export function ExpenseSheet({
       setFullForm={setFullForm}
       isBusy={isBusy}
       saving={saving}
-      deleting={deleteMutation.isPending}
+      deleting={deleting}
       canSubmit={canSubmit}
       canRetry={canRetry}
       canResume={canResume}
@@ -1385,10 +602,8 @@ export function ExpenseSheet({
       exchangeField={exchangeField}
       commentField={commentField}
       localOffers={draftOffers}
-      localFailed={local.failed}
-      onCancelStoredDraft={(draftId) => {
-        carApi.recordRetentionEvent({ event: "expense_cancelled", draftId });
-      }}
+      localFailed={localFailed}
+      onCancelStoredDraft={cancelStoredDraft}
       onResumeStored={resumeStored}
       anomalyWarnings={anomalyWarnings}
       onConfirmAnomaly={confirmAnomalyAndSave}

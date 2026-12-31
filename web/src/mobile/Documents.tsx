@@ -9,7 +9,7 @@ import { prefersReducedMotion } from "../lib/motion.ts";
 import { queryKeys, type useCarPassportQuery, type useMobileRecordsQuery } from "../lib/queries.ts";
 import { AlertDialog } from "../ui/AlertDialog.tsx";
 import { useSheetTelegramBack, useDiscardChanges } from "../ui/useDiscardChanges.tsx";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { deadlineProgress, deadlineTermStart, documentOsagoCoverage, plannedDocument } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import { DocumentInboxSheet } from "./DocumentInboxSheet.tsx";
@@ -49,7 +49,8 @@ function policyTitle(policy: InsurancePolicy) {
 
 function DateEditor({ kind, date, canEdit, onClose, queryStatus }: { kind: DateKind; date: string | null; canEdit: boolean; onClose: () => void; queryStatus?: ReactNode }) {
   const { api, key, userId } = useCarScope();
-  const { notify, isOnline } = useMobile();
+  const { isOnline } = useWorkspaceSession();
+  const { notify } = useWorkspaceNavigationContext();
   const id = useId();
   const hintId = id + "-hint";
   const errorId = id + "-error";
@@ -157,7 +158,8 @@ type DocumentPanel = { kind: "list" } | { kind: "inbox"; warrantyId?: string } |
 export function Documents({ records, passport, documents, request, clearRequest }: {
   records: ReturnType<typeof useMobileRecordsQuery>; passport: ReturnType<typeof useCarPassportQuery>; documents: MaintenanceItem[]; request: DocumentsRequest | null; clearRequest: () => void;
 }) {
-  const { sheets, forms, maintenance, isArchived } = useMobile();
+  const { isArchived } = useWorkspaceSession();
+  const { sheets, forms, maintenance } = useWorkspaceFeatures();
   const { canWriteNonFuel, manageCar } = useGarageAccess();
   const [localPanel, setLocalPanel] = useState<DocumentPanel | null>(null);
   const policies = passport.data?.insurancePolicies;

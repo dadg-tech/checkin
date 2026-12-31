@@ -8,7 +8,7 @@ import { t } from "../lib/i18n.ts";
 import { formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
 import { useParkingQuery, useTripsQuery } from "../lib/queries.ts";
 import { tripDates } from "../lib/trips.ts";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadStatus, RoadTripDetails, RoadTripExpenses, RoadTripSplit, tripCostLabel, tripCostPerDistance } from "./RoadTripDetails.tsx";
 import { RoadTripForm, TripStart } from "./RoadTripForm.tsx";
@@ -23,7 +23,9 @@ type Overlay = { kind: "start" }
   | { kind: "expense"; id: number; expense: Expense; standalone?: boolean };
 
 export default function Road() {
-  const { back, car, user, isArchived, isOnline, notify, openExpense, openParking, sheets } = useMobile();
+  const { car, user, isArchived, isOnline } = useWorkspaceSession();
+  const { back, notify, openExpense, openParking } = useWorkspaceNavigationContext();
+  const { sheets } = useWorkspaceFeatures();
   const { canAddExpense, canWriteNonFuel, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const { data: parking } = useParkingQuery(car.id);

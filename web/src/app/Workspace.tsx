@@ -21,7 +21,7 @@ import type { ProfileSection } from "../components/UserProfile.tsx";
 import { t } from "../lib/i18n.ts";
 import { useTripsQuery } from "../lib/queries.ts";
 import { selectionHaptic, telegramHaptic } from "../lib/telegram.ts";
-import { type ComposeSource, useMobile } from "../mobile/context.ts";
+import { type ComposeSource, useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "../mobile/context.ts";
 import type { ComposeKind } from "../mobile/draft.ts";
 import { useLongPress } from "../mobile/useLongPress.ts";
 import { Glyph, MobileHead, MobileSheet } from "../mobile/ui.tsx";
@@ -43,7 +43,8 @@ const CarPicker = lazy(() => import("../mobile/CarPicker.tsx").then(m => ({ defa
 type TabRefs = RefObject<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>;
 
 function PullToRefresh() {
-  const { isOnline, notify } = useMobile();
+  const { isOnline } = useWorkspaceSession();
+  const { notify } = useWorkspaceNavigationContext();
   const { key } = useCarScope();
   const client = useQueryClient();
   const indicator = useRef<HTMLDivElement>(null);
@@ -66,11 +67,11 @@ function PullToRefresh() {
   </div>;
 }
 
-function Pencil({ disabled }: { disabled: boolean }) {
-  const { page, platform, user, expenses, isOnline, readOnly, openComposer, openExpense, openSearch } = useMobile();
+function Pencil({ disabled, openServiceMenu }: { disabled: boolean; openServiceMenu: () => void }) {
+  const { platform, user, isOnline, readOnly } = useWorkspaceSession();
+  const { page, openComposer, openExpense, openSearch } = useWorkspaceNavigationContext();
+  const { expenses } = useWorkspaceFeatures();
   const feedbackVisible = useFeedbackVisible(expenses.feedback);
-  const [serviceMenu, setServiceMenu] = useState(false);
-  const closeMenu = useCallback(() => setServiceMenu(false), []);
   const trips = useTripsQuery(false, page === "road");
   const trip = trips.data?.items.find(item => !item.endDate);
   const compose = page === "garage" && !readOnly || (page === "road" && !trip);
@@ -81,18 +82,13 @@ function Pencil({ disabled }: { disabled: boolean }) {
   function add() {
     telegramHaptic("light");
     if (compose) openComposer();
-    else if (page === "service") setServiceMenu(true);
+    else if (page === "service") openServiceMenu();
     else openExpense(page === "road" ? trip?.id : undefined);
   }
-  return <>
-    <RecordButton compact={platform === "mobile"} label={label} service={page === "service"} expense={page === "expenses" || page === "journal" || (page === "road" && !!trip)} userId={user.id}
-      disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline && !readOnly}
-      freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer}
-      onSearch={platform === "mobile" && page === "garage" ? openSearch : undefined} />
-    <Suspense fallback={null}>
-      {serviceMenu && <ServiceMenu onClose={closeMenu} />}
-    </Suspense>
-  </>;
+  return <RecordButton compact={platform === "mobile"} label={label} service={page === "service"} expense={page === "expenses" || page === "journal" || (page === "road" && !!trip)} userId={user.id}
+    disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline && !readOnly}
+    freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer}
+    onSearch={platform === "mobile" && page === "garage" ? openSearch : undefined} />
 }
 
 const preloadTab = { expenses: loadExpenses, assistant: loadAssistant, service: loadService, more: loadMore };
@@ -159,15 +155,16 @@ const PrimaryTabs = memo(function PrimaryTabs({ tabRefs, current, wide, urgent, 
   </Tabs.Root>;
 });
 
-function WorkspaceTabs({ tabRefs, instant, onSectionKey }: {
+function WorkspaceTabs({ tabRefs, instant, onSectionKey, openServiceTools }: {
   tabRefs: TabRefs;
   instant: boolean;
   onSectionKey: (page: Section["page"]) => void;
+  openServiceTools: () => void;
 }) {
-  const mobile = useMobile();
-  const { page, navigate, platform, maintenance, scrollRef } = mobile;
+  const { platform, readOnly, isOnline, canAddExpense } = useWorkspaceSession();
+  const { page, navigate, scrollRef, openGarage, openVehicleView, openComposer, openJournal, openExpense, openProfile } = useWorkspaceNavigationContext();
+  const { maintenance, sheets } = useWorkspaceFeatures();
   const [quick, setQuick] = useState<Section | null>(null);
-  const [serviceTools, setServiceTools] = useState(false);
   const wide = platform !== "mobile";
   const current = sectionFor(page);
   const selection = useRef(0);
@@ -207,29 +204,28 @@ function WorkspaceTabs({ tabRefs, instant, onSectionKey }: {
     {quick && <MobileSheet title={quick.name} onClose={() => setQuick(null)}>
       <div className="car-actions">
         {quick.page === "garage" && <>
-          {action("car", t("Home.chooseVehicle"), mobile.openGarage)}
-          {action("gauge", t("Home.mileage"), () => mobile.sheets.handleOpenCarSheet("odometer"))}
+          {action("car", t("Home.chooseVehicle"), openGarage)}
+          {action("gauge", t("Home.mileage"), () => sheets.handleOpenCarSheet("odometer"))}
         </>}
         {quick.page === "service" && <>
-          {action("layers", t("ServiceMap.map"), () => mobile.openVehicleView("diagram", null))}
-          {action("wrench", t("Service.serviceTools"), () => setServiceTools(true))}
+          {action("layers", t("ServiceMap.map"), () => openVehicleView("diagram", null))}
+          {action("wrench", t("Service.serviceTools"), openServiceTools)}
         </>}
         {quick.page === "assistant" && <>
           {action("sparkles", t("Assistant.askAboutYourCar"), () => navigate("assistant"))}
-          {!mobile.readOnly && action("compose", t("Workspace.newRecord"), () => mobile.openComposer())}
-          {!mobile.readOnly && mobile.isOnline && action("camera", t("Workspace.camera"), () => mobile.openComposer("camera"))}
+          {!readOnly && action("compose", t("Workspace.newRecord"), () => openComposer())}
+          {!readOnly && isOnline && action("camera", t("Workspace.camera"), () => openComposer("camera"))}
         </>}
         {quick.page === "expenses" && <>
-          {action("receipt", t("Workspace.journal"), () => mobile.openJournal())}
-          {mobile.canAddExpense && action("plus", t("Workspace.newExpense"), () => mobile.openExpense())}
+          {action("receipt", t("Workspace.journal"), () => openJournal())}
+          {canAddExpense && action("plus", t("Workspace.newExpense"), () => openExpense())}
         </>}
         {quick.page === "more" && <>
           {action("map", t("Workspace.onTheRoad"), () => navigate("road"))}
-          {action("sliders", t("Workspace.settings"), mobile.openProfile)}
+          {action("sliders", t("Workspace.settings"), openProfile)}
         </>}
       </div>
     </MobileSheet>}
-    {serviceTools && <Suspense fallback={null}><ServiceTools onClose={() => setServiceTools(false)} /></Suspense>}
   </>;
 
   function action(icon: string, label: string, run: () => void) {
@@ -263,7 +259,8 @@ interface WorkspaceProps {
 }
 
 function Page({ installState, renderProfile, botUsername, canInvite, onImportCsv, cars, onSelectCar }: WorkspaceProps) {
-  const { page, isOnline, back } = useMobile();
+  const { isOnline } = useWorkspaceSession();
+  const { page, back } = useWorkspaceNavigationContext();
   const status = {
     loading: loadingShell,
     errorMessage: isOnline ? t("Workspace.couldNotOpen") : t("Workspace.offlineSection"),
@@ -305,7 +302,9 @@ function animateWhenReady(panel: HTMLElement, selector: string, animate: (target
 
 export default function Workspace(props: WorkspaceProps) {
   useWorkspaceMotion();
-  const { page, scrollRef, back, navigate, maintenance, platform, readOnly, canAddExpense, journalRevision } = useMobile();
+  const { platform, readOnly, canAddExpense } = useWorkspaceSession();
+  const { page, scrollRef, back, navigate, journalRevision } = useWorkspaceNavigationContext();
+  const { maintenance } = useWorkspaceFeatures();
   const { tabRefs, sheetOpen, toolsHaveHeader, source, composeKind, tools, showLinkError } = props;
   const tab = tabs.find(item => item.page === sectionFor(page));
   const wide = platform !== "mobile";
@@ -332,6 +331,10 @@ export default function Workspace(props: WorkspaceProps) {
   });
   const hasPencil = canAddExpense && (page === "garage" || page === "expenses" || page === "journal") ||
     !readOnly && (page === "service" || page === "road");
+  const [serviceOverlay, setServiceOverlay] = useState<"menu" | "tools" | null>(null);
+  const showServiceMenu = serviceOverlay === "menu" && page === "service" && hasPencil;
+  if (serviceOverlay === "menu" && !showServiceMenu) setServiceOverlay(null);
+  const closeServiceOverlay = useCallback(() => setServiceOverlay(null), []);
   const previous = useRef({ index, page, nested, inTools, carDirection: props.carDirection });
   const from = previous.current;
   useLayoutEffect(() => {
@@ -376,7 +379,7 @@ export default function Workspace(props: WorkspaceProps) {
     if (target) { target.focus({ preventScroll: true }); focused.current = true; }
   }, [props.focusAfterSelection, wide]);
   const pencil = hasPencil
-    ? <Pencil key={page} disabled={sheetOpen} /> : null;
+    ? <Pencil key={page} disabled={sheetOpen} openServiceMenu={() => setServiceOverlay("menu")} /> : null;
   const toolTitle = wide ? t("Workspace.tools") : page === "expenses" ? t("ExpensesTab.expenseAnalytics")
     : page === "journal" ? t("JournalTab.expensesAndRepairs") : page === "service" ? t("Service.serviceTools") : t("More.vehicleTools");
   const title = tools ? toolTitle : page === "profile" ? t("Workspace.settings")
@@ -387,7 +390,8 @@ export default function Workspace(props: WorkspaceProps) {
     document.title = title + t("Workspace.checkIn");
     return () => { document.title = oldTitle; };
   }, [title]);
-  const navigation = <WorkspaceTabs tabRefs={tabRefs} instant={instant} onSectionKey={onSectionKey} />;
+  const navigation = <WorkspaceTabs tabRefs={tabRefs} instant={instant} onSectionKey={onSectionKey}
+    openServiceTools={() => setServiceOverlay("tools")} />;
   return <div className={wide ? "screen app wide-app" : "screen"} data-keyboard-entry={instant || undefined}>
     {maintenance.maintenanceUrgency && <span id="tab-maintenance-urgency" className="sr-only">
       {maintenance.overdueCount > 0 ? t("App.overdueMaintenanceBadgeCount", { maintenanceBadgeCount: maintenance.maintenanceBadgeCount })
@@ -422,6 +426,10 @@ export default function Workspace(props: WorkspaceProps) {
         {pencil}<div className="dock-row" />{navigation}
       </nav>}
     </div>
+    {serviceOverlay && <Suspense fallback={null}>
+      {showServiceMenu && <ServiceMenu onClose={closeServiceOverlay} />}
+      {serviceOverlay === "tools" && <ServiceTools onClose={closeServiceOverlay} />}
+    </Suspense>}
     {source && <Suspense fallback={null}><Composer source={source} initialKind={composeKind} onClose={props.closeComposer} /></Suspense>}
     {props.garageOpen && <Suspense fallback={null}><CarPicker cars={props.cars} onClose={props.closeGarage} renderProfile={props.renderProfile}
       onSelect={id => { props.closeGarage(); navigate("garage"); props.onSelectCar(id); }} /></Suspense>}

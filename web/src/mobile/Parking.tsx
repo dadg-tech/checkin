@@ -15,7 +15,7 @@ import { formatWrappableKopecks as money, kopecksToInputString, ledgerLabel, par
 import { estimateParkingCostKopecks } from "../lib/parking-sms.ts";
 import { useParkingMutation, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
 import { useDiscardChanges } from "../ui/useDiscardChanges.tsx";
-import { useMobile } from "./context.ts";
+import { useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { ActiveParkingTools, MobileParkingClock, MobileParkingStart } from "./ParkingTools.tsx";
 import { MobileSheet } from "./ui.tsx";
 import "./Parking.css";
@@ -34,7 +34,7 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
   onEdit: (sessionId?: number) => void;
   confirmFinish?: (save: () => void) => void;
 }) {
-  const { notify } = useMobile();
+  const { notify } = useWorkspaceNavigationContext();
   const active = "expenseId" in session ? session : undefined;
   const pending = mutation.isPending;
   const trips = useTripsQuery(true);
@@ -125,7 +125,8 @@ function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish
 }
 
 export default function MobileParking({ onClose }: { onClose: () => void }) {
-  const { car, user, isArchived, isOnline, notify } = useMobile();
+  const { car, user, isArchived, isOnline } = useWorkspaceSession();
+  const { notify } = useWorkspaceNavigationContext();
   const { canChangeRecord, canWriteNonFuel, editor, canWriteSavedPlaces } = useGarageAccess();
   const parking = useParkingQuery(car.id);
   const mutation = useParkingMutation();

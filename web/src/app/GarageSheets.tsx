@@ -75,12 +75,13 @@ export function GarageSheets({
   sheets, details, journal, maintenance, expenses, forms, imports, handleOnboardingAction, goalActivation,
   selectedCar, multipleCars, isOnline, prepareEntry, allowExpenseHistory, renderProfile, botUsername, tgReadyTick, themePref, onChangeTheme,
 }: GarageSheetsProps) {
-  const {
-    wrapped, handleCloseSheets, profileOpen, queueOpen, setQueueOpen, onboarding, setOnboarding,
-    serviceLogEverOpened, serviceLogSheet, setServiceLogSheet,
-    noteSheet, setNoteSheet,
-    cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
-  } = sheets;
+  const { activeSheet, dismissSheet, handleCloseSheets, setOnboarding, serviceLogEverOpened, handleOpenCheatSheet } = sheets;
+  const wrapped = activeSheet?.kind === "wrapped" ? activeSheet : null;
+  const onboarding = activeSheet?.kind === "onboarding" ? activeSheet.step : null;
+  const voice = activeSheet?.kind === "voice" ? activeSheet : null;
+  const serviceLog = activeSheet?.kind === "serviceLog" ? activeSheet.log : null;
+  const note = activeSheet?.kind === "note" ? activeSheet.note : null;
+  const closeCheatSheet = () => dismissSheet("cheatSheet");
   const { car, carSheetEverOpened, carSheetOpen, carSheetFocus, odometerQuery, finishCarSheet } = details;
   const { templatesSheetEverOpened, templatesSheetOpen, templatesQuery, templateEditId, closeTemplates } = journal;
   const { showToast, handleSelectTemplate } = expenses;
@@ -162,21 +163,21 @@ export function GarageSheets({
   return (
     <>
       <LazySheet open={wrapped !== null} title={t("GarageSheets.recap")} loadingLabel={t("GarageSheets.preparingYourCard")} onClose={handleCloseSheets}>
-        {wrapped && <WrappedSheet {...wrapped} onClose={handleCloseSheets} />}
+        {wrapped && <WrappedSheet card={wrapped.card} photo={wrapped.photo} onClose={handleCloseSheets} />}
       </LazySheet>
 
       <ImportSheets sheets={sheets} imports={imports} carName={carName} tgReadyTick={tgReadyTick} />
-      {profileOpen ? renderProfile(handleCloseSheets) : null}
+      {activeSheet?.kind === "profile" ? renderProfile(handleCloseSheets) : null}
 
-      {queueOpen && <OfflineQueueSheet open onClose={() => setQueueOpen(false)} repairAction={expenses.repairAction} />}
+      {activeSheet?.kind === "queue" && <OfflineQueueSheet open onClose={() => dismissSheet("queue")} repairAction={expenses.repairAction} />}
 
-      {sheets.voiceSheetOpen && car ? (
-        <LazySheet open title={t("VoiceBatchSheet.voiceExpenses")} onClose={() => sheets.setVoiceSheetOpen(false)}>
+      {voice && car ? (
+        <LazySheet open title={t("VoiceBatchSheet.voiceExpenses")} onClose={() => dismissSheet("voice")}>
           <VoiceBatchSheet
-            autoStart={sheets.voiceSheetOpen === "capture" && isOnline}
+            autoStart={voice.mode === "capture" && isOnline}
             car={car}
             back={sheets.voiceBack}
-            onClose={() => sheets.setVoiceSheetOpen(false)}
+            onClose={() => dismissSheet("voice")}
             onSaved={expenses.handleVoiceSaved}
           />
         </LazySheet>
@@ -235,17 +236,17 @@ export function GarageSheets({
 
       {serviceLogEverOpened && (
         <LazySheet
-          open={serviceLogSheet !== null}
+          open={serviceLog !== null}
           keepMounted
-          title={serviceLogSheet ? LOG_LABELS[serviceLogSheet.kind] : t("GarageSheets.work")}
-          onClose={() => setServiceLogSheet(null)}
+          title={serviceLog ? LOG_LABELS[serviceLog.kind] : t("GarageSheets.work")}
+          onClose={() => dismissSheet("serviceLog")}
         >
           <ServiceLogSheet
-            log={serviceLogSheet}
+            log={serviceLog}
             isArchived={isArchived}
-            onClose={() => setServiceLogSheet(null)}
+            onClose={() => dismissSheet("serviceLog")}
             onDeleted={() => {
-              setServiceLogSheet(null);
+              dismissSheet("serviceLog");
               showToast({ message: t("GarageSheets.serviceRecordDeleted") });
             }}
             onNotify={(message) => showToast({ message })}
@@ -253,8 +254,8 @@ export function GarageSheets({
         </LazySheet>
       )}
 
-      <LazySheet open={noteSheet !== null} title={noteSheet?.kind === "issue" ? t("Home.issue2") : t("Home.note")} onClose={() => setNoteSheet(null)}>
-        {noteSheet && <NoteSheet note={noteSheet} />}
+      <LazySheet open={note !== null} title={note?.kind === "issue" ? t("Home.issue2") : t("Home.note")} onClose={() => dismissSheet("note")}>
+        {note && <NoteSheet note={note} />}
       </LazySheet>
 
       {car && carSheetEverOpened && (
@@ -282,13 +283,13 @@ export function GarageSheets({
 
       {car && (
         <LazySheet
-          open={cheatSheetOpen}
+          open={activeSheet?.kind === "cheatSheet"}
           title={t("GarageSheets.carReference")}
           loadingLabel={t("GarageSheets.loadingCarReference")}
           onClose={closeCheatSheet}
         >
           <CarCheatSheet
-            open={cheatSheetOpen}
+            open={activeSheet?.kind === "cheatSheet"}
             car={car}
             isOnline={isOnline}
             onClose={closeCheatSheet}

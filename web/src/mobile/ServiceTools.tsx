@@ -3,7 +3,7 @@ import "../styles/secondary.css";
 import { lazy, Suspense, useRef, useState } from "react";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { MobileSheet } from "./MobileSheet.tsx";
 import { BackButton, Glyph } from "./ui.tsx";
 import "./Service.css";
@@ -11,7 +11,9 @@ import "./Service.css";
 const TireSets = lazy(() => import("../components/TireSets.tsx").then(m => ({ default: m.TireSets })));
 
 export function ServiceTools({ onClose }: { onClose: () => void }) {
-  const { car, forms, isOnline, openEstimate, openServiceBook } = useMobile();
+  const { car, isOnline } = useWorkspaceSession();
+  const { openEstimate, openServiceBook } = useWorkspaceNavigationContext();
+  const { forms } = useWorkspaceFeatures();
   const { canWriteNonFuel } = useGarageAccess();
   const [tires, setTires] = useState(false);
   const stageButton = useRef<HTMLButtonElement>(null);

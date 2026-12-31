@@ -3,27 +3,20 @@ import "../styles/secondary.css";
 import "./styles/service.css";
 import { Tabs } from "../ui/Tabs.tsx";
 import { GlassSurface } from "../ui/GlassSurface.tsx";
-import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
 import { createPortal } from "react-dom";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { formatFullDateRu, todayIso } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { useDrag } from "@use-gesture/react";
-import { resistance } from "../lib/gesture.ts";
-import { locale, t } from "../lib/i18n.ts";
-import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
+import { formatOdometerKm } from "../lib/money.ts";
 import { resolveOnboardingRole } from "../lib/onboarding.ts";
 import {
-  useAttachmentsQuery,
   useCompleteMaintenanceItemMutation,
-  useExpenseQuery,
-  useLatestTelemetryQuery,
-  useMobileRecordsQuery,
   usePostponeMaintenanceItemMutation,
   useServiceMapQuery,
 } from "../lib/queries.ts";
@@ -32,10 +25,6 @@ import {
   claimPendingTask,
   enqueuePendingTask,
   flushPendingTasks,
-  isEdgeBlocked,
-  pendingTaskPhase,
-  resolveTaskSwipe,
-  TASK_SWIPE_THRESHOLD_PX,
   TASK_UNDO_WINDOW_MS,
   type PendingTaskEntry,
   type PendingTaskMap,
@@ -48,12 +37,13 @@ import {
   resolveServiceEmptyActions,
   resolveServiceEmptyState,
 } from "./empty-states.ts";
-import { canPostponeByWeek, hasFreshMileage, isPlanTask, serviceDay, serviceKm, serviceReading, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
+import { canPostponeByWeek, hasFreshMileage, isPlanTask, taskLabels, unscheduledTask } from "./ServiceData.ts";
+import { PlanTaskRow } from "./PlanTaskRow.tsx";
+import { ServiceDiagnostics } from "./ServiceDiagnostics.tsx";
+import { ServiceStatus, WorkDetail, WorkHistory, emptyHintClass, emptyStateClass } from "./ServiceHistory.tsx";
 import { ServicePlanSheet, type ServicePlanPreset } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
-import { MobileSheet } from "./MobileSheet.tsx";
 import { ServiceMenu } from "./ServiceMenu.tsx";
-import { ServiceTools } from "./ServiceTools.tsx";
 import { Glyph, MobileHead } from "./ui.tsx";
 import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
 import "./Service.css";
@@ -73,364 +63,6 @@ type OpenSheet =
   | { kind: "plan"; preset: ServicePlanPreset }
   | { kind: "history"; log: ServiceMapLog }
   | null;
-
-function Status({ pending, error, offline, retry }: {
-  pending: boolean;
-  error: boolean;
-  offline?: boolean;
-  retry: () => void;
-}) {
-  if (error) return <p className="mobile-empty" role="status">
-    {t("Service.couldNotLoadData")} {" "}
-    <button type="button" className="link" onClick={retry}>{t("Service.retry")}</button>
-  </p>;
-  if (offline) return <p className="mobile-empty" role="status">{t("Service.offlineUnavailable")}</p>;
-  if (pending) return <p className="mobile-empty" role="status">{t("Service.loading")}</p>;
-  return null;
-}
-
-function Row({ title, meta, right, warn, soft, tint, icon, onOpen, selected }: {
-  title: string;
-  meta: ReactNode;
-  right: ReactNode;
-  warn?: boolean;
-  soft?: boolean;
-  tint: string;
-  icon: string;
-  onOpen?: (row: HTMLButtonElement) => void;
-  selected?: boolean;
-}) {
-  const content = <>
-    <span className={`op-ico tint-${tint}`}><Glyph name={icon} /></span>
-    <div className="r-main"><div className="r-title">{title}</div><div className="r-meta">{meta}</div></div>
-    <span className={`r-val${warn ? " warn" : soft ? " soft" : ""}`}>{right}</span>
-    {onOpen && <Glyph name="chevron-right" className="sm chev" />}
-  </>;
-  return onOpen ? <button className={`r-row${selected ? " is-selected" : ""}`} type="button"
-    aria-current={selected ? "true" : undefined} onClick={event => onOpen(event.currentTarget)}>{content}</button>
-    : <div className="r-row">{content}</div>;
-}
-
-const emptyStateClass = "plan-empty mt-3 grid justify-items-center gap-4 rounded-(--r-card) bg-(--panel-soft) px-4 py-[clamp(32px,7dvh,52px)] text-center text-secondary";
-
-const emptyHintClass = "plan-empty-hint max-w-[34rem] text-balance! text-caption leading-[1.45] text-secondary";
-
-function WorkHistory({ logs, onOpen, onRecordWork, selectedId }: {
-  logs: ReturnType<typeof useServiceMapQuery>;
-  onOpen: (log: ServiceMapLog, row: HTMLButtonElement) => void;
-  onRecordWork: () => void;
-  selectedId?: number;
-}) {
-  const { currency } = useCarScope();
-  const { manageCar, editor, canAssignMaintenance } = useGarageAccess();
-  const { isOnline, isArchived, openLastOrder, openEstimate } = useMobile();
-  const rows = logs.data?.logs ?? [];
-  const role = resolveOnboardingRole({ manageCar, editor, readOnly: !canAssignMaintenance, archived: isArchived });
-  const emptyState = resolveServiceEmptyState({
-    hasData: logs.data !== undefined,
-    isPending: logs.isPending,
-    isError: logs.isError,
-    isPaused: logs.isPaused,
-    isOnline,
-    canWrite: role !== "guest",
-  });
-  const emptyActions = resolveServiceEmptyActions({ role, isOnline });
-  return <section className="auto-section">
-    <div className="auto-section-title"><h2>{t("Service.workHistory")}</h2></div>
-    {rows.length ? <div className="r-list mobile-flat-list service-rows">{rows.map(log => {
-      const paid = !!log.amountKopecks;
-      return <Row key={log.id} title={log.title} tint={log.kind === "repair" ? "amber" : "teal"} icon="wrench"
-        meta={<>
-          {log.comment && log.comment !== log.title && <span className="service-work-description line-clamp-2 wrap-anywhere">{log.comment}</span>}
-          {[serviceDay(log.doneDate), log.odometerKm ? serviceKm(log.odometerKm) : ""].filter(Boolean).join(" · ")}
-        </>}
-        right={paid ? <span className="mobile-service-money whitespace-nowrap tabular-nums">{formatKopecks(log.amountKopecks!, { currency })}</span> : t("Service.noExpense")}
-        soft={!paid} selected={selectedId === log.id} onOpen={row => onOpen(log, row)} />;
-    })}</div>
-      : emptyState === "error" || emptyState === "loading" || emptyState === "offline_unavailable"
-        ? <Status pending={emptyState === "loading"} error={emptyState === "error"} offline={emptyState === "offline_unavailable"} retry={() => void logs.refetch()} />
-      : <div className={emptyStateClass} role={emptyState !== "actionable" ? "status" : undefined}>
-        <div aria-hidden="true"><Glyph name="history" /></div>
-        <p>{t("Service.noCompletedWorkYet")}</p>
-        {emptyState !== "actionable" && <p className={emptyHintClass}>
-          {emptyState === "readonly" ? t("Service.historyReadOnlyHint")
-            : t("Service.historyOfflineHint")}
-        </p>}
-        {emptyState === "actionable" && <div className="plan-empty-actions flex flex-wrap justify-center gap-2 history-actions">
-          {emptyActions.canRecordWork && <button type="button" className="btn-primary" onClick={onRecordWork}>{t("Service.recordWork")}</button>}
-          {emptyActions.canUploadWorkOrder && openLastOrder && <button type="button" className="btn-ghost" onClick={openLastOrder}>{t("Service.uploadWorkOrder")}</button>}
-        </div>}
-        {emptyState === "actionable" && emptyActions.canCheckEstimate && openEstimate &&
-          <button type="button" className="service-estimate-link" onClick={openEstimate}>{t("Service.checkEstimate")}</button>}
-      </div>}
-  </section>;
-}
-
-function Media({ name, mime, url }: { name: string; mime: string; url: string }) {
-  return mime.startsWith("image/") ? <figure className="operation-receipt"><img src={url} alt={name} /></figure>
-    : <a className="compose-document" href={url} download={name}>{t("Service.download")} · {name}</a>;
-}
-
-function WorkDetail({ log, onClose, mode = "sheet" }: { log: ServiceMapLog; onClose: () => void; mode?: "sheet" | "inline" }) {
-  const { api, currency } = useCarScope();
-  const { forms, sheets } = useMobile();
-  const expenseId = log.expenseId ?? log.receipt?.expenseId ?? null;
-  const expense = useExpenseQuery(expenseId);
-  const workFiles = useAttachmentsQuery({ serviceLogId: log.id }, log.attachmentCount > 0);
-  const paymentFiles = useAttachmentsQuery(expenseId ? { expenseId } : null, (expense.data?.attachmentCount ?? 0) > 0);
-  const files = [...(workFiles.data?.items ?? []), ...(paymentFiles.data?.items ?? [])];
-  const paymentText = expense.data?.comment;
-  const otherText = paymentText && paymentText !== log.title && paymentText !== log.comment && paymentText !== `${log.title} · ${log.comment}`;
-  const body = <>
-    {log.amountKopecks != null && <div className="info-amount">{formatKopecks(log.amountKopecks, { currency })}</div>}
-    {log.odometerKm ? <p className="expense-link">{t("Service.odometer")} · {serviceKm(log.odometerKm)}</p> : null}
-    <button type="button" className="btn-ghost wide" aria-haspopup="dialog" onClick={() => {
-      if (mode === "sheet") onClose();
-      sheets.handleOpenServiceLog(log);
-    }}>{t("Service.warrantyAndDocuments")}</button>
-    {log.comment && <p className="compose-details">{log.comment}</p>}
-    {otherText && <p className="compose-details">{paymentText}</p>}
-    {files.map(file => <Media key={file.id} name={file.originalName} mime={file.contentType} url={file.fileUrl} />)}
-    {log.sharedAttachmentId != null && <a className="compose-document" href={api.attachmentDownloadUrl(log.sharedAttachmentId)} download>
-      {t("Service.downloadTheCombinedWorkOrder")}
-    </a>}
-    {(workFiles.isError || paymentFiles.isError || expense.isError) && <Status pending={false} error retry={() => {
-      if (workFiles.isError) void workFiles.refetch();
-      if (paymentFiles.isError) void paymentFiles.refetch();
-      if (expense.isError) void expense.refetch();
-    }} />}
-  </>;
-  const footer = expenseId && expense.data ? <button className="btn-ghost wide" type="button" onClick={() => {
-    onClose();
-    forms.serviceControls.onOpenReceipt(expenseId);
-  }}>{t("Service.openExpense")}</button> : undefined;
-  if (mode === "inline") return <aside className="master-detail-pane" aria-label={t("Service.workDetails")}>
-    <header className="master-detail-head">
-      <div className="master-detail-titles">
-        <h2>{log.title}</h2>
-        <p>{serviceDay(log.doneDate)}</p>
-      </div>
-      <button type="button" className="master-detail-close" onClick={onClose} aria-label={t("ui.close")}>
-        <Glyph name="xmark" className="sm" />
-      </button>
-    </header>
-    <div className="master-detail-body">{body}</div>
-    {footer && <footer className="master-detail-foot">{footer}</footer>}
-  </aside>;
-  return <MobileSheet title={log.title} sub={serviceDay(log.doneDate)} onClose={onClose} footer={footer}>
-    {body}
-  </MobileSheet>;
-}
-
-const telemetryNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-const issueImportance = {
-  low: t("Service.lowPriority"),
-  medium: t("Service.mediumPriority"),
-  high: t("Service.highPriority"),
-};
-
-function Diagnostics() {
-  const { api } = useCarScope();
-  const access = useGarageAccess();
-  const { forms, isOnline, maintenance } = useMobile();
-  const [tools, setTools] = useState(false);
-  const [note, setNote] = useState<CarNote>();
-  const telemetry = useLatestTelemetryQuery();
-  const records = useMobileRecordsQuery();
-  const issues = maintenance.issuesQuery.data?.items ?? [];
-  const remarks = records.data?.notes.filter(note => note.kind === "issue") ?? [];
-  const reading = telemetry.data;
-  const hasSample = reading && (reading.batteryV != null || reading.odometerKm != null || reading.fuelPct != null || !!reading.dtcCodes?.length);
-  const canReport = access.canWriteNonFuel && isOnline;
-  const reportIssue = () => forms.openMaintenanceSheet({ kind: "issue", issue: null });
-  const remarkDate = (createdAt: string) => {
-    const date = new Date(createdAt);
-    return `${serviceDay(todayIso(date))}, ${serviceTime.format(date)}`;
-  };
-  const emptyTelemetry = !hasSample && !telemetry.isPending && !telemetry.isError;
-  return <>
-    {!emptyTelemetry && <section className="auto-section service-obd">
-      <div className="auto-section-title flex-wrap">
-        <h2>{t("Service.obdDiagnostics")}</h2>
-        {hasSample && <span><time dateTime={reading.observedAt}>{serviceReading(reading.observedAt)}</time></span>}
-      </div>
-      {hasSample ? <dl className="mobile-metrics flex flex-wrap gap-x-4 gap-y-2.5 mt-3 mb-0 mx-0 *:flex-auto">
-        {reading.batteryV != null && <div><dt>{t("Service.battery")}</dt><dd>{telemetryNumber.format(reading.batteryV)} {t("Service.v")}</dd></div>}
-        {reading.odometerKm != null && <div><dt>{t("Service.odometer")}</dt><dd>{serviceKm(reading.odometerKm)}</dd></div>}
-        {reading.fuelPct != null && <div><dt>{t("Service.fuel")}</dt><dd>{telemetryNumber.format(reading.fuelPct)}%</dd></div>}
-        {!!reading.dtcCodes?.length && <div><dt>{t("Service.faultCodes")}</dt><dd>{reading.dtcCodes.join(", ")}</dd></div>}
-      </dl> : <Status pending={telemetry.isPending} error={telemetry.isError} offline={!isOnline && (telemetry.isPaused || telemetry.isPending)} retry={() => void telemetry.refetch()} />}
-    </section>}
-    {(remarks.length > 0 || issues.length > 0 || records.isError || maintenance.issuesQuery.isError) && <section className="auto-section service-remarks">
-      <div className="auto-section-title"><h2>{t("Service.remarks")}</h2></div>
-      {remarks.map(note => <button className="auto-row" type="button" key={note.id} onClick={() => setNote(note)}>
-        <Glyph name="alert" />
-        <span className="note-excerpt">{note.text || note.fileName}
-          <small>{remarkDate(note.createdAt)}{note.fileName ? ` · ${t("Service.attachment")}` : ""}</small>
-        </span><Glyph name="chevron-right" className="sm" />
-      </button>)}
-      {issues.map(issue => <button className="auto-row" type="button" key={issue.id} onClick={() => forms.serviceControls.onOpenIssue(issue)}>
-        <Glyph name="alert" />
-        <span className="note-excerpt">{issue.title}<small>{issueImportance[issue.severity]} · <time dateTime={issue.reportedDate}>{serviceDay(issue.reportedDate)}</time></small></span>
-        <Glyph name="chevron-right" className="sm" />
-      </button>)}
-      {(records.isError || maintenance.issuesQuery.isError) && <Status pending={false} error retry={() => {
-        if (records.isError) void records.refetch();
-        if (maintenance.issuesQuery.isError) void maintenance.issuesQuery.refetch();
-      }} />}
-    </section>}
-    <div className="service-task-tools flex flex-wrap items-center gap-2">
-      {canReport && <button type="button" className="btn-primary" onClick={reportIssue}>{t("Service.reportAnIssue")}</button>}
-      <button type="button" className="auto-row" aria-haspopup="dialog" onClick={() => setTools(true)}>
-        <span>{t("Service.serviceTools")}</span><Glyph name="chevron-right" className="sm" />
-      </button>
-    </div>
-    {emptyTelemetry && <p className="service-obd-hint my-4! flex items-center gap-2 text-secondary text-caption [&_.ic]:flex-none">
-      <Glyph name="gauge" />{t("Service.telemetrySetup")}
-    </p>}
-    {tools && <ServiceTools onClose={() => setTools(false)} />}
-    {note && <MobileSheet title={t("Service.remark")} sub={remarkDate(note.createdAt)} onClose={() => setNote(undefined)}>
-      {note.text && <p className="compose-details">{note.text}</p>}
-      {note.fileName && <Media name={note.fileName} mime={note.mimeType} url={api.noteFileUrl(note.id)} />}
-    </MobileSheet>}
-  </>;
-}
-
-function PlanProgress({ task }: { task: MaintenanceItem }) {
-  const fractions = [];
-  if (task.intervalKm && task.kmRemaining !== null) fractions.push(1 - task.kmRemaining / task.intervalKm);
-  if (task.lastDoneDate && task.dueDate && task.daysRemaining !== null) {
-    const days = (Date.parse(task.dueDate) - Date.parse(task.lastDoneDate)) / 86400000;
-    if (days > 0) fractions.push(1 - task.daysRemaining / days);
-  }
-  const progress = Math.min(1, Math.max(0, ...fractions));
-  return <span className="plan-progress" aria-hidden="true" data-status={task.status}>
-    {fractions.length > 0 && <i style={{ transform: "scaleX(" + progress + ")" }} />}
-  </span>;
-}
-
-const swipeBackdrop = "task-swipe-backdrop pointer-events-none absolute inset-0 flex items-center gap-1 px-4 text-caption font-[number:var(--weight-semibold)] opacity-0";
-
-function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onAction }: {
-  task: MaintenanceItem;
-  warn: boolean;
-  right: string;
-  rhythm: string;
-  estimate: string;
-  onOpen: () => void;
-  pending?: PendingTaskEntry;
-  onAction: (action: TaskSwipeAction) => void;
-}) {
-  const { isOnline, isArchived } = useMobile();
-  const { canAssignMaintenance, canChangeRecord, canCompleteMaintenance } = useGarageAccess();
-  const writable = isOnline && !isArchived;
-  const doneAllowed = writable && canCompleteMaintenance(task);
-  const laterAllowed = writable && canAssignMaintenance && canChangeRecord(task.createdBy);
-  const quickPostpone = canPostponeByWeek(task);
-  const laterLabel = quickPostpone ? t("Service.later") + " · " + t("Service.plusWeek") : t("MaintenanceSheets.postponeTask");
-  const enabled = doneAllowed || laterAllowed;
-  const blocked = Boolean(pending);
-  const swipeEnabled = enabled && !blocked;
-  const phase = pendingTaskPhase(pending);
-  const taskContextId = useId();
-  const dateOnly = !warn && task.dueDate && !task.intervalMonths && !task.intervalKm && !task.dueOdometerKm
-    ? formatFullDateRu(task.dueDate).replace(/\sг\.$/, "") : null;
-  const rootRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const locked = useRef(false);
-  const suppressClick = useRef(false);
-
-  function resetDrag() {
-    locked.current = false;
-    cardRef.current?.removeAttribute("data-dragging");
-    cardRef.current?.style.removeProperty("--swipe-shift");
-    rootRef.current?.removeAttribute("data-swipe-dir");
-  }
-
-  const bindSwipe = useDrag<PointerEvent>(({ event, first, last, cancel, canceled, movement: [dx, dy], velocity, direction }) => {
-    if (first) {
-      suppressClick.current = false;
-      const target = event.target;
-      if (!swipeEnabled || !event.isPrimary || event.button !== 0 ||
-          (target instanceof Element && target.closest("[data-task-action], a, input, textarea, select, [contenteditable]")) ||
-          (window.visualViewport?.scale ?? 1) > 1 || isEdgeBlocked(event.clientX, window.innerWidth)) {
-        cancel();
-      }
-      return;
-    }
-    if (last || canceled || !swipeEnabled) {
-      const commit = locked.current && swipeEnabled && !canceled && event.type === "pointerup" && Math.abs(dx) > Math.abs(dy);
-      resetDrag();
-      if (!commit) return;
-      const action = resolveTaskSwipe(dx, velocity[0] * direction[0]);
-      if (action === "done" && doneAllowed) onAction("done");
-      else if (action === "later" && laterAllowed) onAction("later");
-      return;
-    }
-    if (!locked.current) {
-      if (Math.hypot(dx, dy) < 8) return;
-      suppressClick.current = true;
-      if (Math.abs(dy) > Math.abs(dx)) return cancel();
-      locked.current = true;
-      if (event.isTrusted) rootRef.current?.setPointerCapture(event.pointerId);
-      cardRef.current?.setAttribute("data-dragging", "");
-    }
-    const distance = Math.abs(dx);
-    const shift = distance <= TASK_SWIPE_THRESHOLD_PX
-      ? dx
-      : Math.sign(dx) * (TASK_SWIPE_THRESHOLD_PX + resistance(distance - TASK_SWIPE_THRESHOLD_PX, 60));
-    cardRef.current?.style.setProperty("--swipe-shift", `${shift}px`);
-    rootRef.current?.setAttribute("data-swipe-dir", dx > 0 ? "done" : "later");
-  }, { pointer: { capture: false, keys: false } });
-
-  function onClickCapture(event: MouseEvent<HTMLDivElement>) {
-    if (suppressClick.current && event.detail) {
-      event.preventDefault();
-      event.stopPropagation();
-      suppressClick.current = false;
-    }
-  }
-
-  return <div className="task-swipe" ref={rootRef} data-phase={phase} data-swipe={swipeEnabled || undefined} inert={blocked}
-    {...bindSwipe()} onClickCapture={onClickCapture}>
-    <div className={`${swipeBackdrop} task-swipe-backdrop-done justify-start bg-(--success-soft) text-(--success)`} aria-hidden="true">
-      <Glyph name="check" /><span>{t("Service.done")}</span>
-    </div>
-    <div className={`${swipeBackdrop} task-swipe-backdrop-later justify-end bg-(--warning-soft) text-(--warning)`} aria-hidden="true">
-      <Glyph name="clock" /><span>{quickPostpone ? t("Service.plusWeek") : t("Service.later")}</span>
-    </div>
-    <div className="task-swipe-card relative z-1 flex items-center gap-2 bg-canvas" ref={cardRef}>
-      <button className="task-row-main r-row" type="button" disabled={blocked} onClick={onOpen}>
-        <span className={`op-ico tint-${warn ? "amber" : "teal"}`}><Glyph name={warn ? "alert" : "wrench"} /></span>
-        <div className="r-main" id={taskContextId}>
-          <div className="r-title">{task.title}</div>
-          <div className="r-meta">
-            <PlanProgress task={task} />{dateOnly ? <>{t("Service.dueBy")} {dateOnly}</> : rhythm}
-            {estimate && <> · <span className="mobile-service-money whitespace-nowrap tabular-nums">{estimate}</span></>}
-            {task.assignedUserId != null && <> · <span className="plan-assignee inline-block rounded-control bg-(--surface-2) px-[0.4em] text-secondary">{maintenanceAssigneeLabel(task)}</span></>}
-          </div>
-          {!dateOnly && <span className="task-row-status" data-warn={warn || undefined}>{right}</span>}
-        </div>
-      </button>
-      <div className="task-row-actions">
-        <GlassSurface variant="pill" className="task-glass" aria-hidden="true" />
-        <button type="button" className="task-row-action task-row-action-done" data-task-action="done"
-          aria-label={t("MaintenanceItemSheet.markComplete")} title={t("MaintenanceItemSheet.markComplete")}
-          aria-describedby={taskContextId} aria-haspopup="dialog"
-          disabled={!doneAllowed || blocked}
-          onClick={onOpen} />
-        <button type="button" className="task-row-action task-row-action-later" data-task-action="later"
-          aria-label={laterLabel} title={quickPostpone ? t("Service.laterByWeek") : laterLabel}
-          aria-describedby={taskContextId} aria-haspopup={quickPostpone ? undefined : "dialog"}
-          disabled={!laterAllowed || blocked}
-          onClick={() => onAction("later")}>
-          {quickPostpone ? <span className="text-caption whitespace-nowrap">{t("Service.plusWeek")}</span> : <Glyph name="clock" />}
-        </button>
-      </div>
-    </div>
-    <div className="task-fold-check" aria-hidden="true"><Glyph name="check" /></div>
-  </div>;
-}
 
 export default function Service() {
   const { manageCar, editor, readOnly, canAssignMaintenance, canChangeRecord } = useGarageAccess();
@@ -654,7 +286,7 @@ export default function Service() {
             onAction={action => queueTaskAction(task, action)}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
             : planEmptyState === "loading" || planEmptyState === "error" || planEmptyState === "offline_unavailable"
-              ? <Status pending={planEmptyState === "loading"} error={planEmptyState === "error"} offline={planEmptyState === "offline_unavailable"} retry={() => void query.refetch()} />
+              ? <ServiceStatus pending={planEmptyState === "loading"} error={planEmptyState === "error"} offline={planEmptyState === "offline_unavailable"} retry={() => void query.refetch()} />
             : <div className={emptyStateClass} role={planEmptyState !== "actionable" ? "status" : undefined}>
               <div aria-hidden="true"><Glyph name="calendar" /><Glyph name="wrench" /></div>
               <p>{t("Service.noPlannedWorkYet")}</p>
@@ -690,7 +322,7 @@ export default function Service() {
         </section> : key === "history" ? <WorkHistory logs={logs} selectedId={historyLog?.id} onOpen={(log, row) => {
           workOpener.current = row;
           setSheet({ kind: "history", log });
-        }} onRecordWork={() => setSheet({ kind: "work" })} /> : <Diagnostics />)}
+        }} onRecordWork={() => setSheet({ kind: "work" })} /> : <ServiceDiagnostics />)}
       </Tabs.Panel>)}
       {splitHistory && (historyLog
         ? <WorkDetail mode="inline" log={historyLog} onClose={closeHistory} />

@@ -17,6 +17,8 @@ import {
 } from "../lib/workspace-session.ts";
 import type { ComposeKind } from "./draft.ts";
 
+export { useWorkspaceSession };
+
 export type MobilePage = "garage" | "service" | "assistant" | "expenses" | "journal" | "more" | "road" | "market" | "profile";
 export type ComposeSource = WorkspaceComposeSource;
 export type ToolsPage = "overview" | "expenses" | "journal" | "maintenance";

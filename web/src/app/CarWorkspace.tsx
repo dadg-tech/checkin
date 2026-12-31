@@ -103,10 +103,8 @@ export function CarWorkspace({
   const { car, carQuery, openCarSheet, closeCarSheet } = details;
   const maintenance = useGarageMaintenance({ tab, isJournalTabOpen, isArchived, car: carQuery.data });
   const { sheetHost, sheetOpenerRef, setViewport, openSheetCount, parkingOpen, closeParking, setParkingOpen } = useWorkspaceSheetHost();
-  const sheets = useGarageSheets({ details, journal, maintenance, primaryTab, tabRefs, scrollRef, sheetOpenerRef, tgReadyTick, hasOpenSheet: openSheetCount > 0 });
-  // The record form opens synchronously with its draft, before the input receives focus.
-  const anySheetOpen = openSheetCount > 0 || sheets.expenseSheet !== null;
-  const { serviceBookOpen, handleOpenServiceBook, setLinkedItemId, setOnboarding, rememberSheetOpener } = sheets;
+  const sheets = useGarageSheets({ details, journal, maintenance, primaryTab, tabRefs, scrollRef, sheetOpenerRef, tgReadyTick, hasRegisteredSheet: openSheetCount > 0 });
+  const { anySheetOpen, serviceBook, handleOpenServiceBook, setLinkedItemId, setOnboarding, rememberSheetOpener } = sheets;
   const expenseForms = useExpenseForms(sheets, journal, sessionDrafts);
   const { showToast, feedback, handleOpenAddExpense, handleSelectTemplate } = expenseForms;
   const openComposer = useCallback((next: ComposeSource = "text", kind: ComposeKind | null = null) => {
@@ -122,7 +120,7 @@ export function CarWorkspace({
     setSource(null);
     setComposeKind(null);
   }, []);
-  const navigation = useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, journal, sheets, anySheetOpen, tgReadyTick, inMiniApp });
+  const navigation = useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, journal, sheets, tgReadyTick, inMiniApp });
   const { page, navigate, back, handleTabChange, setAutoOpenMaintenancePlan, openSeasonalTires } = navigation;
 
   const openServiceBook = useCallback((opener?: HTMLElement, origin: ServiceBookOrigin = "service") => {
@@ -276,10 +274,10 @@ export function CarWorkspace({
 
   return (
     <>
-      {serviceBookOpen && <WorkspaceServiceBook compact={platform === "mobile"} isOffline={!isOnline}
-        inMiniApp={inMiniApp} archived={isArchived} origin={sheets.serviceBookOrigin} onBack={sheets.handleCloseServiceBook} />}
+      {serviceBook && <WorkspaceServiceBook compact={platform === "mobile"} isOffline={!isOnline}
+        inMiniApp={inMiniApp} archived={isArchived} origin={serviceBook.origin} onBack={sheets.handleCloseServiceBook} />}
       <MotionProvider>
-        <div className="app-stage flex justify-center" hidden={serviceBookOpen} style={serviceBookOpen ? { display: "none" } : undefined}>
+        <div className="app-stage flex justify-center" hidden={!!serviceBook} style={serviceBook ? { display: "none" } : undefined}>
           <SheetHost.Provider value={sheetHost}>
             <WorkspaceSheetNotice feedback={feedback} sheetOpen={anySheetOpen}>
               <WorkspaceProvider session={workspaceSession} navigation={workspaceNavigation} features={workspaceFeatures}>
@@ -290,7 +288,7 @@ export function CarWorkspace({
                       onOpenQueue={sheets.handleOpenQueue} onRetry={onRetryConnection} />
                     {!isArchived && <AccessBanner viewer={selectedCar.accessRole === "viewer"} />}
                     {demoGarage && <div role="status" className="demo-notice">{t("SessionGate.demoGarageSampleData")}</div>}
-                    <GarageUpdateNotice deferred={inMiniApp || anySheetOpen || hasConnectionIssue || serviceBookOpen || sessionDrafts[0].size > 0} />
+                    <GarageUpdateNotice deferred={inMiniApp || anySheetOpen || hasConnectionIssue || sessionDrafts[0].size > 0} />
                     <WorkspaceToast key={user.id} feedback={feedback} sheetOpen={anySheetOpen}
                       userId={user.id} canOfferPush={hasWorkspace && !inMiniApp && !accountReadOnly(access) && !hasConnectionIssue}
                       installed={installState.kind === "installed"} />

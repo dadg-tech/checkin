@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type SetStateAction } from "react";
 import type { CarNote, ServiceLog } from "@shared/types";
 import type { ExpenseSheetState } from "../features/expenses/ExpenseSheet.tsx";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
@@ -12,6 +12,23 @@ import { syncTelegramBackButton } from "../lib/telegram.ts";
 type PrimaryTab = Exclude<TabId, "journal" | "car">;
 export type ServiceBookOrigin = "car" | "service";
 
+type OnboardingStep = "setup" | "aha" | "tour";
+type BankSession = { month?: string };
+
+type ActiveGarageSheet =
+  | { kind: "expense"; state: ExpenseSheetState }
+  | { kind: "voice"; mode: "manual" | "capture" }
+  | { kind: "serviceLog"; log: ServiceLog }
+  | { kind: "note"; note: CarNote }
+  | { kind: "onboarding"; step: OnboardingStep }
+  | { kind: "queue" }
+  | { kind: "csv" }
+  | { kind: "bank"; session: BankSession }
+  | { kind: "profile" }
+  | { kind: "wrapped"; card: WrappedCard; photo: WrappedPhoto | null }
+  | { kind: "serviceBook"; origin: ServiceBookOrigin }
+  | { kind: "cheatSheet" };
+
 interface GarageSheetOptions {
   details: ReturnType<typeof useCarDetails>;
   journal: ReturnType<typeof useExpenseJournal>;
@@ -21,52 +38,62 @@ interface GarageSheetOptions {
   scrollRef: RefObject<HTMLElement | null>;
   sheetOpenerRef: RefObject<HTMLElement | null>;
   tgReadyTick: number;
-  hasOpenSheet: boolean;
+  hasRegisteredSheet: boolean;
 }
 
 export function useGarageSheets({
-  details, journal, maintenance, primaryTab, tabRefs, scrollRef, sheetOpenerRef, tgReadyTick, hasOpenSheet,
+  details, journal, maintenance, primaryTab, tabRefs, scrollRef, sheetOpenerRef, tgReadyTick, hasRegisteredSheet,
 }: GarageSheetOptions) {
   const { carSheetOpen, closeCarSheet, openCarSheet } = details;
   const { templatesSheetOpen, closeTemplates, setLinkedExpenseId } = journal;
   const { maintenanceSheet, setMaintenanceSheet } = maintenance;
   const expenseBack = useRef<(() => void) | null>(null);
   const voiceBack = useRef<(() => void) | null>(null);
-  const [expenseSheet, setExpenseSheet] = useState<ExpenseSheetState | null>(null);
-  const [voiceSheetOpen, setVoiceSheetOpen] = useState<false | "manual" | "capture">(false);
-  const [serviceLogSheet, setServiceLogSheet] = useState<ServiceLog | null>(null);
+  const [activeSheet, setActiveSheet] = useState<ActiveGarageSheet | null>(null);
   const [serviceLogEverOpened, setServiceLogEverOpened] = useState(false);
-  const [noteSheet, setNoteSheet] = useState<CarNote | null>(null);
   const [linkedItemId, setLinkedItemId] = useState<number | null>(null);
-  const [onboarding, setOnboarding] = useState<"setup" | "aha" | "tour" | null>(null);
-  const [queueOpen, setQueueOpen] = useState(false);
-  const [csvOpen, setCsvOpen] = useState(false);
-  const [bankSession, setBankSession] = useState<{ month?: string } | null>(null);
-  const bankOpen = bankSession !== null;
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [wrapped, setWrapped] = useState<{ card: WrappedCard; photo: WrappedPhoto | null } | null>(null);
-  const [serviceBookOpen, setServiceBookOpen] = useState(false);
-  const [serviceBookOrigin, setServiceBookOrigin] = useState<ServiceBookOrigin>("service");
-  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
 
   const serviceBookOpenerRef = useRef<HTMLElement | null>(null);
   const serviceBookReturnScrollRef = useRef<number | null>(null);
+  const serviceBook = activeSheet?.kind === "serviceBook" ? activeSheet : null;
+  const expenseSheet = activeSheet?.kind === "expense" ? activeSheet.state : null;
+  const bankSession = activeSheet?.kind === "bank" ? activeSheet.session : null;
+  const csvOpen = activeSheet?.kind === "csv";
+  const hasGarageSheet = activeSheet !== null || carSheetOpen || templatesSheetOpen || maintenanceSheet !== null;
+  const anySheetOpen = hasGarageSheet || hasRegisteredSheet;
 
-  const anySheetOpen =
-    onboarding !== null ||
-    expenseSheet !== null ||
-    !!voiceSheetOpen ||
-    carSheetOpen ||
-    queueOpen ||
-    csvOpen ||
-    bankOpen ||
-    profileOpen ||
-    wrapped !== null ||
-    maintenanceSheet !== null ||
-    serviceLogSheet !== null ||
-    noteSheet !== null ||
-    templatesSheetOpen ||
-    cheatSheetOpen;
+  const dismissSheet = useCallback((kind: ActiveGarageSheet["kind"]) => {
+    setActiveSheet(current => current?.kind === kind ? null : current);
+  }, []);
+
+  const setExpenseSheet = useCallback((action: SetStateAction<ExpenseSheetState | null>) => {
+    setActiveSheet(current => {
+      const expense = current?.kind === "expense" ? current.state : null;
+      const next = typeof action === "function" ? action(expense) : action;
+      if (next === expense) return current;
+      return next === null ? null : { kind: "expense", state: next };
+    });
+  }, []);
+
+  const setOnboarding = useCallback((step: OnboardingStep | null) => {
+    if (step === null) dismissSheet("onboarding");
+    else setActiveSheet({ kind: "onboarding", step });
+  }, [dismissSheet]);
+
+  const setBankSession = useCallback((session: BankSession | null) => {
+    if (session === null) dismissSheet("bank");
+    else setActiveSheet({ kind: "bank", session });
+  }, [dismissSheet]);
+
+  const setCsvOpen = useCallback((open: boolean) => {
+    if (open) setActiveSheet({ kind: "csv" });
+    else dismissSheet("csv");
+  }, [dismissSheet]);
+
+  const setQueueOpen = useCallback((open: boolean) => {
+    if (open) setActiveSheet({ kind: "queue" });
+    else dismissSheet("queue");
+  }, [dismissSheet]);
 
   const rememberSheetOpener = useCallback((active: Element | null = document.activeElement) => {
     if (active instanceof HTMLElement && active.closest(".app-canvas")) {
@@ -88,58 +115,47 @@ export function useGarageSheets({
   }, [primaryTab, tabRefs]);
 
   useLayoutEffect(() => {
-    if (anySheetOpen || hasOpenSheet) return;
+    if (anySheetOpen) return;
     return restoreOpenerFocus(sheetOpenerRef);
-  }, [anySheetOpen, hasOpenSheet, restoreOpenerFocus, sheetOpenerRef]);
+  }, [anySheetOpen, restoreOpenerFocus, sheetOpenerRef]);
 
   useEffect(() => {
-    if (serviceBookOpen) return;
+    if (serviceBook) return;
     if (scrollRef.current && serviceBookReturnScrollRef.current !== null) {
       scrollRef.current.scrollTop = serviceBookReturnScrollRef.current;
       serviceBookReturnScrollRef.current = null;
     }
     return restoreOpenerFocus(serviceBookOpenerRef);
-  }, [serviceBookOpen, restoreOpenerFocus, scrollRef]);
+  }, [serviceBook, restoreOpenerFocus, scrollRef]);
 
   const handleCloseSheets = useCallback(() => {
-    setOnboarding(null);
-    setBankSession(null);
-    setCsvOpen(false);
-    setExpenseSheet(null);
-    setVoiceSheetOpen(false);
+    setActiveSheet(null);
     closeCarSheet();
-    setQueueOpen(false);
-    setProfileOpen(false);
-    setWrapped(null);
     setMaintenanceSheet(null);
-    setServiceLogSheet(null);
-    setNoteSheet(null);
-    setCheatSheetOpen(false);
     closeTemplates();
     setLinkedItemId(null);
     setLinkedExpenseId(null);
   }, [closeCarSheet, closeTemplates, setLinkedExpenseId, setMaintenanceSheet]);
 
-  const closeCheatSheet = useCallback(() => setCheatSheetOpen(false), []);
-  const handleOpenCheatSheet = useCallback(() => {
+  const openGarageSheet = useCallback((sheet: ActiveGarageSheet) => {
     rememberSheetOpener();
     handleCloseSheets();
-    setCheatSheetOpen(true);
+    setActiveSheet(sheet);
   }, [handleCloseSheets, rememberSheetOpener]);
 
-  const handleCloseServiceBook = useCallback(() => {
-    setServiceBookOpen(false);
-  }, []);
+  const handleOpenCheatSheet = useCallback(() => openGarageSheet({ kind: "cheatSheet" }), [openGarageSheet]);
+  const handleCloseServiceBook = useCallback(() => dismissSheet("serviceBook"), [dismissSheet]);
 
-  // Sync native Telegram BackButton when any sheet is open
+  // Import, onboarding, and service book screens register their own back actions.
+  const sheetKind = activeSheet?.kind;
   useEffect(() => {
-    if (serviceBookOpen || onboarding || bankOpen || csvOpen) return;
-    return syncTelegramBackButton(anySheetOpen, () => {
-      if (voiceBack.current) voiceBack.current();
-      else if (expenseBack.current) expenseBack.current();
+    if (!hasGarageSheet || sheetKind === "serviceBook" || sheetKind === "onboarding" || sheetKind === "bank" || sheetKind === "csv") return;
+    return syncTelegramBackButton(true, () => {
+      if (sheetKind === "voice" && voiceBack.current) voiceBack.current();
+      else if (sheetKind === "expense" && expenseBack.current) expenseBack.current();
       else handleCloseSheets();
     });
-  }, [anySheetOpen, serviceBookOpen, onboarding, bankOpen, csvOpen, handleCloseSheets, tgReadyTick]);
+  }, [hasGarageSheet, sheetKind, handleCloseSheets, tgReadyTick]);
 
   const handleOpenCarSheet = useCallback((focus: CarSheetFocus = "odometer", resume?: () => void, abandon?: () => void) => {
     rememberSheetOpener();
@@ -147,79 +163,54 @@ export function useGarageSheets({
     openCarSheet(focus, resume, abandon);
   }, [handleCloseSheets, openCarSheet, rememberSheetOpener]);
 
-  const handleOpenProfile = useCallback(() => {
-    rememberSheetOpener();
-    handleCloseSheets();
-    setProfileOpen(true);
-  }, [rememberSheetOpener, handleCloseSheets]);
+  const handleOpenProfile = useCallback(() => openGarageSheet({ kind: "profile" }), [openGarageSheet]);
 
   const handleOpenServiceLog = useCallback((log: ServiceLog) => {
-    rememberSheetOpener();
-    handleCloseSheets();
     setServiceLogEverOpened(true);
-    setServiceLogSheet(log);
-  }, [handleCloseSheets, rememberSheetOpener]);
+    openGarageSheet({ kind: "serviceLog", log });
+  }, [openGarageSheet]);
 
-  const handleOpenNote = useCallback((note: CarNote) => {
-    rememberSheetOpener();
-    handleCloseSheets();
-    setNoteSheet(note);
-  }, [handleCloseSheets, rememberSheetOpener]);
+  const handleOpenNote = useCallback((note: CarNote) => openGarageSheet({ kind: "note", note }), [openGarageSheet]);
 
   const handleOpenServiceBook = useCallback(
     (opener: HTMLElement, origin: ServiceBookOrigin = "service") => {
       serviceBookOpenerRef.current = opener;
       serviceBookReturnScrollRef.current = scrollRef.current?.scrollTop ?? null;
+      sheetOpenerRef.current = null;
       handleCloseSheets();
-      setServiceBookOrigin(origin);
-      setServiceBookOpen(true);
+      setActiveSheet({ kind: "serviceBook", origin });
     },
-    [handleCloseSheets, scrollRef],
+    [handleCloseSheets, scrollRef, sheetOpenerRef],
   );
 
-  const handleOpenQueue = useCallback(() => {
-    rememberSheetOpener();
-    handleCloseSheets();
-    setQueueOpen(true);
-  }, [rememberSheetOpener, handleCloseSheets]);
-
+  const handleOpenQueue = useCallback(() => openGarageSheet({ kind: "queue" }), [openGarageSheet]);
   const handleOpenVoice = useCallback((mode: "capture" | "manual" = "manual") => {
-    rememberSheetOpener();
-    handleCloseSheets();
-    setVoiceSheetOpen(mode);
-  }, [handleCloseSheets, rememberSheetOpener]);
+    openGarageSheet({ kind: "voice", mode });
+  }, [openGarageSheet]);
 
   const car = details.car;
   const handleOpenWrapped = useCallback((card: WrappedCard) => {
-    rememberSheetOpener();
     const photo = car?.coverShareUrl
       ? { url: car.coverShareUrl, focalY: car.photoFocalY, custom: car.coverSource === "custom" }
       : null;
-    setWrapped({ card, photo });
-  }, [rememberSheetOpener, car]);
+    openGarageSheet({ kind: "wrapped", card, photo });
+  }, [openGarageSheet, car]);
 
   return useMemo(() => ({
-    anySheetOpen, rememberSheetOpener, sheetOpenerRef, handleCloseSheets,
-    expenseBack, expenseSheet, setExpenseSheet, voiceBack, voiceSheetOpen, setVoiceSheetOpen, handleOpenVoice,
+    activeSheet, anySheetOpen, dismissSheet, rememberSheetOpener, sheetOpenerRef, handleCloseSheets,
+    expenseBack, expenseSheet, setExpenseSheet, voiceBack, handleOpenVoice,
     linkedItemId, setLinkedItemId,
-    serviceLogSheet, setServiceLogSheet, serviceLogEverOpened, handleOpenServiceLog,
-    noteSheet, setNoteSheet, handleOpenNote,
-    serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
-    cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
-    onboarding, setOnboarding, bankSession, setBankSession, csvOpen, setCsvOpen,
-    profileOpen, handleOpenProfile, queueOpen, setQueueOpen, handleOpenQueue,
-    wrapped, handleOpenWrapped, handleOpenCarSheet,
+    serviceLogEverOpened, handleOpenServiceLog, handleOpenNote,
+    serviceBook, handleOpenServiceBook, handleCloseServiceBook,
+    handleOpenCheatSheet, setOnboarding, bankSession, setBankSession, csvOpen, setCsvOpen,
+    handleOpenProfile, setQueueOpen, handleOpenQueue, handleOpenWrapped, handleOpenCarSheet,
   }), [
-    anySheetOpen, rememberSheetOpener, handleCloseSheets,
-    expenseSheet, voiceSheetOpen, handleOpenVoice,
-    linkedItemId,
-    serviceLogSheet, serviceLogEverOpened, handleOpenServiceLog,
-    noteSheet, handleOpenNote,
-    serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
-    cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
-    onboarding, bankSession, csvOpen,
-    profileOpen, handleOpenProfile, queueOpen, handleOpenQueue,
-    wrapped, handleOpenWrapped, handleOpenCarSheet,
+    activeSheet, anySheetOpen, dismissSheet, rememberSheetOpener, sheetOpenerRef, handleCloseSheets,
+    expenseSheet, setExpenseSheet, handleOpenVoice, linkedItemId,
+    serviceLogEverOpened, handleOpenServiceLog, handleOpenNote,
+    serviceBook, handleOpenServiceBook, handleCloseServiceBook,
+    handleOpenCheatSheet, setOnboarding, bankSession, setBankSession, csvOpen, setCsvOpen,
+    handleOpenProfile, setQueueOpen, handleOpenQueue, handleOpenWrapped, handleOpenCarSheet,
   ]);
 }
 

@@ -6,7 +6,7 @@ import type { ProfileSection } from "../components/UserProfile.tsx";
 import { carChoiceLabel } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { formatOdometerKm } from "../lib/money.ts";
-import { useMobile } from "./context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "./context.ts";
 import { MobileSheet } from "./MobileSheet.tsx";
 import { BackButton, Glyph } from "./ui.tsx";
 import "./More.css";
@@ -17,7 +17,9 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
   onClose: () => void;
   onSelect: (id: number) => void;
 }) {
-  const { car, sheets, openSetup } = useMobile();
+  const { car } = useWorkspaceSession();
+  const { openSetup } = useWorkspaceNavigationContext();
+  const { sheets } = useWorkspaceFeatures();
   const [manage, setManage] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsButton = useRef<HTMLButtonElement>(null);

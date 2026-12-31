@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { t } from "../lib/i18n.ts";
 import { isEditableShortcutTarget, resolveWorkspaceShortcut } from "../lib/keyboard-shortcuts.ts";
 import type { TabId } from "../lib/tab-memory.ts";
-import { useMobile, type MobilePage } from "../mobile/context.ts";
+import { useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession, type MobilePage } from "../mobile/context.ts";
 import { moneyMonth } from "../mobile/MoneyData.ts";
 import { BackButton, Glyph, MobileSheet } from "../mobile/ui.tsx";
 
@@ -41,7 +41,9 @@ export function WorkspaceToolbar({ children, disabled, onSectionKey }: {
   disabled: boolean;
   onSectionKey: (page: typeof sections[number]["page"]) => void;
 }) {
-  const { platform, page, onChangeTheme, journal, back, openComposer, openExpense, openSearch, canAddExpense } = useMobile();
+  const { platform, onChangeTheme, canAddExpense } = useWorkspaceSession();
+  const { page, back, openComposer, openExpense, openSearch } = useWorkspaceNavigationContext();
+  const { journal } = useWorkspaceFeatures();
   const [shortcuts, setShortcuts] = useState(false);
   const mac = platform === "mac";
   const title = page === "profile" ? t("More.settings") : sections.find(item => item.page === sectionFor(page))!.name;

@@ -86,6 +86,15 @@ export const fieldIds = {
   comment: "expense-comment",
 } satisfies Record<DraftField, string>;
 
+export const mobileFieldIds = {
+  ...fieldIds,
+  amount: "rec-amount",
+  liters: "rec-liters",
+  fuelPrice: "rec-price",
+  date: "rec-day",
+  comment: "rec-note",
+};
+
 export type AppliedReceiptField = "amount" | "date" | "liters";
 
 const LITERS_PATTERN = /(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:л(?:итр(?:ов|а|ы)?)?|l(?:iters?|itres?)?)\.?(?![a-zа-яё])/giu;
