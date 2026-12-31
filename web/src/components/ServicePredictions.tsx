@@ -4,12 +4,13 @@ import { t } from "../lib/i18n.ts";
 import { formatOdometerKm } from "../lib/money.ts";
 import { useOdometerQuery } from "../lib/queries.ts";
 import { servicePredictions } from "../lib/service-prediction.ts";
-import type { MaintenanceTabProps } from "./maintenance-tab-types.ts";
+import type { MaintenanceItem, MaintenanceOverviewResponse } from "@shared/types";
 import { Icon } from "../ui/Icon.tsx";
 
-type Props = Pick<MaintenanceTabProps, "onOpenItem"> & {
-  maintenance: NonNullable<MaintenanceTabProps["maintenance"]["data"]>;
-};
+interface Props {
+  maintenance: MaintenanceOverviewResponse;
+  onOpenItem: (item: MaintenanceItem) => void;
+}
 
 const reason = {
   overdue: t("ServicePredictions.overdueOnSchedule"),

@@ -71,6 +71,11 @@ export default function Journal() {
   const [period, setPeriod] = useState(() => journalMemory.period ?? (journalOrigin === "expenses" || journalOrigin === undefined ? journal.month : allPeriods));
   const { journalCategory: category, setJournalCategory: setCategory } = journal;
   const [query, setQuery] = useState(journalMemory.query ?? "");
+  const [jobsOnly, setJobsOnly] = useState(journalMemory.jobsOnly ?? false);
+  function filterCategory(value: ExpenseCategory | "jobs" | undefined) {
+    setJobsOnly(value === "jobs");
+    setCategory(value === "jobs" ? undefined : value);
+  }
   const [selected, setSelected] = useState<Expense | null>(null);
   const [revealed, setRevealed] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -129,7 +134,8 @@ export default function Journal() {
   useLayoutEffect(() => {
     journalMemory.period = period;
     journalMemory.query = query;
-  }, [journalMemory, period, query]);
+    journalMemory.jobsOnly = jobsOnly;
+  }, [journalMemory, period, query, jobsOnly]);
 
   useEffect(() => {
     const fresh = expenses.freshId;
@@ -185,9 +191,9 @@ export default function Journal() {
   }, [availableMonths, queued, period]);
   // The unspecific /expenses endpoint returns only the latest 100 rows. Every
   // populated month is indexed by the summary and has an untruncated list.
-  const monthQueries = useMemo(() => (period === allPeriods ? availableMonths ?? [] : [period]).map(month => ({
+  const monthQueries = useMemo(() => (jobsOnly ? [] : period === allPeriods ? availableMonths ?? [] : [period]).map(month => ({
     ...expensesOptions(scope, month), placeholderData: undefined,
-  })), [scope, period, availableMonths]);
+  })), [scope, period, availableMonths, jobsOnly]);
   const { results: queries, incomplete: queriesIncomplete, queryError: monthQueryError, items: expenseItems } = useQueries({
     queries: monthQueries,
     combine: combineMonthQueries,
@@ -201,7 +207,7 @@ export default function Journal() {
     return names;
   }, [logQuery.data]);
   const search = normalizeMoneySearch(query);
-  const searchLogs = search !== "" && (category === undefined || category === "service");
+  const searchLogs = jobsOnly || search !== "" && (category === undefined || category === "service");
   const savedPlaces = useSavedPlacesQuery(searchLogs && !!logQuery.data?.items.length);
   const workshopNames = useMemo(() => {
     const namesByLog = new Map<number, string[]>();
@@ -217,9 +223,9 @@ export default function Journal() {
     }
     return namesByLog;
   }, [searchLogs, logQuery.data, savedPlaces.data, userId, carId]);
-  const filtered = category !== undefined || search !== "" || (period !== allPeriods && (!compact || period !== journal.month));
-  const incomplete = (period === allPeriods && !index.data) || queriesIncomplete || (searchLogs && !logQuery.data);
-  const queryError = period === allPeriods && !index.data && (index.isError || index.isPaused)
+  const filtered = jobsOnly || category !== undefined || search !== "" || (period !== allPeriods && (!compact || period !== journal.month));
+  const incomplete = (!jobsOnly && period === allPeriods && !index.data) || queriesIncomplete || (searchLogs && !logQuery.data);
+  const queryError = !jobsOnly && period === allPeriods && !index.data && (index.isError || index.isPaused)
     ? index : monthQueryError ??
       (searchLogs && !logQuery.data && (logQuery.isError || logQuery.isPaused) ? logQuery : undefined);
   const selectedLinkedExpense = useMemo(
@@ -274,9 +280,9 @@ export default function Journal() {
       }
       consider(entry);
     }
-    for (const item of queued) consider(item);
+    if (!jobsOnly) for (const item of queued) consider(item);
     if (searchLogs) for (const log of logQuery.data?.items ?? []) {
-      if (linkedLogIds.has(log.id) || (log.expenseId != null && expenseIds.has(log.expenseId))) continue;
+      if (!jobsOnly && (linkedLogIds.has(log.id) || (log.expenseId != null && expenseIds.has(log.expenseId)))) continue;
       if (period !== allPeriods && !log.doneDate.startsWith(period)) continue;
       periodOps = categoryOps = true;
       const haystack = normalizeMoneySearch([log.title, log.comment, log.kind, LOG_LABELS[log.kind],
@@ -298,7 +304,7 @@ export default function Journal() {
       queuedCounts,
       sortedDays: orderedDays,
     };
-  }, [expenseItems, queued, logQuery.data, searchLogs, period, category, search, currency, works, workshopNames, today]);
+  }, [expenseItems, queued, logQuery.data, searchLogs, jobsOnly, period, category, search, currency, works, workshopNames, today]);
   const hasRecords = Boolean(availableMonths?.length || queued.length || hasPeriodOps || (searchLogs && logQuery.data?.items.length));
   const total = totals.size === 1 ? [...totals].map(([ledger, amount]) =>
     <AnimatedMoney key={ledger} kopecks={amount} currency={ledger} />) : totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
@@ -513,15 +519,16 @@ export default function Journal() {
             </select>
           </label>
           {compact && <label className="journal-category">
-            <span aria-hidden="true">{category ? moneyCategories[category].label : t("Journal.allCategories")}</span><Glyph name="chevron-down" />
-            <select aria-label={t("Journal.operationCategory")} value={category ?? ""}
-              onChange={event => setCategory(categories.find(key => key === event.target.value))}>
+            <span aria-hidden="true">{jobsOnly ? t("JournalTab.repairsAndService") : category ? moneyCategories[category].label : t("Journal.allCategories")}</span><Glyph name="chevron-down" />
+            <select aria-label={t("Journal.operationCategory")} value={jobsOnly ? "jobs" : category ?? ""}
+              onChange={event => filterCategory(event.target.value === "jobs" ? "jobs" : categories.find(key => key === event.target.value))}>
               <option value="">{t("Journal.allCategories")}</option>
+              <option value="jobs">{t("JournalTab.repairsAndService")}</option>
               {categories.map(key => <option key={key} value={key}>{moneyCategories[key].label}</option>)}
             </select>
           </label>}
           <button type="button" data-journal-reset="" hidden={!filtered} aria-label={t("Journal.resetSearchAndFilters")} title={t("CarHistory.resetFilters")} onClick={() => {
-            setQuery(""); setPeriod(allPeriods); setCategory(undefined); periodRef.current?.focus({ preventScroll: true });
+            setQuery(""); setPeriod(allPeriods); filterCategory(undefined); periodRef.current?.focus({ preventScroll: true });
           }}>{compact ? <Glyph name="xmark" className="sm" /> : t("CarHistory.resetFilters")}</button>
           {!selectionMode && canAddExpense && !isArchived && editableCount > 0 && <button ref={selectionToggle} type="button" className="journal-select-toggle min-h-tap min-w-tap whitespace-nowrap" data-journal-select=""
             onClick={() => {
@@ -533,8 +540,9 @@ export default function Journal() {
             }}>{t("Journal.select")}</button>}
         </div>
         {!compact && <div className="mobile-journal-filters" data-journal-filters="" role="group" aria-label={t("Journal.operationCategory")}>
-          <button type="button" data-filter="all" aria-pressed={category === undefined} onClick={() => setCategory(undefined)}>{t("Journal.allCategories")}</button>
-          {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => setCategory(key)}>{moneyCategories[key].label}</button>)}
+          <button type="button" data-filter="all" aria-pressed={!jobsOnly && category === undefined} onClick={() => filterCategory(undefined)}>{t("Journal.allCategories")}</button>
+          <button type="button" data-filter="jobs" aria-pressed={jobsOnly} onClick={() => filterCategory("jobs")}>{t("JournalTab.repairsAndService")}</button>
+          {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => filterCategory(key)}>{moneyCategories[key].label}</button>)}
         </div>}
       </div>
       {selectionMode && <JournalBatchBar selectedCount={selectedEntries.length} selectedTotal={selectedTotal}

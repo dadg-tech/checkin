@@ -86,7 +86,8 @@ test("после ошибки можно повторить загрузку и 
   await page.route(route, req => req.fulfill({ status: 503 }));
   await page.goto("/?tab=journal");
   await openJournal(page);
-  await page.locator(".journal-controls").getByRole("button", { name: "История автомобиля" }).click();
+  await page.getByRole("button", { name: "Инструменты журнала" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "История автомобиля" }).click();
   const history = page.getByRole("region", { name: "История автомобиля" });
   await expect(history.getByRole("alert")).toContainText("Не удалось загрузить историю");
   await page.unroute(route);
@@ -94,8 +95,8 @@ test("после ошибки можно повторить загрузку и 
   await expect(history.getByText("История пока пуста")).toBeVisible();
   await expect(history.getByRole("button", { name: "К операциям" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
-  await expect(page.getByRole("searchbox", { name: "Поиск по расходам и ремонтам" })).toBeVisible();
-  await expect(page.locator(".journal-history-open")).toBeFocused();
+  await expect(page.getByRole("searchbox", { name: "Поиск по операциям" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Инструменты журнала" })).toBeFocused();
 });
 
 test("фильтры и итог учитывают всю ленту, при возврате из чата появляется новый год", async ({ page }) => {
@@ -117,7 +118,8 @@ test("фильтры и итог учитывают всю ленту, при в
   }
   await page.goto("/?tab=journal");
   await openJournal(page);
-  await page.locator(".journal-controls").getByRole("button", { name: "История автомобиля" }).click();
+  await page.getByRole("button", { name: "Инструменты журнала" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "История автомобиля" }).click();
   const history = page.getByRole("region", { name: "История автомобиля" });
   await expect(history.getByRole("status")).toContainText(/4\s100\s₽/);
   const items = history.getByRole("listitem");

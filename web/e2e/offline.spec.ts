@@ -34,8 +34,9 @@ test("офлайн открывается минимальный гараж из
   expect(cached.some(path => /^\/assets\/App-.*\.js$/.test(path))).toBe(true);
   expect(cached.some(path => /^\/assets\/CarSheet-.*\.js$/.test(path))).toBe(true);
   expect(cached.some(path => /^\/assets\/SymptomsSheet-.*\.js$/.test(path))).toBe(true);
-  expect(cached.some(path => /^\/assets\/MaintenanceTab-.*\.js$/.test(path))).toBe(true);
-  expect(cached.some(path => /^\/assets\/JournalTab-.*\.js$/.test(path))).toBe(true);
+  expect(cached.some(path => /^\/assets\/Service-.*\.js$/.test(path))).toBe(true);
+  expect(cached.some(path => /^\/assets\/Journal-.*\.js$/.test(path))).toBe(true);
+  expect(cached.filter(path => /^\/assets\/(WorkspaceToolsPanel|OverviewTab|ExpensesTab|MaintenanceTab|JournalTab)-/.test(path))).toEqual([]);
   await context.setOffline(true);
   expect(await fetchStatuses()).toEqual([0, 0]);
   const shell = await page.goto("/");

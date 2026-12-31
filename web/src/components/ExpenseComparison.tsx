@@ -1,4 +1,4 @@
-import "./ExpensesTab.css";
+import "./ExpenseAnalytics.css";
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import type { CompareAnalyticsResponse } from "@shared/types";

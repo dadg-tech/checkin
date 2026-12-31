@@ -2,21 +2,16 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useEventCallback } from "usehooks-ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { setGarageURL } from "../lib/garage-link.ts";
-import type { MobileRoute } from "../mobile/navigation.ts";
-
-interface Destination {
-  route: MobileRoute;
-  history: boolean;
-}
+import { legacyToolsPage, type MobileRoute } from "../mobile/navigation.ts";
 
 // Keep routes and filters in this car's workspace. Only nested pages add stops.
 export function useWorkspaceHistory(
-  enabled: boolean, route: MobileRoute, history: boolean, back: () => void,
-  restore: (route: MobileRoute, history: boolean) => void,
+  enabled: boolean, route: MobileRoute, back: () => void,
+  restore: (route: MobileRoute) => void,
 ) {
   const { carId } = useCarScope();
   const [owner] = useState(() => Date.now());
-  const entries = useRef<Destination[]>([]);
+  const entries = useRef<MobileRoute[]>([]);
   const current = useRef(0);
   const traversing = useRef<"back" | "switch" | null>(null);
 
@@ -35,10 +30,10 @@ export function useWorkspaceHistory(
     if ((ancestors[0] ?? route).page === "journal") {
       // A remounted journal keeps its tab but loses its explicit parent.
       ancestors.unshift({ page: "expenses" });
-      entries.current[0] = { route: ancestors[0]!, history: false };
+      entries.current[0] = ancestors[0]!;
     }
     const depth = ancestors.length;
-    entries.current[depth] = { route, history };
+    entries.current[depth] = route;
     if (depth < current.current) {
       // The app's own Back button already restored the page and its focus.
       traversing.current = "back";
@@ -53,14 +48,14 @@ export function useWorkspaceHistory(
         // Embedded webviews can disallow same-document history changes.
         return;
       }
-      if (index < depth) entries.current[index] = { route: ancestors[index]!, history: false };
+      if (index < depth) entries.current[index] = ancestors[index]!;
       current.current = index;
     }
   });
-  useLayoutEffect(() => { sync(); }, [enabled, route, history, sync]);
+  useLayoutEffect(() => { sync(); }, [enabled, route, sync]);
 
   const pop = useEventCallback((event: PopStateEvent) => {
-    if (event.state?.adminDepth || new URLSearchParams(location.search).has("tools")) return;
+    if (event.state?.adminDepth || legacyToolsPage(new URLSearchParams(location.search).get("tools"))) return;
     const mark = event.state?.checkinWorkspace;
     const index = mark?.owner === owner && mark.carId === carId ? mark.index : 0;
     const previous = current.current;
@@ -87,7 +82,7 @@ export function useWorkspaceHistory(
     }
     current.current = index;
     if (index === previous - 1) back();
-    else restore(entries.current[index].route, entries.current[index].history);
+    else restore(entries.current[index]);
   });
   useLayoutEffect(() => {
     if (!enabled) return;

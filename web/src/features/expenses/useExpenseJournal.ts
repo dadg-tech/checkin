@@ -9,7 +9,6 @@ export function useExpenseJournal(tab: TabId, isOnline = true) {
   const [month, setMonth] = useState<string>(() => currentMonthIso());
   const [journalCategory, setJournalCategory] = useState<ExpenseCategory | undefined>(undefined);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const showHistory = tab === "journal" && historyOpen;
   const [linkedExpenseId, setLinkedExpenseId] = useState<number | null>(null);
   // Keep the lazy sheet mounted after the first visit so closing can animate.
   const [templatesState, setTemplatesState] = useState<"initial" | "open" | "closed">("initial");
@@ -47,11 +46,11 @@ export function useExpenseJournal(tab: TabId, isOnline = true) {
 
   return useMemo(() => ({
     month, setMonth, overviewMonth, maxMonth, journalCategory, setJournalCategory,
-    showHistory, setHistoryOpen, isJournalTabOpen, linkedExpenseId, setLinkedExpenseId,
+    setHistoryOpen, isJournalTabOpen, linkedExpenseId, setLinkedExpenseId,
     templatesSheetOpen, templatesSheetEverOpened: templatesState !== "initial", templateEditId, openTemplates, closeTemplates,
     expensesQuery, linkedExpenseQuery, summaryQuery, overviewSummaryQuery, templatesQuery, connectionIssue,
   }), [
-    month, overviewMonth, maxMonth, journalCategory, showHistory, isJournalTabOpen, linkedExpenseId,
+    month, overviewMonth, maxMonth, journalCategory, isJournalTabOpen, linkedExpenseId,
     templatesSheetOpen, templatesState, templateEditId, openTemplates, closeTemplates,
     expensesQuery, linkedExpenseQuery, summaryQuery, overviewSummaryQuery, templatesQuery, connectionIssue,
   ]);

@@ -10,8 +10,20 @@ import "./Service.css";
 
 const TireSets = lazy(() => import("../components/TireSets.tsx").then(m => ({ default: m.TireSets })));
 
-export function ServiceTools({ onClose }: { onClose: () => void }) {
+export function SeasonalTires({ onClose, onBack, headerAction }: {
+  onClose: () => void;
+  onBack?: () => void;
+  headerAction?: React.ReactNode;
+}) {
   const { car, isOnline } = useWorkspaceSession();
+  return <MobileSheet title={t("CarCheatSheet.tires")} onClose={onClose} onBack={onBack} headerAction={headerAction}>
+    <Suspense fallback={<p role="status">{t("Service.loadingTires")}</p>}>
+      <TireSets car={car} isOffline={!isOnline} focusHeading={!onBack} />
+    </Suspense>
+  </MobileSheet>;
+}
+
+export function ServiceTools({ onClose }: { onClose: () => void }) {
   const { openEstimate, openServiceBook } = useWorkspaceNavigationContext();
   const { forms } = useWorkspaceFeatures();
   const { canWriteNonFuel } = useGarageAccess();
@@ -24,12 +36,8 @@ export function ServiceTools({ onClose }: { onClose: () => void }) {
       stageButton.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
     });
   }
-  if (tires) return <MobileSheet title={t("CarCheatSheet.tires")} onClose={onClose} onBack={() => showTires(false)}
-    headerAction={<BackButton ref={stageButton} className="order-first" onClick={() => showTires(false)} />}>
-    <Suspense fallback={<p role="status">{t("Service.loadingTires")}</p>}>
-      <TireSets car={car} isOffline={!isOnline} />
-    </Suspense>
-  </MobileSheet>;
+  if (tires) return <SeasonalTires onClose={onClose} onBack={() => showTires(false)}
+    headerAction={<BackButton ref={stageButton} className="order-first" onClick={() => showTires(false)} />} />;
   const symptoms = forms.serviceControls.onOpenSymptoms;
   const actions = [
     { title: t("Service.checkEstimate"), icon: "doc", run: canWriteNonFuel ? openEstimate : undefined },

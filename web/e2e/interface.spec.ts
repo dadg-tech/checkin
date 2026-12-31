@@ -184,11 +184,9 @@ test("инструменты открываются поверх текущег�
     await expect(dialog(name)).toBeHidden();
   }
 
-  await tab("Ещё").click();
-  await page.locator(".more-grid").getByRole("button", { name: /^Мои авто/ }).click();
-  await dialog("Автомобили").getByRole("button", { name: "Масла, лампы и шины", exact: true }).click();
+  await page.getByRole("button", { name: "Масла, лампы и шины", exact: true }).click();
   await close("Шпаргалка по машине");
-  await expect(tab("Ещё")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Авто")).toHaveAttribute("aria-selected", "true");
 
   await tab("Сервис").click();
   await tab("Диагностика").click();
@@ -219,15 +217,21 @@ test("инструменты открываются поверх текущег�
   await close("Прогноз расходов");
   await expect(page.getByRole("heading", { name: "Операции", exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]tools=/);
+});
 
-  await page.goto("/?tools=overview");
-  await expect(page.locator('.mobile-tools .tab-panel[data-tab="overview"]')).toBeVisible();
-  await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("АИ-95");
-  if (page.viewportSize()!.width < 768) {
-    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-    await expect.poll(() => page.locator(".mobile-tools .m-title").first().evaluate(title =>
-      title.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(title).lineHeight),
-    )).toBeLessThan(2.1);
+test("старые ссылки tools открывают текущие разделы", async ({ page }) => {
+  await seedGarage(page, 749215000 + page.viewportSize()!.width);
+  for (const [tools, route, entry] of [
+    ["overview", "garage", ".home-dashboard"],
+    ["maintenance", "service", "#m-svc-plan"],
+    ["expenses", "expenses", ".money-overview"],
+    ["journal", "journal", "[data-journal-period]"],
+  ] as const) {
+    await page.goto(`/?tools=${tools}`);
+    await expect(page.locator(".app-viewport")).toHaveAttribute("data-route", route);
+    await expect(page.locator(entry)).toBeVisible();
+    await expect(page).not.toHaveURL(/[?&]tools=/);
+    if (tools === "overview") await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("АИ-95");
   }
 });
 
@@ -1290,7 +1294,7 @@ test("nested pages restore the initiating control and Escape ends selection befo
   const content = page.locator("#garage-content");
   const map = page.locator(".auto-photo");
   await map.press("Enter");
-  await expect(page.locator(".mobile-tools .tab-panel")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
   await expect(content).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(map).toBeFocused();

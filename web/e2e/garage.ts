@@ -224,34 +224,45 @@ export async function openCarSettings(page: Page) {
 }
 
 export async function openTools(page: Page, tab: "overview" | "maintenance" | "journal" | "expenses") {
-  const panel = page.locator(`.mobile-tools .tab-panel[data-tab="${tab}"]`);
-  if (await panel.isVisible()) return;
-  await expect(page.locator(".app-viewport #mobile-view")).toBeAttached();
-  // A launch link can still be switching tabs, which closes tools opened too early.
-  await expect(async () => {
-    await page.evaluate(tools => {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tools", tools);
-      window.history.replaceState(window.history.state, "", url);
-      window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
-    }, tab);
-    await expect(panel).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
+  if (tab === "journal") {
+    await openJournal(page);
+    return;
+  }
+  const routes = { overview: "garage", maintenance: "service", expenses: "expenses" };
+  const viewport = page.locator(".app-viewport");
+  await expect(viewport).toBeVisible();
+  if (await viewport.getAttribute("data-route") !== routes[tab] || await viewport.getAttribute("data-detail")) {
+    await page.locator("#tab-" + tab).click();
+  }
+  await expect(viewport).toHaveAttribute("data-route", routes[tab]);
 }
 
-export const openJournal = (page: Page) => openTools(page, "journal");
+export async function openJournal(page: Page) {
+  const journal = page.locator("[data-journal-period]");
+  if (!await journal.isVisible()) {
+    await openTools(page, "expenses");
+    await page.locator(".mobile-journal-link[data-route=journal]").first().click();
+  }
+  await expect(journal).toBeVisible();
+}
+
 export const openAnalytics = (page: Page) => openTools(page, "expenses");
 
 export async function chooseCostMode(page: Page, mode: "cash" | "ownership") {
-  if (await page.locator('.app-viewport[data-layout="compact"]').count()) {
-    const picker = page.getByRole("combobox", { name: /^(Расчёт расходов|Expense calculation)$/ });
-    await picker.selectOption(mode);
-    await expect(picker).toHaveValue(mode);
-  } else {
-    const button = page.getByRole("button", { name: mode === "cash" ? /^(По оплате|Payments)$/ : /^(Стоимость владения|Ownership cost)$/, exact: true });
-    await button.press("Enter");
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+  const ownership = page.getByRole("dialog", { name: /^(Стоимость владения|Ownership cost)$/ });
+  if (mode === "cash") {
+    if (await ownership.isVisible()) await ownership.getByRole("button", { name: /^(Закрыть|Close)$/ }).click();
+    return;
   }
+  if (!await ownership.isVisible()) {
+    const opener = page.getByRole("button", { name: /^(Аналитика и выписки|Analytics and statements)$/ });
+    if (!await opener.isVisible() && await page.locator("[data-show-report]").isVisible()) {
+      await page.locator("[data-show-report]").click();
+    }
+    await opener.click();
+    await page.getByRole("button", { name: /^(Стоимость владения|Ownership cost)/ }).click();
+  }
+  await expect(ownership).toBeVisible();
 }
 
 export function expenseAmount(page: Page) {
@@ -278,32 +289,31 @@ export async function openCarTab(page: Page) {
 }
 
 export async function openVehicleView(page: Page) {
-  await openTools(page, "overview");
-  const opener = page.getByRole("button", { name: /^(Вид автомобиля|Car view)$/ });
   const card = page.getByRole("region", { name: /^(Карточка автомобиля|Car card)$/ });
-  await expect(opener.or(card).first()).toBeVisible();
-  if (await opener.isVisible() && await opener.getAttribute("aria-expanded") === "false") await opener.click();
-  await expect(card).toBeVisible();
+  if (!await card.isVisible()) {
+    await openTools(page, "overview");
+    await page.locator(".auto-photo").click();
+    await expect(card).toBeVisible();
+  }
+  const overview = card.getByRole("button", { name: /^(Обзор|Overview)$/ });
+  if (await overview.getAttribute("aria-pressed") === "false") await overview.click();
+  await expect(card).toHaveAttribute("data-garage-mode", "overview");
   return card;
 }
 
 export async function openQuickActions(page: Page) {
   await openTools(page, "overview");
-  const opener = page.getByRole("button", { name: /^(Быстрые действия|Quick actions)$/ });
-  const group = page.getByRole("group", { name: /^(Быстрые действия|Quick actions)$/ });
-  await expect(opener.or(group).first()).toBeVisible();
-  if (await opener.isVisible() && await opener.getAttribute("aria-expanded") === "false") await opener.click();
+  const group = page.getByRole("region", { name: /^(Быстрые действия|Quick actions)$/ });
   await expect(group).toBeVisible();
   return group;
 }
 
 export async function openServiceSection(page: Page, section: "План" | "Проблемы" | "История" | "Plan" | "Issues" | "History" = "План") {
   await openTools(page, "maintenance");
-  const group = page.getByRole("group", { name: /Разделы сервиса|Service sections/ });
-  await expect(group).toBeVisible();
-  if (section !== "План" && section !== "Plan") {
-    await group.getByRole("button", { name: section, exact: true }).click();
-  }
+  const id = section === "Проблемы" || section === "Issues" ? "diag" : section === "История" || section === "History" ? "history" : "plan";
+  const tab = page.locator("#svc-tab-" + id);
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 export async function openCompactMore(page: Page) {

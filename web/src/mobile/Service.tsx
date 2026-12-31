@@ -1,10 +1,12 @@
+import { MaintenanceQuickSetupCard } from "../components/ProgressiveOnboarding.tsx";
+import { Warranties } from "../components/Warranties.tsx";
 import "../styles/records.css";
 import "../styles/secondary.css";
 import "./styles/service.css";
 import { Tabs } from "../ui/Tabs.tsx";
 import { GlassSurface } from "../ui/GlassSurface.tsx";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
 import { getErrorMessage } from "../lib/api.ts";
@@ -30,7 +32,7 @@ import {
   type PendingTaskMap,
   type TaskSwipeAction,
 } from "./taskSwipeModel.ts";
-import { useMobile } from "./context.ts";
+import { useMobile, useWorkspaceFeatures } from "./context.ts";
 import {
   buildServicePlanPreset,
   getServicePlanTemplates,
@@ -51,6 +53,8 @@ import "./master-detail.css";
 
 export { ServiceWorkSheet } from "./ServiceWork.tsx";
 
+const ServiceInsights = lazy(() => import("./ServiceInsights.tsx"));
+
 const tabs = [
   ["plan", t("Service.plan")],
   ["history", t("Service.history")],
@@ -69,8 +73,10 @@ export default function Service() {
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
   const { car, maintenance, forms, expenses, scrollRef, serviceTabRequest, selectServiceTab, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets, openSeasonalTires } = useMobile();
+  const { autoOpenMaintenancePlan } = useWorkspaceFeatures();
   const { currency } = useCarScope();
-  const [tab, setTab] = useState<Tab>("plan");
+  const [tab, setTab] = useState<Tab>(autoOpenMaintenancePlan ? "plan" : serviceTabRequest?.tab ?? "plan");
+  useEffect(() => { if (autoOpenMaintenancePlan) setTab("plan"); }, [autoOpenMaintenancePlan]);
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const masterDetail = useWideMasterDetail(platform);
   const logs = useServiceMapQuery(tab === "history");
@@ -185,6 +191,7 @@ export default function Service() {
   });
   const planActions = resolveServiceEmptyActions({ role, isOnline });
   const planTemplates = getServicePlanTemplates();
+  const documents = (query.data?.items ?? []).filter(item => item.kind === "document");
   const tasks = tab !== "plan" ? [] : (query.data?.items ?? []).filter(isPlanTask)
     .map(task => ({ task, ...taskLabels(task, currency, freshMileage) }))
     .sort((a, b) => Number(b.warn) - Number(a.warn));
@@ -267,6 +274,9 @@ export default function Service() {
         data-back={index < previous.current || undefined} className="service-panel" id={`m-svc-${key}`} aria-labelledby={`svc-tab-${key}`}>
         {key === tab && (key === "plan" ? <section className="auto-section">
           <div className="auto-section-title"><h2>{t("Service.maintenancePlan")}</h2></div>
+          {canAssignMaintenance && !isArchived && <MaintenanceQuickSetupCard car={car}
+            allowSetup={Boolean(query.data && !tasks.length && isOnline)} autoOpen={autoOpenMaintenancePlan}
+            defaultUnknownHistory={goalActivation.state.unknownHistory} onOpenLastOrder={openLastOrder} onSaved={notify} />}
           <RecommendationsPanel
             plannedIds={new Set(tasks.map(({ task }) => task.id))}
             onOpenTires={openSeasonalTires}
@@ -319,10 +329,24 @@ export default function Service() {
                 </div>
               </>}
             </div>}
-        </section> : key === "history" ? <WorkHistory logs={logs} selectedId={historyLog?.id} onOpen={(log, row) => {
+          <section className="auto-section" aria-labelledby="service-documents-heading">
+            <div className="auto-section-title">
+              <h2 id="service-documents-heading">{t("MaintenanceTab.insuranceAndDocuments")}</h2>
+              {canAssignMaintenance && isOnline && !isArchived && <button type="button" className="btn-ghost"
+                onClick={() => forms.openMaintenanceSheet({ kind: "addItem", initialKind: "document" })}>{t("MaintenanceTab.add")}</button>}
+            </div>
+            {documents.map(item => <button type="button" className="auto-row" key={item.id} onClick={() => forms.openMaintenanceItem(item)}>
+              <Glyph name="doc" /><span>{item.title}<small>{taskLabels(item, currency, freshMileage).right}</small></span>
+              <Glyph name="chevron-right" className="sm" />
+            </button>)}
+          </section>
+          <Suspense fallback={null}><ServiceInsights /></Suspense>
+        </section> : key === "history" ? <><WorkHistory logs={logs} selectedId={historyLog?.id} onOpen={(log, row) => {
           workOpener.current = row;
           setSheet({ kind: "history", log });
-        }} onRecordWork={() => setSheet({ kind: "work" })} /> : <ServiceDiagnostics />)}
+        }} onRecordWork={() => setSheet({ kind: "work" })} />
+          <Warranties onNotify={notify} reminders={maintenance.remindersQuery.data?.botConfigured} />
+        </> : <ServiceDiagnostics />)}
       </Tabs.Panel>)}
       {splitHistory && (historyLog
         ? <WorkDetail mode="inline" log={historyLog} onClose={closeHistory} />

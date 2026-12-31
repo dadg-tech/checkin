@@ -15,7 +15,7 @@ import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { shouldShowStandaloneGoalActivation } from "../lib/onboarding.ts";
 import { volumeFactor } from "../lib/regional.ts";
 import { useCarPassportQuery, useExpenseHistoryQuery, useLatestTelemetryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTripsQuery } from "../lib/queries.ts";
-import { ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
+import { ActivationChecklist, ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
 import { useMobile } from "./context.ts";
 import { resolveHomeEmptyState } from "./empty-states.ts";
 import { CarNoteSheet } from "./DocumentInboxSheet.tsx";
@@ -25,6 +25,7 @@ import { captureAnchor } from "../lib/motion/sharedElement.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { GarageOrder } from "./GarageOrder.tsx";
 import { Events } from "./Events.tsx";
+import { HomeQuickActions } from "./HomeQuickActions.tsx";
 import { HomeMonthCard } from "./HomeMonthCard.tsx";
 import { HomeParkingCard } from "./HomeParkingCard.tsx";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
@@ -42,13 +43,6 @@ const MoneyExpenseDetails = lazy(() => import("./MoneyExpenseDetails.tsx").then(
 const RoadTripDetails = lazy(() => import("./RoadTripDetails.tsx").then(m => ({ default: m.RoadTripDetails })));
 
 const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
-
-function QuickAction({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
-  return <button type="button" className="home-quick-action" aria-haspopup="dialog" onClick={onClick}>
-    <Glyph name={icon} />
-    <span className="home-quick-label">{label}</span>
-  </button>;
-}
 
 // Reveal the dashboard in one step so late answers do not push blocks around, but never wait on a slow request for long.
 const settleLimitMs = 1500;
@@ -362,15 +356,9 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       {activeParking && <HomeParkingCard key={activeParking.id} parking={activeParking} offline={!isOnline} canWrite={canWriteNonFuel} onOpen={mobile.openParking} />}
       {trip && <button className="auto-row road-trip" type="button" data-route-opener="trip" onClick={() => mobile.navigate("road")}><Glyph name="map" /><span><b>{trip.name || t("Home.currentTrip")}</b><small>{canWrite ? t("Home.continueTrip") : t("Home.openTrip")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
     </section>}
-    {(!firstUse || fuelOnly) && canAddExpense && !isArchived && <section className="home-quick-carousel" aria-label={t("OverviewTab.quickActions")}>
-      {canWriteNonFuel && isOnline && <QuickAction icon="camera" label={t("Workspace.camera")} onClick={() => mobile.openComposer("camera")} />}
-      {canWriteNonFuel && <QuickAction icon="drop" label={t("MoneyData.carWash")} onClick={() => mobile.openExpenseCategory("wash")} />}
-      {canWriteNonFuel && <QuickAction icon="parking" label={t("Home.parking")} onClick={mobile.openParking} />}
-      <QuickAction icon="fuel" label={t("MoneyData.fuel")} onClick={() => mobile.openComposer("text", "fuel")} />
-      {canWriteNonFuel && <QuickAction icon="compose" label={t("Home.note")} onClick={() => mobile.openComposer("text", "note")} />}
-    </section>}
+    {(!firstUse || fuelOnly) && canAddExpense && !isArchived && <HomeQuickActions />}
     {!firstUse && <HomeMonthCard month={month} spending={spending} currency={currency} today={today}
-      latestExpense={latestExpense} emptyMonth={emptyMonth} onOpenMonth={openMonth} onOpenExpense={openExpense}
+      latestExpense={latestExpense} recentExpenses={month?.recentExpenses} emptyMonth={emptyMonth} onOpenMonth={openMonth} onOpenExpense={openExpense}
       onOpenJournal={() => mobile.openJournal()} />}
     {homeState.empty === "first_write" ? <section className="auto-start home-first"><h2>{t("Home.firstRecord")}</h2>
       <p>{t("Home.logAnExpenseOrTakeAPhotoOf")}</p>
@@ -394,6 +382,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         <ActivationGoalPanel {...mobile.goalActivation} compact onAction={mobile.runOnboardingAction} />
       </section>}
     </>}
+    <ActivationChecklist {...mobile.onboardingChecklist} />
     <GarageOrder editing={editing} onEdit={setEditing} blocks={blocks} />
     </>}
     {showTelemetry && <VehicleViewer onClose={() => setShowTelemetry(false)} />}

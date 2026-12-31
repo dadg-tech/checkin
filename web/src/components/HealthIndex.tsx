@@ -5,12 +5,16 @@ import { healthIndex, issuePoints, servicePoints } from "../lib/health-index.ts"
 import { healthTone } from "../lib/vehicle-hub.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import type { MaintenanceTabProps } from "./maintenance-tab-types.ts";
+import type { MaintenanceKind } from "@shared/types";
+import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
 import "./HealthIndex.css";
 
-type Props = Pick<MaintenanceTabProps, "maintenance" | "issues" | "isOffline" | "onOpenIssue" |
-  "onOpenItem" | "onAddItem" | "onOpenOdometer" | "onOpenInspections">;
+type Props = Pick<ServiceMapProps, "maintenance" | "issues" | "isOffline" | "onOpenIssue" | "onOpenItem"> & {
+  onAddItem: (kind: MaintenanceKind) => void;
+  onOpenOdometer: () => void;
+  onOpenInspections: () => void;
+};
 
 export function HealthIndex({
   maintenance, issues, isOffline, onOpenIssue, onOpenItem, onAddItem, onOpenOdometer, onOpenInspections,

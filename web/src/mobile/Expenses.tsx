@@ -36,6 +36,8 @@ import { ExpenseDownloads, RecapButton } from "./ExpenseReports.tsx";
 const MonthlyReportPanel = lazy(() => import("../components/MonthlyReportPanel.tsx").then(m => ({ default: m.MonthlyReportPanel })));
 const AnnualReport = lazy(() => import("../components/AnnualReport.tsx").then(m => ({ default: m.AnnualReport })));
 
+const ExpenseTrend = lazy(() => import("../components/ExpenseTrend.tsx").then(m => ({ default: m.ExpenseTrend })));
+const MarketPrices = lazy(() => import("../components/MarketPrices.tsx").then(m => ({ default: m.MarketPrices })));
 const ExpenseComparison = lazy(() => import("../components/ExpenseComparison.tsx").then(m => ({ default: m.ExpenseComparison })));
 const OwnershipCostView = lazy(() => import("../components/OwnershipCostView.tsx").then(m => ({ default: m.OwnershipCostView })));
 const FuelTrend = lazy(() => import("../components/FuelTrend.tsx").then(m => ({ default: m.FuelTrend })));
@@ -283,25 +285,59 @@ function OwnershipDetails({ month, onClose }: { month: string; onClose: () => vo
   </>;
 }
 
-function AnalyticsTools({ onClose, month }: { onClose: () => void; month: string }) {
+function AllTimeExpenses({ month }: { month: string }) {
+  const { isOnline } = useWorkspaceSession();
+  const { currency } = useCarScope();
+  const query = useSummaryQuery(month, true, "all");
+  const summary = query.isPlaceholderData ? undefined : query.data;
+  if (!summary) {
+    return query.isError || query.isPaused
+      ? <MoneyLoadError message={t("Expenses.summaryLoadFailed")} offline={!isOnline || query.isPaused}
+          retrying={query.isFetching} retry={() => void query.refetch()} />
+      : <p role="status">{loading}</p>;
+  }
+  const cost = summary.costPerKmKopecks;
+  return <div className="auto-section">
+    <dl>
+      <div className={annualRow}><dt>{t("ExpensesTab.allTimeTotal")}</dt><dd className={annualValue}>{formatKopecks(summary.totalKopecks, { currency })}</dd></div>
+      {cost != null && <div className={annualRow}><dt>{perDistance}</dt><dd className={annualValue}>
+        {formatKopecks(Math.round(cost * distanceFactor), { currency, alwaysShowKopecks: true })}
+      </dd></div>}
+      {summary.byCategory.map(item => <div key={item.category} className={annualRow}>
+        <dt>{moneyCategories[item.category].label}</dt><dd className={annualValue}>{formatKopecks(item.totalKopecks, { currency })}</dd>
+      </div>)}
+    </dl>
+  </div>;
+}
+
+function VehicleMarket() {
+  const { car, isOnline } = useWorkspaceSession();
+  const market = useMarketQuery();
+  return <MarketPrices car={car} isOffline={!isOnline} query={market} />;
+}
+
+function AnalyticsTools({ onClose, month, onOpenMonth }: { onClose: () => void; month: string; onOpenMonth: (month: string) => void }) {
   const { isOnline } = useWorkspaceSession();
   const { openBank, openCsvImport } = useWorkspaceNavigationContext();
   const { forms, sheets } = useWorkspaceFeatures();
   const { canWriteNonFuel } = useGarageAccess();
   const { currency } = useCarScope();
-  const [detail, setDetail] = useState<"ownership" | "compare" | null>(null);
+  const [detail, setDetail] = useState<"ownership" | "compare" | "trend" | "all" | "market" | null>(null);
+  const titles = {
+    ownership: t("ExpensesTab.ownershipCost"), compare: t("ExpenseComparison.comparePeriods"),
+    trend: t("ExpenseTrend.spendingTrends"), all: t("ExpensesTab.allTimeTotal"), market: t("MarketPrices.listingPrices"),
+  };
   const previous = useRef(detail);
   const backButton = useRef<HTMLButtonElement>(null);
-  const ownership = useRef<HTMLButtonElement>(null);
-  const compare = useRef<HTMLButtonElement>(null);
+  const reportActions = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const target = detail ? backButton : previous.current === "ownership" ? ownership : previous.current === "compare" ? compare : null;
+    const returning = previous.current;
+    const target = detail ? backButton.current : returning && reportActions.current?.querySelector<HTMLButtonElement>(`[data-analytics-detail="${returning}"]`);
     previous.current = detail;
-    target?.current?.focus();
+    target?.focus();
   }, [detail]);
   const back = () => setDetail(null);
-  const title = detail === "ownership" ? t("ExpensesTab.ownershipCost") : detail === "compare"
-    ? t("ExpenseComparison.comparePeriods") : t("Expenses.analyticsAndStatements");
+  const title = detail ? titles[detail] : t("Expenses.analyticsAndStatements");
   const forecast = useSummaryQuery(currentMonthIso()).data?.forecast;
   const forecastPeriod = forecast
     ? `${formatDateRu(forecast.asOf)} — ${formatDateRu(forecast.until, Number(forecast.asOf.slice(0, 4)))}`
@@ -310,21 +346,28 @@ function AnalyticsTools({ onClose, month }: { onClose: () => void; month: string
     { title: t("Expenses.bankStatementReconciliation"), icon: "receipt", run: openBank, hint: t("Expenses.compareTheBankStatementWithYourJournalTo") },
     { title: t("Expenses.importSpreadsheet"), icon: "upload", run: openCsvImport, hint: t("Expenses.addSpreadsheetEntriesToTheJournal") },
   ];
-  return <MobileSheet title={title} sub={detail ? moneyMonth(month, "heading") : undefined}
+  return <MobileSheet title={title} sub={detail === "ownership" || detail === "compare" ? moneyMonth(month, "heading") : undefined}
     onClose={onClose} onBack={detail ? back : onClose}
     headerAction={detail && <BackButton ref={backButton} className="order-first" onClick={back} />}>
     {detail === "ownership" ? <OwnershipDetails month={month} onClose={onClose} />
       : detail === "compare" ? <Suspense fallback={<p role="status">{loading}</p>}>
         <div className="expenses-dashboard"><ExpenseComparison month={month} isOffline={!isOnline} inSheet /></div>
       </Suspense>
-      : <div className="car-actions money-analysis">
+      : detail === "trend" ? <Suspense fallback={<p role="status">{loading}</p>}>
+        <div className="expenses-dashboard"><ExpenseTrend month={month} isOffline={!isOnline} onOpenMonth={next => { onClose(); onOpenMonth(next); }} /></div>
+      </Suspense>
+      : detail === "all" ? <AllTimeExpenses month={month} />
+      : detail === "market" ? <Suspense fallback={<p role="status">{loading}</p>}><VehicleMarket /></Suspense>
+      : <div ref={reportActions} className="car-actions money-analysis">
       <h3>{t("Expenses.reports")}</h3>
-      <button ref={compare} className="auto-row" type="button" onClick={() => setDetail("compare")}>
-        <Glyph name="layers" /><span>{t("ExpenseComparison.comparePeriods")}<small>{moneyMonth(month, "heading")}</small></span><Glyph name="chevron-right" className="sm" />
-      </button>
-      <button ref={ownership} className="auto-row" type="button" onClick={() => setDetail("ownership")}>
-        <Glyph name="chart" /><span>{t("ExpensesTab.ownershipCost")}<small>{moneyMonth(month, "heading")}</small></span><Glyph name="chevron-right" className="sm" />
-      </button>
+      {([
+        ["compare", "layers"], ["ownership", "chart"], ["trend", "chart"], ["all", "receipt"],
+        ...(currency === "RUB" ? [["market", "car"]] as const : []),
+      ] as const).map(([id, icon]) => <button key={id} className="auto-row"
+        type="button" data-analytics-detail={id} onClick={() => setDetail(id)}>
+        <Glyph name={icon} /><span>{titles[id]}{(id === "ownership" || id === "compare") && <small>{moneyMonth(month, "heading")}</small>}</span>
+        <Glyph name="chevron-right" className="sm" />
+      </button>)}
       <button className="auto-row" type="button" onClick={() => { onClose(); forms.openMaintenanceSheet({ kind: "ownership", section: "forecast", forecast }); }}>
         <Glyph name="calendar" /><span>{t("Service.serviceForecast")}<small>{forecastPeriod}</small></span><Glyph name="chevron-right" className="sm" />
       </button>
@@ -665,7 +708,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
         })}</div>
       </section>}
     </div>
-    {tools === "analytics" && <AnalyticsTools month={month} onClose={() => setTools(null)} />}
+    {tools === "analytics" && <AnalyticsTools month={month} onOpenMonth={setMonth} onClose={() => setTools(null)} />}
     {tools === "fuel" && <FuelStatsSheet month={month} history={history} onClose={() => setTools(null)} />}
     {report && <AnnualSheet month={month} onClose={() => setReport(false)} />}
   </>;

@@ -258,7 +258,7 @@
   outline-offset: -2px;
   box-shadow: none;
 }
-[data-platform] .home-month-card :is(.home-month-head, .home-month-latest):focus-visible {
+[data-platform] .home-month-card :is(.home-month-head, :is(.home-month-latest, .home-month-recent)):focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
@@ -342,7 +342,7 @@
   flex: none;
   color: var(--ink-3);
 }
-[data-platform] .home-month-card .home-month-latest {
+[data-platform] .home-month-card :is(.home-month-latest, .home-month-recent) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -353,7 +353,7 @@
   color: var(--ink-1);
   @apply cursor-pointer;
 }
-[data-platform] .home-month-card .home-month-latest-ico {
+[data-platform] .home-month-card :is(.home-month-latest-ico, .home-month-recent-ico) {
   display: grid;
   place-items: center;
   flex: none;
@@ -361,7 +361,7 @@
   height: 24px;
   background: transparent;
 }
-[data-platform] .home-month-card .home-month-latest-ico > .ic {
+[data-platform] .home-month-card :is(.home-month-latest-ico, .home-month-recent-ico) > .ic {
   color: currentColor;
   @apply size-[20px];
 }
@@ -384,7 +384,7 @@
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
-[data-platform] .home-month-card .home-month-latest > .tnum {
+[data-platform] .home-month-card :is(.home-month-latest, .home-month-recent) > .tnum {
   flex: none;
   font-size: var(--fs-13);
   font-weight: var(--weight-semibold);
@@ -404,11 +404,11 @@
 [data-platform] .home-month-card .home-month-empty > .ic {
   color: var(--ink-3);
 }
-[data-platform] .home-month-card :is(.home-month-head, .home-month-latest):active {
+[data-platform] .home-month-card :is(.home-month-head, :is(.home-month-latest, .home-month-recent)):active {
   background: var(--surface-2);
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-platform] .home-month-card :is(.home-month-head, .home-month-latest) {
+  [data-platform] .home-month-card :is(.home-month-head, :is(.home-month-latest, .home-month-recent)) {
     transition: background-color var(--duration-press) var(--ease-out);
   }
 }

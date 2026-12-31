@@ -6,7 +6,8 @@ import {
   Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition,
   type CSSProperties, type Dispatch, type ReactNode, type SetStateAction,
 } from "react";
-import type { CarResponse, ServiceZone, StoredTelemetryEvent } from "@shared/types";
+import type { UseQueryResult } from "@tanstack/react-query";
+import type { CarIssue, CarResponse, IssueListResponse, MaintenanceItem, MaintenanceOverviewResponse, ServiceLog, ServiceZone, StoredTelemetryEvent } from "@shared/types";
 import { getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { formatDateRu } from "../../lib/date.ts";
@@ -17,10 +18,9 @@ import { formatKopecks, formatOdometerKm } from "../../lib/money.ts";
 import { useLatestTelemetryQuery, useServiceMapQuery, useSetZonesMutation, useSymptomsQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import {
   buildServiceMap, distanceSince, recordCount, zoneIds, zoneNames, zoneStatus, zoneSummary, zoneTotal,
-  type FollowUp, type ZoneEntry, type ZoneViewProps,
+  type FollowUp, type ZoneEntry, type ZoneSheetState, type ZoneViewProps,
 } from "../../lib/service-map.ts";
 import { Icon } from "../../ui/Icon.tsx";
-import type { MaintenanceTabProps } from "../maintenance-tab-types.ts";
 import { Recording } from "../SymptomsSheet.tsx";
 import {
   isBmwXrayReady, loadBmwXray, prewarmBmwXray,
@@ -60,8 +60,18 @@ function TelemetryState({ message }: { message: string }) {
   return <div className="map-telemetry map-telemetry-state" role="status">{message}</div>;
 }
 
-export type ServiceMapProps = Pick<MaintenanceTabProps, "maintenance" | "issues" | "onOpenServiceLog" | "onZoneSheet"
-  | "onParts" | "onGuide" | "onOpenReceipt" | "onOpenIssue" | "onOpenItem" | "onOpenSymptoms" | "isOffline"> & {
+export interface ServiceMapProps {
+  maintenance: UseQueryResult<MaintenanceOverviewResponse>;
+  issues: UseQueryResult<IssueListResponse>;
+  onOpenServiceLog: (log: ServiceLog) => void;
+  onZoneSheet: (sheet: ZoneSheetState) => void;
+  onParts: (zone: ServiceZone) => void;
+  onGuide: (section?: "engine" | "transmission") => void;
+  onOpenReceipt: (id: number) => void;
+  onOpenIssue: (issue: CarIssue) => void;
+  onOpenItem: (item: MaintenanceItem) => void;
+  onOpenSymptoms: (zone?: ServiceZone, startAdding?: boolean) => void;
+  isOffline: boolean;
   car: CarResponse;
   /** BMW identity unlocks the diagram and 3D X-ray; other cars get adaptive List-Detail. */
   isBmw?: boolean;
@@ -74,7 +84,7 @@ export type ServiceMapProps = Pick<MaintenanceTabProps, "maintenance" | "issues"
     fromView?: StageEntrySource;
     transitionSeq?: number;
   };
-};
+}
 type MapData = ReturnType<typeof buildServiceMap>;
 type Selection = ServiceZone | "unassigned" | "visit";
 function reveal(element: HTMLElement | null | undefined, block: ScrollLogicalPosition) {

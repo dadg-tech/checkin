@@ -29,7 +29,7 @@ import { Icon } from "../ui/Icon.tsx";
 import type { TcoSimulatorPanelProps } from "./TcoSimulatorPanel.tsx";
 import { currentCurrency } from "../lib/money.ts";
 import { TransportTaxCard } from "./TransportTaxCard.tsx";
-import "./ExpensesTab.css";
+import "./ExpenseAnalytics.css";
 import "./OwnershipCostView.css";
 import "./TcoSimulatorPanel.css";
 

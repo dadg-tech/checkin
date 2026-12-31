@@ -85,14 +85,12 @@
   [data-platform] .tabbar::before {
     content: "";
     @apply absolute pointer-events-none;
-    inset: -24px calc(-1 * max(12px, var(--safe-right))) calc(-1 * var(--dock-bottom)) calc(-1 * max(12px, var(--safe-left)));
-    background: linear-gradient(transparent, color-mix(in srgb, var(--page-bg, var(--bg)) 32%, transparent) 30%, var(--page-bg, var(--bg)) 125%);
+    inset: -24px 0 calc(-1 * var(--dock-bottom));
+    border-image: linear-gradient(transparent, color-mix(in srgb, var(--page-bg, var(--bg)) 32%, transparent) 30%, var(--page-bg, var(--bg)) 125%)
+      fill 0 / 0 / 0 max(12px, var(--safe-right)) 0 max(12px, var(--safe-left));
   }
   .app-viewport[data-layout="compact"]:has(.tabbar .tab-plus) {
     --dock-extra: calc(var(--dock-compose-size) + var(--dock-gap));
-  }
-  .app-viewport[data-layout="compact"] .mobile-tools:has(+ .tabbar .tab-plus) {
-    padding-bottom: calc(var(--dock-extra) + var(--space-3));
   }
   [data-platform] .tabbar :is(.tab-plus, .record-menu) {
     bottom: calc(100% + var(--dock-gap));
@@ -324,11 +322,10 @@
     padding: var(--space-2) 0 var(--space-1);
     background: var(--page-bg, var(--bg));
   }
-  .app-viewport[data-layout="compact"] .mobile-tools:has(.map-stage-viewport:is([data-active-view="diagram"], [data-active-view="xray"])) {
+  .app-viewport[data-layout="compact"][data-detail="vehicle"] .mobile-scroll:has(.map-stage-viewport:is([data-active-view="diagram"], [data-active-view="xray"])) {
     scroll-padding-block: calc(max(14px, var(--safe-top)) + var(--tap-size) + var(--space-3))
       calc(var(--dock-extra, 0px) + var(--space-1));
   }
-  [data-layout="compact"] .mobile-tools .tab-panel:has([data-vehicle-header]) { @apply mt-0; }
   [data-layout="compact"] .mobile-scroll .m-head::before {
     content: "";
     @apply absolute bottom-full inset-x-0;
@@ -421,7 +418,7 @@
   @media (prefers-reduced-motion: no-preference) {
     [data-layout="compact"] [data-back-gesture]:not([data-dragging]) > #mobile-view { transition: translate .32s var(--ease-spring); }
   }
-  .app-viewport[data-layout="compact"]:not([data-route="assistant"], [data-route="tools"]) .mobile-scroll:has(+ .tabbar) {
+  .app-viewport[data-layout="compact"]:not([data-route="assistant"]) .mobile-scroll:has(+ .tabbar) {
     --dock-clearance: calc(var(--dock-tabs-height) + var(--dock-bottom) + var(--dock-gap));
     margin-bottom: calc(-1 * var(--dock-clearance));
     scroll-padding-top: calc(var(--safe-top) + 84px);
@@ -565,11 +562,6 @@
   [data-platform] .avatar { @apply overflow-hidden; }
   [data-platform] .m-view:focus-visible, [data-platform] .mobile-scroll:focus-visible { outline: none; }
   [data-platform] .mobile-scroll > .m-view > * { @apply shrink-0; }
-  [data-platform] .mobile-tools { padding: max(14px,var(--safe-top)) max(16px,var(--safe-right)) var(--dock-toast-inset) max(16px,var(--safe-left)); }
-  [data-platform] .mobile-tools .tab-panel { @apply mt-[14px] gap-[14px]; }
-  [data-platform] .mobile-tools .m-head { line-height: normal; }
-  [data-platform] .mobile-tools .m-head h1 { @apply m-0; }
-  [data-platform] .mobile-tools .m-back { @apply cursor-pointer; }
   [data-layout="compact"] .app-canvas:has(.offline-banner,.access-banner) .mobile-scroll { @apply pt-[12px]; }
   [data-platform] .tabbar:has(.record-scrim) { z-index: var(--layer-toast); }
   [data-platform] .record-trigger { @apply contents; }

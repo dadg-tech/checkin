@@ -238,13 +238,13 @@ Start with the visible label. [WorkspaceChrome](../web/src/app/WorkspaceChrome.t
 | Ещё → Настройки | `profile` → [More](../web/src/mobile/More.tsx) → [UserProfile](../web/src/components/UserProfile.tsx) | [Save, error and focus return](../web/e2e/profile.spec.ts) |
 | Pencil, tap or hold | [RecordButton](../web/src/app/RecordButton.tsx) and [Composer](../web/src/mobile/Composer.tsx) | [Input sources and cancellation](../web/e2e/record-menu.spec.ts) |
 
-Before removing an entry, check [other launch links](../web/src/app/useLaunchLinkEffect.ts), [tools opened over a page](../web/src/app/WorkspaceToolsPanel.tsx) and the wide sidebar. Check the selected tab and Back after closing a detail. The journal belongs to Расходы. Road, market and profile belong to Ещё.
+Before removing an entry, check [other launch links](../web/src/app/useLaunchLinkEffect.ts), [workspace navigation](../web/src/app/useWorkspaceNavigation.ts) and the wide sidebar. Check the selected tab and Back after closing a detail. The journal belongs to Расходы. Road, market and profile belong to Ещё.
 
 For a focused run from `web/`, use `npm run test:e2e -- --project=webkit-390 e2e/journal-filters.spec.ts` and substitute the relevant spec above. [WebKit](../web/playwright.config.ts) uses 390 × 844 with reduced motion. For the iPhone 15 Pro layout, also check 393 × 852 with the bottom tabs visible.
 
 ## Основания и границы
 
-- Рабочие экраны: [Авто](../web/src/mobile/Home.tsx), [формы гаража](../web/src/features/garage/GarageSheets.tsx), [профиль](../web/src/components/UserProfile.tsx), [внешние входы](../web/src/app/useLaunchLinkEffect.ts), [офлайн-операции](../web/src/lib/offline-queue-model.ts).
+- Рабочие экраны: [Авто](../web/src/mobile/Home.tsx), [формы гаража](../web/src/app/GarageSheets.tsx), [профиль](../web/src/components/UserProfile.tsx), [внешние входы](../web/src/app/useLaunchLinkEffect.ts), [офлайн-операции](../web/src/lib/offline-queue-model.ts).
 - Правила: [контракт приложения](../shared/api-contract.md), [модули](modules.md), [парковка](parking.md), [прогнозы и оценка](vehicle-health.md), [региональные настройки и импорт](product.md).
 - Отчёты и перенос: [расход топлива и итоги года](annual-report.md), [сравнение владения](ownership-comparison.md), [перенос журнала](journal-transfer.md), [паспорт покупателя](vehicle-passport.md).
 - Карта описывает интерфейс водителя. Бот и календарь рассматриваются как точки входа. Развёртывание сервера, администрирование и самостоятельные интерфейсы партнёров сюда не входят.

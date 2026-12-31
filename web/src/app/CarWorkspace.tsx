@@ -1,5 +1,5 @@
 import type { CarOption, ExpenseCategory, SessionAccess, User } from "@shared/types";
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AccessBanner } from "../components/AccessBanner.tsx";
 import { OfflineQueueBanner } from "../components/OfflineQueueBanner.tsx";
@@ -22,7 +22,7 @@ import type { GarageDeepLink } from "../lib/garage-link.ts";
 import { t } from "../lib/i18n.ts";
 import { MotionProvider } from "../lib/motion/MotionProvider.tsx";
 import type { PwaInstallState } from "../lib/pwa.ts";
-import type { TabId } from "../lib/tab-memory.ts";
+import { TabFiltersContext, type TabId } from "../lib/tab-memory.ts";
 import type { ThemePreference } from "../lib/theme.ts";
 import {
   WorkspaceProvider,
@@ -43,8 +43,6 @@ import { CommandSearch, WorkspaceServiceBook, WorkspaceSheets, useWorkspaceSheet
 import { useLaunchLinkEffect } from "./useLaunchLinkEffect.ts";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation.ts";
 import { useWorkspaceViewport } from "../lib/useWorkspaceViewport.ts";
-
-const WorkspaceToolsPanel = lazy(() => import("./WorkspaceToolsPanel.tsx").then(m => ({ default: m.WorkspaceToolsPanel })));
 
 export interface WorkspaceSessionProps {
   user: User;
@@ -96,6 +94,9 @@ export function CarWorkspace({
   const [composeKind, setComposeKind] = useState<ComposeKind | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [tiresOpen, setTiresOpen] = useState(false);
+  const openSeasonalTires = useCallback(() => setTiresOpen(true), []);
+  const closeSeasonalTires = useCallback(() => setTiresOpen(false), []);
   const isArchived = selectedCar.archivedAt !== null;
   useMileageForecastRefresh(isOnline && !isArchived);
 
@@ -120,8 +121,8 @@ export function CarWorkspace({
     setSource(null);
     setComposeKind(null);
   }, []);
-  const navigation = useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, journal, sheets, tgReadyTick, inMiniApp });
-  const { page, navigate, back, handleTabChange, setAutoOpenMaintenancePlan, openSeasonalTires } = navigation;
+  const navigation = useWorkspaceNavigation({ tab, setTab, scrollRef, journal, sheets, tgReadyTick, inMiniApp });
+  const { page, navigate, back, handleTabChange, setAutoOpenMaintenancePlan } = navigation;
 
   const openServiceBook = useCallback((opener?: HTMLElement, origin: ServiceBookOrigin = "service") => {
     handleOpenServiceBook(opener ?? scrollRef.current ?? document.body, origin);
@@ -213,7 +214,7 @@ export function CarWorkspace({
   ]);
 
   const workspaceNavigation: WorkspaceNavigation | null = useMemo(() => car ? {
-    page, profileRef, scrollRef, serviceTabRequest, selectServiceTab,
+    page, detail: navigation.detail, profileRef, scrollRef, serviceTabRequest, selectServiceTab,
     journalMemory: navigation.journalMemory,
     journalRevision: navigation.journalRevision,
     journalOrigin: navigation.journalOrigin,
@@ -221,7 +222,6 @@ export function CarWorkspace({
     openHistory: navigation.openHistory,
     openJournal: navigation.openJournal,
     openImportedJournal: navigation.openImportedJournal,
-    openTools: navigation.openTools,
     openSeasonalTires,
     openVehicleView: navigation.openVehicleView,
     openProfile: openProfileAction,
@@ -239,7 +239,7 @@ export function CarWorkspace({
   } : null, [
     car, page, profileRef, serviceTabRequest, selectServiceTab,
     navigation.journalMemory, navigation.journalRevision, navigation.journalOrigin,
-    navigate, back, navigation.openHistory, navigation.openJournal, navigation.openImportedJournal, navigation.openTools, openSeasonalTires, navigation.openVehicleView,
+    navigate, back, navigation.openHistory, navigation.openJournal, navigation.openImportedJournal, openSeasonalTires, navigation.openVehicleView,
     openProfileAction, navigation.setting, navigation.openSetting, openGarageAction, openParking, openServiceBookAction, openComposer,
     openExpenseAction, openExpenseCategoryAction, handleSelectTemplate,
     openSetup, openBank, openCsvImport, openReceipt, openLastOrder, openEstimate,
@@ -249,29 +249,27 @@ export function CarWorkspace({
   const showGoalPrompt = onboarding.checklist.visible && onboarding.checklist.completedCount === 0;
   const workspaceFeatures: WorkspaceFeatures | null = useMemo(() => car ? {
     billingEnabled,
+    autoOpenMaintenancePlan: navigation.autoOpenMaintenancePlan,
     showInstall: installState.kind !== "telegram",
     canChooseGoal: !readOnly && !isArchived && goalActivation.options.length > 0,
     showGoalPrompt,
+    onboardingChecklist: {
+      carId: selectedCar.id, checklist: onboarding.checklist, showTourPrompt: onboarding.showTourPrompt,
+      botUsername, onAction: actions.handleOnboardingAction, onDismissChecklist: onboarding.handleDismissChecklist,
+      onOpenTour: actions.handleOpenTour, onDismissTour: onboarding.handleDismissTour,
+    },
     journal, expenses: expenseForms, maintenance, forms: maintenanceForms, sheets,
     goalActivation,
     runOnboardingAction: actions.handleOnboardingAction,
   } : null, [
     car, journal, expenseForms, maintenance, maintenanceForms, sheets,
-    goalActivation, showGoalPrompt, actions.handleOnboardingAction, billingEnabled, installState.kind, readOnly, isArchived,
+    selectedCar.id, botUsername, onboarding.checklist, onboarding.showTourPrompt, onboarding.handleDismissChecklist, onboarding.handleDismissTour, actions.handleOpenTour,
+    goalActivation, showGoalPrompt, actions.handleOnboardingAction, billingEnabled, navigation.autoOpenMaintenancePlan, installState.kind, readOnly, isArchived,
   ]);
 
   const hasWorkspace = Boolean(workspaceSession && workspaceNavigation && workspaceFeatures);
 
   const hasConnectionIssue = !isOnline || details.connectionIssue || journal.connectionIssue || maintenance.connectionIssue;
-  const vehicleBack = platform === "mobile" && primaryTab === "overview" && navigation.vehicleFirst ? back : undefined;
-  const tools = car && navigation.showTools ? (
-    <WorkspaceToolsPanel tab={tab} primaryTab={primaryTab} car={car} selectedCar={selectedCar} user={user} botUsername={botUsername}
-      isOnline={isOnline} isArchived={isArchived} readOnly={readOnly} canAddExpense={canAddExpense} manageCar={manageCar} vehicleBack={vehicleBack}
-      onOpenBank={openBank} onOpenSetup={openSetup} onOpenParking={openParking} onRetryConnection={onRetryConnection}
-      openServiceBook={openServiceBook} notify={notify} navigation={navigation} journal={journal} sheets={sheets}
-      maintenance={maintenance} expenseForms={expenseForms} maintenanceForms={maintenanceForms} actions={actions} onboarding={onboarding} />
-  ) : null;
-
   return (
     <>
       {serviceBook && <WorkspaceServiceBook compact={platform === "mobile"} isOffline={!isOnline}
@@ -280,47 +278,49 @@ export function CarWorkspace({
         <div className="app-stage flex justify-center" hidden={!!serviceBook} style={serviceBook ? { display: "none" } : undefined}>
           <SheetHost.Provider value={sheetHost}>
             <WorkspaceSheetNotice feedback={feedback} sheetOpen={anySheetOpen}>
-              <WorkspaceProvider session={workspaceSession} navigation={workspaceNavigation} features={workspaceFeatures}>
-                <div className="app-viewport relative flex flex-col" ref={setViewport} data-recess={anySheetOpen} data-platform={platform}
-                  data-layout={platform === "mobile" ? "compact" : "wide"} data-route={navigation.showTools ? "tools" : navigation.routeName}>
-                  <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline={hasConnectionIssue} inert={anySheetOpen}>
-                    <OfflineQueueBanner isOnline={isOnline} connectionIssue={hasConnectionIssue}
-                      onOpenQueue={sheets.handleOpenQueue} onRetry={onRetryConnection} />
-                    {!isArchived && <AccessBanner viewer={selectedCar.accessRole === "viewer"} />}
-                    {demoGarage && <div role="status" className="demo-notice">{t("SessionGate.demoGarageSampleData")}</div>}
-                    <GarageUpdateNotice deferred={inMiniApp || anySheetOpen || hasConnectionIssue || sessionDrafts[0].size > 0} />
-                    <WorkspaceToast key={user.id} feedback={feedback} sheetOpen={anySheetOpen}
-                      userId={user.id} canOfferPush={hasWorkspace && !inMiniApp && !accountReadOnly(access) && !hasConnectionIssue}
-                      installed={installState.kind === "installed"} />
-                    {hasWorkspace ? (
-                      <Suspense fallback={loadingShell}>
-                        <MobileShell installState={installState} sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
-                          cars={cars} carDirection={carDirection} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
-                          focusAfterSelection={focusAfterSelection} onOpenPortfolio={activeCars.length > 1 ? onOpenPortfolio : undefined}
-                          onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tools={tools} toolsHaveHeader={journal.showHistory || !!vehicleBack}
-                          garageOpen={garageOpen} closeGarage={() => setGarageOpen(false)} source={source} composeKind={composeKind} closeComposer={closeComposer} />
-                      </Suspense>
-                    ) : (
-                      <main className="mobile-scroll" id="garage-content" ref={scrollRef} tabIndex={-1}>
-                        {carQuery.isError || carQuery.isPaused ? <div className="empty-state">
-                          <h1 className="empty-state-title">{!isOnline ? t("App.garageUnavailableOffline") : t("App.couldNotLoadGarage")}</h1>
-                          <p className="empty-state-sub">{!isOnline ? t("App.yourRecordsWillBeAvailableWhenYouReconnect") : getErrorMessage(carQuery.error)}</p>
-                          <button type="button" className="empty-cta" onClick={() => void carQuery.refetch()}>{t("App.retry")}</button>
-                          <button type="button" className="empty-cta" onClick={sheets.handleOpenProfile}>{t("App.profile")}</button>
-                        </div> : loadingShell}
-                      </main>
-                    )}
+              <TabFiltersContext.Provider value={navigation.filters}>
+                <WorkspaceProvider session={workspaceSession} navigation={workspaceNavigation} features={workspaceFeatures}>
+                  <div className="app-viewport relative flex flex-col" ref={setViewport} data-recess={anySheetOpen} data-platform={platform}
+                    data-layout={platform === "mobile" ? "compact" : "wide"} data-route={navigation.routeName} data-detail={navigation.detail?.kind}>
+                    <div className="app-canvas relative min-h-0 flex flex-col" data-has-offline={hasConnectionIssue} inert={anySheetOpen}>
+                      <OfflineQueueBanner isOnline={isOnline} connectionIssue={hasConnectionIssue}
+                        onOpenQueue={sheets.handleOpenQueue} onRetry={onRetryConnection} />
+                      {!isArchived && <AccessBanner viewer={selectedCar.accessRole === "viewer"} />}
+                      {demoGarage && <div role="status" className="demo-notice">{t("SessionGate.demoGarageSampleData")}</div>}
+                      <GarageUpdateNotice deferred={inMiniApp || anySheetOpen || hasConnectionIssue || sessionDrafts[0].size > 0} />
+                      <WorkspaceToast key={user.id} feedback={feedback} sheetOpen={anySheetOpen}
+                        userId={user.id} canOfferPush={hasWorkspace && !inMiniApp && !accountReadOnly(access) && !hasConnectionIssue}
+                        installed={installState.kind === "installed"} />
+                      {hasWorkspace ? (
+                        <Suspense fallback={loadingShell}>
+                          <MobileShell installState={installState} sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
+                            cars={cars} carDirection={carDirection} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
+                            focusAfterSelection={focusAfterSelection} onOpenPortfolio={activeCars.length > 1 ? onOpenPortfolio : undefined}
+                            onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tiresOpen={tiresOpen} closeSeasonalTires={closeSeasonalTires}
+                            garageOpen={garageOpen} closeGarage={() => setGarageOpen(false)} source={source} composeKind={composeKind} closeComposer={closeComposer} />
+                        </Suspense>
+                      ) : (
+                        <main className="mobile-scroll" id="garage-content" ref={scrollRef} tabIndex={-1}>
+                          {carQuery.isError || carQuery.isPaused ? <div className="empty-state">
+                            <h1 className="empty-state-title">{!isOnline ? t("App.garageUnavailableOffline") : t("App.couldNotLoadGarage")}</h1>
+                            <p className="empty-state-sub">{!isOnline ? t("App.yourRecordsWillBeAvailableWhenYouReconnect") : getErrorMessage(carQuery.error)}</p>
+                            <button type="button" className="empty-cta" onClick={() => void carQuery.refetch()}>{t("App.retry")}</button>
+                            <button type="button" className="empty-cta" onClick={sheets.handleOpenProfile}>{t("App.profile")}</button>
+                          </div> : loadingShell}
+                        </main>
+                      )}
+                    </div>
+                    {searchOpen && <CommandSearch close={() => setSearchOpen(false)} />}
+                    <WorkspaceSheets parkingOpen={parkingOpen && hasWorkspace} closeParking={closeParking}
+                      garage={{
+                        sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,
+                        handleOnboardingAction: actions.handleOnboardingAction, goalActivation, selectedCar, multipleCars: activeCars.length > 1,
+                        isOnline, prepareEntry: primaryTab === "expenses", allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
+                        themePref, onChangeTheme,
+                      }} />
                   </div>
-                  {searchOpen && <CommandSearch close={() => setSearchOpen(false)} />}
-                  <WorkspaceSheets parkingOpen={parkingOpen && hasWorkspace} closeParking={closeParking}
-                    garage={{
-                      sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,
-                      handleOnboardingAction: actions.handleOnboardingAction, goalActivation, selectedCar, multipleCars: activeCars.length > 1,
-                      isOnline, prepareEntry: primaryTab === "expenses", allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
-                      themePref, onChangeTheme,
-                    }} />
-                </div>
-              </WorkspaceProvider>
+                </WorkspaceProvider>
+              </TabFiltersContext.Provider>
             </WorkspaceSheetNotice>
           </SheetHost.Provider>
         </div>

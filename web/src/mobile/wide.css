@@ -101,14 +101,12 @@
   scroll-padding: 18px 0 38px;
 }
 [data-layout="wide"] .view-scroll:focus-visible { outline: none; }
-[data-layout="wide"] .view-scroll > :is(.view,.mobile-tool-content) {
+[data-layout="wide"] .view-scroll > .view {
   @apply w-full;
   max-width: calc(var(--work-width) - 2 * var(--work-inset));
   @apply mx-auto;
 }
 [data-layout="wide"] .view > .m-head:not(.has-back) { @apply hidden; }
-[data-layout="wide"] .mobile-tool-content { @apply text-content; }
-[data-layout="wide"] .mobile-tool-content .tab-panel-body { @apply gap-[18px]; }
 .app-viewport[data-layout="wide"] :is(.overlay,dialog.composer-overlay) > .panel-sheet:not(.panel-phone-full) {
   @apply inset-0 m-auto;
   width: min(540px, 100% - 48px);

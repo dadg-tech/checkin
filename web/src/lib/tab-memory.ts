@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { ExpenseCategory, ExpenseSummaryPeriod, ServiceZone } from "@shared/types";
+import type { ExpenseCategory } from "@shared/types";
 import type { ComparePreset, computePresetRanges } from "./date-ranges.ts";
 import type { HistoryFilter } from "./car-history.ts";
 
@@ -7,14 +7,7 @@ export type TabId = "overview" | "car" | "maintenance" | "journal" | "expenses";
 
 export interface TabFilters {
   studioLights: boolean;
-  garageView: "overview" | "diagram" | "xray" | "list";
-  garageZone: ServiceZone | null;
-  search: string;
-  jobsOnly: boolean;
   history: HistoryFilter;
-  maintenanceView: "plan" | "issues" | "history";
-  period: ExpenseSummaryPeriod;
-  costMode: "cash" | "ownership";
   includeMarket: boolean;
   trend: 6 | 12;
   trendYoY: boolean;
@@ -44,6 +37,7 @@ export function useTabScroll<Key extends string>(tab: Key, scrollRef: RefObject<
   // A freshly mounted scroll pane starts at zero. Writing scrollTop forces layout.
   const alreadyAtTop = useRef<Key | null>(tab);
   const pending = useRef<ResizeObserver | null>(null);
+  const stopScrollRestore = useCallback(() => pending.current?.disconnect(), []);
 
   useLayoutEffect(() => {
     const atTop = alreadyAtTop.current === tab;
@@ -58,24 +52,23 @@ export function useTabScroll<Key extends string>(tab: Key, scrollRef: RefObject<
     if (top === 0 || top <= pane.scrollTop + 1) return;
 
     // Lazy tabs and search results may initially be shorter than the saved position.
-    const stop = () => pending.current?.disconnect();
     const observer = new ResizeObserver(() => {
       pane.scrollTop = top;
-      if (pane.scrollTop + 1 >= top) stop();
+      if (pane.scrollTop + 1 >= top) stopScrollRestore();
     });
     pending.current = observer;
     observer.observe(content);
     const events = ["pointerdown", "touchstart", "wheel", "keydown"];
-    for (const name of events) pane.addEventListener(name, stop, { passive: true });
+    for (const name of events) pane.addEventListener(name, stopScrollRestore, { passive: true });
     return () => {
       observer.disconnect();
       pending.current = null;
-      for (const name of events) pane.removeEventListener(name, stop);
+      for (const name of events) pane.removeEventListener(name, stopScrollRestore);
     };
-  }, [tab, scrollRef]);
+  }, [tab, scrollRef, stopScrollRestore]);
 
-  return useCallback((next: Key, reset: boolean) => {
-    pending.current?.disconnect();
+  const prepareScroll = useCallback((next: Key, reset: boolean) => {
+    stopScrollRestore();
     const pane = scrollRef.current;
     if (!pane) return;
     positions.current[active.current] = pane.scrollTop;
@@ -85,5 +78,6 @@ export function useTabScroll<Key extends string>(tab: Key, scrollRef: RefObject<
       if (active.current === next) pane.scrollTop = 0;
     }
     return (positions.current[next] ?? 0) > 12;
-  }, [scrollRef]);
+  }, [scrollRef, stopScrollRestore]);
+  return { prepareScroll, stopScrollRestore };
 }

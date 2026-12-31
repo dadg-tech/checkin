@@ -24,10 +24,13 @@ import { selectionHaptic, telegramHaptic } from "../lib/telegram.ts";
 import { type ComposeSource, useWorkspaceFeatures, useWorkspaceNavigationContext, useWorkspaceSession } from "../mobile/context.ts";
 import type { ComposeKind } from "../mobile/draft.ts";
 import { useLongPress } from "../mobile/useLongPress.ts";
-import { Glyph, MobileHead, MobileSheet } from "../mobile/ui.tsx";
+import { Glyph, MobileSheet } from "../mobile/ui.tsx";
 import { useHorizontalSwipe } from "../lib/useHorizontalSwipe.ts";
 
 const WorkspaceSidebar = lazy(() => import("../mobile/WideSidebar.tsx"));
+const loadVehicleDetails = () => import("../mobile/VehicleDetails.tsx");
+const loadVehicleHistory = () => import("../mobile/VehicleHistory.tsx");
+const SeasonalTires = lazy(() => import("../mobile/ServiceTools.tsx").then(m => ({ default: m.SeasonalTires })));
 const loadHome = () => import("../mobile/Home.tsx");
 const Composer = lazy(() => import("../mobile/Composer.tsx"));
 const loadExpenses = () => import("../mobile/Expenses.tsx");
@@ -162,7 +165,7 @@ function WorkspaceTabs({ tabRefs, instant, onSectionKey, openServiceTools }: {
   openServiceTools: () => void;
 }) {
   const { platform, readOnly, isOnline, canAddExpense } = useWorkspaceSession();
-  const { page, navigate, scrollRef, openGarage, openVehicleView, openComposer, openJournal, openExpense, openProfile } = useWorkspaceNavigationContext();
+  const { page, detail, navigate, scrollRef, openGarage, openVehicleView, openComposer, openJournal, openExpense, openProfile } = useWorkspaceNavigationContext();
   const { maintenance, sheets } = useWorkspaceFeatures();
   const [quick, setQuick] = useState<Section | null>(null);
   const wide = platform !== "mobile";
@@ -172,7 +175,7 @@ function WorkspaceTabs({ tabRefs, instant, onSectionKey, openServiceTools }: {
     const tab = tabs.find(item => item.page === destination);
     if (!tab) return;
     const pane = scrollRef.current;
-    if (!wide && tab.page === page && pane && !pane.classList.contains("mobile-tools")) {
+    if (!wide && tab.page === page && pane && !detail) {
       const content = pane.querySelector("[data-chat-scroll]") ?? pane;
       content.scrollTo({ top: 0, behavior: fromKeyboard || prefersReducedMotion() ? "instant" : "smooth" });
       return;
@@ -205,6 +208,7 @@ function WorkspaceTabs({ tabRefs, instant, onSectionKey, openServiceTools }: {
       <div className="car-actions">
         {quick.page === "garage" && <>
           {action("car", t("Home.chooseVehicle"), openGarage)}
+          {action("layers", t("CarHeroCard.carView"), () => openVehicleView("overview", null))}
           {action("gauge", t("Home.mileage"), () => sheets.handleOpenCarSheet("odometer"))}
         </>}
         {quick.page === "service" && <>
@@ -254,20 +258,22 @@ interface WorkspaceProps {
   composeKind: ComposeKind | null;
   closeComposer: () => void;
   showLinkError: boolean;
-  tools?: ReactNode;
-  toolsHaveHeader: boolean;
+  tiresOpen: boolean;
+  closeSeasonalTires: () => void;
 }
 
 function Page({ installState, renderProfile, botUsername, canInvite, onImportCsv, cars, onSelectCar }: WorkspaceProps) {
   const { isOnline } = useWorkspaceSession();
-  const { page, back } = useWorkspaceNavigationContext();
+  const { page, detail, back } = useWorkspaceNavigationContext();
   const status = {
     loading: loadingShell,
     errorMessage: isOnline ? t("Workspace.couldNotOpen") : t("Workspace.offlineSection"),
     retryDisabled: !isOnline,
-    onClose: page === "profile" ? back : undefined,
+    onClose: page === "profile" || detail ? back : undefined,
     closeLabel: t("ui.back"),
   };
+  if (detail?.kind === "vehicle") return <LazyPanel {...status} load={loadVehicleDetails} componentProps={{ view: detail.view, zone: detail.zone }} />;
+  if (detail?.kind === "history") return <LazyPanel {...status} load={loadVehicleHistory} componentProps={{}} />;
   switch (page) {
     case "garage": return <LazyPanel {...status} load={loadHome} componentProps={{ cars, onSelectCar }} />;
     case "service": return <LazyPanel {...status} load={loadService} componentProps={{}} />;
@@ -303,30 +309,30 @@ function animateWhenReady(panel: HTMLElement, selector: string, animate: (target
 export default function Workspace(props: WorkspaceProps) {
   useWorkspaceMotion();
   const { platform, readOnly, canAddExpense } = useWorkspaceSession();
-  const { page, scrollRef, back, navigate, journalRevision } = useWorkspaceNavigationContext();
+  const { page, detail, scrollRef, back, navigate, journalRevision } = useWorkspaceNavigationContext();
   const { maintenance } = useWorkspaceFeatures();
-  const { tabRefs, sheetOpen, toolsHaveHeader, source, composeKind, tools, showLinkError } = props;
+  const { tabRefs, sheetOpen, source, composeKind, showLinkError } = props;
   const tab = tabs.find(item => item.page === sectionFor(page));
   const wide = platform !== "mobile";
   const panel = useRef<HTMLDivElement>(null);
   const index = tabs.findIndex(item => item.page === sectionFor(page));
-  const canSwipe = !wide && !tools && !sheetOpen && !source && !props.garageOpen && tab?.page === page;
+  const canSwipe = !wide && !detail && !sheetOpen && !source && !props.garageOpen && tab?.page === page;
   const swipe = useHorizontalSwipe(canSwipe, step => {
     const next = tabs[index + step];
     if (!next) return false;
     selectionHaptic();
     navigate(next.page);
   }, true);
-  const canBack = !wide && !sheetOpen && !source && !props.garageOpen && (!!tools || tab?.page !== page);
+  const canBack = !wide && !sheetOpen && !source && !props.garageOpen && (!!detail || tab?.page !== page);
   const edge = useHorizontalSwipe(canBack, () => { selectionHaptic(); back(); }, true, "back");
-  const nested = !!tools || tab?.page !== page;
-  const inTools = !!tools;
+  const nested = !!detail || tab?.page !== page;
+  const detailKind = detail?.kind;
   // The selected page may mount after the key event, once its chunk is ready.
   const [keyboardPage, setKeyboardPage] = useState<Section["page"]>();
-  const instant = keyboardPage === page && !inTools;
+  const instant = keyboardPage === page && !detail;
   if (keyboardPage && !instant) setKeyboardPage(undefined);
   const onSectionKey = useEventCallback((next: Section["page"]) => {
-    if (next !== page || inTools) setKeyboardPage(next);
+    if (next !== page || detail) setKeyboardPage(next);
     navigate(next);
   });
   const hasPencil = canAddExpense && (page === "garage" || page === "expenses" || page === "journal") ||
@@ -335,21 +341,21 @@ export default function Workspace(props: WorkspaceProps) {
   const showServiceMenu = serviceOverlay === "menu" && page === "service" && hasPencil;
   if (serviceOverlay === "menu" && !showServiceMenu) setServiceOverlay(null);
   const closeServiceOverlay = useCallback(() => setServiceOverlay(null), []);
-  const previous = useRef({ index, page, nested, inTools, carDirection: props.carDirection });
+  const previous = useRef({ index, page, nested, detailKind, carDirection: props.carDirection });
   const from = previous.current;
   useLayoutEffect(() => {
-    if (nested && (from.page !== page || from.inTools !== inTools) &&
+    if (nested && (from.page !== page || from.detailKind !== detailKind) &&
         (document.activeElement === document.body || document.activeElement?.matches("[data-route-opener]"))) {
       scrollRef.current?.focus({ preventScroll: true });
     }
-    previous.current = { index, page, nested, inTools, carDirection: undefined };
+    previous.current = { index, page, nested, detailKind, carDirection: undefined };
     const node = panel.current;
     const carDirection = wide ? 0 : from.carDirection;
-    if ((!carDirection && from.page === page && from.inTools === inTools) || !node || instant || prefersReducedMotion() ||
+    if ((!carDirection && from.page === page && from.detailKind === detailKind) || !node || instant || prefersReducedMotion() ||
         document.documentElement.matches("[data-page-vt], [data-garage-vt]")) return;
-    if (!wide && page === "garage" && from.inTools !== inTools) {
-      const origin = consumeAnchor(inTools ? "vehicle-stage" : "vehicle-photo");
-      if (origin) return animateWhenReady(node, inTools ? ".map-stage-viewport, .hero-cover.garage-stage" : ".auto-photo", target => {
+    if (!wide && page === "garage" && (detailKind === "vehicle" || from.detailKind === "vehicle")) {
+      const origin = consumeAnchor(detailKind ? "vehicle-stage" : "vehicle-photo");
+      if (origin) return animateWhenReady(node, detailKind ? ".map-stage-viewport, .hero-cover.garage-stage" : ".auto-photo", target => {
         const header = target.closest(".auto-head");
         header?.setAttribute("data-returning", "");
         const morph = morphFromRect(target, origin, { durationMs: 320, initialOpacity: .65 });
@@ -358,7 +364,7 @@ export default function Workspace(props: WorkspaceProps) {
       });
     }
     const stack = !wide && (nested || from.nested);
-    const pop = from.inTools && !inTools || from.nested && !nested;
+    const pop = from.detailKind && !detailKind || from.nested && !nested;
     const direction = carDirection || Math.sign(index - from.index) || (pop ? -1 : 1);
     // Compact tabs slide the whole page. `from` is read during render, so a
     // same-commit replay still knows which tab we left.
@@ -369,7 +375,7 @@ export default function Workspace(props: WorkspaceProps) {
       { opacity: 1, transform: "none" },
     ], { duration: sibling ? 250 : stack ? 310 : 220, easing: sibling ? "cubic-bezier(.22,1,.36,1)" : "cubic-bezier(.2,.8,.2,1)" });
     return animateWhenReady(node, sibling ? ":scope > :not(.loading-shell, .garage-notice)" : ":scope > *", animate);
-  }, [index, page, wide, nested, inTools, instant]);
+  }, [index, page, wide, nested, detailKind, instant]);
   const focused = useRef(false);
   useEffect(() => {
     if (!props.focusAfterSelection || focused.current) return;
@@ -380,9 +386,8 @@ export default function Workspace(props: WorkspaceProps) {
   }, [props.focusAfterSelection, wide]);
   const pencil = hasPencil
     ? <Pencil key={page} disabled={sheetOpen} openServiceMenu={() => setServiceOverlay("menu")} /> : null;
-  const toolTitle = wide ? t("Workspace.tools") : page === "expenses" ? t("ExpensesTab.expenseAnalytics")
-    : page === "journal" ? t("JournalTab.expensesAndRepairs") : page === "service" ? t("Service.serviceTools") : t("More.vehicleTools");
-  const title = tools ? toolTitle : page === "profile" ? t("Workspace.settings")
+  const title = detailKind === "history" ? t("CarHistory.vehicleHistory") : detailKind === "vehicle" ? t("CarHeroCard.carView")
+    : page === "profile" ? t("Workspace.settings")
     : page === "road" ? t("Workspace.onTheRoad") : page === "market" ? t("More.marketplace")
     : page === "journal" ? t("Workspace.journal") : tab?.name;
   useEffect(() => {
@@ -401,9 +406,9 @@ export default function Workspace(props: WorkspaceProps) {
     {wide && <WorkspaceSidebar onOpenPortfolio={props.onOpenPortfolio}>{navigation}</WorkspaceSidebar>}
     <div className="work">
       {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)} onSectionKey={onSectionKey}>{pencil}</WorkspaceToolbar>}
-      {!wide && !tools && !sheetOpen && !source && !props.garageOpen &&
+      {!wide && !detail && !sheetOpen && !source && !props.garageOpen &&
         (page === "garage" || page === "journal" || page === "service") && <PullToRefresh key={page} />}
-      <main className={(wide ? "view-scroll" : "mobile-scroll") + (tools ? " mobile-tools" : "")}
+      <main className={wide ? "view-scroll" : "mobile-scroll"}
         id="garage-content" tabIndex={-1} ref={scrollRef} {...(canBack && edge)}
         onScroll={wide ? undefined : event => {
           const pane = event.currentTarget;
@@ -412,14 +417,12 @@ export default function Workspace(props: WorkspaceProps) {
           else if (pane.scrollTop < 6) pane.removeAttribute("data-scrolled");
         }}>
         <div ref={panel} {...(!canBack && swipe)}
-          className={tools ? "mobile-tool-content" : wide ? "m-view view" : "m-view"} id="mobile-view"
-          key={tools ? "tools" : page === "journal" ? page + journalRevision : page}
+          className={wide ? "m-view view" : "m-view"} id="mobile-view"
+          key={detailKind ?? (page === "journal" ? page + journalRevision : page)}
           role={tab ? "tabpanel" : undefined}
           aria-labelledby={tab && (wide || page !== "profile") ? "tab-" + tab.id : undefined}>
           {showLinkError && <p className="garage-notice" role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p>}
-          {tools ? <>{!toolsHaveHeader && <MobileHead title={title ?? ""} onBack={back} />}{tools}</> : (
-            <Page {...props} />
-          )}
+          <Page {...props} />
         </div>
       </main>
       {!wide && <nav className="tabbar" aria-label={t("Workspace.mainNavigation")}>
@@ -430,6 +433,7 @@ export default function Workspace(props: WorkspaceProps) {
       {showServiceMenu && <ServiceMenu onClose={closeServiceOverlay} />}
       {serviceOverlay === "tools" && <ServiceTools onClose={closeServiceOverlay} />}
     </Suspense>}
+    {props.tiresOpen && <Suspense fallback={null}><SeasonalTires onClose={props.closeSeasonalTires} /></Suspense>}
     {source && <Suspense fallback={null}><Composer source={source} initialKind={composeKind} onClose={props.closeComposer} /></Suspense>}
     {props.garageOpen && <Suspense fallback={null}><CarPicker cars={props.cars} onClose={props.closeGarage} renderProfile={props.renderProfile}
       onSelect={id => { props.closeGarage(); navigate("garage"); props.onSelectCar(id); }} /></Suspense>}

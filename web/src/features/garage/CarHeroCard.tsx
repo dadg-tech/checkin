@@ -13,7 +13,6 @@ import { defaultCarName } from "../../lib/car-scope.ts";
 import { daysSinceIsoDate, formatDateRu, todayIso } from "../../lib/date.ts";
 import { formatMaintenanceRemaining } from "../../lib/maintenance-format.ts";
 import { formatOdometerKm } from "../../lib/money.ts";
-import { useTabFilter } from "../../lib/tab-memory.ts";
 import { buildVehicleHeroReadModel, type VehicleHeroEvent } from "../../lib/vehicle-hub.ts";
 import { loadServiceMap, prewarmGarageMode } from "../../components/bmw/loaders.ts";
 import { transitionGarage } from "../../components/bmw/garage-transition.ts";
@@ -59,17 +58,20 @@ interface CarHeroCardProps {
   onSetup?: () => void;
   service?: Omit<ServiceMapProps, "car" | "garage">;
   studioPending: boolean;
+  initialView: GarageView;
+  initialZone: ServiceZone | null;
+  onViewChange?: (view: GarageView) => void;
   children?: ReactNode;
 }
 
 export function CarHeroCard({
   car, onBack, summary, summaryError, month, maintenance, issues, isBmw = false, showBmwVisuals = false,
   onOpenMaintenanceItem, onOpenIssue, onOpenOdometer, onOpenServiceBook, onOpenCheatSheet,
-  onOpenCarSheet, onOpenExpenses, onSetup, service, studioPending, children,
+  onOpenCarSheet, onOpenExpenses, onSetup, service, studioPending, initialView, initialZone, onViewChange, children,
 }: CarHeroCardProps) {
   const Heading = onBack ? "h1" : "h2";
-  const [mode, setMode] = useTabFilter("garageView", "overview");
-  const [selected, onSelect] = useTabFilter("garageZone", null);
+  const [mode, setMode] = useState(initialView);
+  const [selected, onSelect] = useState(initialZone);
   const [pendingMode, setPendingMode] = useState<GarageView | null>(null);
   const [healthExpanded, setHealthExpanded] = useState(false);
   const [transitionMeta, setTransitionMeta] = useState<{ from: StageEntrySource; seq: number }>({ from: null, seq: 0 });
@@ -187,6 +189,7 @@ export function CarHeroCard({
         setMode(next);
         setPendingMode(null);
       });
+      onViewChange?.(next);
       return true;
     }, () => { cancelMotion.current = null; });
   }

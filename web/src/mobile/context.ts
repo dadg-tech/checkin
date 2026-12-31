@@ -1,6 +1,6 @@
-import { createContext, createElement, useContext, type ReactNode, type RefObject } from "react";
+import { createContext, createElement, useContext, type ComponentProps, type ReactNode, type RefObject } from "react";
 import type { CarNote, ExpenseCategory, ExpenseTemplate, ServiceLog, ServiceZone } from "@shared/types";
-import type { GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
+import type { ActivationChecklist, GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import type { ExpenseForms, ExpenseSheetControls } from "../features/expenses/useExpenseForms.ts";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
@@ -17,11 +17,12 @@ import {
 } from "../lib/workspace-session.ts";
 import type { ComposeKind } from "./draft.ts";
 
+import type { WorkspaceDetail } from "./navigation.ts";
+
 export { useWorkspaceSession };
 
 export type MobilePage = "garage" | "service" | "assistant" | "expenses" | "journal" | "more" | "road" | "market" | "profile";
 export type ComposeSource = WorkspaceComposeSource;
-export type ToolsPage = "overview" | "expenses" | "journal" | "maintenance";
 export type ServiceTab = "plan" | "history" | "diag";
 export type Setting = Exclude<ProfileSection, "garage"> | "goal" | "telegram" | "export" | "backup" | "install";
 
@@ -32,8 +33,9 @@ export interface ServiceTabRequest {
 
 export interface WorkspaceNavigation {
   page: MobilePage;
+  detail?: WorkspaceDetail;
   profileRef: (button: HTMLButtonElement | null) => void;
-  journalMemory: { period?: string; query?: string };
+  journalMemory: { period?: string; query?: string; jobsOnly?: boolean };
   journalRevision: number;
   journalOrigin?: MobilePage;
   scrollRef: RefObject<HTMLElement | null>;
@@ -44,9 +46,8 @@ export interface WorkspaceNavigation {
   openHistory: () => void;
   openJournal: (category?: ExpenseCategory) => void;
   openImportedJournal: (month: string) => void;
-  openTools: (section: ToolsPage) => void;
   openSeasonalTires: () => void;
-  openVehicleView: (view: "xray" | "diagram", zone: ServiceZone | null) => void;
+  openVehicleView: (view: "overview" | "xray" | "diagram", zone: ServiceZone | null) => void;
   openProfile: () => void;
   setting?: Setting;
   openSetting: (setting?: Setting) => void;
@@ -68,12 +69,14 @@ export interface WorkspaceNavigation {
 }
 
 export interface WorkspaceFeatures {
+  autoOpenMaintenancePlan: boolean;
   billingEnabled: boolean;
   showInstall: boolean;
   canChooseGoal: boolean;
   showGoalPrompt: boolean;
+  onboardingChecklist: ComponentProps<typeof ActivationChecklist>;
   journal: ReturnType<typeof useExpenseJournal>;
-  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense" | "showToast">;
+  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense" | "showToast" | "handleQuickTemplateTap" | "pendingQuickTemplateId" | "handleOpenTemplatesSheet">;
   maintenance: ReturnType<typeof useGarageMaintenance>;
   forms: MaintenanceForms;
   sheets: Pick<ExpenseSheetControls, "expenseSheet" | "setExpenseSheet" | "rememberSheetOpener" | "handleCloseSheets"> & {

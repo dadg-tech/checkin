@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { MonthlySummaryResponse } from "@shared/types";
 import { annualReport } from "../lib/annual-report.ts";
 import { t } from "../lib/i18n.ts";
-import "./ExpensesTab.css";
+import "./ExpenseAnalytics.css";
 import "./AnnualReport.css";
 
 type Props = { summary: MonthlySummaryResponse; currency: string };
