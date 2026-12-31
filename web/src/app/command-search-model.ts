@@ -8,15 +8,6 @@ export const SEARCH_SERVER_LIMIT = 15;
 
 export type SearchSectionId = "recent" | "actions" | "expenses" | "service" | "maintenance" | "partsNotes";
 
-export const SEARCH_SECTION_ORDER: readonly SearchSectionId[] = [
-  "recent",
-  "actions",
-  "expenses",
-  "service",
-  "maintenance",
-  "partsNotes",
-];
-
 export interface ActionSearchItem {
   id: string;
   name: string;
@@ -76,14 +67,6 @@ export function shouldLoadSearchCollections(query: string): boolean {
 
 export function shouldRunServerSearch(query: string, isOnline: boolean): boolean {
   return isOnline && shouldLoadSearchCollections(query);
-}
-
-export const shouldQueryServer = shouldRunServerSearch;
-
-export function moveSearchIndex(current: number, delta: number, total: number): number {
-  if (total <= 0) return 0;
-  const safe = Math.min(Math.max(current, 0), total - 1);
-  return (safe + delta + total) % total;
 }
 
 export function filterSearchActions(actions: readonly ActionSearchItem[], term: string): ActionSearchItem[] {

@@ -107,3 +107,44 @@
     [data-platform] .ask-ideas button { @apply min-h-[46px] text-caption; }
 }
 @media (max-height: 480px) { [data-layout="compact"] .ask-ideas { @apply hidden; } [data-platform] .ask-mark { @apply max-h-[65%]; } }
+[data-layout="compact"] .ask-conversation { container-type: size; }
+[data-layout="compact"] .ask-welcome {
+  @apply absolute inset-0 grid content-center justify-items-center text-center;
+  padding: 0 var(--space-3);
+  @apply gap-2 pointer-events-none;
+}
+[data-layout="compact"] .ask-welcome .ic { @apply size-[52px] text-action mb-[6px]; }
+[data-layout="compact"] .ask-welcome h2 { @apply text-title; letter-spacing: var(--tracking-title); }
+[data-layout="compact"] .ask-welcome button {
+  @apply pointer-events-auto min-h-tap;
+  padding: var(--space-2) var(--space-4);
+  @apply rounded-control;
+  background: var(--brand-soft);
+  @apply text-action;
+  font: var(--fw-medium) var(--fs-15)/1.3 var(--font);
+  @apply text-balance;
+}
+@container (height < 13rem) {
+  [data-layout="compact"] .ask-welcome .ic { @apply hidden; }
+}
+@container (height < 8rem) {
+  [data-layout="compact"] .ask-welcome h2 { @apply hidden; }
+}
+@container (height < 3rem) or ((height < 5rem) and (width < 15rem)) {
+  [data-layout="compact"] .ask-welcome { @apply hidden; }
+}
+[data-layout="compact"] .m-view[data-swipe] :is(.chat-scroll, .ask-ideas) { touch-action: pan-y pinch-zoom; }
+[data-platform] .m-view :is(.send-btn, .bubble-chip) { @apply min-h-[44px] text-caption; }
+[data-platform][data-route="assistant"] .mobile-scroll > .m-view > .ask-conversation { @apply shrink; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-keyboard-entry] #mobile-view :is(.ask-mark, .ask-mark .ic-glint, .ask-welcome h2, .ask-ideas button) { animation: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-viewport[data-platform] .bubble-chip {
+    background: var(--surface-sheet);
+    background-image: none;
+    @apply border-divider-strong;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

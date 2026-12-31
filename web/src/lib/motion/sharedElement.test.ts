@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   captureAnchor,
   clampTransitionDuration,
-  clearAnchor,
   computeFlipTransform,
   consumeAnchor,
   morphFromRect,
@@ -278,22 +277,6 @@ test("consumeAnchor returns null for expired snapshots and deletes them", () => 
     assert.equal(consumeAnchor("missing"), null);
   } finally {
     Date.now = originalNow;
-  }
-});
-
-test("clearAnchor removes a captured snapshot", () => {
-  const restore = installGlobals({
-    getComputedStyle: () => ({ borderRadius: "0px" }),
-  });
-  try {
-    const el = {
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 10, height: 10 }),
-    } as unknown as HTMLElement;
-    captureAnchor("draft", el);
-    clearAnchor("draft");
-    assert.equal(consumeAnchor("draft"), null);
-  } finally {
-    restore();
   }
 });
 

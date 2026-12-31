@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { csvRecords } from "./bank-csv.ts";
-import { spreadsheetTables, spreadsheetTablesAsync } from "./bank-xlsx.ts";
-import { zipOffMainThread } from "./fflate-async.ts";
+import { spreadsheetTablesAsync } from "./bank-xlsx.ts";
+import { zipOffMainThread, yieldToMain } from "./fflate-async.ts";
 import { t } from "./i18n.ts";
 
 const spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml";
@@ -9,10 +9,6 @@ const mime = `${spreadsheet}.sheet`;
 const tooLarge = t("expense-xlsx.thisWorkbookIsTooLargeUseCSV");
 const maxBytes = 5 * 1024 * 1024;
 const yieldInterval = 500;
-
-function yieldToMain(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
 
 function rowsToCsvFile(rows: string[][]): File {
   if (rows.length > 10001) throw new Error(tooLarge);
@@ -34,13 +30,6 @@ function rowsToCsvFile(rows: string[][]): File {
   const file = new File(lines, "expenses.csv", { type: "text/csv" });
   if (file.size > maxBytes) throw new Error(tooLarge);
   return file;
-}
-
-export function expenseCsv(data: Uint8Array): File {
-  const tables = spreadsheetTables(data);
-  const first = tables.next();
-  if (first.done || !first.value[0] || !tables.next().done) throw new Error(t("expense-xlsx.chooseAWorkbookWithOneExpenseSheet"));
-  return rowsToCsvFile(first.value);
 }
 
 export async function expenseCsvAsync(data: Uint8Array): Promise<File> {

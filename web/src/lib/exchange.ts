@@ -34,8 +34,3 @@ const rateFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
 export function exchangeLabel(exchange: ExpenseExchange, ledgerCurrency: string): string {
   return `${formatKopecks(exchange.amountMinor, { currency: exchange.currency })} × ${rateFormat.format(exchange.rateMicros / 1e6)} ${ledgerCurrency}/${exchange.currency}`;
 }
-
-export function exchangeToKopecks(amount: string, rate: string): number | null {
-  const exchange = readExchange("USD", amount, rate);
-  return exchange && convertedMinor(exchange);
-}

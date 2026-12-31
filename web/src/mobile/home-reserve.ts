@@ -1,8 +1,13 @@
 import type { ForecastEntry, ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
 import { buildForecast, mergeEstimatedObligations, projectRecurringPayments, reviewForecastOverlap, type BudgetPaymentTemplate } from "../lib/forecast.ts";
-import { homeReserveUntil } from "./home-reserve-range.ts";
+import { addDays } from "../lib/date.ts";
 
-export { HOME_RESERVE_DAYS, homeReserveUntil } from "./home-reserve-range.ts";
+export const HOME_RESERVE_DAYS = 90;
+
+/** The horizon starts today and includes every day through the 90th day. */
+export function homeReserveUntil(today: string): string {
+  return addDays(today, HOME_RESERVE_DAYS - 1);
+}
 
 export type HomeReserveSource = "live" | "server" | "none";
 

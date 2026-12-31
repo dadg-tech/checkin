@@ -18,7 +18,7 @@ import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { shouldShowStandaloneGoalActivation } from "../lib/onboarding.ts";
 import { useParkingClock } from "../lib/use-parking-clock.ts";
 import { volumeFactor } from "../lib/regional.ts";
-import { useCarPassportQuery, useExpenseHistoryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingMutation, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTripsQuery } from "../lib/queries.ts";
+import { useCarPassportQuery, useExpenseHistoryQuery, useLatestTelemetryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingMutation, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTripsQuery } from "../lib/queries.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
 import { useMobile } from "./context.ts";
@@ -34,7 +34,6 @@ import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx
 import { isMoneyRefund, moneyCategories, moneyDay, moneyOperationCount, signedMoneyAmount } from "./MoneyData.ts";
 import { detectAccountingGaps } from "../lib/accounting-gaps.ts";
 import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
-import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import { HeroImage } from "../ui/HeroImage.tsx";
 import { VehicleViewer, homeVehicleImage } from "./VehicleViewer.tsx";
@@ -192,7 +191,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const passport = useCarPassportQuery(true);
   const parking = useParkingQuery(carId);
   const trips = useTripsQuery(true, !isArchived);
-  const telemetry = useLatestTelemetry();
+  const telemetry = useLatestTelemetryQuery();
   const sample = hasTelemetryReadings(telemetry.data) ? telemetry.data : null;
   const activeParking = isArchived ? null : parking.data?.active;
   const trip = isArchived ? null : trips.data?.items.find(item => !item.endDate);

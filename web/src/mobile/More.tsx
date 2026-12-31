@@ -1,6 +1,5 @@
 import "../styles/records.css";
 import "../styles/secondary.css";
-import { GroupedList, ListRow } from "../ui/GroupedList.tsx";
 import { Menu } from "../ui/Menu.tsx";
 import { useResolvedTheme } from "../lib/theme.ts";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -269,12 +268,12 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
     <div className="settings-groups">
       {groups.map(({ id, title, rows }) => <section key={id} className="settings-group">
         <h2>{title}</h2>
-        <GroupedList>{rows.filter(row => !row.hidden).map(row => <ListRow key={row.id} data-report={row.id} aria-haspopup="dialog" onClick={() => openSetting(row.id)}>
+        <div className="r-list mobile-flat-list min-w-0">{rows.filter(row => !row.hidden).map(row => <button key={row.id} type="button" data-report={row.id} aria-haspopup="dialog" className="r-row min-h-tap text-start" onClick={() => openSetting(row.id)}>
           <span className="op-ico tint-fuel"><Glyph name={row.icon} /></span>
           <span className="r-main"><span className="r-title">{row.title}</span></span>
           {row.right && <span className="r-val soft">{row.right}</span>}
           <Glyph name="chevron-right" className="sm chev" />
-        </ListRow>)}
+        </button>)}
           {id === "connections" && communityUrl && <TelegramLink href={communityUrl} className="r-row">
             <span className="op-ico tint-fuel"><Glyph name="users" /></span>
             <span className="r-main"><span className="r-title">{t("UserProfile.checkInChannel")}</span></span>
@@ -285,7 +284,7 @@ function Settings({ installState, renderProfile, botUsername, canInvite, onImpor
             <span className="r-main"><span className="r-title">{t("TelegramLink.contactSupport")}</span></span>
             <Glyph name="arrow-up-right" className="sm chev" />
           </TelegramLink>}
-        </GroupedList>
+        </div>
         {id === "data" && <LazyPanel load={loadDraftPreference} componentProps={{ userId: user.id }} retryDisabled={!isOnline}
           loading={<p role="status">{t("More.loading")}</p>}
           errorMessage={isOnline ? t("Workspace.couldNotOpen") : t("Workspace.offlineSection")} />}

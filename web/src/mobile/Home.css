@@ -909,3 +909,14 @@
 [data-platform] .pending-draft-actions { @apply flex flex-wrap gap-2; padding: 0 4px 10px; }
 [data-platform] .pending-draft-actions .btn-ghost { @apply flex-1 min-w-[84px]; }
 [data-platform] .pending-drafts-feedback { padding: 0 4px var(--space-2); @apply text-size-12 text-secondary; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] :is(.road-parking, .road-now .road-trip) { animation: banner-in .25s var(--ease-spring); }
+  @keyframes banner-in { from { opacity: 0; transform: translateY(-12px); } }
+}
+[data-platform] .panel-sheet.panel-phone-full { @apply inset-0 size-full max-h-none rounded-none; }
+[data-platform] .panel-phone-full .panel-head { padding: max(12px, var(--safe-top)) 20px 8px; }
+[data-platform] .panel-phone-full .panel-grab { @apply hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-keyboard-entry] #mobile-view :is(.auto-setup-link, .mileage-label .ic, .auto-highlights > button, .home-start-actions > button) { animation: none; }
+}

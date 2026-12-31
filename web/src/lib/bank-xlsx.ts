@@ -2,15 +2,11 @@ import { t } from "./i18n.ts";
 import { unzipSync, type UnzipFileInfo, type Unzipped } from "fflate";
 import { parseBankTable } from "./bank-table.ts";
 import type { BankStatement } from "./bank-types.ts";
-import { unzipWorkbookOffMainThread } from "./fflate-async.ts";
+import { unzipWorkbookOffMainThread, yieldToMain } from "./fflate-async.ts";
 
 const badFile = t("bank-xlsx.couldNotOpenExcelFileCheckTheSpreadsheet");
 const oversized = t("bank-xlsx.spreadsheetTooLargeSelectAShorterPeriod");
 const yieldInterval = 250;
-
-function yieldToMain(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
 
 function createWorkbookFilter() {
   let remaining = 16 * 1024 * 1024;

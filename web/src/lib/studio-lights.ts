@@ -15,7 +15,6 @@ export interface StudioStageRect {
   height: number;
 }
 
-/** Clamp stage coordinates to the interactive area and round to whole units. */
 export function clampStudioPoint(x: number, y: number): Pick<StudioLight, "x" | "y"> {
   return {
     x: Math.round(Math.min(1204, Math.max(16, x))),
@@ -23,7 +22,6 @@ export function clampStudioPoint(x: number, y: number): Pick<StudioLight, "x" | 
   };
 }
 
-/** Convert client coordinates to clamped stage coordinates rounded to whole units. */
 export function studioPointFromClient(
   clientX: number,
   clientY: number,

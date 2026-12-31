@@ -5,8 +5,6 @@ import {
   analyzeFuelStations,
   detectFuelGrade,
   detectFuelStationBrand,
-  fuelGradeLabel,
-  fuelStationBrandLabel,
   parseFuelGrade,
   parseFuelStationBrand,
 } from "./fuel-stations.ts";
@@ -184,14 +182,6 @@ test("parseFuelGrade checks comment, then subcategory, then line items", () => {
     lineItems: [{ name: "Бензин 100 ЭКТО" }],
   }), "ai100");
   assert.equal(parseFuelGrade({ comment: "Лукойл" }), null);
-});
-
-test("label helpers return human labels", () => {
-  assert.equal(fuelStationBrandLabel("lukoil"), "Лукойл");
-  assert.equal(fuelStationBrandLabel("gazpromneft"), "Газпромнефть");
-  assert.equal(fuelStationBrandLabel("yandex"), "Яндекс Заправки");
-  assert.equal(fuelGradeLabel("ai95plus"), "АИ-95+");
-  assert.equal(fuelGradeLabel("gas"), "Газ (LPG)");
 });
 
 test("analyzeFuelStations returns empty analytics for missing or non-fuel expenses", () => {

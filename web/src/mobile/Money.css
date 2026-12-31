@@ -700,3 +700,16 @@
   @apply self-start;
   font-variant-numeric: tabular-nums;
 }
+[data-platform] .stackbar { @apply flex gap-[3px] h-[8px] rounded-control overflow-hidden; }
+[data-platform] .stackbar i { @apply block h-full rounded-control; transform-origin: left center; @apply min-w-[4px]; }
+[data-platform] .m-chart .chart-col:is(:focus, :hover) { z-index: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout="compact"] .mobile-journal-link { transition: scale .32s var(--ease-spring); }
+  [data-layout="compact"] .mobile-journal-link:active { scale: .982; transition-duration: .09s; }
+  [data-layout="compact"] :is(.money-overview-summary, .m-chart)[data-swipe][data-dragging] { translate: var(--swipe-shift) 0; }
+  [data-layout="compact"] :is(.money-overview-summary, .m-chart)[data-swipe]:not([data-dragging]) {
+    transition: translate .32s var(--ease-spring), transform var(--duration-enter) var(--ease-out), opacity var(--duration-enter) var(--ease-out);
+  }
+  [data-keyboard-entry] #mobile-view :is(.money-overview-total, .m-chart .chart-bar, .stackbar i) { animation: none; }
+}
+[data-layout="compact"] .mobile-scroll:has(.journal-batch-bar) + .tabbar .record-trigger { @apply hidden; }

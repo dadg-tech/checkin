@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { clearBrowserAccount, clearLegacyBrowserAccounts } from "./browser-account.ts";
 import { loadExpenseRecoveries, rememberExpenseRecovery } from "./expense-recovery.ts";
-import { queryKeys } from "./queries/keys.ts";
 import { hasVoiceConsent, rememberVoiceConsent } from "./voice.ts";
 
 function createMemoryStorage(): Storage {
@@ -78,11 +76,4 @@ test("account cleanup clears scoped voice consent and pending expense recovery",
       Object.defineProperty(globalThis, "localStorage", { value: prevLocalStorage, configurable: true, writable: true });
     }
   }
-});
-
-test("assistant status uses one canonical query key across hooks", () => {
-  assert.deepEqual(queryKeys.assistantStatus, ["assistantStatus"]);
-  const assistantSource = readFileSync(new URL("../components/ownership/Assistant.tsx", import.meta.url), "utf8");
-  assert.equal(assistantSource.includes("assistant-status"), false);
-  assert.equal(assistantSource.includes("useAssistantStatusQuery"), true);
 });

@@ -5,7 +5,7 @@ import { t } from "../lib/i18n.ts";
 import { zoneNames } from "../lib/service-map.ts";
 import { useMobile } from "./context.ts";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
-import { useLatestTelemetry } from "./telemetry.ts";
+import { useLatestTelemetryQuery } from "../lib/queries.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import { studioCar } from "../ui/HeroImage.tsx";
 
@@ -22,7 +22,7 @@ export function homeVehicleImage(car: CarResponse) {
 
 export function VehicleViewer({ onClose }: { onClose: () => void }) {
   const { car, sheets, openVehicleView, isOnline, platform } = useMobile();
-  const telemetry = useLatestTelemetry();
+  const telemetry = useLatestTelemetryQuery();
   const bmw = useModuleFeatures().bmw && matchingBmw(car);
   const name = displayCarName(car.name);
   const reading = telemetry.data;

@@ -10,8 +10,7 @@ export function parseManualHorsepower(value: string): number | null {
   return hp >= TRANSPORT_TAX_MIN_HP && hp <= TRANSPORT_TAX_MAX_HP ? hp : null;
 }
 
-/** @deprecated Regional schedules use explicit bracket arrays. */
-export type TransportTaxRates = readonly [
+type TransportTaxRates = readonly [
   upTo100: number,
   upTo150: number,
   upTo200: number,

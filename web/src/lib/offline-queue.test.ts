@@ -8,10 +8,10 @@ import {
   classifyQueueError,
   clearOfflineQueueForUser,
   createOfflineQueueStorage,
-  MemoryOfflineQueueStorage,
   OfflineQueueEngine,
   OTHER_ACCOUNT_RETENTION_MS,
   pruneOtherAccountsQueue,
+  rejectedExpense,
   sendOfflineOperation,
   SYNCED_MAX_RECORDS,
   SYNCED_RETENTION_MS,
@@ -35,9 +35,83 @@ import {
   RETRY_CAP_MS,
   retryDelay,
   safeParseOfflineOperation,
+  type NewOfflineOperation,
   type OfflineOperation,
   type OfflineQueuePayload,
 } from "./offline-queue-model.ts";
+
+function sameOperation(current: OfflineOperation | undefined, expected: OfflineOperation): current is OfflineOperation {
+  return current?.seq === expected.seq && current.id === expected.id &&
+    current.userId === expected.userId && current.carId === expected.carId;
+}
+
+function canReplace(current: OfflineOperation | undefined, original: OfflineOperation, next: OfflineOperation): boolean {
+  if (!sameOperation(current, original) || current.state.status !== "failed" || original.state.status !== "failed" ||
+    current.state.failedAt !== original.state.failedAt || current.state.code !== original.state.code ||
+    next.seq !== current.seq || next.id === current.id || next.userId !== current.userId || next.carId !== current.carId ||
+    next.state.status !== "pending" || (next.payload.kind !== "fuel" && next.payload.kind !== "expense")) return false;
+  const body = rejectedExpense(current);
+  return !!body && (body.ledgerCurrency ?? "RUB") === (next.payload.body.ledgerCurrency ?? "RUB");
+}
+
+function clone<T>(value: T): T {
+  if (typeof structuredClone === "function") return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+class MemoryOfflineQueueStorage implements OfflineQueueStorage {
+  private records = new Map<number, OfflineOperation>();
+  private nextSeq = 1;
+
+  async list(): Promise<OfflineOperation[]> {
+    return Array.from(this.records.values())
+      .sort((a, b) => a.seq - b.seq)
+      .map(clone);
+  }
+
+  async add(operation: NewOfflineOperation): Promise<OfflineOperation> {
+    const seq = this.nextSeq;
+    const parsed = parseOfflineOperation({ ...operation, seq });
+    if (Array.from(this.records.values()).some((record) => record.id === parsed.id)) {
+      throw new Error("duplicate offline operation id");
+    }
+    this.nextSeq++;
+    this.records.set(seq, clone(parsed));
+    return clone(parsed);
+  }
+
+  async update(operation: OfflineOperation): Promise<boolean> {
+    const parsed = parseOfflineOperation(operation);
+    const current = this.records.get(parsed.seq);
+    if (!sameOperation(current, parsed) || current.state.status === "synced") return false;
+    this.records.set(parsed.seq, { ...current, state: parsed.state });
+    return true;
+  }
+
+  async replaceRejected(original: OfflineOperation, replacement: OfflineOperation): Promise<boolean> {
+    const next = parseOfflineOperation(replacement);
+    if (!canReplace(this.records.get(original.seq), original, next) ||
+      [...this.records.values()].some(record => record.id === next.id)) return false;
+    this.records.set(original.seq, clone(next));
+    return true;
+  }
+
+  async remove(operation: OfflineOperation, unsentOnly = false): Promise<boolean> {
+    const current = this.records.get(operation.seq);
+    return sameOperation(current, operation) && (!unsentOnly || current.state.status !== "synced") &&
+      this.records.delete(operation.seq);
+  }
+
+  async clearUser(userId: number): Promise<void> {
+    for (const [seq, record] of this.records) {
+      if (record.userId === userId) this.records.delete(seq);
+    }
+  }
+
+  async clearAll(): Promise<void> {
+    this.records.clear();
+  }
+}
 
 const fuelBody: CreateExpenseRequest = {
   category: "fuel",

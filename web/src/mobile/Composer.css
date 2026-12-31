@@ -84,6 +84,15 @@
   [data-platform] .compose-head button { @apply text-caption; }
   [data-platform] .compose-head h2 { @apply text-label-copy; }
 }
+.app-viewport[data-layout="compact"] .panel-sheet.compose-sheet { padding-inline: var(--space-4); }
+.app-viewport[data-layout="compact"] .panel-sheet .compose-head { padding-inline: 0; }
+.app-viewport[data-layout="compact"] .compose-sheet .compose-body .compose-text {
+  padding: 10px 14px;
+  background: var(--sheet-row);
+  @apply rounded-ui-md;
+}
+.app-viewport[data-layout="compact"] .compose-sheet .compose-quick button { @apply frame-reset rounded-control; background: var(--sheet-row); }
+[data-layout="compact"] .compose-sheet #compose-heading:focus { outline: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] .compose-sheet:not([data-dragging]) { transition: translate .32s var(--ease-spring); }

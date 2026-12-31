@@ -2,7 +2,7 @@ import { t } from "./i18n.ts";
 import type { Expense } from "@shared/types";
 import { strToU8, zipSync } from "fflate";
 import { getCategoryMeta } from "./categories.ts";
-import { zipOffMainThread } from "./fflate-async.ts";
+import { zipOffMainThread, yieldToMain } from "./fflate-async.ts";
 
 export type ExpenseExportFormat = "csv" | "xlsx";
 
@@ -106,10 +106,6 @@ function sheetCell(cell: ExportCell, ref: string, headerStyle: boolean): string 
 }
 
 const yieldInterval = 500;
-
-function yieldToMain(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
 
 function sheetRowXml(cells: ExportCell[], rowIndex: number): string {
   const rowRef = rowIndex + 1;

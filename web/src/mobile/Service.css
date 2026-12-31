@@ -565,3 +565,6 @@
 [data-platform] .mobile-metrics dd {
   font-variant-numeric: tabular-nums;
 }
+@media (prefers-reduced-motion: no-preference) {
+  [data-keyboard-entry] #mobile-view :is(.service-panel, .plan-empty .ic, .plan-empty > p:first-of-type, .plan-progress i) { animation: none; }
+}

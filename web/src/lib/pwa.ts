@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { isStandaloneMode } from "../infrastructure/browserPlatform.ts";
+import { isIosDevice } from "./web-push.ts";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: ReadonlyArray<string>;
@@ -11,15 +12,6 @@ export type PwaInstallState = {
   kind: "installed" | "telegram" | "prompt" | "ios-manual" | "android-manual" | "unavailable";
   promptInstall?: () => Promise<boolean>;
 };
-
-function isIosDevice(): boolean {
-  if (typeof navigator === "undefined") {
-    return false;
-  }
-  const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod/i.test(ua) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-}
 
 export function usePwaInstallState(isMiniApp: boolean): PwaInstallState {
   const [installed, setInstalled] = useState<boolean>(() => isStandaloneMode());
@@ -90,7 +82,7 @@ export function usePwaInstallState(isMiniApp: boolean): PwaInstallState {
   if (deferredPrompt) {
     return { kind: "prompt", promptInstall };
   }
-  if (isIosDevice()) {
+  if (isIosDevice(typeof navigator === "undefined" ? undefined : navigator)) {
     return { kind: "ios-manual" };
   }
   if (typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)) {

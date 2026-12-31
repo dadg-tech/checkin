@@ -24,6 +24,7 @@ import {
   useAttachmentsQuery,
   useCompleteMaintenanceItemMutation,
   useExpenseQuery,
+  useLatestTelemetryQuery,
   useMobileRecordsQuery,
   usePostponeMaintenanceItemMutation,
   useServiceMapQuery,
@@ -53,7 +54,6 @@ import {
 import { canPostponeByWeek, hasFreshMileage, isPlanTask, serviceDay, serviceKm, serviceReading, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
 import { ServicePlanSheet, type ServicePlanPreset } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
-import { useLatestTelemetry } from "./telemetry.ts";
 import { BackButton, Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
 import "./Service.css";
@@ -281,7 +281,7 @@ function Diagnostics() {
   const { forms, isOnline, maintenance } = useMobile();
   const [tools, setTools] = useState(false);
   const [note, setNote] = useState<CarNote>();
-  const telemetry = useLatestTelemetry();
+  const telemetry = useLatestTelemetryQuery();
   const records = useMobileRecordsQuery();
   const issues = maintenance.issuesQuery.data?.items ?? [];
   const remarks = records.data?.notes.filter(note => note.kind === "issue") ?? [];
