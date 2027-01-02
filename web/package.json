@@ -23,13 +23,13 @@
   "dependencies": {
     "@base-ui/react": "1.10.0",
     "@floating-ui/dom": "1.8.1",
-    "@hookform/resolvers": "7.0.26",
+    "@hookform/resolvers": "7.1.0",
     "@internationalized/date": "3.12.4",
     "@number-flow/react": "0.6.2",
     "@phosphor-icons/react": "2.1.10",
     "@radix-ui/react-focus-scope": "1.4.1",
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-query": "5.109.0",
     "@tanstack/react-virtual": "3.15.5",
     "@telegram-apps/sdk-react": "3.3.9",
     "@use-gesture/react": "10.3.1",
@@ -75,7 +75,7 @@
     "@vitejs/plugin-react": "6.4.0",
     "babel-plugin-react-compiler": "1.0.0",
     "typescript": "7.1.2",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "vite-plugin-pwa": "2.0.0"
   },
   "overrides": {
